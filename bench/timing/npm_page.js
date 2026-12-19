@@ -1,6 +1,6 @@
 // The page of npm.mjs: weekly_10ch.csv through the API of mbt-mmm as an application calls
-// it, timed; then, after a reload, the project read back from OPFS and its run's fit.
-import { Engine, Store, modelOf } from "/dist/index.js";
+// it, timed.
+import { Engine, modelOf } from "/dist/index.js";
 
 // weekly_10ch: the KPI, ten channels of spend and one control.
 function specOf(header, days, columns) {
@@ -21,8 +21,8 @@ async function timed(f) {
   return [value, round(performance.now() - start)];
 }
 
-// From the file's bytes to a run kept in a project: each step's wall time.
-window.runAndKeep = async (bytes, seed) => {
+// From the file's bytes to a run and the plans on it: each step's wall time.
+window.run = async (bytes, seed) => {
   const ms = {};
   let engine;
   [engine, ms.engine_start] = await timed(() => Engine.start());
@@ -47,36 +47,8 @@ window.runAndKeep = async (bytes, seed) => {
   [, ms.reallocation] = await timed(() => engine.reallocate(model, run));
   [, ms.fit] = await timed(() => engine.fit(model, run));
   engine.close();
-  const store = await Store.open();
-  const project = await store.create("weekly_10ch", null);
-  await store.addSource(project.id, "weekly_10ch.csv", Uint8Array.from(bytes), "utf-8");
-  await store.savePrepared(project.id, table);
-  let saved;
-  [saved, ms.save] = await timed(() => store.saveRun(project.id, model, { seed }, run));
-  store.close();
   const rhat = Math.max(...run.results.channels.map((c) => c.reliability.rhat));
   const ess = Math.min(...run.results.channels.map((c) => c.reliability.ess_bulk));
-  return { projectId: project.id, runId: saved.id, ms, divergent: run.results.run.divergent, draws: run.results.run.draws, rhat_max: rhat, ess_bulk_min: ess, labels: run.results.channels.map((c) => c.reliability.label) };
+  return { ms, divergent: run.results.run.divergent, draws: run.results.run.draws, rhat_max: rhat, ess_bulk_min: ess, labels: run.results.channels.map((c) => c.reliability.label) };
 };
 
-// After a reload: what the results screen does when a kept project opens. The store opened, the
-// list of runs, the run read back (its results are kept, not computed again), the engine started
-// and the fit of the run worked out in a worker.
-window.reopen = async (projectId, runId) => {
-  const ms = {};
-  const all = performance.now();
-  let store;
-  [store, ms.store_open] = await timed(() => Store.open());
-  [, ms.runs] = await timed(() => store.runs(projectId));
-  let stored;
-  [stored, ms.run_read] = await timed(() => store.run(projectId, runId));
-  ms.until_results = round(performance.now() - all);
-  let engine;
-  [engine, ms.engine_start] = await timed(() => Engine.start());
-  [, ms.fit] = await timed(() => engine.fit(stored.config.model, stored.run));
-  ms.until_fit = round(performance.now() - all);
-  engine.close();
-  await store.remove(projectId);
-  store.close();
-  return { ms, draws: stored.run.results.run.draws };
-};

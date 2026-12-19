@@ -4,7 +4,6 @@ import { isIsoDay, isoDay, isoMonth, weekdayOf } from "../src/days.ts";
 import { modelOf, monthSpans, movedWithEvent } from "../src/index.ts";
 import { plain, sliceModel } from "../src/model.ts";
 import type { PreparedTable } from "../src/types.ts";
-import { model as readModel } from "../src/validate.ts";
 
 // A table of `period`s from day `first` (days since 1970-01-01) with one channel.
 const table = (period: "day" | "week", first: number): PreparedTable => {
@@ -30,12 +29,6 @@ test("a model of days carries the weekday of its first day, a model of weeks non
   assert.equal(modelOf(table("day", 20635)).firstWeekday, 2);
   assert.equal(modelOf(table("day", -1)).firstWeekday, 2);
   assert.equal("firstWeekday" in modelOf(table("week", 20636)), false);
-});
-
-test("a stored model keeps its first weekday and refuses one out of range", () => {
-  const m = JSON.parse(JSON.stringify(modelOf(table("day", 20635))));
-  assert.equal(readModel(m).firstWeekday, 2);
-  for (const bad of [7, -1, 1.5, "2"]) assert.throws(() => readModel({ ...m, firstWeekday: bad }), String(bad));
 });
 
 test("the months of a table hold the periods that start in them", () => {

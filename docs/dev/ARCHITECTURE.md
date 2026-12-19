@@ -2,19 +2,19 @@
 
 How the repository is put together. `AGENTS.md` §4 has the short map and the invariants; goals and principles are in [VISION.md](VISION.md), the model in [MODEL.md](MODEL.md), layouts and messages in [FORMATS.md](FORMATS.md). A change that moves a boundary between packages is made here first, with the user's confirmation (VISION §7).
 
-The application that reads this package lives in another, private repository. On-device storage is still in `npm/` (`store.ts`, `container.ts`, `templates.ts`) and is to move to that application (PROGRESS.md).
+The application that reads this package lives in another, private repository. It also keeps the projects on the device (FORMATS.md "On-device storage"): the package stores nothing.
 
 ## Three layers
 
 ```
 an application (in another repository: the screens, text, charts)
   ↑ imports
-npm/      TypeScript package `mbt-mmm`: projects, storage, workers, result files. No UI.
+npm/      TypeScript package `mbt-mmm`: files, tables, workers, results, result files. No UI, no storage.
   ↑ loads
 engine    MoonBit, compiled to wasm-gc, one module run in workers. No DOM, no storage, no network.
 ```
 
-The engine knows numbers and nothing about files or screens. The package knows files, storage and workers and nothing about how results are drawn. An application draws. A second front end (a Web Component, a different framework, a command line for tests) must be possible on the package alone.
+The engine knows numbers and nothing about files or screens. The package knows files and workers and nothing about how results are drawn or kept. An application draws and keeps. A second front end (a Web Component, a different framework, a command line for tests) must be possible on the package alone.
 
 ## MoonBit packages
 
@@ -49,8 +49,7 @@ mbt-map's `tableops` computes with style expressions and imports `geom` and `sty
 - `src/event.ts`: the evaluation of an event (MODEL.md "Evaluation of an event"): the fits of the event and of its check windows through the engine's workers, and `movedWithEvent`.
 - `src/client.ts`: one worker and its calls; `EngineError`, `CancelledError`.
 - `src/worker.ts`: the worker's message loop ("Worker messages").
-- `src/store.ts`: `Store`, projects and runs in OPFS ("On-device storage"): writes go to a worker, reads happen on the page. `src/container.ts`: the project file. `src/templates.ts`: templates kept across projects.
-- `src/validate.ts`: JSON and the checks of what is read back. `src/settings.ts`: the sampler's defaults, the sampler of an event's check windows (`EVENT_CHECK_SAMPLER`), the most chains (`MAX_CHAINS`) and the most multipliers of a curve over periods (`MAX_MULTIPLIERS`). `src/limits.ts`: a copy of the engine's limits (`mmm_limits`) for messages. `src/version.ts`: the engine version runs record.
+- `src/validate.ts`: JSON, and the field checks of a result file read back. `src/settings.ts`: the sampler's defaults, the sampler of an event's check windows (`EVENT_CHECK_SAMPLER`), the most chains (`MAX_CHAINS`) and the most multipliers of a curve over periods (`MAX_MULTIPLIERS`). `src/limits.ts`: a copy of the engine's limits (`mmm_limits`) for messages. `src/version.ts`: the engine version a result file records.
 - `src/names.ts`: the names the engine gives by position (levels, flags, roles, granularities, the fields of the priors), typed from the glue; `test/package.test.ts` checks each against the glue, the engine's codes and the unions of `src/types.ts`.
 - `src/decode.ts`: encodings, run in the worker.
 - `src/types.ts`: what the API takes and gives.

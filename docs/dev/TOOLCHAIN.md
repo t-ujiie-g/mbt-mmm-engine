@@ -47,4 +47,4 @@ The fingerprint hashes the bits of the value and gradient at the 24 points of `l
 
 ## Browser storage
 
-To check on the target browsers wherever on-device storage ends up, not assumed: `createSyncAccessHandle()` in a dedicated worker, renaming a directory in OPFS (fall back to a completion marker file if it is missing), what `navigator.storage.persist()` answers without a user gesture, and Safari's eviction of origin storage after a period without visits.
+The package stores nothing; on-device storage belongs to the application (FORMATS.md "On-device storage"), which checks on the target browsers, not assumed: `createSyncAccessHandle()` in a dedicated worker, renaming a directory in OPFS (fall back to a completion marker file if it is missing), what `navigator.storage.persist()` answers without a user gesture, and Safari's eviction of origin storage after a period without visits.

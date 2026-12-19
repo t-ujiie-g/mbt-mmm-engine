@@ -105,10 +105,9 @@ export function groupModel(model: Model, grouping: Grouping): Model {
 export function layered(media: Results, groups: Results, grouping: Grouping): Layered {
   check(grouping, media.channels.length);
   const G = grouping.names.length;
-  if (media.layers === undefined || groups.layers === undefined) throw new RangeError("layers: a run without its layers");
   if (groups.channels.length !== G + grouping.groupOf.filter((g) => g < 0).length) throw new RangeError("layers: the run of the groups is not of this grouping");
   const mediaLayers = media.layers;
-  // A run read back from storage or a file may hold layers of another grouping.
+  // The run of the media may be of another grouping than `grouping`.
   if (mediaLayers.groups.length !== G) throw new RangeError("layers: the run of the media has the layers of another grouping");
   const trading = new Set(grouping.groupOf.filter((g, i) => g >= 0 && mediaLayers.channels[i].trades_off));
   return {

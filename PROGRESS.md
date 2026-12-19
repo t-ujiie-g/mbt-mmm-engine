@@ -4,7 +4,8 @@
 
 ## 現在の状況（2026-12-19）
 
-- **いま**：0.1.0 のステップ 1-1（移行と CI、PR #1）の後、ステップ 1-2 の前に、プロジェクト全体のリファクタリングを 5 つのステップで行った。次はステップ 1-2：保存を npm から外す（「次にやること」の 1）。
+- **いま**：0.1.0 のステップ 1-2（保存を npm から外す）が済んだ（下の「保存をアプリに移す」）。次はステップ 2（地域階層モデル）の範囲、手順、完了条件を決める（「次にやること」の 1）。
+- ステップ 1-1（移行と CI、PR #1）の後、ステップ 1-2 の前に、プロジェクト全体のリファクタリングを 5 つのステップで行った。
   - PR #2：MoonBit のエンジン（定数、重複、機能ごとのファイル、コメント）。
   - PR #3：ゴールデンを `testdata` に 1 回だけ埋め込み、Python の参照実装をパッケージごとに分けた。
   - PR #4：npm パッケージと Worker のグルーコード。
@@ -25,11 +26,25 @@
 |---|---|
 | 1-1 移行と CI | 済み（PR #1） |
 | 全体のリファクタリング | 済み（PR #2〜#6） |
-| 1-2 保存を npm から外す | 次 |
-| 2 地域階層モデル | 未着手。初めにブラウザでの速さを開発機で測る |
+| 1-2 保存を npm から外す | 済み |
+| 2 地域階層モデル | 次。初めにブラウザでの速さを開発機で測る |
 | 3 フルファネル MMM | 未着手 |
 | 4 公開の形 | 未着手（下の「公開に足りないもの」） |
 | 5 レビューと公開 | 未着手 |
+
+## 保存をアプリに移す（ステップ 1-2、2026-12-19）
+
+端末内の保存を npm パッケージから外した（VISION §7「npm で公開するのは計算の部分だけ」）。保存はアプリの側に置く。このリポジトリには写しを残さない。
+
+- **アプリへの申し送り**：外したファイルの最後の版は、この PR の親にあたる main のコミット `73f6698` にある。アプリのリポジトリへは、そこから写す。
+  - `npm/src/store.ts`（`Store`：OPFS のプロジェクト、元ファイル、準備した表、Run、永続化の確認）、`npm/src/container.ts`（プロジェクトファイル、`MAX_PROJECT_BYTES`）、`npm/src/templates.ts`（テンプレート）とそのテスト（`npm/test/store.test.ts`、`templates.test.ts`）。
+  - Worker の `read`・`write`（`npm/src/worker.ts` の `storeOps`、`storeQueue`、`isPath`）、`limits.ts` の `MAX_TEMPLATES`・`MAX_TEMPLATE_KEY`・`MAX_TEMPLATE_VALUE_BYTES`・`MAX_TEMPLATES_FILE_BYTES`。
+  - 保存した JSON を読み戻して検査する関数（`validate.ts` の `model`、`preparedTable`、`results` と、その下の `modelChannel`、`preparedChannel`、`channelResults`、`runLayers` など）。アプリに移すと決めた（2026-12-19、ユーザー判断）。npm の `validate.ts` には、結果ファイルの読み戻し（`readResultFile`）が使う検査だけを残した。
+  - 保存の検査：`bench/checks/chromium_page.js` の `storeRun`、`reopen`、`templates` と、`chromium.mjs` の対応する部分。WebKit を専用のプロファイルで起動していたのは OPFS のためだったので、普通のコンテキストに戻した。
+  - 仕様：FORMATS.md "On-device storage" の旧版（ディレクトリの構成、プロジェクトファイルの形式、テンプレートの上限、読み戻しの検査）と、TOOLCHAIN.md "Browser storage" でブラウザごとに確かめることの一覧。
+- **公開する API の変更**：`Store` と型 `ProjectInfo`・`RunConfig`・`SourceInfo`・`StoredRun`・`StoredRunInfo`・`StoreOptions`・`Template`、定数 `MAX_PROJECT_BYTES` と `MAX_TEMPLATE*` の 4 つを export から外した。`Results.layers` は必須にした（`summarise` は常に付ける。省かれるのは保存してあった古い Run だけだった）。それに合わせて、`layered` の「layers のない Run」の検査と、`baseline_share`・`kpi_like_controls` の「古い Run では NaN・空」という説明を除いた。アプリが古い Run を読むときは、読み戻しの側で補うか拒む。
+- **計測**：`bench/timing/npm.mjs` から、保存したプロジェクトを開き直す計測を外した（実行と計画、配布物のサイズは残す）。コミット済みの `bench/results/npm_timing.json` は書き換えていないので、`reopen` は保存が npm にあったときの値のまま残る。
+- npm のテストは 49 件から 29 件になった（`store.test.ts`・`templates.test.ts` の 16 件と、保存の読み戻しを通していた 4 件（`layers.test.ts` の 3 件、`model.test.ts` の 1 件）を外した。`mediaModel` の group は残りのテストで確かめている）。
 
 ## 決めること
 
@@ -111,6 +126,5 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 
 ## 次にやること
 
-1. ステップ 1-2：保存を npm から外す（VISION §8「エンジン 0.1.0」）。
-2. ステップ 2（地域階層モデル）の範囲、手順、完了条件を決める。その前に、Meridian の地域モデルを読む。
-3. `npm/` のサイズの検査を、サイズの予算（VISION §2）と一緒に入れる。測るのは開発機。
+1. ステップ 2（地域階層モデル）の範囲、手順、完了条件を決める。その前に、Meridian の地域モデルを読む。
+2. `npm/` のサイズの検査を、サイズの予算（VISION §2）と一緒に入れる。測るのは開発機。

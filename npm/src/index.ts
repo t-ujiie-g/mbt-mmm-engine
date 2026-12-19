@@ -44,8 +44,6 @@ import type {
 } from "./types.ts";
 
 export * from "./types.ts";
-export { Store, type ProjectInfo, type RunConfig, type SourceInfo, type StoredRun, type StoredRunInfo, type StoreOptions } from "./store.ts";
-export type { Template } from "./templates.ts";
 export { FormatError } from "./validate.ts";
 export {
   channelTable,
@@ -69,8 +67,7 @@ export { EFFECTS, GRANULARITIES, VARIABLES } from "./names.ts";
 export { modelOf, monthSpans } from "./model.ts";
 export { movedWithEvent } from "./event.ts";
 export { groupModel, layered, mediaModel, nextMoveLabel, type Grouping, type Layered, type LayeredGroup, type LayeredMedium } from "./layers.ts";
-export { LIMITS, MAX_TEMPLATE_KEY, MAX_TEMPLATE_VALUE_BYTES, MAX_TEMPLATES, MAX_TEMPLATES_FILE_BYTES } from "./limits.ts";
-export { MAX_PROJECT_BYTES } from "./container.ts";
+export { LIMITS } from "./limits.ts";
 export { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER, MAX_CHAINS, MAX_MULTIPLIERS, samplerSettings, type SamplerSettings } from "./settings.ts";
 export { ENGINE_VERSION } from "./version.ts";
 

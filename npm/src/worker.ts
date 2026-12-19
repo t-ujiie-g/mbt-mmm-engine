@@ -2,7 +2,6 @@
 // `{type: "result", id, value}` or `{type: "result", id, error}`, and `{type: "progress", id, done,
 // total}` while a chain runs (docs/dev/FORMATS.md "Worker messages"). Unknown messages are ignored.
 import * as engine from "../../engine_worker/js/engine.mjs";
-import { NAME } from "./container.ts";
 import { decode, type Encoding } from "./decode.ts";
 import { sliceModel } from "./model.ts";
 import { resultFile } from "./result.ts";
@@ -21,68 +20,6 @@ let ready: Promise<Exports> | null = null;
 
 // Progress is posted at most this many times a chain: a message per step would flood the page.
 const PROGRESS_STEPS = 100;
-
-const isPath = (path: unknown): path is string[] =>
-  Array.isArray(path) && path.length >= 1 && path.every((n: unknown) => typeof n === "string" && NAME.test(n));
-
-// Operations that need no engine: the store's reads and writes (FORMATS.md "On-device storage"),
-// both through synchronous access handles, which WebKit reads reliably where a File it gave the
-// page may fail to load. They run one at a time, as a handle locks its file.
-const storeOps: Record<string, (m: any) => Promise<Answer>> = {
-  // The bytes of the file at `path`, at most `limit` of them (all without a limit), or null when
-  // the file or a directory on its path does not exist.
-  async read(m) {
-    const path = m.path;
-    const limit = m.limit ?? null;
-    if (!isPath(path) || !(limit === null || (Number.isSafeInteger(limit) && limit >= 0))) {
-      throw new Error("a read needs a path of names and a limit");
-    }
-    let file: FileSystemFileHandle;
-    try {
-      let dir = await navigator.storage.getDirectory();
-      for (const name of path.slice(0, -1)) dir = await dir.getDirectoryHandle(name);
-      file = await dir.getFileHandle(path[path.length - 1]);
-    } catch (error: any) {
-      if (error?.name === "NotFoundError") return [null, []];
-      throw error;
-    }
-    const handle = await (file as any).createSyncAccessHandle();
-    try {
-      const size = handle.getSize();
-      const bytes = new Uint8Array(limit === null ? size : Math.min(size, limit));
-      let at = 0;
-      while (at < bytes.length) {
-        const n = handle.read(bytes.subarray(at), { at });
-        if (n <= 0) break;
-        at += n;
-      }
-      const read = at === bytes.length ? bytes : bytes.slice(0, at);
-      return [read, [read.buffer]];
-    } finally {
-      handle.close();
-    }
-  },
-  // Writes `bytes` as the file at `path` (names under the origin private file system), creating
-  // its directories, through a synchronous access handle.
-  async write(m) {
-    const path = m.path;
-    if (!isPath(path) || !(m.bytes instanceof Uint8Array)) {
-      throw new Error("a write needs a path of names and bytes");
-    }
-    let dir = await navigator.storage.getDirectory();
-    for (const name of path.slice(0, -1)) dir = await dir.getDirectoryHandle(name, { create: true });
-    const file = await dir.getFileHandle(path[path.length - 1], { create: true });
-    const handle = await (file as any).createSyncAccessHandle();
-    try {
-      handle.truncate(0);
-      handle.write(m.bytes, { at: 0 });
-      handle.flush();
-    } finally {
-      handle.close();
-    }
-    return [null, []];
-  },
-};
 
 const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readCsv(e, m) {
@@ -256,9 +193,6 @@ function pooled(e: Exports, model: engine.ModelValues, chains: Chains) {
   engine.pool(e, chains);
 }
 
-// The store's operations, chained so that each waits for the one before.
-let storeQueue: Promise<unknown> = Promise.resolve();
-
 self.onmessage = async (event: MessageEvent) => {
   const m = event.data;
   if (m?.type === "init" && m.module instanceof WebAssembly.Module && ready === null) {
@@ -267,20 +201,10 @@ self.onmessage = async (event: MessageEvent) => {
     return;
   }
   if (m?.type !== "call" || typeof m.id !== "number" || typeof m.op !== "string") return;
-  const store = Object.hasOwn(storeOps, m.op);
-  if (!store && !Object.hasOwn(ops, m.op)) return;
+  if (!Object.hasOwn(ops, m.op)) return;
   try {
-    let answer: Answer;
-    if (store) {
-      const run = storeQueue.then(() => storeOps[m.op](m));
-      storeQueue = run.catch(() => undefined);
-      answer = await run;
-    }
-    else {
-      if (ready === null) throw new Error("the engine has not been loaded");
-      answer = ops[m.op](await ready, m, m.id);
-    }
-    const [value, transfer] = answer;
+    if (ready === null) throw new Error("the engine has not been loaded");
+    const [value, transfer] = ops[m.op](await ready, m, m.id);
     post({ type: "result", id: m.id, value }, transfer);
   } catch (error: any) {
     post({

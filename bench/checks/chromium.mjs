@@ -2,10 +2,9 @@
 // engine's exports in Node, bit for bit; exits with 1 when a check fails. CI runs it.
 //   [BROWSER=firefox|webkit] node bench/checks/chromium.mjs
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import * as playwright from "playwright";
 import { buildPackage, root } from "../lib/repo.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
@@ -145,16 +144,10 @@ function inNode() {
 // BROWSER=firefox or BROWSER=webkit runs the same checks in that engine (Chromium by default).
 const browserName = process.env.BROWSER ?? "chromium";
 if (!["chromium", "firefox", "webkit"].includes(browserName)) throw new Error(`BROWSER: chromium, firefox or webkit, not ${browserName}`);
-// WebKit has no origin private file system in a context that keeps nothing (as Safari's private
-// browsing): it runs in a context with a profile of its own, removed at the end.
-const profile = browserName === "webkit" ? mkdtempSync(join(tmpdir(), "mbt-mmm-webkit-")) : null;
-const browser = profile ? null : await playwright[browserName].launch();
-const newContext = (options) =>
-  profile ? playwright.webkit.launchPersistentContext(profile, options) : browser.newContext(options);
+const browser = await playwright[browserName].launch();
 let failed = false;
-let context;
 try {
-  context = await newContext({});
+  const context = await browser.newContext();
   const requests = [];
   context.on("request", (r) => requests.push({ method: r.method(), url: r.url() }));
   const page = await context.newPage();
@@ -294,53 +287,6 @@ try {
   assert.deepEqual([edge.label, edge.kpiLikeControls, edge.flags.includes("kpi_like_control")], ["low", [edge.kpiControl], true]);
   console.log(`a daily event evaluated: ${ev.event.multiplier.q50.toFixed(2)} (truth ${trial.event.truth.toFixed(2)}), label ${ev.label}, ${ev.checks.length} check windows`);
 
-  // Storage: a run kept, the page reloaded, the run read back with nothing computed again.
-  const kept = await page.evaluate(([bytes, settings]) => window.storeRun(bytes, settings), [Array.from(csv), SETTINGS]);
-  await page.reload();
-  await page.waitForFunction(() => document.title === "ready");
-  const back = await page.evaluate(([projectId, runId]) => window.reopen(projectId, runId), [kept.projectId, kept.runId]);
-  assert.deepEqual(back.projects, [{ id: kept.projectId, name: "weekly_3ch", sources: [{ id: "0", name: "weekly_3ch.csv", encoding: "utf-8" }], state: { roles: ["kpi"] } }]);
-  assert.deepEqual(back.runs, [{ id: kept.runId, current: true, sampler: SETTINGS }]);
-  assert.deepEqual(back.results, kept.results);
-  assert.deepEqual(back.results, want.results);
-  assert.deepEqual(back.chains, kept.chains);
-  assert.deepEqual(back.source, Array.from(csv));
-  assert.equal(back.wasmFetches, 0, "the engine was loaded to read a stored run");
-  assert.deepEqual(back.reallocation, kept.reallocation);
-  console.log("a stored run reads back after a reload without the engine, and plans from its draws as before");
-  assert.equal(back.afterRemove, 0);
-  assert.deepEqual(back.imported, { name: "weekly_3ch", sameId: false });
-  assert.deepEqual(back.importedResults, kept.results);
-  assert.deepEqual(back.importedChains, kept.chains);
-  assert.ok(back.reexported);
-  assert.deepEqual(back.refused, ["FormatError", "FormatError", "FormatError"]);
-  assert.equal(back.afterRefusals, 1);
-  assert.deepEqual(back.staleRuns, [false]);
-  assert.equal(back.renamed, "renamed");
-  assert.deepEqual(back.renamedBack, { roles: [] });
-  assert.equal(back.sourcesAfterRemove, 0);
-  assert.deepEqual(back.listedWithBroken, [kept.runId]);
-  assert.equal(back.chainMismatch, true);
-  assert.deepEqual(back.afterRemoveRun, [kept.runId]);
-  assert.deepEqual(back.badIds, ["TypeError", "TypeError", "TypeError", "TypeError"]);
-  assert.equal(back.persistence, "boolean");
-  console.log("a project exported, deleted and imported is the same; damaged files are refused whole; a changed table marks its runs");
-
-  const templates = await page.evaluate((bytes) => window.templates(bytes), Array.from(csv));
-  assert.deepEqual(templates.empty, []);
-  assert.deepEqual(templates.saved, [
-    { key: "b", value: { spend: "費用" } },
-    { key: "a", value: [1, 2] },
-  ]);
-  assert.deepEqual(templates.reopened, ["b", "c", "d", "e"]);
-  assert.equal(templates.longKey, "RangeError");
-  assert.equal(templates.projects, 1);
-  assert.equal(templates.unchangedByProjects, true);
-  assert.deepEqual(templates.damaged, [0, 0, 0]);
-  assert.deepEqual(templates.afterDamage, [{ key: "after", value: true }]);
-  assert.deepEqual(templates.missing, []);
-  console.log("templates are kept across projects, untouched by a project's export, import and removal; a damaged file reads as none");
-
   // Under connect-src 'none', with the engine given as bytes: the same run, the same results.
   const strictPage = await context.newPage();
   strictPage.on("pageerror", (error) => violations.push(String(error)));
@@ -361,8 +307,7 @@ try {
   failed = true;
   console.error(error);
 } finally {
-  await (browser ?? context).close();
-  if (profile) rmSync(profile, { recursive: true, force: true });
+  await browser.close();
   server.close();
   strict.server.close();
 }

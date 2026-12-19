@@ -33,8 +33,8 @@ export class WorkerClient {
   #next = 0;
   #stopped = false;
 
-  /** A worker of `url`; with `module`, one that loads the engine. */
-  constructor(url: URL, module: WebAssembly.Module | null) {
+  /** A worker of `url` that loads the engine `module`. */
+  constructor(url: URL, module: WebAssembly.Module) {
     this.#worker = new Worker(url, { type: "module" });
     this.#worker.onmessage = (event: MessageEvent) => {
       const m = event.data;
@@ -54,7 +54,7 @@ export class WorkerClient {
     // A worker that fails to load or run fails its calls rather than leaving them waiting.
     this.#worker.onerror = (event: ErrorEvent) => this.stop(event.message || "the worker failed");
     this.#worker.onmessageerror = () => this.stop("a message could not be read");
-    if (module !== null) this.#worker.postMessage({ type: "init", module });
+    this.#worker.postMessage({ type: "init", module });
   }
 
   get stopped(): boolean {

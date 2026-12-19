@@ -321,7 +321,7 @@ export interface Results {
   baseline: Summary[];
   /** Channel by channel, period by period. */
   contributions: Summary[][];
-  /** The share of the fitted KPI the baseline gives (MODEL.md "Results"); NaN in a run stored before it was summarised. */
+  /** The share of the fitted KPI the baseline gives (MODEL.md "Results"). */
   baseline_share: Summary;
   channels: ChannelResults[];
   run: {
@@ -330,11 +330,11 @@ export interface Results {
     divergent: number;
     draws: number;
     flags: Flag[];
-    /** The controls of the model, by index, that are mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`); empty in a run stored before they were read. */
+    /** The controls of the model, by index, that are mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`). */
     kpi_like_controls: number[];
   };
-  /** The layers of the run (MODEL.md "Layers"); absent in a run stored before they were added. */
-  layers?: RunLayers;
+  /** The layers of the run (MODEL.md "Layers"). */
+  layers: RunLayers;
 }
 
 /** How a channel's effect moves with the other channels of its group (MODEL.md "Layers"). */
