@@ -51,13 +51,3 @@ export const LIMITS = {
   eventUsualChange: 0.05,
 } as const;
 
-// The package's own limits on the templates file (FORMATS.md "On-device storage"); not the engine's.
-
-/** The most templates kept; a save beyond it drops the least recently updated. */
-export const MAX_TEMPLATES = 200;
-/** The longest template key, in UTF-16 code units (JavaScript string length). */
-export const MAX_TEMPLATE_KEY = 4096;
-/** The largest template value, in bytes of its UTF-8 JSON. */
-export const MAX_TEMPLATE_VALUE_BYTES = 64 * 1024;
-/** The largest templates file; a larger one reads as no templates, and a save drops the oldest to stay under it. */
-export const MAX_TEMPLATES_FILE_BYTES = 4 * 1024 * 1024;

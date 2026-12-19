@@ -1,5 +1,5 @@
 // The npm package in Chromium at the size of the time target: weekly_10ch.csv from its bytes to a
-// run kept in OPFS, then read back after a reload; and the sizes of what npm/dist ships.
+// run and the plans on it; and the sizes of what npm/dist ships.
 //   node bench/timing/npm.mjs
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -56,21 +56,16 @@ try {
     throw e;
   });
   await page.goto(origin + "/");
-  await page.waitForFunction(() => typeof window.runAndKeep === "function");
-  const run = await page.evaluate(([bytes, seed]) => window.runAndKeep(bytes, seed), [Array.from(csv), SEED]);
+  await page.waitForFunction(() => typeof window.run === "function");
+  const run = await page.evaluate(([bytes, seed]) => window.run(bytes, seed), [Array.from(csv), SEED]);
   console.log("run", JSON.stringify(run));
-  await page.reload();
-  await page.waitForFunction(() => typeof window.reopen === "function");
-  const reopen = await page.evaluate(([p, r]) => window.reopen(p, r), [run.projectId, run.runId]);
-  console.log("reopen", JSON.stringify(reopen));
 
   writeResult("npm_timing", {
     machine: `${machine()}, ${cpus().length} cores`,
     browser: `${browser.browserType().name()} ${browser.version()} (headless shell)`,
     dataset: "weekly_10ch (156 weeks, 10 channels, 1 control)",
     sampler: "the engine's defaults: 4 chains of 1,000 + 2,000 transitions, a worker per chain, seed 1",
-    run: { ...run, projectId: undefined, runId: undefined },
-    reopen,
+    run,
     sizes: { "npm/dist": sizes(dist) },
   });
 } finally {

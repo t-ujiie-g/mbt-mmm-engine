@@ -54,7 +54,7 @@ Parallel work. Use parallel agents wherever the work splits: research for the ne
 - MoonBit 1.0 RC (pinned in `scripts/toolchain.env`) uses the DSL config files `moon.mod` / `moon.pkg`, not `moon.mod.json` / `moon.pkg.json`. Verify APIs with `moon ide doc`, the generated `.mbti` or docs.moonbitlang.com instead of guessing from memory.
 - mbt-map is the working example of the structure (module and package files, a wasm-gc entry, linear-memory I/O, worker glue, CI): read its file before writing the counterpart here.
 - The Python reference in `bench/reference/` needs NumPy only; PyMC, ArviZ and SciPy only for the comparisons with them and for `posterior.json`.
-- The rest, and what still has to be measured (elementary functions, browser storage): `docs/dev/TOOLCHAIN.md`.
+- The rest, and what still has to be measured (elementary functions): `docs/dev/TOOLCHAIN.md`.
 
 ## 4. Architecture
 
@@ -120,18 +120,18 @@ When the user says **「セキュリティチェック」 / "security check"**, 
 - MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env`; raising it is the user's decision.
 - Sources to port from are read in `.repos/`, never executed.
 
-### 8.2 Untrusted input (CSV, project files, result files)
+### 8.2 Untrusted input (CSV, result files)
 Every file a user drops is untrusted, and a result file comes from another organisation:
 - **CSV**: cap file size, rows, columns and field length before allocating; quoted fields and embedded newlines cannot loop forever; a cell that fails to parse is reported, never coerced to 0.
 - **Formula injection**: anything written to CSV for a spreadsheet prefixes cells starting with `=`, `+`, `-`, `@`, tab or carriage return.
-- **Project and result files**: `JSON.parse` only; validate the shape, the version and every array length before use; keep `__proto__` keys out of maps. A file that fails validation is refused whole.
+- **Result files**: `JSON.parse` only; validate the shape, the version and every array length before use; keep `__proto__` keys out of maps. A file that fails validation is refused whole. Project files and what is stored on the device are the application's, read under the same rule there.
 - **Linear memory**: raw-address load and store in `wasmio` validate every offset and length against the region they own.
 
 ### 8.3 Web platform
 - No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). The package writes no HTML; an application that shows data from files must escape it.
 - A strict CSP: no `eval`, no `new Function`, `connect-src 'none'`, workers from the same origin. The package's browser check runs under that policy but for the fetch of the wasm (`bench/checks/chromium.mjs`).
 - `postMessage` handlers check message shape and type and ignore unknown messages.
-- Nothing is written to `localStorage`, cookies or the URL that describes the data; projects live in OPFS only.
+- The package writes nothing to storage. Nothing that describes the data goes to `localStorage`, cookies or the URL.
 
 ### 8.4 Repo and tooling hygiene
 - No secrets, tokens, personal data or client data in code, fixtures, results or commit messages. Real data is used on the dev machine only, under the gitignored `bench/fixtures/private/`, and what is written about it in PROGRESS.md cannot identify the client.
