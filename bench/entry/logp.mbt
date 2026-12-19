@@ -21,10 +21,6 @@ let frequency : Array[Array[Double]] = []
 let kinds : Array[(Bool, Bool)] = []
 
 ///|
-/// The number of fields of `@model.Priors`.
-const PRIORS_PER_CHANNEL : Int32 = 10
-
-///|
 /// The prior parameters of each described channel, in the order of the fields
 /// of `@model.Priors`.
 let priors : Array[Array[Double]] = []
@@ -117,7 +113,7 @@ pub fn push_channel(reach_frequency : Int32, share : Int32) -> Unit {
 
 ///|
 /// Appends one prior parameter of a described channel; a channel has
-/// `PRIORS_PER_CHANNEL`, in the order of the fields of `@model.Priors`.
+/// `@model.PRIORS_PER_CHANNEL`, in the order of the fields of `@model.Priors`.
 #export_name("bench_push_prior")
 pub fn push_prior(channel : Int32, value : Double) -> Unit {
   push_to(priors, channel, value)
@@ -195,7 +191,7 @@ pub fn build(periods_per_year : Double) -> Int32 {
 pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
   guard periods_per_year >= 1.0 &&
     priors.length() == kinds.length() &&
-    priors.all(values => values.length() == PRIORS_PER_CHANNEL) else {
+    priors.all(values => values.length() == @model.PRIORS_PER_CHANNEL) else {
     return -1
   }
   let channels = kinds.mapi((i, kind) => {
@@ -212,18 +208,7 @@ pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
       } else {
         Roi
       },
-      priors: {
-        roi_mu: p[0],
-        roi_sd: p[1],
-        share_a: p[2],
-        share_b: p[3],
-        alpha_a: p[4],
-        alpha_b: p[5],
-        ec_mu: p[6],
-        ec_sd: p[7],
-        slope_mu: p[8],
-        slope_sd: p[9],
-      },
+      priors: @model.Priors::from_array(p),
     }
   })
   let config = fixture_config(kpi.length(), periods_per_year)

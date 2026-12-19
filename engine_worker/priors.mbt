@@ -1,49 +1,8 @@
-// A channel's priors: their order on the wire, their defaults, and the priors as a screen asks
-// for them (MODEL.md "Priors as they are asked"): the steps it offers and the conversions.
+// A channel's default priors, and the priors as a screen asks for them (MODEL.md "Priors as
+// they are asked"): the steps it offers and the conversions. Their wire order is `Priors::to_array`.
 
 ///|
-/// The number of prior parameters of a channel, in the order of the fields of
-/// `@model.Priors`.
-pub const PRIORS_PER_CHANNEL : Int32 = 10
-
-///|
-/// A channel's priors as the `PRIORS_PER_CHANNEL` f64s of the exports, in
-/// the order of the fields of `Priors`; `priors_of` reads them back.
-fn priors_values(p : @model.Priors) -> FixedArray[Double] {
-  [
-    p.roi_mu,
-    p.roi_sd,
-    p.share_a,
-    p.share_b,
-    p.alpha_a,
-    p.alpha_b,
-    p.ec_mu,
-    p.ec_sd,
-    p.slope_mu,
-    p.slope_sd,
-  ]
-}
-
-///|
-/// The priors written by `priors_values`, from the first
-/// `PRIORS_PER_CHANNEL` of `values`.
-fn priors_of(values : FixedArray[Double]) -> @model.Priors {
-  {
-    roi_mu: values[0],
-    roi_sd: values[1],
-    share_a: values[2],
-    share_b: values[3],
-    alpha_a: values[4],
-    alpha_b: values[5],
-    ec_mu: values[6],
-    ec_sd: values[7],
-    slope_mu: values[8],
-    slope_sd: values[9],
-  }
-}
-
-///|
-/// Writes the default priors of a channel, `PRIORS_PER_CHANNEL` f64s in the
+/// Writes the default priors of a channel, `@model.PRIORS_PER_CHANNEL` f64s in the
 /// order `mmm_push_channel` reads them; `reach_frequency` is 0 or 1. Returns
 /// their number, or `ERROR_INPUT`.
 #export_name("mmm_default_priors")
@@ -54,7 +13,7 @@ pub fn default_priors(reach_frequency : Int32) -> Int32 {
   } else {
     Media
   }
-  written(priors_values(@model.Priors::default(variable~)))
+  written(@model.Priors::default(variable~).to_array())
 }
 
 ///|

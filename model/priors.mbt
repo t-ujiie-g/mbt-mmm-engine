@@ -170,6 +170,45 @@ pub fn Priors::default(variable~ : Variable = Media) -> Priors {
 }
 
 ///|
+/// The number of prior parameters of a channel, the length of `to_array`.
+pub const PRIORS_PER_CHANNEL : Int32 = 10
+
+///|
+/// The priors as `PRIORS_PER_CHANNEL` numbers, in the order of the fields.
+pub fn Priors::to_array(self : Priors) -> FixedArray[Double] {
+  [
+    self.roi_mu,
+    self.roi_sd,
+    self.share_a,
+    self.share_b,
+    self.alpha_a,
+    self.alpha_b,
+    self.ec_mu,
+    self.ec_sd,
+    self.slope_mu,
+    self.slope_sd,
+  ]
+}
+
+///|
+/// The priors written by `to_array`, from the first `PRIORS_PER_CHANNEL` of
+/// `values`.
+pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
+  {
+    roi_mu: values[0],
+    roi_sd: values[1],
+    share_a: values[2],
+    share_b: values[3],
+    alpha_a: values[4],
+    alpha_b: values[5],
+    ec_mu: values[6],
+    ec_sd: values[7],
+    slope_mu: values[8],
+    slope_sd: values[9],
+  }
+}
+
+///|
 /// Whether a channel of this variable can be modelled under these priors:
 /// every parameter is finite, every width and every parameter of a Beta is
 /// positive, none is so large or so small that a constant of the log density

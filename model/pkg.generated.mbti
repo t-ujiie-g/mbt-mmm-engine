@@ -50,6 +50,8 @@ pub const PAID_SHARE_MEAN : Double = 0.4
 
 pub const PAID_SHARE_SD : Double = 0.2
 
+pub const PRIORS_PER_CHANNEL : Int32 = 10
+
 pub const PRIOR_RANGE_MASS : Double = 0.9
 
 pub const QUICK_ARMIJO : Double = 1.0e-4
@@ -246,6 +248,8 @@ pub(all) struct Priors {
   slope_sd : Double
 }
 pub fn Priors::default(variable? : Variable) -> Self
+pub fn Priors::from_array(ArrayView[Double]) -> Self
+pub fn Priors::to_array(Self) -> FixedArray[Double]
 pub fn Priors::usable(Self, variable? : Variable) -> Bool
 
 pub struct QuickEstimate {

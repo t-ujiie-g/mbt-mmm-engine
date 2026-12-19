@@ -276,3 +276,13 @@ test "the ROI priors asked on a screen agree with the reference's" {
     )
   }
 }
+
+///|
+test "Priors::to_array lists the fields in order and from_array reads them back" {
+  let p = @model.Priors::default(variable=ReachFrequency)
+  let values = p.to_array()
+  assert_eq(values.length(), @model.PRIORS_PER_CHANNEL)
+  assert_eq(values[0], p.roi_mu)
+  assert_eq(values[9], p.slope_sd)
+  assert_eq(@model.Priors::from_array(values).to_array(), values)
+}

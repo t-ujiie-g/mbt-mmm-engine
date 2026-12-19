@@ -109,7 +109,7 @@ pub fn push_channel(
   let values = @wasmio.input_f64s()
   let t = inputs.kpi.length()
   guard t > 0 &&
-    values.length() == PRIORS_PER_CHANNEL + 3 * t &&
+    values.length() == @model.PRIORS_PER_CHANNEL + 3 * t &&
     reach_frequency is (0 | 1) &&
     share is (0 | 1) &&
     input_flags_of(flags) is Some(channel_flags) else {
@@ -119,7 +119,7 @@ pub fn push_channel(
   inputs.group = []
   inputs.input_flags.push(channel_flags)
   let at = (k : Int32) => {
-    FixedArray::makei(t, s => values[PRIORS_PER_CHANNEL + k * t + s])
+    FixedArray::makei(t, s => values[@model.PRIORS_PER_CHANNEL + k * t + s])
   }
   inputs.channels.push({
     variable: if reach_frequency == 1 {
@@ -132,7 +132,7 @@ pub fn push_channel(
     } else {
       Roi
     },
-    priors: priors_of(values),
+    priors: @model.Priors::from_array(values),
   })
   inputs.spend.push(at(0))
   inputs.media.push(at(1))
