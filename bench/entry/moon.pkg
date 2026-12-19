@@ -1,0 +1,14 @@
+// Export surface of the measurements in bench/ (docs/dev/COMMANDS.md "Measurements"): the host
+// feeds a dataset value by value and times the log density, the quick estimate and the sampler. Not part of the engine.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/model",
+  "t-ujiie-g/mbtmmm_engine/sampler",
+  "t-ujiie-g/mbtmmm_engine/diagnostics",
+  "t-ujiie-g/mbtmmm_engine/table",
+  "moonbitlang/core/double",
+}
+
+supported_targets = "+wasm-gc"
+
+pkgtype(kind: "foreign_library")

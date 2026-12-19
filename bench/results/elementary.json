@@ -1,0 +1,314 @@
+{
+ "measured": "2026-12-05",
+ "engine_commit": "c0dd387",
+ "machine": "Apple M2, darwin arm64",
+ "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+ "variants": {
+  "moonbit": {
+   "wasm_bytes": 27914,
+   "wasm_gzip_bytes": 12275,
+   "imports": []
+  },
+  "host": {
+   "wasm_bytes": 17243,
+   "wasm_gzip_bytes": 7795,
+   "imports": [
+    "Math.exp",
+    "Math.cos",
+    "Math.sin",
+    "Math.log",
+    "Math.log1p"
+   ]
+  }
+ },
+ "runtimes": {
+  "node v22.23.4": {
+   "moonbit": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 9.115918000000079,
+       "min": 8.858665999999971,
+       "max": 9.476499999999987
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 4.615415999999868,
+       "min": 4.578499999999849,
+       "max": 5.107999999999947
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 2.532833999999866,
+       "min": 2.4565000000000055,
+       "max": 2.6184999999998126
+      }
+     }
+    },
+    "fingerprint_sha256": "45c219a4927f48a1"
+   },
+   "host": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 9.0551660000001,
+       "min": 8.864583999999923,
+       "max": 9.88000000000011
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 4.61641799999984,
+       "min": 4.539418000000069,
+       "max": 4.920415999999932
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 2.4848340000000917,
+       "min": 2.408999999999878,
+       "max": 2.621249999999918
+      }
+     }
+    },
+    "fingerprint_sha256": "a0bd29c4ba0a3c3f"
+   }
+  },
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36": {
+   "moonbit": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 8.799999952316284,
+       "min": 8.199999988079071,
+       "max": 9.800000011920929
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 4.399999976158142,
+       "min": 4,
+       "max": 4.800000011920929
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 2.399999976158142,
+       "min": 2.199999988079071,
+       "max": 2.600000023841858
+      }
+     }
+    },
+    "fingerprint_sha256": "45c219a4927f48a1"
+   },
+   "host": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.378219410817759e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 8.599999964237213,
+       "min": 8,
+       "max": 9.200000047683716
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 4.406395319365608e-13,
+      "microseconds_per_call": {
+       "median": 4.199999988079071,
+       "min": 4,
+       "max": 4.399999976158142
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 6.135895368918798e-13,
+      "microseconds_per_call": {
+       "median": 2.200000047683716,
+       "min": 2,
+       "max": 5.599999964237213
+      }
+     }
+    },
+    "fingerprint_sha256": "ecb3b4f1ee630d0f"
+   }
+  },
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15": {
+   "moonbit": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 10,
+       "min": 8,
+       "max": 12.000000000000057
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 4,
+       "min": 3.9999999999998863,
+       "max": 6
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 2,
+       "min": 2,
+       "max": 4.000000000000114
+      }
+     }
+    },
+    "fingerprint_sha256": "45c219a4927f48a1"
+   },
+   "host": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.378219410817759e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 10,
+       "min": 7.999999999999773,
+       "max": 10.000000000000227
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 4.406395319365608e-13,
+      "microseconds_per_call": {
+       "median": 4,
+       "min": 4,
+       "max": 6
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 6.135895368918798e-13,
+      "microseconds_per_call": {
+       "median": 2,
+       "min": 1.9999999999997728,
+       "max": 4.000000000000227
+      }
+     }
+    },
+    "fingerprint_sha256": "653c4ae4e0d16b8e"
+   }
+  },
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:157.0) Gecko/20100101 Firefox/157.0": {
+   "moonbit": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 12,
+       "min": 10,
+       "max": 22
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 6,
+       "min": 4,
+       "max": 8
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 2,
+       "min": 2,
+       "max": 6
+      }
+     }
+    },
+    "fingerprint_sha256": "45c219a4927f48a1"
+   },
+   "host": {
+    "datasets": {
+     "weekly_3ch": {
+      "n_params": 19,
+      "max_value_error": 5.500451670154526e-15,
+      "max_grad_error": 1.2397946160911543e-13,
+      "microseconds_per_call": {
+       "median": 10,
+       "min": 8,
+       "max": 12
+      }
+     },
+     "weekly_low": {
+      "n_params": 20,
+      "max_value_error": 2.120086904125369e-16,
+      "max_grad_error": 2.762732905567295e-13,
+      "microseconds_per_call": {
+       "median": 6,
+       "min": 4,
+       "max": 8
+      }
+     },
+     "weekly_short": {
+      "n_params": 17,
+      "max_value_error": 3.925314545276633e-16,
+      "max_grad_error": 8.811145749767394e-13,
+      "microseconds_per_call": {
+       "median": 4,
+       "min": 0,
+       "max": 6
+      }
+     }
+    },
+    "fingerprint_sha256": "fd0995b056d99c30"
+   }
+  }
+ }
+}

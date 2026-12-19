@@ -1,0 +1,8 @@
+// The synthetic datasets of bench/fixtures/synthetic/, embedded, and the models the tests build
+// from them as the reference does. Imported by tests only ("for \"test\""), never by the engine.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/model",
+  "t-ujiie-g/mbtmmm_engine/table",
+  "moonbitlang/core/json",
+}

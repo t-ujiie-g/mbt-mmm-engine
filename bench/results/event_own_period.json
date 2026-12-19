@@ -1,0 +1,5253 @@
+{
+ "measured": "2026-12-15",
+ "engine_commit": "5137db1 with uncommitted changes",
+ "sampler": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 2000,
+  "targetAccept": 0.99,
+  "seed": 1
+ },
+ "ways": {
+  "plan_0": "the event's days are no control's days in the plan",
+  "single": "the event is a declared period of its own: 0 on the days fitted, 1 on its days in the plan",
+  "recurring": "the event is declared under the name of the declared event of the history, whose control is 1 on its days in the plan"
+ },
+ "trials": 72,
+ "by_way": {
+  "plan_0": {
+   "all": {
+    "events": 72,
+    "covered": 0.819,
+    "median_over_truth": 1.006,
+    "median_log_error": 0.017,
+    "median_width": 1.068,
+    "no_uplift_events": 4,
+    "false_uplift": 0
+   },
+   "by_lift": {
+    "large": {
+     "events": 24,
+     "covered": 0.833,
+     "median_over_truth": 1.009,
+     "median_log_error": 0.012,
+     "median_width": 1.07,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "small": {
+     "events": 24,
+     "covered": 0.792,
+     "median_over_truth": 1.006,
+     "median_log_error": 0.024,
+     "median_width": 1.068,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "none": {
+     "events": 24,
+     "covered": 0.833,
+     "median_over_truth": 1.003,
+     "median_log_error": 0.017,
+     "median_width": 1.069,
+     "no_uplift_events": 4,
+     "false_uplift": 0
+    }
+   }
+  },
+  "single": {
+   "all": {
+    "events": 72,
+    "covered": 0.819,
+    "median_over_truth": 1.006,
+    "median_log_error": 0.018,
+    "median_width": 1.067,
+    "no_uplift_events": 4,
+    "false_uplift": 0
+   },
+   "by_lift": {
+    "large": {
+     "events": 24,
+     "covered": 0.833,
+     "median_over_truth": 1.009,
+     "median_log_error": 0.012,
+     "median_width": 1.069,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "small": {
+     "events": 24,
+     "covered": 0.792,
+     "median_over_truth": 1.006,
+     "median_log_error": 0.024,
+     "median_width": 1.067,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "none": {
+     "events": 24,
+     "covered": 0.833,
+     "median_over_truth": 1.003,
+     "median_log_error": 0.018,
+     "median_width": 1.068,
+     "no_uplift_events": 4,
+     "false_uplift": 0
+    }
+   }
+  },
+  "recurring": {
+   "all": {
+    "events": 72,
+    "covered": 0,
+    "median_over_truth": 0.603,
+    "median_log_error": 0.507,
+    "median_width": 1.062,
+    "no_uplift_events": 4,
+    "false_uplift": 0
+   },
+   "by_lift": {
+    "large": {
+     "events": 24,
+     "covered": 0,
+     "median_over_truth": 0.602,
+     "median_log_error": 0.507,
+     "median_width": 1.064,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "small": {
+     "events": 24,
+     "covered": 0,
+     "median_over_truth": 0.606,
+     "median_log_error": 0.501,
+     "median_width": 1.062,
+     "no_uplift_events": 0,
+     "false_uplift": 0
+    },
+    "none": {
+     "events": 24,
+     "covered": 0,
+     "median_over_truth": 0.602,
+     "median_log_error": 0.508,
+     "median_width": 1.062,
+     "no_uplift_events": 4,
+     "false_uplift": 0
+    }
+   }
+  }
+ },
+ "runs": [
+  {
+   "name": "base_large_0",
+   "kind": "base",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2634577679993897,
+     "q50": 2.33528450477785,
+     "q95": 2.4105602877402807,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3061990577623237,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01253298749888244,
+     "width": 1.0649901764550753
+    },
+    "single": {
+     "q05": 2.2628695546742477,
+     "q50": 2.335461674844849,
+     "q95": 2.410819376708622,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3061990577623237,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.012608851208992303,
+     "width": 1.0653815071791324
+    },
+    "recurring": {
+     "q05": 1.371073130357865,
+     "q50": 1.4100389755714893,
+     "q95": 1.4506712133781678,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3061990577623237,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.4919833935302754,
+     "width": 1.0580553154006649
+    }
+   }
+  },
+  {
+   "name": "base_large_1",
+   "kind": "base",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.228658896912092,
+     "q50": 2.297830217511288,
+     "q95": 2.3708172370745833,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3083341272689855,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004560813370570629,
+     "width": 1.063786495259305
+    },
+    "single": {
+     "q05": 2.2274331180377986,
+     "q50": 2.297814871018051,
+     "q95": 2.3689594793810316,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3083341272689855,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004567492081803308,
+     "width": 1.0635378724493003
+    },
+    "recurring": {
+     "q05": 1.3996903246648198,
+     "q50": 1.4396889318370374,
+     "q95": 1.480913533778833,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3083341272689855,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.4720990366537651,
+     "width": 1.05802941385157
+    }
+   }
+  },
+  {
+   "name": "base_large_2",
+   "kind": "base",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.226667107898547,
+     "q50": 2.299950234355328,
+     "q95": 2.378439356969606,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3133656080399025,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.005815951891342353,
+     "width": 1.0681611761958871
+    },
+    "single": {
+     "q05": 2.227442619578547,
+     "q50": 2.3002549919512734,
+     "q95": 2.3767253888640996,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3133656080399025,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.005683454499857101,
+     "width": 1.0670198046734862
+    },
+    "recurring": {
+     "q05": 1.3444054594222126,
+     "q50": 1.3841307649927332,
+     "q95": 1.4258641201158306,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3133656080399025,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5136311012470871,
+     "width": 1.060590843426526
+    }
+   }
+  },
+  {
+   "name": "base_small_0",
+   "kind": "base",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2496470964594104,
+     "q50": 1.290481877022448,
+     "q95": 1.331236612968609,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.312307402176652,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.016771266816073608,
+     "width": 1.0652900460780999
+    },
+    "single": {
+     "q05": 1.2508228793144194,
+     "q50": 1.2899420291102774,
+     "q95": 1.3318581671286114,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.312307402176652,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.017189684827752717,
+     "width": 1.0647855816793244
+    },
+    "recurring": {
+     "q05": 0.7604437947074525,
+     "q50": 0.7828480206606845,
+     "q95": 0.8058394074737902,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.312307402176652,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5166036641213682,
+     "width": 1.059696210400141
+    }
+   }
+  },
+  {
+   "name": "base_small_1",
+   "kind": "base",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.281254570776539,
+     "q50": 1.32135915175895,
+     "q95": 1.363969771167538,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3141834791802542,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.005445322891204863,
+     "width": 1.0645579748768172
+    },
+    "single": {
+     "q05": 1.2819223377340268,
+     "q50": 1.3220188351566364,
+     "q95": 1.3637536953951883,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3141834791802542,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00594444440515177,
+     "width": 1.063834879268747
+    },
+    "recurring": {
+     "q05": 0.7701122221396319,
+     "q50": 0.7906360642767797,
+     "q95": 0.8127013420642998,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3141834791802542,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5081330572158294,
+     "width": 1.055302485404453
+    }
+   }
+  },
+  {
+   "name": "base_small_2",
+   "kind": "base",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2820558648959193,
+     "q50": 1.324998123264651,
+     "q95": 1.370118631810613,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3168151118736098,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.006195015948114374,
+     "width": 1.0686887126574964
+    },
+    "single": {
+     "q05": 1.2829802182792915,
+     "q50": 1.3244826998443846,
+     "q95": 1.3691416912129364,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3168151118736098,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.005805940909508495,
+     "width": 1.0671572887142429
+    },
+    "recurring": {
+     "q05": 0.7758440085605963,
+     "q50": 0.7985161657397671,
+     "q95": 0.8236751804755125,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3168151118736098,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5002160934826951,
+     "width": 1.0616505011151096
+    }
+   }
+  },
+  {
+   "name": "base_none_0",
+   "kind": "base",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0272549958445705,
+     "q50": 1.0594172762356349,
+     "q95": 1.0925252714831275,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0639405493378196,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004260497114379281,
+     "width": 1.0635385331807456
+    },
+    "single": {
+     "q05": 1.0271562227481073,
+     "q50": 1.059391478743391,
+     "q95": 1.092066376929605,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0639405493378196,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004284848054202951,
+     "width": 1.06319404268207
+    },
+    "recurring": {
+     "q05": 0.6236257381899921,
+     "q50": 0.6410356486615179,
+     "q95": 0.6597857515231129,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0639405493378196,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5066497241472465,
+     "width": 1.0579835165849174
+    }
+   }
+  },
+  {
+   "name": "base_none_1",
+   "kind": "base",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0166913027426128,
+     "q50": 1.048280858050669,
+     "q95": 1.0805834690734262,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0549456081131547,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.006337664990166135,
+     "width": 1.062843230937905
+    },
+    "single": {
+     "q05": 1.016555457534928,
+     "q50": 1.0483645643323887,
+     "q95": 1.080902027090489,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0549456081131547,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.006257817171483465,
+     "width": 1.0632986317456763
+    },
+    "recurring": {
+     "q05": 0.6146713518566712,
+     "q50": 0.6313665079804774,
+     "q95": 0.6491535005717148,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0549456081131547,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5133579576333028,
+     "width": 1.0560985128245965
+    }
+   }
+  },
+  {
+   "name": "base_none_2",
+   "kind": "base",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.053138321785164,
+     "q50": 1.0849499775246843,
+     "q95": 1.1185666235438467,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0648589635610946,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01869152045491304,
+     "width": 1.0621269783894824
+    },
+    "single": {
+     "q05": 1.0535285063644138,
+     "q50": 1.0849042173445493,
+     "q95": 1.11859972102227,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0648589635610946,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0186493423396738,
+     "width": 1.061765025117743
+    },
+    "recurring": {
+     "q05": 0.6257785316766711,
+     "q50": 0.642501528947783,
+     "q95": 0.6602833261524039,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0648589635610946,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.505228444341146,
+     "width": 1.05513898724407
+    }
+   }
+  },
+  {
+   "name": "no_season_large_0",
+   "kind": "no_season",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2529824989108294,
+     "q50": 2.3149269863157986,
+     "q95": 2.3803637733667267,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3140727845194435,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00036906539137581556,
+     "width": 1.0565389542606203
+    },
+    "single": {
+     "q05": 2.251859197964184,
+     "q50": 2.3151663913009743,
+     "q95": 2.379546027451196,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3140727845194435,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00047247798626923415,
+     "width": 1.0567028478523206
+    },
+    "recurring": {
+     "q05": 1.3442494910678646,
+     "q50": 1.3772396400142894,
+     "q95": 1.4106978614910253,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3140727845194435,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5189278471445891,
+     "width": 1.049431575659645
+    }
+   }
+  },
+  {
+   "name": "no_season_large_1",
+   "kind": "no_season",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.314849747473295,
+     "q50": 2.3769091247723955,
+     "q95": 2.4431810945327364,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3250851078795933,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.022044312679115875,
+     "width": 1.0554383053152878
+    },
+    "single": {
+     "q05": 2.314870795559716,
+     "q50": 2.378073073275787,
+     "q95": 2.4437335530022493,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3250851078795933,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.022533882767145835,
+     "width": 1.0556673649733335
+    },
+    "recurring": {
+     "q05": 1.3585032332974498,
+     "q50": 1.3901890853335621,
+     "q95": 1.4234169500890568,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3250851078795933,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5143168734038864,
+     "width": 1.0477832626382817
+    }
+   }
+  },
+  {
+   "name": "no_season_large_2",
+   "kind": "no_season",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.3311660753046013,
+     "q50": 2.4008246697805142,
+     "q95": 2.4743394226129034,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.312731143540638,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.0373831513683261,
+     "width": 1.061417051674276
+    },
+    "single": {
+     "q05": 2.3313867232433703,
+     "q50": 2.4011400858121954,
+     "q95": 2.473612199324267,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.312731143540638,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.03751452094231852,
+     "width": 1.06100466930816
+    },
+    "recurring": {
+     "q05": 1.3593121212671473,
+     "q50": 1.393843450394303,
+     "q95": 1.4309112247186937,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.312731143540638,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5063641357840685,
+     "width": 1.0526730412620775
+    }
+   }
+  },
+  {
+   "name": "no_season_small_0",
+   "kind": "no_season",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.3044567994479002,
+     "q50": 1.3416484311975254,
+     "q95": 1.3805143981921484,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3120025816603418,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.022344372207150985,
+     "width": 1.0583059544604612
+    },
+    "single": {
+     "q05": 1.3046193384753506,
+     "q50": 1.342077378501973,
+     "q95": 1.3807115860731325,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3120025816603418,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.02266403773076752,
+     "width": 1.058325248870454
+    },
+    "recurring": {
+     "q05": 0.7705939236489875,
+     "q50": 0.7902007305822731,
+     "q95": 0.810499811485561,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3120025816603418,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5070229347005312,
+     "width": 1.0517858843833177
+    }
+   }
+  },
+  {
+   "name": "no_season_small_1",
+   "kind": "no_season",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.286700130977261,
+     "q50": 1.3239625519504103,
+     "q95": 1.360832410992543,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3177027370115577,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004739303409717799,
+     "width": 1.0576142632075258
+    },
+    "single": {
+     "q05": 1.287098961435991,
+     "q50": 1.323565217323959,
+     "q95": 1.3614633219799317,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3177027370115577,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004439148197715217,
+     "width": 1.0577767232917148
+    },
+    "recurring": {
+     "q05": 0.7777654052829382,
+     "q50": 0.7971570860028282,
+     "q95": 0.8171977890047699,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3177027370115577,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5025933926767918,
+     "width": 1.0506995855742476
+    }
+   }
+  },
+  {
+   "name": "no_season_small_2",
+   "kind": "no_season",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2618910583591534,
+     "q50": 1.297960783104025,
+     "q95": 1.3359563655645053,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3074124074641311,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007255517833231454,
+     "width": 1.058693899695002
+    },
+    "single": {
+     "q05": 1.2618110187712392,
+     "q50": 1.298175879665149,
+     "q95": 1.33603770932316,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3074124074641311,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007089812718627203,
+     "width": 1.0588255209755604
+    },
+    "recurring": {
+     "q05": 0.757863608237268,
+     "q50": 0.776472560568266,
+     "q95": 0.7966637433679502,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3074124074641311,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5210438966749215,
+     "width": 1.0511967255175747
+    }
+   }
+  },
+  {
+   "name": "no_season_none_0",
+   "kind": "no_season",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0412764981672122,
+     "q50": 1.0689493737330062,
+     "q95": 1.0975085837026328,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061223221352166,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007254047187150865,
+     "width": 1.0540030295837817
+    },
+    "single": {
+     "q05": 1.0416508692122715,
+     "q50": 1.0692900218598145,
+     "q95": 1.0979379089333994,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061223221352166,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007572672061795141,
+     "width": 1.0540363776240056
+    },
+    "recurring": {
+     "q05": 0.6230847621643558,
+     "q50": 0.6375101703827392,
+     "q95": 0.6528251908176687,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061223221352166,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.509607273741042,
+     "width": 1.047730951644534
+    }
+   }
+  },
+  {
+   "name": "no_season_none_1",
+   "kind": "no_season",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0234668760435897,
+     "q50": 1.0519540876045474,
+     "q95": 1.0830584787479034,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0480525234577664,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0037157679554719195,
+     "width": 1.058225238255562
+    },
+    "single": {
+     "q05": 1.0230992726151364,
+     "q50": 1.0523809064741008,
+     "q95": 1.0826336780151784,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0480525234577664,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00412142473218055,
+     "width": 1.0581902528851053
+    },
+    "recurring": {
+     "q05": 0.6159495408811926,
+     "q50": 0.6317375794336719,
+     "q95": 0.6483350922916247,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0480525234577664,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5062148959252604,
+     "width": 1.0525782539980475
+    }
+   }
+  },
+  {
+   "name": "no_season_none_2",
+   "kind": "no_season",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.051646653550628,
+     "q50": 1.0822784589247612,
+     "q95": 1.1137103172070988,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0751101387994026,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.006645392038371786,
+     "width": 1.0590157002325145
+    },
+    "single": {
+     "q05": 1.0519001456136436,
+     "q50": 1.082136586406592,
+     "q95": 1.1135946420559952,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0751101387994026,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.006514296554926117,
+     "width": 1.0586505256222405
+    },
+    "recurring": {
+     "q05": 0.6170439710360928,
+     "q50": 0.6322871033054968,
+     "q95": 0.6480141111353253,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0751101387994026,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5308348216345165,
+     "width": 1.050191139615593
+    }
+   }
+  },
+  {
+   "name": "history_365_large_0",
+   "kind": "history_365",
+   "lift": "large",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 2.1663304214692203,
+     "q50": 2.292771812328738,
+     "q95": 2.440348010120966,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3149526758102175,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.009627760893250075,
+     "width": 1.1264892861846556
+    },
+    "single": {
+     "q05": 2.163373627281343,
+     "q50": 2.2943049152995263,
+     "q95": 2.4354571196845045,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3149526758102175,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00895931642680424,
+     "width": 1.1257681470144767
+    },
+    "recurring": {
+     "q05": 1.2339583081851881,
+     "q50": 1.2847724060424897,
+     "q95": 1.3404033792420087,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3149526758102175,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5888076581745907,
+     "width": 1.086263101719678
+    }
+   }
+  },
+  {
+   "name": "history_365_large_1",
+   "kind": "history_365",
+   "lift": "large",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2577847886511115,
+     "q50": 2.40449170630109,
+     "q95": 2.5735492554401476,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3185355813992357,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.03640276102498824,
+     "width": 1.1398558748275056
+    },
+    "single": {
+     "q05": 2.2559568603739475,
+     "q50": 2.403789960132334,
+     "q95": 2.5660611318597164,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3185355813992357,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.036110870398597686,
+     "width": 1.137460195685819
+    },
+    "recurring": {
+     "q05": 1.2552874248896113,
+     "q50": 1.311415607701904,
+     "q95": 1.3717618733015506,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3185355813992357,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.56982860113049,
+     "width": 1.092787074977814
+    }
+   }
+  },
+  {
+   "name": "history_365_large_2",
+   "kind": "history_365",
+   "lift": "large",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 2.1567554786026513,
+     "q50": 2.283796246990073,
+     "q95": 2.42190660794965,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.303886273624551,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.008758302243430658,
+     "width": 1.1229398195472713
+    },
+    "single": {
+     "q05": 2.1579958500051317,
+     "q50": 2.2818143743350543,
+     "q95": 2.417285833106649,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.303886273624551,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.009626476489497153,
+     "width": 1.1201531426026148
+    },
+    "recurring": {
+     "q05": 1.2364399854961297,
+     "q50": 1.2868747328629444,
+     "q95": 1.3398550770490187,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.303886273624551,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5823807899953353,
+     "width": 1.0836393943628353
+    }
+   }
+  },
+  {
+   "name": "history_365_small_0",
+   "kind": "history_365",
+   "lift": "small",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2739098131803024,
+     "q50": 1.3534478976391981,
+     "q95": 1.4428483428916463,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3136283111548557,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.029862322966047596,
+     "width": 1.1326141991869823
+    },
+    "single": {
+     "q05": 1.2707319212270254,
+     "q50": 1.3538914260139503,
+     "q95": 1.445841103073608,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3136283111548557,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.030189971868307523,
+     "width": 1.1378018281601805
+    },
+    "recurring": {
+     "q05": 0.719479044178996,
+     "q50": 0.7512104349700982,
+     "q95": 0.7857196085434489,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3136283111548557,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5588624719413718,
+     "width": 1.0920673991833085
+    }
+   }
+  },
+  {
+   "name": "history_365_small_1",
+   "kind": "history_365",
+   "lift": "small",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2152696359711042,
+     "q50": 1.2887917079635327,
+     "q95": 1.369553121035854,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3215708513494822,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.025115949024741364,
+     "width": 1.1269541182450957
+    },
+    "single": {
+     "q05": 1.2185895076976014,
+     "q50": 1.2877717766118841,
+     "q95": 1.3691536857233086,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3215708513494822,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.025907648054109556,
+     "width": 1.1235561089888118
+    },
+    "recurring": {
+     "q05": 0.6951918796057659,
+     "q50": 0.7233617982742555,
+     "q95": 0.7538864927556694,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3215708513494822,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.6026668374015243,
+     "width": 1.0844293710438455
+    }
+   }
+  },
+  {
+   "name": "history_365_small_2",
+   "kind": "history_365",
+   "lift": "small",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 1.1688051591300772,
+     "q50": 1.231148554650852,
+     "q95": 1.3038691395317077,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3179299092482322,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.06811473708866653,
+     "width": 1.1155573102553349
+    },
+    "single": {
+     "q05": 1.1686354022305525,
+     "q50": 1.2317986961429424,
+     "q95": 1.3028307852475314,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3179299092482322,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.06758679926378516,
+     "width": 1.1148308383956558
+    },
+    "recurring": {
+     "q05": 0.6921551755612558,
+     "q50": 0.7194434910314542,
+     "q95": 0.7492674001435501,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3179299092482322,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.605339549995404,
+     "width": 1.0825136134191051
+    }
+   }
+  },
+  {
+   "name": "history_365_none_0",
+   "kind": "history_365",
+   "lift": "none",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9981930252560172,
+     "q50": 1.062652718916139,
+     "q95": 1.1348201782994412,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0630244031172544,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.00034970899488989254,
+     "width": 1.1368744817750873
+    },
+    "single": {
+     "q05": 0.9951636326076115,
+     "q50": 1.0610147934203378,
+     "q95": 1.1346421639567066,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0630244031172544,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.0018922534949735645,
+     "width": 1.140156379090765
+    },
+    "recurring": {
+     "q05": 0.558139715417289,
+     "q50": 0.5828959887227656,
+     "q95": 0.61003551440508,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0630244031172544,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.6008645714744648,
+     "width": 1.0929799431115406
+    }
+   }
+  },
+  {
+   "name": "history_365_none_1",
+   "kind": "history_365",
+   "lift": "none",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9440926601819878,
+     "q50": 0.9978108315894617,
+     "q95": 1.059681369733677,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.07512727346304,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.07463061663334741,
+     "width": 1.122433649181647
+    },
+    "single": {
+     "q05": 0.9430709365914035,
+     "q50": 0.9974426833494296,
+     "q95": 1.0568948508679283,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.07512727346304,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.07499964066107466,
+     "width": 1.120694965627851
+    },
+    "recurring": {
+     "q05": 0.551450517017381,
+     "q50": 0.5737687517127362,
+     "q95": 0.598397328524245,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.07512727346304,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.6279678839084537,
+     "width": 1.0851333166950032
+    }
+   }
+  },
+  {
+   "name": "history_365_none_2",
+   "kind": "history_365",
+   "lift": "none",
+   "days_fitted": 365,
+   "ways": {
+    "plan_0": {
+     "q05": 1.034171721593041,
+     "q50": 1.0988432020894792,
+     "q95": 1.1739089650884176,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0640909047603395,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.032137167909939,
+     "width": 1.1351199617797756
+    },
+    "single": {
+     "q05": 1.0333571038561584,
+     "q50": 1.0976013430442608,
+     "q95": 1.170299926976728,
+     "divergent": 4,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0640909047603395,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.031006377533010252,
+     "width": 1.132522264190707
+    },
+    "recurring": {
+     "q05": 0.5784121157906396,
+     "q50": 0.6036075372080523,
+     "q95": 0.6306430984302387,
+     "divergent": 0,
+     "config": {
+      "n_knots": 2,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0640909047603395,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5669518891502983,
+     "width": 1.0903006372337203
+    }
+   }
+  },
+  {
+   "name": "history_182_large_0",
+   "kind": "history_182",
+   "lift": "large",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 2.243951990890589,
+     "q50": 2.359235032803512,
+     "q95": 2.481119197288711,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.269868288599274,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.038615620684213404,
+     "width": 1.1056917471322523
+    },
+    "single": {
+     "q05": 2.243421527198255,
+     "q50": 2.3583381703588886,
+     "q95": 2.48114508996535,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.269868288599274,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.038235398728218295,
+     "width": 1.1059647328355546
+    },
+    "recurring": {
+     "q05": 1.415787752827722,
+     "q50": 1.491170117882821,
+     "q95": 1.5747545784887227,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.269868288599274,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.4201606813914644,
+     "width": 1.1122815374998827
+    }
+   }
+  },
+  {
+   "name": "history_182_large_1",
+   "kind": "history_182",
+   "lift": "large",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 2.216913926311638,
+     "q50": 2.318055588256143,
+     "q95": 2.423910953179909,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.268172172785819,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.021754428847720827,
+     "width": 1.0933717021718834
+    },
+    "single": {
+     "q05": 2.2193458705523827,
+     "q50": 2.318738915584523,
+     "q95": 2.423883846943225,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.268172172785819,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.022049170110358677,
+     "width": 1.0921613792175322
+    },
+    "recurring": {
+     "q05": 1.4120894831565576,
+     "q50": 1.4773881043882429,
+     "q95": 1.5488386135861927,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.268172172785819,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.428698562551258,
+     "width": 1.0968416889020012
+    }
+   }
+  },
+  {
+   "name": "history_182_large_2",
+   "kind": "history_182",
+   "lift": "large",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 2.228122943102546,
+     "q50": 2.3409476925612713,
+     "q95": 2.4601933650058836,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2732905341555782,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.029327487809332645,
+     "width": 1.1041551242141923
+    },
+    "single": {
+     "q05": 2.2277666286122195,
+     "q50": 2.3401878981330952,
+     "q95": 2.459747377932601,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2732905341555782,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.029002868101089638,
+     "width": 1.1041315308080062
+    },
+    "recurring": {
+     "q05": 1.4257511906509548,
+     "q50": 1.5019791816412966,
+     "q95": 1.583778548855592,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2732905341555782,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.41444466357160614,
+     "width": 1.1108379633423182
+    }
+   }
+  },
+  {
+   "name": "history_182_small_0",
+   "kind": "history_182",
+   "lift": "small",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2424926109187908,
+     "q50": 1.3047612317051738,
+     "q95": 1.3706714357640348,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2469518117701883,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.045318037200678125,
+     "width": 1.1031626455713561
+    },
+    "single": {
+     "q05": 1.2423726500741314,
+     "q50": 1.304117654326611,
+     "q95": 1.3716261524248232,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2469518117701883,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.04482466252156722,
+     "width": 1.1040376269897598
+    },
+    "recurring": {
+     "q05": 0.8046087359668203,
+     "q50": 0.8460611940918408,
+     "q95": 0.8934386207800332,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2469518117701883,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.3878656111733495,
+     "width": 1.1104013427178052
+    }
+   }
+  },
+  {
+   "name": "history_182_small_1",
+   "kind": "history_182",
+   "lift": "small",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2329795724356178,
+     "q50": 1.2902570451510886,
+     "q95": 1.3510245975174782,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2515498247526742,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.030458815206107506,
+     "width": 1.0957396438034048
+    },
+    "single": {
+     "q05": 1.233842741150603,
+     "q50": 1.2906737286038088,
+     "q95": 1.351345126805034,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2515498247526742,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.030781709148539095,
+     "width": 1.0952328702317897
+    },
+    "recurring": {
+     "q05": 0.7815346461046595,
+     "q50": 0.8194766809675715,
+     "q95": 0.8608654594903765,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2515498247526742,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4234719795231833,
+     "width": 1.1015064575590081
+    }
+   }
+  },
+  {
+   "name": "history_182_small_2",
+   "kind": "history_182",
+   "lift": "small",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 1.192523912586894,
+     "q50": 1.2488660030440013,
+     "q95": 1.307650533340208,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2398588348926243,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007238411688823714,
+     "width": 1.0965403037525465
+    },
+    "single": {
+     "q05": 1.1930438477763576,
+     "q50": 1.2487619139275483,
+     "q95": 1.3075031323493398,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2398588348926243,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007155061310005597,
+     "width": 1.0959388749929988
+    },
+    "recurring": {
+     "q05": 0.762565332617343,
+     "q50": 0.8001377629838985,
+     "q95": 0.8419266731848946,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2398588348926243,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.43796889271752704,
+     "width": 1.1040715295765684
+    }
+   }
+  },
+  {
+   "name": "history_182_none_0",
+   "kind": "history_182",
+   "lift": "none",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9757182042905763,
+     "q50": 1.0216302960994608,
+     "q95": 1.0697079050607543,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0001390615645969,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.021260628939842974,
+     "width": 1.0963287354452056
+    },
+    "single": {
+     "q05": 0.9761035624623371,
+     "q50": 1.0216644985326888,
+     "q95": 1.0699193560051292,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0001390615645969,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.02129410666740442,
+     "width": 1.096112540872334
+    },
+    "recurring": {
+     "q05": 0.6371915613156796,
+     "q50": 0.6680407563032127,
+     "q95": 0.703152957683832,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0001390615645969,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4035451467731487,
+     "width": 1.1035189421403426
+    }
+   }
+  },
+  {
+   "name": "history_182_none_1",
+   "kind": "history_182",
+   "lift": "none",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9561468107353461,
+     "q50": 0.9995907194623803,
+     "q95": 1.0458138967465938,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 0.9965058607041088,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.0030908937422044476,
+     "width": 1.093779621502149
+    },
+    "single": {
+     "q05": 0.9552157159250318,
+     "q50": 0.9992532844665798,
+     "q95": 1.0457395156346503,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 0.9965058607041088,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.002753263593635812,
+     "width": 1.0947679128394103
+    },
+    "recurring": {
+     "q05": 0.6058382231722135,
+     "q50": 0.6351611538093422,
+     "q95": 0.667883977034722,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 0.9965058607041088,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.450376268703058,
+     "width": 1.102413072482671
+    }
+   }
+  },
+  {
+   "name": "history_182_none_2",
+   "kind": "history_182",
+   "lift": "none",
+   "days_fitted": 182,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9947699613373339,
+     "q50": 1.0425601129822741,
+     "q95": 1.0918508494322874,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0047790773614396,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.036911641536175835,
+     "width": 1.0975912943374782
+    },
+    "single": {
+     "q05": 0.9953096184106519,
+     "q50": 1.0422897147842343,
+     "q95": 1.0921040021155715,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0047790773614396,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.03665224808159242,
+     "width": 1.0972505257805953
+    },
+    "recurring": {
+     "q05": 0.632007365020833,
+     "q50": 0.6624991458209432,
+     "q95": 0.6956539530011657,
+     "divergent": 0,
+     "config": {
+      "n_knots": 1,
+      "fourier_order": 0,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0047790773614396,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.416503704274821,
+     "width": 1.1007054529787557
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_large_0",
+   "kind": "no_ad_boost",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2244908971594524,
+     "q50": 2.296813876835624,
+     "q95": 2.371484178831577,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2721175925101895,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.010810634832906283,
+     "width": 1.0660795159287126
+    },
+    "single": {
+     "q05": 2.225343500933756,
+     "q50": 2.296525863256603,
+     "q95": 2.3735644201566255,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2721175925101895,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01068522996599231,
+     "width": 1.0666058606955178
+    },
+    "recurring": {
+     "q05": 1.3359107293777168,
+     "q50": 1.3736166989724667,
+     "q95": 1.413475450462101,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2721175925101895,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5032650691737488,
+     "width": 1.0580613055787902
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_large_1",
+   "kind": "no_ad_boost",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.223988383525073,
+     "q50": 2.2914565108661047,
+     "q95": 2.3638596118781567,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2748183457039244,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007287445157430125,
+     "width": 1.062892067867452
+    },
+    "single": {
+     "q05": 2.2249067572598054,
+     "q50": 2.2920006674328466,
+     "q95": 2.3634124997981707,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2748183457039244,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007524888880860086,
+     "width": 1.062252380728507
+    },
+    "recurring": {
+     "q05": 1.333959179505204,
+     "q50": 1.3700860703422104,
+     "q95": 1.4074856088396404,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.2748183457039244,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5070266382387296,
+     "width": 1.0551189500129299
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_large_2",
+   "kind": "no_ad_boost",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2106685526165633,
+     "q50": 2.2761686113254673,
+     "q95": 2.3448427093288458,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.27375403860711,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.001061368788351575,
+     "width": 1.0606939274336142
+    },
+    "single": {
+     "q05": 2.210981513798085,
+     "q50": 2.2767741928644787,
+     "q95": 2.3470264629126736,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.27375403860711,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0013273864251315713,
+     "width": 1.0615314729072007
+    },
+    "recurring": {
+     "q05": 1.3384956651596274,
+     "q50": 1.3742870945261285,
+     "q95": 1.410104506835999,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.27375403860711,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.503497107081722,
+     "width": 1.0534994946493395
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_small_0",
+   "kind": "no_ad_boost",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2664376634282406,
+     "q50": 1.3059942923892776,
+     "q95": 1.3465563563162013,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2729427170266472,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.025633340390679455,
+     "width": 1.0632630371013128
+    },
+    "single": {
+     "q05": 1.2685028801045197,
+     "q50": 1.3061947465167543,
+     "q95": 1.3461007803852119,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2729427170266472,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.025786816364190245,
+     "width": 1.06117282151878
+    },
+    "recurring": {
+     "q05": 0.760045716424048,
+     "q50": 0.7805170618023692,
+     "q95": 0.8023349984887473,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2729427170266472,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4891299993276922,
+     "width": 1.0556404452401456
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_small_1",
+   "kind": "no_ad_boost",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.22226895258745,
+     "q50": 1.2617394191763556,
+     "q95": 1.3035566704379349,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2579574273263054,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.003001944218385389,
+     "width": 1.0665055900163423
+    },
+    "single": {
+     "q05": 1.2223983913126566,
+     "q50": 1.2619198202970798,
+     "q95": 1.3032138627533356,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2579574273263054,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0031449121105712515,
+     "width": 1.066112220054459
+    },
+    "recurring": {
+     "q05": 0.7450524483119372,
+     "q50": 0.7666264523194036,
+     "q95": 0.7891515874722408,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2579574273263054,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4952449367577626,
+     "width": 1.0591893084308612
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_small_2",
+   "kind": "no_ad_boost",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2742405344580334,
+     "q50": 1.3136075975172026,
+     "q95": 1.356544708810723,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2735820364177401,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.03094381199950055,
+     "width": 1.0645907676981061
+    },
+    "single": {
+     "q05": 1.2737870579295254,
+     "q50": 1.313739126631821,
+     "q95": 1.3564835153780344,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2735820364177401,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.03104393514923135,
+     "width": 1.064921728426828
+    },
+    "recurring": {
+     "q05": 0.7655674927939301,
+     "q50": 0.7869652867821071,
+     "q95": 0.8093488390521367,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.2735820364177401,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.48140457125649366,
+     "width": 1.0571880946752676
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_none_0",
+   "kind": "no_ad_boost",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9707350977855006,
+     "q50": 1.0013017406638103,
+     "q95": 1.0329794797341498,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0235628751989971,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.02198866165577034,
+     "width": 1.0641208730277136
+    },
+    "single": {
+     "q05": 0.9715769679237642,
+     "q50": 1.0014475131877174,
+     "q95": 1.0326121559263002,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0235628751989971,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.021843089239369055,
+     "width": 1.062820744025012
+    },
+    "recurring": {
+     "q05": 0.5933121782715348,
+     "q50": 0.6096880526254416,
+     "q95": 0.6272409421037599,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0235628751989971,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5180973975471871,
+     "width": 1.0571853487502447
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_none_1",
+   "kind": "no_ad_boost",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9801885730680556,
+     "q50": 1.0114449966549532,
+     "q95": 1.0439923415031493,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0255881246801148,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.013886230068131365,
+     "width": 1.0650933607962636
+    },
+    "single": {
+     "q05": 0.9804293486472209,
+     "q50": 1.0113424332902945,
+     "q95": 1.0440182834884124,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0255881246801148,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.01398763801958321,
+     "width": 1.0648582530999613
+    },
+    "recurring": {
+     "q05": 0.5840537482948728,
+     "q50": 0.5999668358866552,
+     "q95": 0.6167460205250884,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0255881246801148,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.536147127033058,
+     "width": 1.055974766578692
+    }
+   }
+  },
+  {
+   "name": "no_ad_boost_none_2",
+   "kind": "no_ad_boost",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 0.9740150829905027,
+     "q50": 1.006155913275324,
+     "q95": 1.039757742079034,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0164055264236596,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.010135366657866757,
+     "width": 1.067496551374423
+    },
+    "single": {
+     "q05": 0.97412450061424,
+     "q50": 1.006308540799356,
+     "q95": 1.0398052452179463,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0164055264236596,
+     "covered": true,
+     "claims": false,
+     "log_error": 0.009983684451489745,
+     "width": 1.0674254107789003
+    },
+    "recurring": {
+     "q05": 0.5883946486505242,
+     "q50": 0.605674785055119,
+     "q95": 0.6245626682544431,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0164055264236596,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.517684504992133,
+     "width": 1.0614689812133231
+    }
+   }
+  },
+  {
+   "name": "undeclared_large_0",
+   "kind": "undeclared",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2246732070807895,
+     "q50": 2.3349467672977937,
+     "q95": 2.4559890473783543,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.308178116764381,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.011530573820317053,
+     "width": 1.103977446917292
+    },
+    "single": {
+     "q05": 2.2245825154039296,
+     "q50": 2.3355831474329105,
+     "q95": 2.457462485754317,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.308178116764381,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.011803082572288794,
+     "width": 1.1046847975913818
+    },
+    "recurring": {
+     "q05": 1.3602072139733983,
+     "q50": 1.4192580265955765,
+     "q95": 1.4856438663099767,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.308178116764381,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.4863243007376616,
+     "width": 1.0922187818502715
+    }
+   }
+  },
+  {
+   "name": "undeclared_large_1",
+   "kind": "undeclared",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.185074074977309,
+     "q50": 2.286247443854384,
+     "q95": 2.3930181214393493,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.309838049789535,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01026561108913109,
+     "width": 1.0951656737148372
+    },
+    "single": {
+     "q05": 2.186165177556299,
+     "q50": 2.285375093553382,
+     "q95": 2.3905852324920644,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.309838049789535,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.010647248157568618,
+     "width": 1.0935062258947272
+    },
+    "recurring": {
+     "q05": 1.3261658826758451,
+     "q50": 1.3793980318749073,
+     "q95": 1.4378873105368533,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.309838049789535,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5155302185436952,
+     "width": 1.0842439315627577
+    }
+   }
+  },
+  {
+   "name": "undeclared_large_2",
+   "kind": "undeclared",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.139023882430111,
+     "q50": 2.237386180069299,
+     "q95": 2.3441833639267795,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.304653327749234,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.029621964398370993,
+     "width": 1.0959126652029663
+    },
+    "single": {
+     "q05": 2.1388702150426044,
+     "q50": 2.23787247961271,
+     "q95": 2.3428364197515927,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.304653327749234,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.02940463638124155,
+     "width": 1.0953616555481023
+    },
+    "recurring": {
+     "q05": 1.330762963861206,
+     "q50": 1.3865887398440497,
+     "q95": 1.4467473773389214,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.304653327749234,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5080836782304992,
+     "width": 1.0871563280820402
+    }
+   }
+  },
+  {
+   "name": "undeclared_small_0",
+   "kind": "undeclared",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2579202204101392,
+     "q50": 1.3118835307824994,
+     "q95": 1.3705316256507234,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3125910859157024,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0005391975566032346,
+     "width": 1.0895218976636434
+    },
+    "single": {
+     "q05": 1.258773151655366,
+     "q50": 1.3120400703726485,
+     "q95": 1.3690020675518393,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3125910859157024,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0004198803704887037,
+     "width": 1.0875685311142165
+    },
+    "recurring": {
+     "q05": 0.777169229487622,
+     "q50": 0.8084075302772079,
+     "q95": 0.8410264177945924,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3125910859157024,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4846920903260242,
+     "width": 1.0821663878137207
+    }
+   }
+  },
+  {
+   "name": "undeclared_small_1",
+   "kind": "undeclared",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2466315397776404,
+     "q50": 1.3021260167091049,
+     "q95": 1.3608774651111415,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3182304288127598,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.012291926848808964,
+     "width": 1.091643698790004
+    },
+    "single": {
+     "q05": 1.24709954530205,
+     "q50": 1.3023152760611068,
+     "q95": 1.3601521195015323,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3182304288127598,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.012146590992815324,
+     "width": 1.0906524059168836
+    },
+    "recurring": {
+     "q05": 0.7629393887534156,
+     "q50": 0.794234241582413,
+     "q95": 0.8268376208939702,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3182304288127598,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5066670996344127,
+     "width": 1.0837526978977443
+    }
+   }
+  },
+  {
+   "name": "undeclared_small_2",
+   "kind": "undeclared",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2705542866543307,
+     "q50": 1.3238816775485727,
+     "q95": 1.3824980706541508,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3137104298555318,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007712563351249577,
+     "width": 1.0881062581706717
+    },
+    "single": {
+     "q05": 1.2712559823118084,
+     "q50": 1.3248173825005638,
+     "q95": 1.3824580904886272,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3137104298555318,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.008419102652017861,
+     "width": 1.0874742063943685
+    },
+    "recurring": {
+     "q05": 0.7543659470715517,
+     "q50": 0.7820624853123385,
+     "q95": 0.8115148089943001,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3137104298555318,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5186761598971568,
+     "width": 1.075757478375847
+    }
+   }
+  },
+  {
+   "name": "undeclared_none_0",
+   "kind": "undeclared",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0432649886885788,
+     "q50": 1.0862147378926097,
+     "q95": 1.1325408642285013,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0671535312912808,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01770408224318914,
+     "width": 1.085573537411761
+    },
+    "single": {
+     "q05": 1.0431474232060611,
+     "q50": 1.08667077001007,
+     "q95": 1.1313973545651343,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0671535312912808,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.018123830198152543,
+     "width": 1.084599673445812
+    },
+    "recurring": {
+     "q05": 0.6194558160662055,
+     "q50": 0.641560373045223,
+     "q95": 0.6652143197244705,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0671535312912808,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.508846839635402,
+     "width": 1.0738688740527937
+    }
+   }
+  },
+  {
+   "name": "undeclared_none_1",
+   "kind": "undeclared",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0045311195066924,
+     "q50": 1.0505284224610407,
+     "q95": 1.1007179962196858,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0719101009116092,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.02014890097860284,
+     "width": 1.0957530083888583
+    },
+    "single": {
+     "q05": 1.0049710922860797,
+     "q50": 1.0509636478126003,
+     "q95": 1.1004170926020662,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0719101009116092,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.019734694935250627,
+     "width": 1.0949738764115777
+    },
+    "recurring": {
+     "q05": 0.6200005532634879,
+     "q50": 0.6451200347268038,
+     "q95": 0.6728147371587493,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0719101009116092,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5077610771914087,
+     "width": 1.0851840915580868
+    }
+   }
+  },
+  {
+   "name": "undeclared_none_2",
+   "kind": "undeclared",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0323480643650527,
+     "q50": 1.0810574616391622,
+     "q95": 1.1324161848934242,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061361717520551,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01838697039585938,
+     "width": 1.0969325404701742
+    },
+    "single": {
+     "q05": 1.0326590703845233,
+     "q50": 1.0806495818386725,
+     "q95": 1.1321974265297516,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061361717520551,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01800960214278311,
+     "width": 1.096390337333854
+    },
+    "recurring": {
+     "q05": 0.6127578759565715,
+     "q50": 0.6369417762049111,
+     "q95": 0.6628064903569275,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.061361717520551,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5106297535709091,
+     "width": 1.081677635431818
+    }
+   }
+  },
+  {
+   "name": "level_shift_large_0",
+   "kind": "level_shift",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.520035398303767,
+     "q50": 2.6013437582319763,
+     "q95": 2.6874436929792602,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3317747779687976,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.10939845669739484,
+     "width": 1.0664309298147858
+    },
+    "single": {
+     "q05": 2.519425762095394,
+     "q50": 2.602037349261303,
+     "q95": 2.6846991188191107,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3317747779687976,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.1096650491376203,
+     "width": 1.0655996136938204
+    },
+    "recurring": {
+     "q05": 1.5659096607590655,
+     "q50": 1.6140584605409836,
+     "q95": 1.6629162118175924,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3317747779687976,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.36787789481160205,
+     "width": 1.0619490086110737
+    }
+   }
+  },
+  {
+   "name": "level_shift_large_1",
+   "kind": "level_shift",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.4623629602925776,
+     "q50": 2.5369553388775743,
+     "q95": 2.614484853400022,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3242945126532955,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.08754811897556714,
+     "width": 1.0617788260953085
+    },
+    "single": {
+     "q05": 2.4621952010534764,
+     "q50": 2.536361844487463,
+     "q95": 2.6146722549474433,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3242945126532955,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.08731415197868193,
+     "width": 1.0619272809193714
+    },
+    "recurring": {
+     "q05": 1.5551742529078076,
+     "q50": 1.5978206617836086,
+     "q95": 1.6423018357025692,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3242945126532955,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.37477594319792207,
+     "width": 1.0560243217966434
+    }
+   }
+  },
+  {
+   "name": "level_shift_large_2",
+   "kind": "level_shift",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.446216149023704,
+     "q50": 2.517076361715402,
+     "q95": 2.5937214751526323,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3370811815135824,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.07419526163496726,
+     "width": 1.060299383677848
+    },
+    "single": {
+     "q05": 2.445093393576592,
+     "q50": 2.5164933909411413,
+     "q95": 2.5923455383623804,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3370811815135824,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.07396362849764572,
+     "width": 1.0602235256831614
+    },
+    "recurring": {
+     "q05": 1.547345030952176,
+     "q50": 1.5903525366068973,
+     "q95": 1.6350624019155826,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3370811815135824,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.38494707965109887,
+     "width": 1.0566889537942477
+    }
+   }
+  },
+  {
+   "name": "level_shift_small_0",
+   "kind": "level_shift",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.3927328268100585,
+     "q50": 1.4347428136160616,
+     "q95": 1.477643768285615,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3053918256657167,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.0944823639270648,
+     "width": 1.0609671430449716
+    },
+    "single": {
+     "q05": 1.3927904844753907,
+     "q50": 1.4339990866869674,
+     "q95": 1.478384506670333,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3053918256657167,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09396386001726513,
+     "width": 1.0614550595721381
+    },
+    "recurring": {
+     "q05": 0.8882018378097221,
+     "q50": 0.9128717688780734,
+     "q95": 0.9390751199167651,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3053918256657167,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.35766310381012745,
+     "width": 1.0572767134016463
+    }
+   }
+  },
+  {
+   "name": "level_shift_small_1",
+   "kind": "level_shift",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.3932273517418183,
+     "q50": 1.4372154414802518,
+     "q95": 1.4834231773825832,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3069351554197124,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09502270022761365,
+     "width": 1.0647387704009699
+    },
+    "single": {
+     "q05": 1.392951429131706,
+     "q50": 1.4381095479812844,
+     "q95": 1.4850617558406767,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3069351554197124,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09564461707745034,
+     "width": 1.0661260147214089
+    },
+    "recurring": {
+     "q05": 0.8901492257022632,
+     "q50": 0.9171116094823413,
+     "q95": 0.9453222877274478,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3069351554197124,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.35421092270520116,
+     "width": 1.0619818120738767
+    }
+   }
+  },
+  {
+   "name": "level_shift_small_2",
+   "kind": "level_shift",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.401152007394764,
+     "q50": 1.4458653778368025,
+     "q95": 1.4913775612389721,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3128988508942057,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09647046398949499,
+     "width": 1.064393836905654
+    },
+    "single": {
+     "q05": 1.4008111436454065,
+     "q50": 1.4450468841497484,
+     "q95": 1.4925485576378903,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3128988508942057,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.0959042111013067,
+     "width": 1.0654887808457538
+    },
+    "recurring": {
+     "q05": 0.8748754049301031,
+     "q50": 0.9008580091853143,
+     "q95": 0.9274002625192345,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3128988508942057,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.3766451819770351,
+     "width": 1.0600369575977826
+    }
+   }
+  },
+  {
+   "name": "level_shift_none_0",
+   "kind": "level_shift",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.1198096122972203,
+     "q50": 1.1554436993148742,
+     "q95": 1.1927384470893936,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0556022365615632,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09037298105262036,
+     "width": 1.0651261017866815
+    },
+    "single": {
+     "q05": 1.1199161628001777,
+     "q50": 1.155497220156765,
+     "q95": 1.1926023736665212,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0556022365615632,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.09041930057680163,
+     "width": 1.0649032608696376
+    },
+    "recurring": {
+     "q05": 0.7162560230989766,
+     "q50": 0.7373788703407755,
+     "q95": 0.760465773320751,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0556022365615632,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.3587648922667214,
+     "width": 1.0617233905140442
+    }
+   }
+  },
+  {
+   "name": "level_shift_none_1",
+   "kind": "level_shift",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.105019539786455,
+     "q50": 1.1403962323441175,
+     "q95": 1.177582885944412,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0494232302515478,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.08313506552475408,
+     "width": 1.0656670253740308
+    },
+    "single": {
+     "q05": 1.1051231968861972,
+     "q50": 1.1408343085646764,
+     "q95": 1.1777486196179336,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0494232302515478,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.08351913562910193,
+     "width": 1.0657170376446412
+    },
+    "recurring": {
+     "q05": 0.7096602395297607,
+     "q50": 0.7305153517452385,
+     "q95": 0.7532552480051583,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0494232302515478,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.3622457413424071,
+     "width": 1.0614308172376754
+    }
+   }
+  },
+  {
+   "name": "level_shift_none_2",
+   "kind": "level_shift",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.1292865690308456,
+     "q50": 1.1643006908564077,
+     "q95": 1.2010944330569762,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.050078446935875,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.10325576868080158,
+     "width": 1.0635869282389112
+    },
+    "single": {
+     "q05": 1.1290136621116071,
+     "q50": 1.164670292928414,
+     "q95": 1.2008109741392168,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.050078446935875,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.10357316385462072,
+     "width": 1.0635929523592533
+    },
+    "recurring": {
+     "q05": 0.712327258537142,
+     "q50": 0.7330824266031752,
+     "q95": 0.754284564952207,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.050078446935875,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.35936200513628097,
+     "width": 1.0589017279799595
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_large_0",
+   "kind": "undeclared_near",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.2188181614967326,
+     "q50": 2.298937063622885,
+     "q95": 2.3836303801026317,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.316227480682084,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007492906390974695,
+     "width": 1.0742792814057025
+    },
+    "single": {
+     "q05": 2.21918070507641,
+     "q50": 2.2993036534226228,
+     "q95": 2.3812861627212016,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.316227480682084,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.007333458539906164,
+     "width": 1.0730474347014523
+    },
+    "recurring": {
+     "q05": 1.3375004211861434,
+     "q50": 1.3793214563828307,
+     "q95": 1.425047516053346,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.316227480682084,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5183480962801015,
+     "width": 1.065455751250951
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_large_1",
+   "kind": "undeclared_near",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.216103555348511,
+     "q50": 2.294873163101371,
+     "q95": 2.3778274021322807,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3168076769603685,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00951266144614545,
+     "width": 1.0729766650089312
+    },
+    "single": {
+     "q05": 2.216116152028868,
+     "q50": 2.2965255770794646,
+     "q95": 2.382201238867601,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3168076769603685,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.008792874669634552,
+     "width": 1.0749442156660791
+    },
+    "recurring": {
+     "q05": 1.3427298005883395,
+     "q50": 1.3857877077630878,
+     "q95": 1.4308010241192877,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3168076769603685,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5139215167748609,
+     "width": 1.0655911736615649
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_large_2",
+   "kind": "undeclared_near",
+   "lift": "large",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 2.1836740809534727,
+     "q50": 2.259910324879219,
+     "q95": 2.3415414416346962,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3146545537863914,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.023935322337080126,
+     "width": 1.0722943785696686
+    },
+    "single": {
+     "q05": 2.1831563750054435,
+     "q50": 2.258925428918378,
+     "q95": 2.3390310431482813,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3146545537863914,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.024371229296348818,
+     "width": 1.0713987646177883
+    },
+    "recurring": {
+     "q05": 1.3327668557289514,
+     "q50": 1.3753527870522135,
+     "q95": 1.4194650791918346,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 2.3146545537863914,
+     "covered": false,
+     "claims": true,
+     "log_error": 0.5205501849659747,
+     "width": 1.0650513051778017
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_small_0",
+   "kind": "undeclared_near",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2249644127327612,
+     "q50": 1.2677203753030595,
+     "q95": 1.3118538708315217,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3045041668956185,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.028602712349804698,
+     "width": 1.0709322305167377
+    },
+    "single": {
+     "q05": 1.2265724623939913,
+     "q50": 1.2677395698134302,
+     "q95": 1.3120973701878322,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3045041668956185,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.028587571499003164,
+     "width": 1.0697267470255412
+    },
+    "recurring": {
+     "q05": 0.7513129872466281,
+     "q50": 0.77489104064539,
+     "q95": 0.7992539958204711,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3045041668956185,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5208558720653547,
+     "width": 1.0638096364466354
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_small_1",
+   "kind": "undeclared_near",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.233141275591269,
+     "q50": 1.276033378721221,
+     "q95": 1.320865662542222,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3140902150237759,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.02938823104406397,
+     "width": 1.0711389592477072
+    },
+    "single": {
+     "q05": 1.234383265165294,
+     "q50": 1.276069908008588,
+     "q95": 1.3195704021594143,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3140902150237759,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.02935960423451477,
+     "width": 1.0690119020551636
+    },
+    "recurring": {
+     "q05": 0.757058369598583,
+     "q50": 0.7813029322323226,
+     "q95": 0.806731046851329,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.3140902150237759,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5199369014662562,
+     "width": 1.0656127443371164
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_small_2",
+   "kind": "undeclared_near",
+   "lift": "small",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.2551728719643849,
+     "q50": 1.2971773166124827,
+     "q95": 1.340563433736883,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.309575216220348,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.009512213325972681,
+     "width": 1.0680309172384035
+    },
+    "single": {
+     "q05": 1.256837085001066,
+     "q50": 1.2975892842453198,
+     "q95": 1.3406998721507386,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.309575216220348,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.009194675990504867,
+     "width": 1.0667252646746985
+    },
+    "recurring": {
+     "q05": 0.772543845293411,
+     "q50": 0.7960884128119301,
+     "q95": 0.819665522874934,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.309575216220348,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.497747850135367,
+     "width": 1.0609954734201865
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_none_0",
+   "kind": "undeclared_near",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0100200404276387,
+     "q50": 1.044662754267912,
+     "q95": 1.081223224351326,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0626161071536866,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.0170397830253815,
+     "width": 1.0704968031065405
+    },
+    "single": {
+     "q05": 1.0096818761936035,
+     "q50": 1.0445572390708955,
+     "q95": 1.0796229458659203,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0626161071536866,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.01714079220339318,
+     "width": 1.069270402214198
+    },
+    "recurring": {
+     "q05": 0.619322636716829,
+     "q50": 0.6382742995415731,
+     "q95": 0.6580691918609193,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0626161071536866,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.5097210446152812,
+     "width": 1.0625627949746754
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_none_1",
+   "kind": "undeclared_near",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.0319740437122058,
+     "q50": 1.0678866024692757,
+     "q95": 1.1051096132817575,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0728451021164442,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004632536159627554,
+     "width": 1.0708695824426642
+    },
+    "single": {
+     "q05": 1.0314804727337485,
+     "q50": 1.0680536484630285,
+     "q95": 1.1064509747125786,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0728451021164442,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.004476121677508522,
+     "width": 1.0726824248840452
+    },
+    "recurring": {
+     "q05": 0.6429347283944331,
+     "q50": 0.6631487953685142,
+     "q95": 0.6855329705964045,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0728451021164442,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.4810699801700262,
+     "width": 1.0662559359771244
+    }
+   }
+  },
+  {
+   "name": "undeclared_near_none_2",
+   "kind": "undeclared_near",
+   "lift": "none",
+   "days_fitted": 730,
+   "ways": {
+    "plan_0": {
+     "q05": 1.019402683725552,
+     "q50": 1.0540593748094071,
+     "q95": 1.0910817821226042,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0628507098188658,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00830586581280779,
+     "width": 1.0703148025224838
+    },
+    "single": {
+     "q05": 1.0192662667289392,
+     "q50": 1.0539658462025,
+     "q95": 1.0904895451179515,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0628507098188658,
+     "covered": true,
+     "claims": true,
+     "log_error": 0.00839460156989106,
+     "width": 1.0698770092898142
+    },
+    "recurring": {
+     "q05": 0.6219692916636275,
+     "q50": 0.6410700248513146,
+     "q95": 0.6615841917116492,
+     "divergent": 0,
+     "config": {
+      "n_knots": 3,
+      "fourier_order": 8,
+      "period": 365.25,
+      "max_lag": 8,
+      "season_sd": 1,
+      "season_power": 1,
+      "group_rho": 0.5,
+      "first_weekday": -1
+     },
+     "truth": 1.0628507098188658,
+     "covered": false,
+     "claims": false,
+     "log_error": 0.505571232071881,
+     "width": 1.0636926944448668
+    }
+   }
+  }
+ ]
+}

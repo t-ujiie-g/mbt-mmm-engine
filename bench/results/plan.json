@@ -1,0 +1,97 @@
+{
+ "measured": "2026-12-09",
+ "engine_commit": "42724b1",
+ "machine": "Apple M2, darwin arm64",
+ "runtime": "node v22.23.4",
+ "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+ "dataset": {
+  "name": "weekly_10ch",
+  "periods": 156,
+  "channels": 10,
+  "controls": 1
+ },
+ "sampler": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 2000,
+  "targetAccept": 0.99,
+  "seed": 1,
+  "draws_pooled": 8000
+ },
+ "chains": {
+  "ms": [
+   24369,
+   22447,
+   24428,
+   24321
+  ],
+  "ms_slowest": 24428,
+  "divergent": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "fingerprint_sha256": "1e4fd65afceafb19"
+ },
+ "wasm_memory_mb": 0.7,
+ "multipliers": 9,
+ "horizon": 13,
+ "steps": {
+  "pool": {
+   "ms": [
+    3.7,
+    1.1,
+    0.9
+   ],
+   "ms_median": 1.1,
+   "allocated_mb": 5.4,
+   "retained_mb": 0,
+   "fingerprint_sha256": "74234e98afe7498f"
+  },
+  "summary": {
+   "ms": [
+    1403.6,
+    1290.1,
+    1295.5
+   ],
+   "ms_median": 1295.5,
+   "allocated_mb": 119,
+   "retained_mb": 0,
+   "fingerprint_sha256": "7e5a9e9ba3858577"
+  },
+  "reallocation": {
+   "ms": [
+    2074.2,
+    2076,
+    2073
+   ],
+   "ms_median": 2074.2,
+   "allocated_mb": 112,
+   "retained_mb": 0,
+   "fingerprint_sha256": "72fa903ef48f9583"
+  },
+  "forecast": {
+   "ms": [
+    225.7,
+    197.2,
+    198.4
+   ],
+   "ms_median": 198.4,
+   "allocated_mb": 20.1,
+   "retained_mb": 0,
+   "fingerprint_sha256": "a6e3ddec098777e1"
+  },
+  "fit": {
+   "ms": [
+    230.8,
+    212.4,
+    211.5
+   ],
+   "ms_median": 212.4,
+   "allocated_mb": 14.7,
+   "retained_mb": 0,
+   "fingerprint_sha256": "1a1e7d7dffa20aab"
+  }
+ }
+}

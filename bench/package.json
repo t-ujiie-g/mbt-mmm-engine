@@ -1,0 +1,11 @@
+{
+  "name": "mbt-mmm-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "npm:chromium": "node npm/chromium.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

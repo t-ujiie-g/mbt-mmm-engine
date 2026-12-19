@@ -1,0 +1,55 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/transform"
+
+// Values
+pub const NO_WEEKDAY : Int32 = -1
+
+pub const WEEKDAYS : Int32 = 7
+
+pub fn adstock(FixedArray[Double], Double, Int32, FixedArray[Double]) -> Unit
+
+pub fn adstock_with_dalpha(FixedArray[Double], Double, Int32, FixedArray[Double], FixedArray[Double]) -> Unit
+
+pub fn check_first_weekday(Int32) -> Unit raise BaselineError
+
+pub fn check_fourier_order(Int32, Int32) -> Unit raise BaselineError
+
+pub fn fourier_design(Int32, Double, Int32, first? : Int32) -> FixedArray[Double]
+
+pub fn frequency_hill(FixedArray[Double], FixedArray[Double], Double, Double, FixedArray[Double]) -> Unit
+
+pub fn hill(FixedArray[Double], Double, FixedArray[Double]) -> Unit
+
+pub fn knot_design(Int32, Int32) -> FixedArray[Double] raise BaselineError
+
+pub fn log_frequency(FixedArray[Double]) -> FixedArray[Double]
+
+pub fn scale_kpi(FixedArray[Double]) -> (FixedArray[Double], Double, Double) raise ScaleError
+
+pub fn scale_media(FixedArray[Double]) -> (FixedArray[Double], Double) raise ScaleError
+
+pub fn standardize(FixedArray[Double]) -> FixedArray[Double]
+
+pub fn standardize_like(FixedArray[Double], FixedArray[Double]) -> FixedArray[Double]
+
+pub fn weekday_columns(Int32) -> Int32
+
+pub fn weekday_design(Int32, Int32, first? : Int32) -> FixedArray[Double]
+
+// Errors
+pub suberror BaselineError {
+  KnotCount(n_times~ : Int32, n_knots~ : Int32)
+  FourierOrder(n_times~ : Int32, order~ : Int32)
+  FirstWeekday(first_weekday~ : Int32)
+}
+
+pub suberror ScaleError {
+  ConstantKpi
+  NoSpend
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

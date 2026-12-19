@@ -1,0 +1,12 @@
+// The transforms that turn prepared data into the model's design: MODEL.md "Inputs and scaling",
+// "Baseline" and "Media transforms". Pure MoonBit, tested on every backend.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "moonbitlang/core/math",
+}
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/testdata",
+} for "test"

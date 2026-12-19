@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/testdata"
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/model",
+}
+
+// Values
+pub fn channel_of(@json.Json) -> @model.Channel
+
+pub fn fixture_config(Int32, Double) -> @model.Config
+
+pub let weekly_3ch_fixture : String
+
+pub let weekly_count_fixture : String
+
+pub let weekly_low_fixture : String
+
+pub let weekly_mixed_fixture : String
+
+pub let weekly_short_fixture : String
+
+pub let weeks_per_year : Double
+
+// Errors
+
+// Types and methods
+pub(all) struct Dataset {
+  name : String
+  kpi : FixedArray[Double]
+  spend : Array[FixedArray[Double]]
+  controls : Array[FixedArray[Double]]
+  specs : Array[@json.Json]
+  media : Array[FixedArray[Double]]
+  frequency : Array[FixedArray[Double]]
+  kpi_value : Double?
+}
+pub fn Dataset::channels(Self) -> Array[@model.Channel]
+pub fn Dataset::fixture_model(Self) -> @model.ModelData raise
+pub fn Dataset::head(Self, Int32) -> Self
+pub fn Dataset::model(Self, @model.Config, channels? : Array[@model.Channel], group? : FixedArray[Int32]) -> @model.ModelData raise
+pub fn Dataset::parse(String) -> Self raise
+
+// Type aliases
+
+// Traits

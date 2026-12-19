@@ -1,0 +1,631 @@
+// The values the API takes and gives (docs/dev/FORMATS.md, docs/dev/MODEL.md). Names of
+// channels, controls and sources are data from files: they travel as values, never as the keys
+// of an object.
+
+/** The granularity of a column or of the model's periods. */
+export type Granularity = "day" | "week" | "month";
+
+/** A file read as CSV; the worker keeps its rows for the column reads that follow. */
+export interface CsvFile {
+  encoding: string;
+  delimiter: string;
+  /** Rows with the header. */
+  rows: number;
+  columns: number;
+  skipped_lines: number;
+  padded_rows: number;
+  trimmed_rows: number;
+  header: string[];
+  /** The first data rows, as text. */
+  preview: string[][];
+}
+
+/** Rows of the header are 0, of the first data row 1. */
+export interface BadCells {
+  bad_count: number;
+  bad_rows: number[];
+}
+
+export interface NumberColumn extends BadCells {
+  /** One per data row; NaN for a blank cell or one that is not a number. */
+  values: Float64Array;
+}
+
+export interface DateColumn extends BadCells {
+  kinds: ("day" | "month")[];
+  /** Days since 1970-01-01. */
+  days: number[];
+  /** Null when a cell is not a date or the column mixes days and months. */
+  granularity: Granularity | null;
+}
+
+export interface Split {
+  names: string[];
+  days: number[];
+  series: number[][];
+}
+
+/** The distinct values of a column of names, with the total of a numeric column over each. */
+export interface SplitValues {
+  names: string[];
+  totals: number[];
+}
+
+export type Role = "kpi" | "spend" | "media" | "reach" | "frequency" | "control";
+
+export interface Source {
+  name: string;
+  role: Role;
+  granularity: Granularity;
+  days: ArrayLike<number>;
+  /** NaN or null for a blank. */
+  values: ArrayLike<number | null>;
+}
+
+export interface ChannelSpec {
+  name: string;
+  /** The names of its spend sources, summed when there are several (FORMATS.md "Channels"). */
+  spend: string[];
+  /** The names of its media sources, summed when there are several; empty with a reach. */
+  media: string[];
+  reach: string | null;
+  frequency: string | null;
+  kind: string;
+  outcome: boolean;
+}
+
+export interface ControlSpec {
+  source: string;
+  mean: boolean;
+  search_volume: boolean;
+}
+
+export interface Interval {
+  name: string;
+  ranges: [number, number][];
+}
+
+/** The sources of a project and what they are (FORMATS.md "Data preparation"). */
+export interface Spec {
+  sources: Source[];
+  channels: ChannelSpec[];
+  controls: ControlSpec[];
+  intervals: Interval[];
+  /** The KPI is a count the channels report (the platforms' conversions added up): every channel takes `reported_kpi`. */
+  kpi_outcome: boolean;
+  /** A model of days, for the evaluation of an event: every source must be daily (`not_daily` otherwise). Weeks or months when left out. */
+  daily?: boolean;
+}
+
+export type Variable = "media" | "reach_frequency";
+export type Effect = "roi" | "share";
+
+export interface PreparedChannel {
+  name: string;
+  variable: Variable;
+  effect: Effect;
+  spend: number[];
+  media: number[];
+  frequency: number[] | null;
+  flags: InputFlag[];
+  delivery_without_spend: number[];
+  spend_without_delivery: number[];
+}
+
+/** The model's table: one row per period. */
+export interface PreparedTable {
+  period: Granularity;
+  periods_per_year: number;
+  starts: number[];
+  kpi: number[];
+  channels: PreparedChannel[];
+  controls: { name: string; values: number[] }[];
+  left_out: string[];
+  dropped_days: { source: string; days: number }[];
+  spread: string[];
+  /** Per channel and role, the days two or more of the sources summed cover; only those above 0. */
+  overlap_days: { channel: string; role: "spend" | "media"; days: number }[];
+}
+
+/** A period of the year in which the KPI rises every year: its first bin (`t mod floor(periods_per_year)`) and its number of bins; a run across the turn of the year counts on through bin 0. */
+export interface PeakRun {
+  first: number;
+  length: number;
+}
+
+/** A channel's priors, in the model's parameters (MODEL.md "Priors"). */
+export interface Priors {
+  roi_mu: number;
+  roi_sd: number;
+  share_a: number;
+  share_b: number;
+  alpha_a: number;
+  alpha_b: number;
+  ec_mu: number;
+  ec_sd: number;
+  slope_mu: number;
+  slope_sd: number;
+}
+
+/** A channel at the quick estimate: one point, without interval or label (MODEL.md "Quick estimate"). */
+export interface QuickChannel {
+  name: string;
+  /** In KPI units over the modelled periods. */
+  contribution: number;
+  roi: number;
+  share: number;
+}
+
+/** The quick estimate: the mode, unconstrained, and what it says of each channel. */
+export interface QuickResults {
+  mode: Float64Array;
+  channels: QuickChannel[];
+}
+
+/** An ROI prior, LogNormal(`roi_mu`, `roi_sd`) (MODEL.md "Priors as they are asked"). */
+export interface RoiPrior {
+  roi_mu: number;
+  roi_sd: number;
+}
+
+/** What a screen says of an ROI prior: its middle 90%, `low` to `high`, and the probability of an ROI above a value. */
+export interface RoiPriorReading {
+  low: number;
+  high: number;
+  above: number;
+}
+
+/** The prior of the carryover `alpha`, Beta(`alpha_a`, `alpha_b`). */
+export interface CarryoverPrior {
+  alpha_a: number;
+  alpha_b: number;
+}
+
+/** The prior of the half-saturation point `ec` of a media channel, Normal(`ec_mu`, `ec_sd`) truncated. */
+export interface SaturationPrior {
+  ec_mu: number;
+  ec_sd: number;
+}
+
+/**
+ * The steps a screen offers for the carryover and the saturation of a media channel (MODEL.md
+ * "Priors as they are asked"); `unknown` and `default` are the defaults.
+ */
+export interface PriorSteps {
+  carryover: { unknown: CarryoverPrior; quick: CarryoverPrior; lasting: CarryoverPrior };
+  saturation: { default: SaturationPrior; early: SaturationPrior; late: SaturationPrior };
+}
+
+/**
+ * The baseline (MODEL.md "Baseline"). `season_sd` and `season_power` set the prior of the seasonal
+ * coefficients (MODEL.md "Priors"), `group_rho` the correlation of the log ROIs of the channels of
+ * a group (`ModelChannel.group`; MODEL.md "Groups of media"), `first_weekday` the day of the week of
+ * the first period (Monday 0 to Sunday 6) for the weekday columns of a model of days, -1 for none. A
+ * config that leaves them out takes their defaults, and a model without a config the defaults of
+ * MODEL.md "Defaults" for its length.
+ */
+export interface Config {
+  n_knots: number;
+  fourier_order: number;
+  period: number;
+  max_lag: number;
+  season_sd?: number;
+  season_power?: number;
+  group_rho?: number;
+  first_weekday?: number;
+}
+
+export interface ModelChannel {
+  name: string;
+  variable: Variable;
+  effect: Effect;
+  spend: ArrayLike<number>;
+  media: ArrayLike<number>;
+  frequency: ArrayLike<number> | null;
+  /** The defaults of MODEL.md when left out. */
+  priors?: Priors;
+  /** The channel's flags from the inputs (its prepared table's), which its label takes; none when left out. */
+  flags?: InputFlag[];
+  /** The group the channel belongs to, a whole number from 0, for the layers of its run (MODEL.md "Layers") and the prior of its group (`Config.group_rho`); none when left out. */
+  group?: number;
+}
+
+/** What a model is built from. */
+export interface Model {
+  kpi: ArrayLike<number>;
+  controls: ArrayLike<number>[];
+  channels: ModelChannel[];
+  periodsPerYear: number;
+  /** The defaults of MODEL.md when left out. */
+  config?: Config;
+  /** The value of one unit of a KPI that is a count; 1 for a KPI in currency. */
+  kpiValue?: number;
+  /**
+   * The day of the week of the first period of a model of days, Monday 0 to Sunday 6 (`modelOf` sets
+   * it for a table of days): the weekday columns of its baseline when the config does not say
+   * (`Config.first_weekday`; MODEL.md "Baseline").
+   */
+  firstWeekday?: number;
+}
+
+/** Mean and 5%, 50% and 95% points over the draws. */
+export interface Summary {
+  mean: number;
+  q05: number;
+  q50: number;
+  q95: number;
+}
+
+export type Level = "high" | "medium" | "low";
+
+export type Flag =
+  | "few_active_periods"
+  | "low_variation"
+  | "collinear"
+  | "reported_outcome"
+  | "no_search_volume"
+  | "prior_dominated"
+  | "wide_interval"
+  | "moderate_interval"
+  | "not_converged"
+  | "divergent_transitions"
+  | "many_divergent_transitions"
+  | "seasonal_overlap"
+  | "season_unchecked"
+  | "small_effect"
+  | "demand_harvesting"
+  | "reported_kpi"
+  | "negative_baseline"
+  | "trades_off"
+  | "kpi_like_control";
+
+/** The flags set when the data is prepared (MODEL.md "Reliability labels"). */
+export type InputFlag = "reported_outcome" | "no_search_volume" | "demand_harvesting" | "reported_kpi";
+
+/** A channel's label and why (MODEL.md "Reliability labels"). */
+export interface Reliability {
+  label: Level;
+  flags: Flag[];
+  contraction: number;
+  interval_ratio: number;
+  rhat: number;
+  ess_bulk: number;
+  active_periods: number;
+  variation: number;
+  max_correlation: number;
+  max_correlation_with: number;
+}
+
+/** A channel's results, never without its label. */
+export interface ChannelResults {
+  name: string;
+  contribution: Summary;
+  roi: Summary;
+  share: Summary;
+  marginal_roi: Summary;
+  response_curve: Summary[];
+  reliability: Reliability;
+}
+
+/** The summary of a run (MODEL.md "Results"). */
+export interface Results {
+  multipliers: number[];
+  baseline: Summary[];
+  /** Channel by channel, period by period. */
+  contributions: Summary[][];
+  /** The share of the fitted KPI the baseline gives (MODEL.md "Results"); NaN in a run stored before it was summarised. */
+  baseline_share: Summary;
+  channels: ChannelResults[];
+  run: {
+    data_level: Level;
+    points_per_effect: number;
+    divergent: number;
+    draws: number;
+    flags: Flag[];
+    /** The controls of the model, by index, that are mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`); empty in a run stored before they were read. */
+    kpi_like_controls: number[];
+  };
+  /** The layers of the run (MODEL.md "Layers"); absent in a run stored before they were added. */
+  layers?: RunLayers;
+}
+
+/** How a channel's effect moves with the other channels of its group (MODEL.md "Layers"). */
+export interface TradeOff {
+  /** The lowest correlation of its effect draws with another channel of its group; NaN when none. */
+  correlation: number;
+  /** That channel, -1 when none. */
+  partner: number;
+  trades_off: boolean;
+}
+
+/** The layers of one run: the pooled ROI of each group of its channels and of all of them, and the trade-offs. */
+export interface RunLayers {
+  /** The pooled ROI of each group, by its number. */
+  groups: Summary[];
+  /** The pooled ROI of every channel, with the lowest label of the channels with spend. */
+  all: { roi: Summary; label: Level };
+  channels: TradeOff[];
+}
+
+/** The sampler (MODEL.md "Sampler"); the defaults are MODEL.md's. */
+export interface SampleOptions {
+  /** A whole number from 0 to 2^53 - 1: the same seed, data and settings give the same draws. */
+  seed: number;
+  chains?: number;
+  warmup?: number;
+  draws?: number;
+  targetAccept?: number;
+  /** The multipliers of the spend at which the response curves are given. */
+  multipliers?: number[];
+  signal?: AbortSignal;
+}
+
+/** How far the chains have got. */
+export interface Progress {
+  /** Transitions made by each chain, warm-up included. */
+  done: number[];
+  total: number;
+}
+
+/** One chain's draws, draw by draw, each its parameters unconstrained. */
+export interface Chain {
+  draws: Float64Array;
+  divergent: number;
+  step: number;
+}
+
+export interface Run {
+  chains: Chain[];
+  results: Results;
+}
+
+/** A budget reallocation (MODEL.md "Budget reallocation"); the defaults are MODEL.md's. */
+export interface ReallocationOptions {
+  /** The total to give out, at or above 0; by default the present total. One the bounds leave out is brought to the nearer end. */
+  budget?: number;
+  /** Per channel, the least and the most it may spend, as multiples of its present spend scaled to the budget (Meridian's bounds); both or neither. */
+  lower?: number[];
+  upper?: number[];
+  steps?: number;
+}
+
+export interface ChannelReallocation {
+  name: string;
+  spend_before: number;
+  spend_after: number;
+  steps: number;
+  contribution_before: Summary;
+  contribution_after: Summary;
+  /** NaN for a channel without spend. */
+  roi_after: Summary;
+}
+
+export interface Reallocation {
+  /** The budget used. */
+  budget: number;
+  channels: ChannelReallocation[];
+  total_before: Summary;
+  total_after: Summary;
+  uplift: Summary;
+}
+
+/** The periods after the data to forecast, in the data's units (MODEL.md "Forecast"). */
+export interface Plan {
+  horizon: number;
+  /** Per control its planned values, or null to assume it at its mean. */
+  controls: (ArrayLike<number> | null)[];
+  /** Per channel its planned variable. */
+  media: ArrayLike<number>[];
+  /** Per channel its planned frequency, null for a channel without reach and frequency; all null when left out. */
+  frequency?: (ArrayLike<number> | null)[];
+  /** A whole number from 0 to 2^53 - 1: adds the observation noise to give the predicted KPI. */
+  noiseSeed?: number;
+}
+
+/** A span of the periods of the data: a month, a season, the weeks of a campaign. */
+export interface Span {
+  /** What the span is called on the screens: `2026-01` for a month made by `monthSpans`. */
+  name: string;
+  /** Its first period (from 0) and its number of periods. */
+  first: number;
+  periods: number;
+}
+
+/** What a run says about a span of its periods (MODEL.md "Results over a span"). */
+export interface SpanResults {
+  span: Span;
+  kpi: number;
+  /** Per channel, its spend in the span. */
+  spend: number[];
+  baseline: Summary;
+  channels: {
+    /** What falls in the span, the carryover of earlier spend included. */
+    contribution: Summary;
+    /** What the channel's activity in the span brought over the data, its carryover included. */
+    activity: Summary;
+    /** The contribution of its activity over its spend in the span; not a number without spend. */
+    roi: Summary;
+    /** The contribution in the span over the span's KPI. */
+    share: Summary;
+    /** The channel's label in the run: a span never says more than the whole (MODEL.md "Reliability labels"). */
+    label: Level;
+  }[];
+}
+
+/** A channel's response curve over a set of periods (MODEL.md "Response curves over periods"). */
+export interface PeriodCurve {
+  /** The channel's index in the model. */
+  channel: number;
+  /** Its spend in the set: the amount at a multiplier of 1. */
+  spend: number;
+  /** The multiplier past which a period of the set passes the largest of the data: beyond it the curve rests on the form of the model; infinite when the channel's variable is 0 in the set. */
+  boundary: number;
+  /** Per multiplier asked, what the spend in the set times it brings over the same at 0. */
+  curve: Summary[];
+  /** Per multiplier asked, the next unit's return: the slope of the curve over the spend, in KPI value per unit of spend. */
+  marginal: Summary[];
+  /** The channel's label in the run, inside and outside the spend seen alike (MODEL.md "Reliability labels"). */
+  label: Level;
+}
+
+/** New amounts tried over a set of periods (MODEL.md "Response curves over periods", "Trying amounts"). */
+export interface PeriodTrial {
+  channels: {
+    /** The channel's index in the model. */
+    channel: number;
+    /** Its present spend in the set. */
+    spend: number;
+    /** The multiplier past which a period of the set passes the largest of the data. */
+    boundary: number;
+    /** The multiplier tried: the new amount over the present one. */
+    multiplier: number;
+    /** What the new amount brings over the same at 0. */
+    curve: Summary;
+    /** What it brings over the present amount (below 0 for less). */
+    change: Summary;
+    /** The next unit's return at the new amount. */
+    marginal: Summary;
+    /** The channel's label in the run. */
+    label: Level;
+  }[];
+  /** The changes of the channels together, added draw by draw before they are summarised. */
+  total: Summary;
+  /** The present spend of those channels in the set together. */
+  spend: number;
+  /** The spend tried of those channels together. */
+  tried: number;
+}
+
+/** What an evaluated event gives for its days, or for the days after it (MODEL.md "Evaluation of an event"). */
+export interface EventSegment {
+  /** The first day, counted from the first day of the event, and the number of days. */
+  first: number;
+  days: number;
+  /** The KPI over those days. */
+  actual: number;
+  /** The predicted KPI over them without the event, the advertising at its pace before it. */
+  baseline: Summary;
+  /** Actual over baseline. */
+  multiplier: Summary;
+  /** Actual minus baseline: the event and the advertising above its pace together. */
+  uplift: Summary;
+}
+
+export type EventFlag = "short_history" | "no_check_windows" | "check_windows_off" | "check_windows_wide" | "kpi_like_control";
+
+/** The evaluation of an event (MODEL.md "Evaluation of an event") with its label ("Reliability labels"). */
+export interface EventEvaluation {
+  /** The days the model was fitted on: those before the event. */
+  daysFitted: number;
+  /** Per channel of the table, its pace before the event; null for a channel with nothing before it, left out of the model. */
+  pace: (number | null)[];
+  event: EventSegment;
+  /** The days after the event, when asked for. */
+  after: EventSegment | null;
+  /**
+   * The event's days against a baseline that holds the effect of the earlier occurrences of its
+   * own declared period: about what it brought over an occurrence like those. Null unless
+   * `own` was given and the period has days before the event.
+   */
+  againstEarlier: EventSegment | null;
+  /** The check windows: their first day in the table, their days and their multiplier. */
+  checks: { first: number; days: number; multiplier: Summary }[];
+  label: Level;
+  flags: EventFlag[];
+  /** The controls of the model, by index, that are mostly the KPI again over the days fitted (`kpi_like_control`). */
+  kpiLikeControls: number[];
+  /**
+   * Of the controls asked for with `columns`, those that moved with the event, in their order: the
+   * control by its index, its usual level (its mean over the `LIMITS.eventPaceDays` days before the
+   * event) and the event's multiplier with the control held there. A sign that the column may hold
+   * part of what the event brought, or be a cause of it; the label does not change.
+   */
+  movedControls: { control: number; usual: number; multiplier: Summary }[];
+  /** The check windows whose 90% interval lies outside 1 ± `LIMITS.eventCheckBand` (EVENT_CHECK_BAND). */
+  checksOff: number;
+}
+
+/** What `Engine.evaluateEvent` takes besides the table and the event. */
+export interface EventOptions {
+  /** A whole number from 0 to 2^53 - 1: the seed of every run and of the predicted KPI. */
+  seed: number;
+  /** Days after the event to read as well (a dip when sales were brought forward); none by default. */
+  after?: number;
+  /** The periods the user declared, as [first day, number of days] in the table: check windows keep clear of them. */
+  declared?: [number, number][];
+  /**
+   * The control of the model that is the event's own declared period, by its place in
+   * `model.controls`: it is 0 on the event's days of the baseline, which is then that of the days
+   * without the event. Left out, every control stands as declared.
+   */
+  own?: number;
+  /**
+   * The controls, by their places in `model.controls`, to read the event again with at their usual
+   * level, to find those that moved with it (`EventEvaluation.movedControls`): the user's own
+   * columns, not the declared periods. None by default.
+   */
+  columns?: number[];
+  /** The sampler of the event's run; the default sampler when left out. */
+  sampler?: Omit<SampleOptions, "seed" | "signal" | "multipliers">;
+  /** The sampler of the check windows; `EVENT_CHECK_SAMPLER` when left out. */
+  checkSampler?: Omit<SampleOptions, "seed" | "signal" | "multipliers">;
+  signal?: AbortSignal;
+}
+
+export interface Forecast {
+  /** Per control, whether it was assumed at its mean. */
+  assumed: boolean[];
+  baseline: Summary[];
+  /** Channel by channel, period by period. */
+  contributions: Summary[][];
+  expected: Summary[];
+  channel_totals: Summary[];
+  uplift: Summary;
+  expected_total: Summary;
+  /** Null without a noise seed. */
+  predicted: Summary[] | null;
+  predicted_total: Summary | null;
+}
+
+/** The periods after the data whose observation a next move weighs (MODEL.md "Next move"). */
+export type NextMovePlan = Omit<Plan, "noiseSeed"> & {
+  /** A whole number from 0 to 2^53 - 1: the seed of the KPIs simulated for the plan. */
+  seed: number;
+};
+
+/** What lowers the label of a next move (MODEL.md "Next move"). */
+export type NextMoveFlag = "few_effective_draws" | "form_changes";
+
+/** How much the interval of each channel's effect (its ROI, or its share of the KPI) would narrow if a plan's periods were observed. */
+export interface NextMove {
+  /** Per channel the width of the interval after over before, on the log scale; NaN when it had no width. */
+  ratio: number[];
+  /** The median effective number of draws over the KPIs simulated, out of `draws`. */
+  effective_draws: number;
+  draws: number;
+  flags: NextMoveFlag[];
+  /** The highest label the flags allow: a channel's prediction takes the lower of its label and this (`nextMoveLabel`). */
+  cap: Level;
+}
+
+/** How well a fitted series follows the KPI, as fractions (MODEL.md "Model comparison"). */
+export interface FitMetrics {
+  r2: number;
+  mape: number;
+  /** The periods MAPE leaves out, where the KPI is 0. */
+  mape_excluded: number;
+  wmape: number;
+}
+
+export interface Fit {
+  /** The mean expected KPI in each period. */
+  fitted: Float64Array;
+  metrics: FitMetrics;
+}
+
+/** The model of the periods before those held out, with the baseline of the whole. */
+export interface Holdout {
+  /** The number of last periods held out. */
+  length: number;
+  model: Model;
+}

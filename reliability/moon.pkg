@@ -1,0 +1,16 @@
+// How far a channel's numbers can be trusted: flags from the inputs, from the posterior and from
+// the run, and the label they give (MODEL.md "Reliability labels"). Pure MoonBit, tested on every
+// backend.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "t-ujiie-g/mbtmmm_engine/model",
+  "t-ujiie-g/mbtmmm_engine/post",
+  "t-ujiie-g/mbtmmm_engine/diagnostics",
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/testdata",
+} for "test"

@@ -1,0 +1,9 @@
+// Numerical building blocks shared by every other package. Pure MoonBit, tested on every backend.
+
+import {
+  "moonbitlang/core/math",
+}
+
+import {
+  "moonbitlang/core/json",
+} for "test"

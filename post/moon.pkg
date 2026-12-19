@@ -1,0 +1,15 @@
+// What a run reports, in KPI units: the decomposition, ROI and shares, response curves, marginal
+// ROI and their summaries over the draws (MODEL.md "Results"). Pure MoonBit, tested on every
+// backend.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "t-ujiie-g/mbtmmm_engine/transform",
+  "t-ujiie-g/mbtmmm_engine/model",
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/testdata",
+} for "test"

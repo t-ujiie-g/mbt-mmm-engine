@@ -1,0 +1,13 @@
+// The one model of the engine: its data, parameters, log density and hand-written gradient
+// (MODEL.md). Pure MoonBit, tested on every backend.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "t-ujiie-g/mbtmmm_engine/transform",
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/testdata",
+} for "test"

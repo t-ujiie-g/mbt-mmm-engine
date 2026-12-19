@@ -1,0 +1,281 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/table"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const DAYS_PER_YEAR : Double = 365.25
+
+pub const DELIMITER_LINES : Int32 = 10
+
+pub const FIRST_DAY : Int32 = -25567
+
+pub const LAST_DAY : Int32 = 84370
+
+pub const MAX_CELLS : Int32 = 10000000
+
+pub const MAX_COLUMNS : Int32 = 500
+
+pub const MAX_FIELD_LENGTH : Int32 = 10000
+
+pub const MAX_FILE_BYTES : Int32 = 52428800
+
+pub const MAX_REPORTED_ROWS : Int32 = 20
+
+pub const MAX_ROWS : Int32 = 1000000
+
+pub const MAX_SPLIT_CHANNELS : Int32 = 50
+
+pub const MAX_SPLIT_VALUES : Int32 = 1000
+
+pub const MAX_YEAR : Int32 = 2200
+
+pub const MIN_PERIODS : Int32 = 8
+
+pub const MIN_YEAR : Int32 = 1900
+
+pub const SEARCH : String = "search"
+
+pub const WEEKS_PER_YEAR : Double = 52.17857142857143
+
+pub fn civil_from_days(Int32) -> (Int32, Int32, Int32)
+
+pub fn days_from_civil(Int32, Int32, Int32) -> Int32
+
+pub let demand_kinds : ReadOnlyArray[String]
+
+pub fn detect_granularity(Array[DateKind], Array[Int32]) -> Granularity raise PrepareError
+
+pub fn format_day(Int32) -> String
+
+pub fn group_keys(Array[String], Array[(String, String)]) -> Array[String] raise PrepareError
+
+pub fn normalise(String) -> String
+
+pub fn prepare(Spec) -> Prepared raise PrepareError
+
+pub fn read_csv(String, delimiter? : Char, max_file_bytes? : Int32, max_rows? : Int32, max_columns? : Int32, max_field_length? : Int32, max_cells? : Int32) -> CsvTable raise CsvError
+
+pub fn read_date(String) -> (DateKind, Int32) raise DateError
+
+pub fn read_date_column(Array[Array[String]], Int32) -> DateColumn raise ColumnError
+
+pub fn read_number(String) -> Double? raise NumberError
+
+pub fn read_number_column(Array[Array[String]], Int32) -> NumberColumn raise ColumnError
+
+pub fn split_sum(Array[Int32], Array[String], Array[Double?]) -> (Array[String], Array[Int32], Array[Array[Double]]) raise PrepareError
+
+pub fn split_values(Array[String], Array[Double?]) -> (Array[String], Array[Double]) raise PrepareError
+
+pub fn weekday(Int32) -> Int32
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ColumnError {
+  NoSuchColumn(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) suberror CsvError {
+  TooLarge
+  TooManyRows(row~ : Int32)
+  TooManyColumns(row~ : Int32)
+  FieldTooLong(row~ : Int32)
+  UnclosedQuote(row~ : Int32)
+  AfterQuote(row~ : Int32)
+  ExtraCells(row~ : Int32)
+  TooManyCells(row~ : Int32)
+  NoRows
+  UnsupportedDelimiter(Char)
+}
+pub fn CsvError::kind(Self) -> String
+pub fn CsvError::row(Self) -> Int32
+
+pub suberror DateError {
+  BlankDate
+  NotADate
+  YearOutOfRange
+  NoSuchMonth
+  NoSuchDay
+}
+
+pub suberror NumberError {
+  NotANumber
+  TooLarge
+  TooSmall
+}
+
+pub suberror PrepareError {
+  PrepareError(PrepareKind, source~ : String, days~ : Array[Int32], count~ : Int32)
+}
+pub fn PrepareError::count(Self) -> Int32
+pub fn PrepareError::days(Self) -> Array[Int32]
+pub fn PrepareError::kind(Self) -> PrepareKind
+pub fn PrepareError::source(Self) -> String
+
+// Types and methods
+pub(all) struct ChannelSpec {
+  name : String
+  spend : Array[String]
+  media : Array[String]
+  reach : String?
+  frequency : String?
+  kind : String
+  outcome : Bool
+}
+
+pub(all) struct ControlSpec {
+  source : String
+  mean : Bool
+  search_volume : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub struct CsvTable {
+  delimiter : Char
+  rows : Array[Array[String]]
+  skipped_lines : Int32
+  padded_rows : Int32
+  trimmed_rows : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DateColumn {
+  kinds : Array[DateKind]
+  days : Array[Int32]
+  bad_rows : Array[Int32]
+  bad_count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DateKind {
+  Day
+  Month
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Effect {
+  Roi
+  Share
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Granularity {
+  Daily
+  Weekly
+  Monthly
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InputFlag {
+  ReportedOutcome
+  NoSearchVolume
+  DemandHarvesting
+  ReportedKpi
+}
+
+pub(all) struct Interval {
+  name : String
+  ranges : Array[(Int32, Int32)]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct NumberColumn {
+  values : Array[Double?]
+  bad_rows : Array[Int32]
+  bad_count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PrepareKind {
+  MixedDates
+  DuplicateDate
+  BadInterval
+  BlankSplitValue
+  TooManySplitValues
+  NoKpi
+  UnknownSource
+  BadChannel
+  MissingKpi
+  MissingControl
+  Negative
+  ReachWithoutFrequency
+  ReachFinerThanPeriod
+  ReachOffPeriod
+  TooFewPeriods
+  SpendAllZero
+  BadSource
+  TooLarge
+  NotDaily
+}
+pub fn PrepareKind::name(Self) -> String
+
+pub struct Prepared {
+  period : Granularity
+  periods_per_year : Double
+  starts : Array[Int32]
+  kpi : Array[Double]
+  channels : Array[PreparedChannel]
+  controls : Array[PreparedControl]
+  left_out : Array[String]
+  dropped_days : Array[(String, Int32)]
+  spread : Array[String]
+  overlap_days : Array[(String, Role, Int32)]
+}
+
+pub struct PreparedChannel {
+  name : String
+  variable : Variable
+  effect : Effect
+  spend : Array[Double]
+  media : Array[Double]
+  frequency : Array[Double]?
+  flags : Array[InputFlag]
+  delivery_without_spend : Array[Int32]
+  spend_without_delivery : Array[Int32]
+}
+
+pub struct PreparedControl {
+  name : String
+  values : Array[Double]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Role {
+  Kpi
+  Spend
+  Media
+  Reach
+  Frequency
+  Control
+}
+
+pub(all) struct Source {
+  name : String
+  role : Role
+  granularity : Granularity
+  days : Array[Int32]
+  values : Array[Double?]
+}
+
+pub(all) struct Spec {
+  sources : Array[Source]
+  channels : Array[ChannelSpec]
+  controls : Array[ControlSpec]
+  intervals : Array[Interval]
+  kpi_outcome : Bool
+  daily : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Variable {
+  MediaVariable
+  ReachFrequency
+}
+
+// Type aliases
+
+// Traits
