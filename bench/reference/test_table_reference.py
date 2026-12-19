@@ -12,12 +12,11 @@ import io
 import json
 import random
 import unittest
-from pathlib import Path
 
 import make_fixtures
 import table_reference as table
+from reference_testing import golden
 
-BENCH = Path(__file__).resolve().parent.parent
 EPOCH = dt.date(1970, 1, 1).toordinal()
 
 
@@ -742,7 +741,7 @@ class Golden(unittest.TestCase):
     """The committed text.json is what the reference computes today, bit for bit."""
 
     def test_text_golden_is_current(self):
-        kept = json.loads((BENCH / "golden" / "text.json").read_text())
+        kept = golden("text.json")
         now = json.loads(json.dumps(make_fixtures.text_golden()))
         self.assertEqual(sorted(kept), sorted(now))
         for family in now:
@@ -769,7 +768,7 @@ class Golden(unittest.TestCase):
                 self.assertEqual(len(e["bits"]), 16)
 
     def test_number_values_survive_json(self):
-        kept = json.loads((BENCH / "golden" / "text.json").read_text())
+        kept = golden("text.json")
         for e in kept["numbers"]:
             if "value" in e:
                 self.assertEqual(bits(e["value"]), e["bits"], e["text"])

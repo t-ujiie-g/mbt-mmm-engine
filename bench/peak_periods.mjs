@@ -26,7 +26,11 @@ function readTrials(first, count) {
   const script = `
 import json, math
 import numpy as np
-import mmm_reference as ref, synthetic
+
+import model_reference as model
+import reliability_reference as reliability
+import synthetic
+import transform_reference as transform
 
 def rest(x, design):
     x = np.asarray(x, float)
@@ -43,16 +47,16 @@ for k in synthetic.TRIAL_KINDS:
             d = synthetic.trial(k, f, s)
             t, ppy = len(d["kpi"]), d["periods_per_year"]
             p = math.floor(ppy)
-            runs = ref.recurring_peaks(d["kpi"], ppy)
+            runs = reliability.recurring_peaks(d["kpi"], ppy)
             bins = {(a + i) % p for a, n in runs for i in range(n)}
             found = np.array([1.0 if i % p in bins else 0.0 for i in range(t)])
             truth = synthetic.trial_peaks(k)
             has_peaks = synthetic.TRIAL_KINDS[k]["peaks"] > 0
             controls = {"none": None, "truth": truth if has_peaks else None, "found": found if bins else None}
-            config = ref.default_config(t, ppy)
-            base = [ref.knot_design(t, config["n_knots"])]
+            config = model.default_config(t, ppy)
+            base = [transform.knot_design(t, config["n_knots"])]
             if config["fourier_order"] > 0:
-                base.append(ref.fourier_design(t, ppy, config["fourier_order"]))
+                base.append(transform.fourier_design(t, ppy, config["fourier_order"]))
             base = np.column_stack(base)
             overlap = {}
             for v, c in controls.items():
@@ -62,8 +66,8 @@ for k in synthetic.TRIAL_KINDS:
                 designs = {"R0": None, "R1": np.column_stack([np.ones((t, 1))] + extra), "R2": np.column_stack([base] + extra)}
                 overlap[v] = {}
                 for rule, design in designs.items():
-                    kpi_share = ref.calendar_share(rest(d["kpi"], design), ppy)
-                    overlap[v][rule] = [bool(kpi_share >= ref.SEASON_OVERLAP and ref.calendar_share(rest(d["spend"][:, i], design), ppy) >= ref.SEASON_OVERLAP) for i in range(d["spend"].shape[1])]
+                    kpi_share = reliability.calendar_share(rest(d["kpi"], design), ppy)
+                    overlap[v][rule] = [bool(kpi_share >= reliability.SEASON_OVERLAP and reliability.calendar_share(rest(d["spend"][:, i], design), ppy) >= reliability.SEASON_OVERLAP) for i in range(d["spend"].shape[1])]
             d["controls"] = {v: (None if c is None else c.tolist()) for v, c in controls.items()}
             d["overlap"] = overlap
             d["found"] = {"runs": [list(r) for r in runs], "peak_periods": int(truth.sum()) if has_peaks else 0,

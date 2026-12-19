@@ -1,6 +1,6 @@
 # Model
 
-The statistical model of mbt-mmm v1, the numbers derived from it and the rules of the reliability labels. `bench/reference/mmm_reference.py` is this document as arithmetic: where the two disagree, fix one of them in the same PR. Code cites the section names here.
+The statistical model of mbt-mmm v1, the numbers derived from it and the rules of the reliability labels. The reference in `bench/reference/` (`model_reference.py`, `post_reference.py`, `reliability_reference.py` and the other modules named after the engine's packages) is this document as arithmetic: where the two disagree, fix one of them in the same PR. Code cites the section names here.
 
 Everything in this file marked **initial** is a starting value chosen before any real data was seen. Changing one is a design change (AGENTS.md §2): measure, show the options, ask.
 
@@ -184,7 +184,7 @@ The gradient is written by hand (no automatic differentiation in the engine). Wi
 
 With the default priors the terms of the Beta priors reduce to those of the uniform and the expressions are written so that the reduction is exact in floating point (`alpha_a - (alpha_a + alpha_b) alpha` is `1 - 2 alpha` exactly).
 
-Checked in `bench/reference/test_reference.py` on the three synthetic datasets: against central finite differences (within 3e-7), and against PyMC 6.4.0. The gradient agrees with PyMC's to 2e-13; the value to 8e-10 relative, a constant offset of 3e-7 on PyMC's side: PyTensor holds a constant such as 5.0 in single precision, so the logarithms of the prior widths of `b` and `sigma` are computed in it. The channels of "Channels" are checked the same way (`test_reference.py` `Channels`, `test_pymc_extended.py`): a model that mixes delivery with priors of its own, reach and frequency and a share, a model of shares alone and one of reach and frequency alone agree with PyMC to 7e-10 in the value and 8e-14 in the gradient.
+Checked in `bench/reference/test_model_reference.py` on the three synthetic datasets: against central finite differences (within 3e-7), and against PyMC 6.4.0. The gradient agrees with PyMC's to 2e-13; the value to 8e-10 relative, a constant offset of 3e-7 on PyMC's side: PyTensor holds a constant such as 5.0 in single precision, so the logarithms of the prior widths of `b` and `sigma` are computed in it. The channels of "Channels" are checked the same way (`test_model_reference.py` `Channels`, `test_pymc_extended.py`): a model that mixes delivery with priors of its own, reach and frequency and a share, a model of shares alone and one of reach and frequency alone agree with PyMC to 7e-10 in the value and 8e-14 in the gradient.
 
 ## Sampler
 
@@ -239,7 +239,7 @@ The method is L-BFGS on `f = -logp` (**initial** settings):
 
 Measured on the three synthetic datasets with the reference: it stops on `improvement` after 138 to 372 evaluations of `logp_and_grad` (the count moves with the last bits of the arithmetic). From 20 starts moved by a standard normal in every coordinate it reaches the same mode: the parameters differ by at most 3e-4 and the log density by at most 1e-7. The engine takes 3.4 to 4.5 ms on `weekly_3ch` and returns the same bits in Node, Chrome, Safari and Firefox (`bench/results/quick.json`).
 
-**The algorithm**, as nuts-rs has it; the reference (`Chain` in `mmm_reference.py`) is the definition, and what follows is what a reader needs to find their way in it.
+**The algorithm**, as nuts-rs has it; the reference (`Chain` in `sampler_reference.py`) is the definition, and what follows is what a reader needs to find their way in it.
 
 - **Space.** There is no momentum and no mass matrix as such. With `scale` the square root of the diagonal of the inverse mass matrix, the sampler moves in `z = x / scale` with a velocity `v` of unit kinetic energy `v . v / 2`; the energy is that minus `logp`. A leapfrog step of size `eps` is `v += eps/2 * grad * scale`, `x += eps * v * scale`, a new gradient, `v += eps/2 * grad * scale`.
 - **One transition.** A velocity of standard normal numbers; then the tree doubles, forwards or backwards by the top bit of one output, until it turns, diverges or reaches the maximum depth. A new half is built recursively from single steps. It is merged into the tree when the U-turn is between the two halves themselves, and dropped whole when a part of it turned or a step in it diverged.

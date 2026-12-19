@@ -1,0 +1,403 @@
+"""Reference of the package `reliability`: the flags and labels of MODEL.md "Reliability labels",
+the layers' trade-offs ("Layers") and the recurring peaks of the KPI."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from diagnostics_reference import ess_bulk, rhat
+from model_reference import ModelData
+from num_reference import sigmoid, sum_from_first, trigamma
+
+
+# The thresholds of MODEL.md "Reliability labels", provisional until tuned on real data.
+RATIO_LOW, RATIO_HIGH = 5.0, 15.0
+MIN_ACTIVE_PERIODS = 8
+MIN_VARIATION = 0.2
+MAX_CORRELATION = 0.8
+MIN_CONTRACTION = 0.2
+INTERVAL_MEDIUM, INTERVAL_LOW = 3.0, 6.0
+MAX_RHAT = 1.01
+MIN_ESS = 400.0
+# Divergent transitions after the warm-up, as a share of the draws kept, from which every channel
+# is labelled low; any divergent transition keeps every channel from high.
+MAX_DIVERGENT_SHARE = 0.01
+# Calendar share (chance-adjusted) from which a channel whose variable and KPI both reach it is
+# labelled low, and the median contribution share below which an effect is too small to read.
+SEASON_OVERLAP = 0.4
+MIN_EFFECT_SHARE = 0.02
+# Correlation with the KPI from which a control is mostly the KPI again.
+KPI_LIKE_CORRELATION = 0.95
+# Correlation of the effect draws of two media of a group below which they trade off (MODEL.md
+# "Layers").
+TRADE_OFF_CORRELATION = -0.5
+# Recurring peaks of the KPI (MODEL.md "Recurring peaks of the KPI").
+PEAK_RISE = 3.0
+MAD_SCALE = 1.4826
+# The flags that make a channel's label low.
+LOW_FLAGS = (
+    "prior_dominated",
+    "wide_interval",
+    "not_converged",
+    "reported_outcome",
+    "reported_kpi",
+    "many_divergent_transitions",
+    "negative_baseline",
+    "seasonal_overlap",
+    "season_unchecked",
+    "small_effect",
+    "kpi_like_control",
+)
+
+
+def correlation(a, b) -> float:
+    """Pearson's correlation of two series, means and sums from the first value; not a number
+    when either has no spread."""
+    n = len(a)
+    ma = 0.0
+    mb = 0.0
+    for i in range(n):
+        ma += float(a[i])
+        mb += float(b[i])
+    ma /= n
+    mb /= n
+    ab = aa = bb = 0.0
+    for i in range(n):
+        da = float(a[i]) - ma
+        db = float(b[i]) - mb
+        ab += da * db
+        aa += da * da
+        bb += db * db
+    if not (aa > 0.0 and bb > 0.0):
+        return math.nan
+    return ab / math.sqrt(aa * bb)
+
+
+def trade_offs(effect: np.ndarray, group_of) -> list[dict]:
+    """Per channel the lowest correlation of its effect draws (chains x draws x C, pooled chain
+    after chain) with another channel of its group (`group_of[c] >= 0`), that channel, and
+    `trades_off` when it is below TRADE_OFF_CORRELATION (MODEL.md "Layers"). A tie goes to the
+    first channel; a pair whose correlation is not a number is passed over."""
+    effect = np.asarray(effect, dtype=np.float64)
+    flat = effect.reshape(-1, effect.shape[2])
+    c = flat.shape[1]
+    out = []
+    for i in range(c):
+        lowest, partner = math.nan, -1
+        for j in range(c):
+            if j == i or group_of[i] < 0 or group_of[j] != group_of[i]:
+                continue
+            r = correlation(flat[:, i], flat[:, j])
+            if not math.isnan(r) and (partner < 0 or r < lowest):
+                lowest, partner = r, j
+        out.append({"correlation": lowest, "partner": partner, "trades_off": partner >= 0 and lowest < TRADE_OFF_CORRELATION})
+    return out
+
+
+LEVELS = ("high", "medium", "low")
+
+
+def lower_label(*labels: str) -> str:
+    """The lowest of the labels (MODEL.md "Layers"); `low` when none is given."""
+    return max(labels, key=LEVELS.index, default="low")
+
+
+# The label of an evaluated event: the band of the check windows, how many outside it make it low,
+# and the width one of them must be within.
+EVENT_CHECK_BAND = 0.1
+EVENT_CHECKS_LOW = 2
+EVENT_CHECK_WIDTH = 1.25
+# How much the multiplier changes, with a control at its usual level, for it to have moved with the event.
+EVENT_USUAL_CHANGE = 0.05
+
+
+def moved_with_event(multiplier: float, usual: float) -> bool:
+    """Whether a control moved with the event, from the medians of the event's multiplier as the
+    plan has the control and with it at its usual level (MODEL.md "Evaluation of an event"): they
+    differ by a factor of at least 1 + EVENT_USUAL_CHANGE, either way. False when either is not
+    finite or not above 0."""
+    if not (math.isfinite(multiplier) and math.isfinite(usual) and multiplier > 0.0 and usual > 0.0):
+        return False
+    return max(usual / multiplier, multiplier / usual) >= 1.0 + EVENT_USUAL_CHANGE
+
+
+def event_label(
+    n_times: int, periods_per_year: float, checks: list[tuple[float, float]], kpi_like: bool = False
+) -> tuple[str, list[str], int]:
+    """The label of an evaluated event fitted on `n_times` days, from the 5% and 95% points of the
+    multipliers of its check windows (MODEL.md "Reliability labels"): the label, its flags and the
+    number of check windows outside 1 +- EVENT_CHECK_BAND or whose multiplier is not a number.
+    Check windows of which none is as narrow as EVENT_CHECK_WIDTH (95% point over 5% point) cannot
+    tell: the label is medium at most. `kpi_like`, a control of the event's model that is mostly
+    the KPI again (`kpi_like_controls` over the days fitted), makes it low."""
+    flags = []
+    level = "high"
+    if n_times < int(math.floor(periods_per_year)):
+        flags.append("short_history")
+        level = "low"
+    if not checks:
+        flags.append("no_check_windows")
+        level = lower_label(level, "medium")
+    off = sum(
+        1 for q05, q95 in checks if math.isnan(q05) or math.isnan(q95) or q05 > 1.0 + EVENT_CHECK_BAND or q95 < 1.0 - EVENT_CHECK_BAND
+    )
+    if off > 0:
+        flags.append("check_windows_off")
+        level = lower_label(level, "low" if off >= EVENT_CHECKS_LOW else "medium")
+    if checks and not any(q05 > 0.0 and q95 <= EVENT_CHECK_WIDTH * q05 for q05, q95 in checks):
+        flags.append("check_windows_wide")
+        level = lower_label(level, "medium")
+    if kpi_like:
+        flags.append("kpi_like_control")
+        level = "low"
+    return level, flags, off
+
+
+# The share of the draws below which the effective draws of a next move lower its label.
+NEXT_MOVE_ESS_SHARE = 0.4
+
+
+def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float) -> list[str]:
+    """The flags of a next move (MODEL.md "Reliability labels"): `few_effective_draws` below
+    NEXT_MOVE_ESS_SHARE of the draws, `form_changes` when data under one year reaches it."""
+    flags = []
+    if not effective_draws >= NEXT_MOVE_ESS_SHARE * draws:
+        flags.append("few_effective_draws")
+    whole = int(math.floor(periods_per_year))
+    if n_times < whole <= n_times + horizon:
+        flags.append("form_changes")
+    return flags
+
+
+def next_move_label(channel_label: str, flags: list[str]) -> str:
+    """The channel's label lowered by the flags of a next move (MODEL.md "Reliability labels")."""
+    out = channel_label
+    if "few_effective_draws" in flags:
+        out = lower_label(out, "medium")
+    if "form_changes" in flags:
+        out = "low"
+    return out
+
+
+def calendar_share(x, periods_per_year: float) -> float:
+    """How much of `x` repeats with the calendar, net of what noise gives (MODEL.md "Reliability
+    labels"): with P = floor(periods_per_year) bins, t mod P, 1 - (SSR / (T - P)) / (SST / (T - 1)).
+    Not a number below two years of data or for a constant series. Sums run from the first period."""
+    values = [float(v) for v in x]
+    t = len(values)
+    p = int(math.floor(periods_per_year))
+    if p < 1 or t < 2 * p:
+        return math.nan
+    mean = sum_from_first(values) / t
+    profile = [sum_from_first(values[b::p]) / len(values[b::p]) for b in range(p)]
+    ssr = sum_from_first([(v - profile[i % p]) ** 2 for i, v in enumerate(values)])
+    sst = sum_from_first([(v - mean) ** 2 for v in values])
+    if not sst > 0.0:
+        return math.nan
+    return 1.0 - (ssr / (t - p)) / (sst / (t - 1))
+
+
+def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
+    """Flags that depend on the inputs alone (MODEL.md "Reliability labels"). `variable` (T x C)
+    holds each channel's variable as the data has it: its spend, its impressions or other
+    volume, its reach for a reach-and-frequency channel, its activity for one without spend.
+    `kpi` and `periods_per_year` give the calendar shares of `seasonal_overlap` and
+    `season_unchecked`."""
+    spend = np.asarray(variable, dtype=np.float64)
+    t, c = spend.shape
+    kpi_share = calendar_share(kpi, periods_per_year)
+    unchecked = t < 2 * int(math.floor(periods_per_year))
+    ratio = t / (c + n_base)
+    level = "low" if ratio < RATIO_LOW else ("medium" if ratio < RATIO_HIGH else "high")
+    corr = np.corrcoef(spend, rowvar=False) if c > 1 else np.ones((1, 1))
+    channels = []
+    for i in range(c):
+        x = spend[:, i]
+        active = int((x > 0.0).sum())
+        variation = float(x.std() / x.mean())
+        partner = -1
+        strongest = 0.0
+        for j in range(c):
+            if j != i and abs(corr[i, j]) > strongest:
+                strongest = float(abs(corr[i, j]))
+                partner = j
+        flags = []
+        if active < MIN_ACTIVE_PERIODS:
+            flags.append("few_active_periods")
+        if variation < MIN_VARIATION:
+            flags.append("low_variation")
+        if strongest > MAX_CORRELATION:
+            flags.append("collinear")
+        share = calendar_share(x, periods_per_year)
+        if share >= SEASON_OVERLAP and kpi_share >= SEASON_OVERLAP:
+            flags.append("seasonal_overlap")
+        if unchecked:
+            flags.append("season_unchecked")
+        channels.append(
+            {
+                "flags": flags,
+                "active_periods": active,
+                "variation": variation,
+                "max_correlation": strongest,
+                "max_correlation_with": partner,
+                "calendar_share": share,
+            }
+        )
+    return {
+        "points_per_effect": ratio,
+        "data_level": level,
+        "kpi_calendar_share": kpi_share,
+        "channels": channels,
+    }
+
+
+def control_correlations(kpi, controls) -> list[float]:
+    """The correlation of each control with the KPI, both as the model reads them (over the periods
+    fitted, before they are centred and scaled), as NumPy's corrcoef gives it: not a number when
+    either is constant."""
+    y = np.asarray(kpi, dtype=np.float64)
+    out = []
+    for x in controls:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out.append(float(np.corrcoef(np.asarray(x, dtype=np.float64), y)[0, 1]))
+    return out
+
+
+def kpi_like_controls(kpi, controls) -> list[int]:
+    """The controls whose correlation with the KPI is at least KPI_LIKE_CORRELATION, by their index
+    (MODEL.md "Reliability labels"). A correlation that is not a number raises nothing."""
+    return [k for k, r in enumerate(control_correlations(kpi, controls)) if r >= KPI_LIKE_CORRELATION]
+
+
+def control_flags(kpi, controls) -> list[str]:
+    """`kpi_like_control`, which every channel takes, when any control is KPI-like."""
+    return ["kpi_like_control"] if kpi_like_controls(kpi, controls) else []
+
+
+def effect_prior_variance(data: ModelData) -> np.ndarray:
+    """The prior variance of each channel's effect coordinate: roi_sd^2 for log ROI, and for the
+    logit of a share with a Beta(share_a, share_b) prior trigamma(share_a) + trigamma(share_b)."""
+    return np.array(
+        [
+            trigamma(float(a)) + trigamma(float(b)) if share else float(sd) ** 2
+            for share, sd, a, b in zip(data.is_share, data.roi_sd, data.share_a, data.share_b)
+        ]
+    )
+
+
+def posterior_flags(effect: np.ndarray, data: ModelData) -> list[dict]:
+    """Flags read off the draws of each channel's effect coordinate (chains x draws x C): its log
+    ROI, or the logit of its share for a share channel.
+
+    `contraction` compares the variance of the draws with the channel's own prior variance
+    (`effect_prior_variance`). `interval_ratio` is the 95% quantile of the channel's effect over
+    its 5% quantile: of the ROI, or of the share. A rhat or ess_bulk that is not a number (a
+    chain that never moved) counts as not converged."""
+    effect = np.asarray(effect, dtype=np.float64)
+    prior_variance = effect_prior_variance(data)
+    out = []
+    for i in range(effect.shape[2]):
+        chains = effect[:, :, i]
+        flat = chains.reshape(-1)
+        contraction = 1.0 - float(flat.var()) / prior_variance[i]
+        lo, hi = np.quantile(flat, [0.05, 0.95])
+        if data.is_share[i]:
+            interval_ratio = float(sigmoid(np.array(hi)) / sigmoid(np.array(lo)))
+        else:
+            interval_ratio = float(math.exp(hi - lo))
+        try:
+            r = rhat(chains)
+        except ZeroDivisionError:
+            # Draws that are all equal: the engine's rhat is NaN (MODEL.md "Diagnostics").
+            r = math.nan
+        ess = ess_bulk(chains)
+        flags = []
+        if contraction < MIN_CONTRACTION:
+            flags.append("prior_dominated")
+        if interval_ratio > INTERVAL_LOW:
+            flags.append("wide_interval")
+        elif interval_ratio > INTERVAL_MEDIUM:
+            flags.append("moderate_interval")
+        if not r <= MAX_RHAT or not ess >= MIN_ESS:
+            flags.append("not_converged")
+        out.append(
+            {"flags": flags, "contraction": contraction, "interval_ratio": interval_ratio, "rhat": r, "ess_bulk": ess}
+        )
+    return out
+
+
+def running_median(y, h: int) -> list[float]:
+    """The median of y over the periods t - h to t + h that exist, at every t (NumPy's median:
+    the mean of the middle two of an even number)."""
+    values = [float(v) for v in y]
+    n = len(values)
+    return [float(np.median(values[max(0, t - h) : min(n, t + h + 1)])) for t in range(n)]
+
+
+def recurring_peaks(kpi, periods_per_year: float) -> list[tuple[int, int]]:
+    """Periods of the year in which the KPI stands above its running median by more than
+    PEAK_RISE robust spreads in every year (MODEL.md "Recurring peaks of the KPI"): runs of
+    consecutive bins (t mod P) as (first bin, number of bins), a run across the turn of the year
+    joined, in the order of their first bins. None below two years of data."""
+    y = [float(v) for v in kpi]
+    t = len(y)
+    p = int(math.floor(periods_per_year))
+    if p < 1 or t < 2 * p:
+        return []
+    w = max(3, (p // 4) | 1)
+    m = running_median(y, w // 2)
+    rise = [a - b for a, b in zip(y, m)]
+    centre = float(np.median(rise))
+    spread = MAD_SCALE * float(np.median([abs(r - centre) for r in rise]))
+    if not spread > 0.0:
+        return []
+    peak = [all(rise[i] > PEAK_RISE * spread for i in range(b, t, p)) for b in range(p)]
+    runs = []
+    b = 0
+    while b < p:
+        if peak[b]:
+            first = b
+            while b < p and peak[b]:
+                b += 1
+            runs.append([first, b - first])
+        else:
+            b += 1
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][0] + runs[-1][1] == p:
+        last = runs.pop()
+        runs[0] = [last[0], last[1] + runs[0][1]]
+        runs.sort()
+    return [(a, n) for a, n in runs]
+
+
+def effect_flags(share_median: float) -> list[str]:
+    """`small_effect` when the median over the draws of the channel's contribution share is below
+    MIN_EFFECT_SHARE. A median that is not a number raises no flag."""
+    return ["small_effect"] if share_median < MIN_EFFECT_SHARE else []
+
+
+def run_flags(divergent: int, draws: int) -> list[str]:
+    """The flags every channel takes from the run: `divergent_transitions` when any transition
+    after the warm-up diverged, `many_divergent_transitions` when they are at least
+    MAX_DIVERGENT_SHARE of the `draws` kept (all chains)."""
+    if divergent <= 0:
+        return []
+    if divergent >= MAX_DIVERGENT_SHARE * draws:
+        return ["divergent_transitions", "many_divergent_transitions"]
+    return ["divergent_transitions"]
+
+
+def baseline_flags(share_median: float) -> list[str]:
+    """`negative_baseline` when the median over the draws of the baseline share is below 0
+    (MODEL.md "Reliability labels"). A median that is not a number raises no flag."""
+    return ["negative_baseline"] if share_median < 0.0 else []
+
+
+def label(data_level: str, flags: list[str]) -> str:
+    """One label per channel from the data level and the union of its flags: from the data, from
+    its preparation (`reported_outcome`, `no_search_volume`, `demand_harvesting`, `reported_kpi`),
+    from its posterior, from its effect and from the run (the baseline's included)."""
+    if data_level == "low" or any(f in LOW_FLAGS for f in flags):
+        return "low"
+    return "medium" if flags else "high"

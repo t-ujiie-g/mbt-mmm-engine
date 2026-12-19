@@ -6,19 +6,19 @@ compare the engine with other implementations. The third-party code that is dist
 
 ## Reference implementation (`bench/reference/`)
 
-- `mmm_reference.py`, model: written for this project after the model of Meridian
+- `transform_reference.py` and `model_reference.py`, the model: written for this project after the model of Meridian
   (https://github.com/google/meridian, Apache License 2.0, Copyright Google LLC): the adstock
   and Hill transforms, the transform of reach and frequency, the ROI parameterisation, the
   priors of a channel without spend and of a count KPI, and the default priors. The formulas
   and defaults were checked against Meridian's source at commit `03e356b` (version 2.2.2),
   which was read and not executed (MODEL.md "Differences from Meridian"). No code of Meridian
   is copied.
-- `mmm_reference.py`, `rhat` and `ess_bulk`: the algorithms of Vehtari, Gelman, Simpson,
+- `diagnostics_reference.py`, `rhat` and `ess_bulk`: the algorithms of Vehtari, Gelman, Simpson,
   Carpenter and Buerkner, "Rank-normalization, folding, and localization: An improved R-hat for
   assessing convergence of MCMC" (Bayesian Analysis, 2021), written to compute as ArviZ
   (https://github.com/arviz-devs/arviz, Apache License 2.0) and Stan
   (https://github.com/stan-dev/stan, BSD 3-Clause License) do, and compared with ArviZ.
-- `mmm_reference.py`, `norm_ppf`: P. J. Acklam's rational approximation of the inverse normal
+- `num_reference.py`, `norm_ppf`: P. J. Acklam's rational approximation of the inverse normal
   cumulative distribution function. Confirm its terms of use before the port is distributed.
 
 ## Tools the goldens are made and checked with
@@ -30,7 +30,7 @@ PyMC's NUTS sampler on the synthetic datasets.
 
 ## Ported code in the reference
 
-- `bench/reference/mmm_reference.py`, the section "Sampler": a port of nuts-rs 0.19.0
+- `bench/reference/sampler_reference.py`: a port of nuts-rs 0.19.0
   (https://github.com/pymc-devs/nuts-rs, commit f9a4e84), Copyright (c) 2022 Adrian Seyboldt
   and the PyMC developers, MIT License, reduced to NUTS with a diagonal mass matrix.
 

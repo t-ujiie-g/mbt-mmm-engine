@@ -14,7 +14,6 @@ import math
 from table_reference import MAX_REPORTED_ROWS, MAX_YEAR, MIN_YEAR, civil_from_days, days_from_civil, weekday
 
 DAY, WEEK, MONTH = "day", "week", "month"
-ROLES = ("kpi", "spend", "media", "reach", "frequency", "control")
 # Fewer periods than this after preparation is an input error (MODEL.md "Input errors").
 MIN_PERIODS = 8
 # A `split` column with more distinct values than this is refused as a split.
@@ -469,7 +468,6 @@ def prepare(spec: dict) -> dict:
     channels = []
     left_out = []
     for channel in spec["channels"]:
-        zeros = [0.0] * len(starts)
         spend = _joined(channel["name"], [find(name) for name in channel["spend"]], starts, period)
         frequency = None
         if channel["reach"] is not None:

@@ -43,11 +43,17 @@ from pathlib import Path
 
 import numpy as np
 
-import mmm_reference as ref
+import diagnostics_reference as diagnostics
+import model_reference as model
+import num_reference as num
+import post_reference as post
 import prepare_cases
 import prepare_reference as prep
+import reliability_reference as reliability
+import sampler_reference as sampler
 import synthetic
 import table_reference as table
+import transform_reference as transform
 
 BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parent
@@ -292,12 +298,12 @@ def dump(name: str, value) -> None:
     (GOLDEN / name).write_text(json.dumps(value, indent=1) + "\n")
 
 
-def model_data(dataset: dict) -> tuple[ref.ModelData, list[str]]:
+def model_data(dataset: dict) -> tuple[model.ModelData, list[str]]:
     _, names = synthetic.base_design(dataset)
     return synthetic.model_data(dataset), names
 
 
-def random_theta(rng: np.random.Generator, data: ref.ModelData) -> np.ndarray:
+def random_theta(rng: np.random.Generator, data: model.ModelData) -> np.ndarray:
     c, k = data.n_channels, data.n_base
     return np.concatenate(
         [
@@ -315,27 +321,27 @@ def transforms_golden(weekly: dict) -> dict:
     x[[3, 4, 11]] = 0.0
     cases = [(0.3, 8), (0.7, 8), (0.05, 3), (0.95, 12)]
     a = np.round(np.linspace(0.0, 3.0, 13), 6)
-    _, medians = ref.scale_media(weekly["spend"])
-    _, mean, std = ref.scale_kpi(weekly["kpi"])
+    _, medians = transform.scale_media(weekly["spend"])
+    _, mean, std = transform.scale_kpi(weekly["kpi"])
     return {
         "adstock": [
             {
                 "x": x.tolist(),
                 "alpha": alpha,
                 "max_lag": lag,
-                "out": ref.adstock(x, alpha, lag).tolist(),
-                "dalpha": ref.adstock_dalpha(x, alpha, lag).tolist(),
+                "out": transform.adstock(x, alpha, lag).tolist(),
+                "dalpha": transform.adstock_dalpha(x, alpha, lag).tolist(),
             }
             for alpha, lag in cases
         ],
-        "hill": [{"a": a.tolist(), "ec": ec, "out": ref.hill(a, ec).tolist()} for ec in (0.1, 0.8, 10.0)],
+        "hill": [{"a": a.tolist(), "ec": ec, "out": transform.hill(a, ec).tolist()} for ec in (0.1, 0.8, 10.0)],
         "knot_design": [
-            {"n_times": t, "n_knots": k, "rows": ref.knot_design(t, k).tolist()}
+            {"n_times": t, "n_knots": k, "rows": transform.knot_design(t, k).tolist()}
             for t, k in ((5, 1), (10, 4), (7, 7), (12, 2))
         ],
         "fourier_design": [
             {"n_times": 8, "period": synthetic.WEEKS_PER_YEAR, "order": 2,
-             "rows": ref.fourier_design(8, synthetic.WEEKS_PER_YEAR, 2).tolist()}
+             "rows": transform.fourier_design(8, synthetic.WEEKS_PER_YEAR, 2).tolist()}
         ],
         "scale": {"dataset": weekly["name"], "media_medians": medians.tolist(), "kpi_mean": mean, "kpi_std": std},
     }
@@ -347,7 +353,7 @@ def logp_golden(dataset: dict) -> dict:
     points = []
     for _ in range(N_POINTS):
         theta = random_theta(rng, data)
-        lp, grad = ref.logp_and_grad(theta, data)
+        lp, grad = model.logp_and_grad(theta, data)
         points.append({"theta": theta.tolist(), "logp": lp, "grad": grad.tolist()})
     return {
         "dataset": dataset["name"],
@@ -386,21 +392,21 @@ def group_golden(dataset: dict) -> dict:
     points = []
     for _ in range(N_POINTS):
         theta = theta_near_start(rng, data)
-        lp, grad = ref.logp_and_grad(theta, data)
+        lp, grad = model.logp_and_grad(theta, data)
         points.append({"theta": theta.tolist(), "logp": lp, "grad": grad.tolist()})
     return {
         "dataset": dataset["name"],
         "config": dataset["config"],
         "group": dataset["group"],
-        "pooled": ref.grouped_roi(data),
+        "pooled": model.grouped_roi(data),
         "n_params": data.n_params,
         "points": points,
     }
 
 
-def theta_near_start(rng: np.random.Generator, data: ref.ModelData) -> np.ndarray:
+def theta_near_start(rng: np.random.Generator, data: model.ModelData) -> np.ndarray:
     """A point around the centre of the priors, whatever each coordinate is: every block of
-    ref.unpack() moved by a normal number of the width given here."""
+    model.unpack() moved by a normal number of the width given here."""
     c = data.n_channels
     widths = [
         np.full(c, 0.5),
@@ -410,19 +416,19 @@ def theta_near_start(rng: np.random.Generator, data: ref.ModelData) -> np.ndarra
         np.full(data.n_base, 0.5),
         np.full(1, 0.3),
     ]
-    return ref.quick_start(data) + np.concatenate(widths) * rng.normal(0.0, 1.0, data.n_params)
+    return model.quick_start(data) + np.concatenate(widths) * rng.normal(0.0, 1.0, data.n_params)
 
 
-def constrained_json(theta: np.ndarray, data: ref.ModelData) -> dict:
-    """ref.constrain() as JSON; the ROI of a channel without spend is null."""
-    p = ref.constrain(theta, data)
+def constrained_json(theta: np.ndarray, data: model.ModelData) -> dict:
+    """model.constrain() as JSON; the ROI of a channel without spend is null."""
+    p = model.constrain(theta, data)
     out = {name: values.tolist() for name, values in p.items()}
     out["roi"] = [None if np.isnan(v) else float(v) for v in p["roi"]]
     out["sigma"] = float(p["sigma"][0])
     return out
 
 
-def channel_descriptions(dataset: dict, data: ref.ModelData) -> list[dict]:
+def channel_descriptions(dataset: dict, data: model.ModelData) -> list[dict]:
     """Each channel of a dataset as the model reads it: its variable, its effect, the columns of
     its series in the file and its prior parameters."""
     return [
@@ -431,7 +437,7 @@ def channel_descriptions(dataset: dict, data: ref.ModelData) -> list[dict]:
             "variable": spec.get("variable", "media"),
             "effect": spec.get("effect", "roi"),
             "columns": columns,
-            "priors": {key: float(getattr(data, key)[c]) for key in ref.PRIOR_KEYS},
+            "priors": {key: float(getattr(data, key)[c]) for key in model.PRIOR_KEYS},
         }
         for c, (name, spec, columns) in enumerate(
             zip(dataset["channels"], dataset["specs"], CHANNEL_COLUMNS[dataset["name"]])
@@ -461,18 +467,18 @@ def channels_golden(dataset: dict) -> dict:
     how the model reads the dataset, the log density and gradient at points around the centre
     of the priors with the parameters there, and the results in KPI units at the first point."""
     data, names = model_data(dataset)
-    _, medians = ref.scale_media(dataset["media"])
+    _, medians = transform.scale_media(dataset["media"])
     rng = np.random.default_rng(POINT_SEED)
     points = []
     for _ in range(N_POINTS):
         theta = theta_near_start(rng, data)
-        lp, grad = ref.logp_and_grad(theta, data)
+        lp, grad = model.logp_and_grad(theta, data)
         points.append(
             {"theta": theta.tolist(), "logp": lp, "grad": grad.tolist(), "constrained": constrained_json(theta, data)}
         )
     theta = np.array(points[0]["theta"])
-    p = ref.constrain(theta, data)
-    baseline, contrib = ref.decompose(theta, data)
+    p = model.constrain(theta, data)
+    baseline, contrib = post.decompose(theta, data)
     golden = {
         "dataset": dataset["name"],
         "config": dataset["config"],
@@ -491,17 +497,17 @@ def channels_golden(dataset: dict) -> dict:
         "media_medians": medians.tolist(),
         "effect_scale": data.effect_scale.tolist(),
         "ec_log_norm": data.ec_log_norm.tolist(),
-        "start": ref.quick_start(data).tolist(),
+        "start": model.quick_start(data).tolist(),
         "points": points,
         "decomposition": {
             "point": 0,
-            "shapes": ref.media_shapes(data, p["alpha"], p["ec"], p["slope"]).tolist(),
+            "shapes": post.media_shapes(data, p["alpha"], p["ec"], p["slope"]).tolist(),
             "baseline": baseline.tolist(),
             "contributions": contrib.tolist(),
             "contribution_totals": contrib.sum(axis=0).tolist(),
             "multipliers": MULTIPLIERS,
             "response_curves": [
-                ref.response_curve(theta, data, c, np.array(MULTIPLIERS)).tolist() for c in range(data.n_channels)
+                post.response_curve(theta, data, c, np.array(MULTIPLIERS)).tolist() for c in range(data.n_channels)
             ],
         },
     }
@@ -511,11 +517,11 @@ def channels_golden(dataset: dict) -> dict:
 
 def quick_golden(dataset: dict) -> dict:
     data, _ = model_data(dataset)
-    found = ref.quick_estimate(data)
-    path = [ref.quick_estimate(data, max_iterations=k) for k in range(1, QUICK_PATH + 1)]
+    found = model.quick_estimate(data)
+    path = [model.quick_estimate(data, max_iterations=k) for k in range(1, QUICK_PATH + 1)]
     return {
         "dataset": dataset["name"],
-        "start": ref.quick_start(data).tolist(),
+        "start": model.quick_start(data).tolist(),
         "path": [{"iterations": p["iterations"], "logp": p["logp"], "evaluations": p["evaluations"]} for p in path],
         "theta": found["theta"].tolist(),
         "logp": found["logp"],
@@ -528,7 +534,7 @@ def quick_golden(dataset: dict) -> dict:
 def decompose_golden(dataset: dict) -> dict:
     data, _ = model_data(dataset)
     theta = random_theta(np.random.default_rng(POINT_SEED), data)
-    baseline, contrib = ref.decompose(theta, data)
+    baseline, contrib = post.decompose(theta, data)
     return {
         "dataset": dataset["name"],
         "theta": theta.tolist(),
@@ -537,7 +543,7 @@ def decompose_golden(dataset: dict) -> dict:
         "contribution_totals": contrib.sum(axis=0).tolist(),
         "multipliers": MULTIPLIERS,
         "response_curves": [
-            ref.response_curve(theta, data, c, np.array(MULTIPLIERS)).tolist() for c in range(data.n_channels)
+            post.response_curve(theta, data, c, np.array(MULTIPLIERS)).tolist() for c in range(data.n_channels)
         ],
     }
 
@@ -551,7 +557,7 @@ def random_golden() -> dict:
     streams = []
     for seed in RANDOM_SEEDS:
         for chain in range(RANDOM_CHAINS):
-            rng = ref.Rng(seed, chain)
+            rng = num.Rng(seed, chain)
             streams.append(
                 {
                     "seed": halves(seed),
@@ -566,19 +572,19 @@ def random_golden() -> dict:
 
 
 def sampler_trace(
-    data: ref.ModelData,
+    data: model.ModelData,
     mode: np.ndarray,
     scale_from: str,
     warmup: int = SAMPLER_TRACE_WARMUP,
     draws: int = SAMPLER_TRACE_DRAWS,
     transitions: int | None = None,
 ) -> dict:
-    """One chain started near `mode`, as `ref.sample_chain` runs it: the start, the scale and
+    """One chain started near `mode`, as `sampler.sample_chain` runs it: the start, the scale and
     step size the chain begins with, every transition (or the first `transitions`), and the
     scale it ends with."""
-    rng = ref.Rng(SAMPLER_TRACE_SEED, SAMPLER_TRACE_CHAIN)
-    start = ref.chain_start(mode, rng)
-    chain = ref.Chain(
+    rng = num.Rng(SAMPLER_TRACE_SEED, SAMPLER_TRACE_CHAIN)
+    start = sampler.chain_start(mode, rng)
+    chain = sampler.Chain(
         data, rng, start, warmup=warmup, target_accept=SAMPLER_TRACE_TARGET_ACCEPT, scale_from=scale_from
     )
     trace = {
@@ -624,7 +630,7 @@ def sampler_golden() -> dict:
     traces = []
     for name, scale_from in SAMPLER_TRACES:
         data, _ = model_data(read_csv(FIXTURES / f"{name}.csv", makers[name]()))
-        mode = ref.quick_estimate(data)["theta"]
+        mode = model.quick_estimate(data)["theta"]
         traces.append(
             {"dataset": name, "scale_from": scale_from, "mode": mode.tolist(), **sampler_trace(data, mode, scale_from)}
         )
@@ -635,7 +641,7 @@ def sampler_golden() -> dict:
             "warmup": SAMPLER_TRACE_WARMUP,
             "draws": SAMPLER_TRACE_DRAWS,
             "target_accept": SAMPLER_TRACE_TARGET_ACCEPT,
-            "max_depth": ref.SAMPLER_MAX_DEPTH,
+            "max_depth": sampler.SAMPLER_MAX_DEPTH,
         },
         "traces": traces,
     }
@@ -656,12 +662,12 @@ def diagnostics_golden() -> dict:
     ties = np.round(rng.normal(size=(2, 40)), 0)
     cases = {"independent": independent, "autocorrelated": ar, "one_chain_shifted": shifted, "ties": ties}
     out = {
-        "norm_ppf": [{"p": p, "z": ref.norm_ppf(p)} for p in (1e-12, 1e-6, 0.001, 0.075, 0.3, 0.5, 0.925, 0.999999)],
+        "norm_ppf": [{"p": p, "z": num.norm_ppf(p)} for p in (1e-12, 1e-6, 0.001, 0.075, 0.3, 0.5, 0.925, 0.999999)],
         "cases": {},
     }
     for name, chains in cases.items():
         chains = np.round(chains, 6)
-        out["cases"][name] = {"chains": chains.tolist(), "rhat": ref.rhat(chains), "ess_bulk": ref.ess_bulk(chains)}
+        out["cases"][name] = {"chains": chains.tolist(), "rhat": diagnostics.rhat(chains), "ess_bulk": diagnostics.ess_bulk(chains)}
     return out
 
 
@@ -689,12 +695,12 @@ def reliability_draws(name: str, rng: np.random.Generator) -> np.ndarray:
     return np.round(np.stack(channels, axis=2), 6)
 
 
-def share_medians(draws: np.ndarray, data: ref.ModelData) -> np.ndarray:
+def share_medians(draws: np.ndarray, data: model.ModelData) -> np.ndarray:
     """The median over the effect draws (chains x draws x C) of each channel's contribution share,
-    `effect * effect_scale / kpi_total` as `ref.constrain` gives it."""
+    `effect * effect_scale / kpi_total` as `model.constrain` gives it."""
     flat = draws.reshape(-1, draws.shape[2])
     effect = np.where(data.is_share, 1.0 / (1.0 + np.exp(-flat)), np.exp(flat))
-    return ref.summarize(effect * data.effect_scale / data.kpi_total)["q50"]
+    return post.summarize(effect * data.effect_scale / data.kpi_total)["q50"]
 
 
 # The trials whose KPI peaks.json keeps, and series made for the corners of the definition.
@@ -703,7 +709,7 @@ PEAK_SEED = 20261210
 
 
 def peaks_golden() -> dict:
-    """ref.recurring_peaks with its running median, on the KPI of a few trials and on series built
+    """reliability.recurring_peaks with its running median, on the KPI of a few trials and on series built
     for a peak across the turn of the year, too little data and no spread."""
     rng = np.random.default_rng(PEAK_SEED)
     cases = []
@@ -720,8 +726,8 @@ def peaks_golden() -> dict:
     for case in cases:
         p = int(math.floor(case["periods_per_year"]))
         h = max(3, (p // 4) | 1) // 2
-        runs = ref.recurring_peaks(case["kpi"], case["periods_per_year"])
-        out.append({**case, "running_median": ref.running_median(case["kpi"], h), "runs": [list(r) for r in runs]})
+        runs = reliability.recurring_peaks(case["kpi"], case["periods_per_year"])
+        out.append({**case, "running_median": reliability.running_median(case["kpi"], h), "runs": [list(r) for r in runs]})
     return {"cases": out}
 
 
@@ -733,7 +739,7 @@ def reliability_golden(datasets: list[dict], thinned: dict) -> dict:
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
-        flags = ref.data_flags(
+        flags = reliability.data_flags(
             dataset.get("media", dataset["spend"]), data.n_base, dataset["kpi"], dataset["config"]["period"]
         )
         entry = {
@@ -744,21 +750,21 @@ def reliability_golden(datasets: list[dict], thinned: dict) -> dict:
         }
         if dataset["name"] in thinned:
             draws = thinned[dataset["name"]]
-            post = ref.posterior_flags(draws, data)
+            posterior = reliability.posterior_flags(draws, data)
             kept = draws.shape[0] * draws.shape[1]
             entry["effect_draws"] = draws.tolist()
-            entry["posterior"] = post
+            entry["posterior"] = posterior
             entry["share_q50"] = share_medians(draws, data).tolist()
-            entry["effect"] = [ref.effect_flags(m) for m in entry["share_q50"]]
+            entry["effect"] = [reliability.effect_flags(m) for m in entry["share_q50"]]
             entry["runs"] = []
             for divergent in RELIABILITY_DIVERGENT:
                 if divergent is None:
-                    divergent = math.ceil(ref.MAX_DIVERGENT_SHARE * kept)
-                run = ref.run_flags(divergent, kept)
+                    divergent = math.ceil(reliability.MAX_DIVERGENT_SHARE * kept)
+                run = reliability.run_flags(divergent, kept)
                 labels = [
-                    ref.label(
+                    reliability.label(
                         flags["data_level"],
-                        flags["channels"][i]["flags"] + post[i]["flags"] + entry["effect"][i] + run,
+                        flags["channels"][i]["flags"] + posterior[i]["flags"] + entry["effect"][i] + run,
                     )
                     for i in range(data.n_channels)
                 ]
@@ -783,7 +789,7 @@ def layers_golden(datasets: list[dict], thinned: dict) -> dict:
         draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
         members = [[0], list(range(c)), list(range(1, c)), [c - 1]]
         pooled[dataset["name"]] = nan_to_none(
-            {"config": dataset["config"], "draws": draws, "cases": [{"members": m, **ref.pooled_roi(draws, data, m)} for m in members]}
+            {"config": dataset["config"], "draws": draws, "cases": [{"members": m, **post.pooled_roi(draws, data, m)} for m in members]}
         )
     cases = []
     for name in sorted(thinned):
@@ -796,12 +802,12 @@ def layers_golden(datasets: list[dict], thinned: dict) -> dict:
     for group_of in ([0, 0, 0, 0], [0, 0, 1, 1], [1, -1, 1, 0]):
         cases.append({"name": "made_to_trade_off", "effect": traded, "group_of": group_of})
     for case in cases:
-        case["trade_offs"] = nan_to_none(ref.trade_offs(case["effect"], case["group_of"]))
+        case["trade_offs"] = nan_to_none(reliability.trade_offs(case["effect"], case["group_of"]))
         if case["name"] in thinned:
             del case["effect"]
         else:
             case["effect"] = case["effect"].tolist()
-    return {"trade_off_correlation": ref.TRADE_OFF_CORRELATION, "pooled_roi": pooled, "trade_offs": cases}
+    return {"trade_off_correlation": reliability.TRADE_OFF_CORRELATION, "pooled_roi": pooled, "trade_offs": cases}
 
 
 def nan_to_none(value):
@@ -818,20 +824,20 @@ def nan_to_none(value):
 
 
 def results_golden(datasets: list[dict]) -> dict:
-    """ref.results() over RESULTS_DRAWS points of each dataset, with the draws and the marginal
+    """post.results() over RESULTS_DRAWS points of each dataset, with the draws and the marginal
     ROI of each channel at the first draw."""
     rng = np.random.default_rng(RESULTS_SEED)
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
         draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
-        summary = ref.results(draws, data, np.array(MULTIPLIERS))
+        summary = post.results(draws, data, np.array(MULTIPLIERS))
         out[dataset["name"]] = nan_to_none(
             {
                 "config": dataset["config"],
                 "multipliers": MULTIPLIERS,
                 "draws": draws,
-                "marginal_roi_first": [ref.marginal_roi(draws[0], data, c) for c in range(data.n_channels)],
+                "marginal_roi_first": [post.marginal_roi(draws[0], data, c) for c in range(data.n_channels)],
                 **summary,
             }
         )
@@ -839,7 +845,7 @@ def results_golden(datasets: list[dict]) -> dict:
 
 
 def reallocation_golden(datasets: list[dict]) -> dict:
-    """ref.reallocate() on RESULTS_DRAWS points of each dataset, in each of REALLOCATION_CASES."""
+    """post.reallocate() on RESULTS_DRAWS points of each dataset, in each of REALLOCATION_CASES."""
     rng = np.random.default_rng(REALLOCATION_SEED)
     out = {}
     for dataset in datasets:
@@ -851,7 +857,7 @@ def reallocation_golden(datasets: list[dict]) -> dict:
             budget = present * case["budget_scale"] if "budget_scale" in case else None
             lower = np.full(data.n_channels, case["lower"]) if "lower" in case else None
             upper = np.full(data.n_channels, case["upper"]) if "upper" in case else None
-            got = ref.reallocate(draws, data, budget, lower, upper)
+            got = post.reallocate(draws, data, budget, lower, upper)
             asked = {"budget_asked": budget, "lower": lower, "upper": upper}
             cases.append(
                 nan_to_none(
@@ -871,17 +877,16 @@ FORECAST_SCALE = 1.1
 FORECAST_NOISE_SEED = 20261207
 
 
-# A model of days with the weekday columns (MODEL.md "Baseline"), with and without its channel
-# (MODEL.md "Channels", "No channels"): DAILY_DAYS days of an event trial from its day
-# DAILY_FIRST (a Thursday), with two knots and seasonality of order 2 so that every kind of
-# baseline column is there, and the seasonal prior of the datasets of the goldens.
+# A model of days with every kind of baseline column, with and without its channel (MODEL.md
+# "Baseline", "No channels"): DAILY_DAYS days of an event trial from its day DAILY_FIRST (a
+# Thursday), two knots, seasonality of order 2 and the seasonal prior of the goldens' datasets.
 DAILY_TRIAL = ("base", "large", 0)
 DAILY_FIRST = 3
 DAILY_DAYS = 120
 DAILY_CONFIG = {"n_knots": 2, "fourier_order": 2}
 DAILY_HORIZON = 10
 # weekday_design(n_times, first_weekday, start) on short spans, the start past the end of the data.
-DAILY_WEEKDAYS = ((9, ref.NO_WEEKDAY, 0), (9, 0, 0), (9, 3, 0), (10, 6, 0), (8, 5, 120))
+DAILY_WEEKDAYS = ((9, transform.NO_WEEKDAY, 0), (9, 0, 0), (9, 3, 0), (10, 6, 0), (8, 5, 120))
 
 
 def daily_golden() -> dict:
@@ -900,13 +905,13 @@ def daily_golden() -> dict:
         points = []
         for _ in range(N_POINTS):
             theta = theta_near_start(rng, data)
-            lp, grad = ref.logp_and_grad(theta, data)
+            lp, grad = model.logp_and_grad(theta, data)
             points.append({"theta": theta.tolist(), "logp": lp, "grad": grad.tolist()})
         draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
         h = DAILY_HORIZON
-        base, assumed = ref.future_base_design(data.n_times, config, h, [], [])
+        base, assumed = post.future_base_design(data.n_times, config, h, [], [])
         media = np.full((h, channels.shape[1]), float(channels[-28:].mean()) if channels.shape[1] else 0.0)
-        got = ref.forecast(draws, data, base, media, None, FORECAST_NOISE_SEED)
+        got = post.forecast(draws, data, base, media, None, FORECAST_NOISE_SEED)
         models[name] = {
             "base_columns": names,
             "base": data.base.T.tolist(),
@@ -918,7 +923,7 @@ def daily_golden() -> dict:
         }
     return {
         "weekday_design": [
-            {"n_times": n, "first_weekday": w, "start": start, "columns": ref.weekday_design(n, w, start).T.tolist()} for n, w, start in DAILY_WEEKDAYS
+            {"n_times": n, "first_weekday": w, "start": start, "columns": transform.weekday_design(n, w, start).T.tolist()} for n, w, start in DAILY_WEEKDAYS
         ],
         "dataset": {"trial": list(DAILY_TRIAL), "first_day": DAILY_FIRST, "dates": dates, "kpi": kpi.tolist(), "spend": spend[:, 0].tolist(), "config": config},
         "models": models,
@@ -981,15 +986,15 @@ def event_golden() -> dict:
     draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
     h = EVENT_DAYS + EVENT_AFTER
     end = DAILY_FIRST + DAILY_DAYS
-    pace = ref.event_pace(spend[DAILY_FIRST:end], DAILY_DAYS)
-    base, _ = ref.future_base_design(data.n_times, config, h, [], [])
+    pace = post.event_pace(spend[DAILY_FIRST:end], DAILY_DAYS)
+    base, _ = post.future_base_design(data.n_times, config, h, [], [])
     media = np.full((h, 1), pace)
     actual = kpi[end : end + h]
     segments = [(0, EVENT_DAYS), (EVENT_DAYS, EVENT_AFTER)]
-    found = ref.event_effect(draws, data, base, media, None, actual, segments, FORECAST_NOISE_SEED)
+    found = post.event_effect(draws, data, base, media, None, actual, segments, FORECAST_NOISE_SEED)
     return nan_to_none(
         {
-            "pace_days": ref.EVENT_PACE_DAYS,
+            "pace_days": post.EVENT_PACE_DAYS,
             "pace": pace,
             "draws": draws.tolist(),
             "media": media[:, 0].tolist(),
@@ -999,13 +1004,13 @@ def event_golden() -> dict:
             "segments": [list(seg) for seg in segments],
             "segments_found": found,
             "check_windows": [
-                {"start": a, "length": n, "declared": [list(p) for p in declared], "starts": ref.check_windows(a, n, list(declared), 365.25)}
+                {"start": a, "length": n, "declared": [list(p) for p in declared], "starts": post.check_windows(a, n, list(declared), 365.25)}
                 for a, n, declared in ((730, 14, ()), (393, 14, ()), (378, 14, ()), (730, 14, EVENT_DECLARED), (60, 7, ()), (730, 14, ((-5, 720),)))
             ],
             "labels": [
                 {"n_times": t, "checks": [list(c) for c in checks], "kpi_like": kpi_like, "label": label, "flags": flags, "off": off}
                 for t, checks, kpi_like in EVENT_LABELS
-                for label, flags, off in [ref.event_label(t, 365.25, checks, kpi_like)]
+                for label, flags, off in [reliability.event_label(t, 365.25, checks, kpi_like)]
             ],
         }
     )
@@ -1036,15 +1041,15 @@ def controls_golden() -> dict:
     cases.append((event["name"], kpi, [synthetic.kpi_like_control(kpi, 0.99, CONTROLS_SEED), declared]))
     return nan_to_none(
         {
-            "threshold": ref.KPI_LIKE_CORRELATION,
+            "threshold": reliability.KPI_LIKE_CORRELATION,
             "cases": [
                 {
                     "name": name,
                     "kpi": k.tolist(),
                     "controls": [list(map(float, c)) for c in cs],
-                    "correlations": ref.control_correlations(k, cs),
-                    "kpi_like": ref.kpi_like_controls(k, cs),
-                    "flags": ref.control_flags(k, cs),
+                    "correlations": reliability.control_correlations(k, cs),
+                    "kpi_like": reliability.kpi_like_controls(k, cs),
+                    "flags": reliability.control_flags(k, cs),
                 }
                 for name, k, cs in cases
             ],
@@ -1059,14 +1064,14 @@ SPANS = ((0, 13), (60, 4), (100, 56), (0, 156))
 
 
 def spans_golden(datasets: list[dict]) -> dict:
-    """ref.spans() on RESULTS_DRAWS points of each dataset."""
+    """post.spans() on RESULTS_DRAWS points of each dataset."""
     rng = np.random.default_rng(SPANS_SEED)
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
         draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
         spans = [s for s in SPANS if s[0] + s[1] <= data.n_times]
-        out[dataset["name"]] = nan_to_none({"config": dataset["config"], "draws": draws.tolist(), "spans": ref.spans(draws, data, dataset["kpi"], dataset["spend"], spans)})
+        out[dataset["name"]] = nan_to_none({"config": dataset["config"], "draws": draws.tolist(), "spans": post.spans(draws, data, dataset["kpi"], dataset["spend"], spans)})
     return out
 
 
@@ -1085,7 +1090,7 @@ PERIOD_TRIALS = (("whole", (0.5, 2.0, 1.0, 5.0)), ("apart", (3.0, 0.0, 1.5, 0.8)
 
 
 def period_curves_golden(datasets: list[dict]) -> dict:
-    """ref.period_curves() on RESULTS_DRAWS points of each dataset, over each of PERIOD_SETS."""
+    """post.period_curves() on RESULTS_DRAWS points of each dataset, over each of PERIOD_SETS."""
     rng = np.random.default_rng(PERIOD_CURVES_SEED)
     out = {}
     for dataset in datasets:
@@ -1094,18 +1099,18 @@ def period_curves_golden(datasets: list[dict]) -> dict:
         sets = []
         for name, periods in PERIOD_SETS:
             chosen = list(range(data.n_times)) if periods is None else periods
-            sets.append({"name": name, "periods": chosen, "channels": ref.period_curves(draws, data, dataset["spend"], chosen, PERIOD_MULTIPLIERS)})
+            sets.append({"name": name, "periods": chosen, "channels": post.period_curves(draws, data, dataset["spend"], chosen, PERIOD_MULTIPLIERS)})
         trials = []
         for name, cycle in PERIOD_TRIALS:
             chosen = next(s["periods"] for s in sets if s["name"] == name)
             multipliers = [cycle[i % len(cycle)] for i in range(data.n_channels)]
-            trials.append({"name": name, "periods": chosen, "multipliers": multipliers, **ref.period_trial(draws, data, dataset["spend"], chosen, multipliers)})
+            trials.append({"name": name, "periods": chosen, "multipliers": multipliers, **post.period_trial(draws, data, dataset["spend"], chosen, multipliers)})
         out[dataset["name"]] = nan_to_none({"config": dataset["config"], "multipliers": list(PERIOD_MULTIPLIERS), "draws": draws.tolist(), "sets": sets, "trials": trials})
     return out
 
 
 def forecast_golden(datasets: list[dict]) -> dict:
-    """ref.forecast() on RESULTS_DRAWS points of each dataset, for two plans."""
+    """post.forecast() on RESULTS_DRAWS points of each dataset, for two plans."""
     rng = np.random.default_rng(FORECAST_SEED)
     out = {}
     for dataset in datasets:
@@ -1120,8 +1125,8 @@ def forecast_golden(datasets: list[dict]) -> dict:
             ("controls_at_mean", [None] * len(controls), None),
             ("controls_planned", [v[-h:] for v in controls], FORECAST_NOISE_SEED),
         ):
-            base, assumed = ref.future_base_design(data.n_times, dataset["config"], h, controls, planned)
-            got = ref.forecast(draws, data, base, media, frequency, seed)
+            base, assumed = post.future_base_design(data.n_times, dataset["config"], h, controls, planned)
+            got = post.forecast(draws, data, base, media, frequency, seed)
             case = {"name": name, "future_base": base, "assumed": assumed, **got}
             if seed is not None:
                 case["noise_seed"] = seed
@@ -1158,24 +1163,24 @@ NEXT_MOVE_LABELS = (
 
 
 def next_move_golden(datasets: list[dict]) -> dict:
-    """ref.next_move() on NEXT_MOVE_DRAWS points around the quick estimate of each dataset, for
+    """post.next_move() on NEXT_MOVE_DRAWS points around the quick estimate of each dataset, for
     two plans, and next_move_flags() and next_move_label() on NEXT_MOVE_LABELS."""
     rng = np.random.default_rng(NEXT_MOVE_SEED)
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
-        mode = ref.quick_estimate(data)["theta"]
+        mode = model.quick_estimate(data)["theta"]
         draws = mode + NEXT_MOVE_WIDTH * rng.normal(0.0, 1.0, (NEXT_MOVE_DRAWS, data.n_params))
         h = NEXT_MOVE_HORIZON
         media = np.asarray(dataset.get("media", dataset["spend"]), dtype=np.float64)[-h:]
         frequency = np.asarray(dataset["frequency"], dtype=np.float64)[-h:] if "frequency" in dataset else None
         controls = [np.asarray(v, dtype=np.float64) for v in dataset["controls"].values()]
-        base, _ = ref.future_base_design(data.n_times, dataset["config"], h, controls, [None] * len(controls))
+        base, _ = post.future_base_design(data.n_times, dataset["config"], h, controls, [None] * len(controls))
         paused = media.copy()
         paused[:, 0] = 0.0
         cases = []
         for name, plan in (("as_before", media), ("pause_0", paused)):
-            got = ref.next_move(draws, data, base, plan, frequency, NEXT_MOVE_NOISE_SEED)
+            got = post.next_move(draws, data, base, plan, frequency, NEXT_MOVE_NOISE_SEED)
             cases.append(nan_to_none({"name": name, "media": plan.tolist(), **got}))
         out[dataset["name"]] = {
             "config": dataset["config"],
@@ -1183,12 +1188,12 @@ def next_move_golden(datasets: list[dict]) -> dict:
             "future_base": base.tolist(),
             **({"frequency": frequency.tolist()} if frequency is not None else {}),
             "seed": NEXT_MOVE_NOISE_SEED,
-            "replications": ref.NEXT_MOVE_REPLICATIONS,
+            "replications": post.NEXT_MOVE_REPLICATIONS,
             "cases": cases,
         }
     labels = []
     for ess, n, t, horizon, per_year, channel in NEXT_MOVE_LABELS:
-        flags = ref.next_move_flags(ess, n, t, horizon, per_year)
+        flags = reliability.next_move_flags(ess, n, t, horizon, per_year)
         labels.append(
             nan_to_none(
                 {
@@ -1199,11 +1204,11 @@ def next_move_golden(datasets: list[dict]) -> dict:
                     "periods_per_year": per_year,
                     "channel_label": channel,
                     "flags": flags,
-                    "label": ref.next_move_label(channel, flags),
+                    "label": reliability.next_move_label(channel, flags),
                 }
             )
         )
-    return {"ess_share": ref.NEXT_MOVE_ESS_SHARE, "datasets": out, "labels": labels}
+    return {"ess_share": reliability.NEXT_MOVE_ESS_SHARE, "datasets": out, "labels": labels}
 
 
 # fit.json: points standing in for draws of the model of the whole data and of the model of the
@@ -1225,54 +1230,42 @@ def head(dataset: dict, n: int) -> dict:
 
 def fit_golden(datasets: list[dict]) -> dict:
     """The in-sample fit of each dataset and the holdout: a model of the periods before it, and
-    ref.forecast() of the held-out periods from their actual media, frequency and controls."""
+    post.forecast() of the held-out periods from their actual media, frequency and controls."""
     rng = np.random.default_rng(FIT_SEED)
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
         draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
         kpi = np.asarray(dataset["kpi"], dtype=np.float64)
-        in_sample = ref.fitted(draws, data)
-        h = ref.holdout_length(data.n_times)
+        in_sample = post.fitted(draws, data)
+        h = post.holdout_length(data.n_times)
         n = data.n_times - h
         train = head(dataset, n)
         train_data, _ = model_data(train)
         train_draws = np.array([theta_near_start(rng, train_data) for _ in range(RESULTS_DRAWS)])
         controls = [np.asarray(v, dtype=np.float64) for v in dataset["controls"].values()]
-        base, assumed = ref.future_base_design(
+        base, assumed = post.future_base_design(
             n, dataset["config"], h, [v[:n] for v in controls], [v[n:] for v in controls]
         )
         assert assumed == []
         media = np.asarray(dataset.get("media", dataset["spend"]), dtype=np.float64)[n:]
         frequency = np.asarray(dataset["frequency"], dtype=np.float64)[n:] if "frequency" in dataset else None
-        held = ref.forecast(train_draws, train_data, base, media, frequency)["expected"]["mean"]
+        held = post.forecast(train_draws, train_data, base, media, frequency)["expected"]["mean"]
         out[dataset["name"]] = nan_to_none(
             {
                 "config": dataset["config"],
                 "draws": draws.tolist(),
                 "fitted": in_sample.tolist(),
-                "in_sample": ref.fit_metrics(kpi, in_sample),
+                "in_sample": post.fit_metrics(kpi, in_sample),
                 "holdout": {
                     "length": h,
                     "draws": train_draws.tolist(),
                     "fitted": held.tolist(),
-                    "metrics": ref.fit_metrics(kpi[n:], held),
+                    "metrics": post.fit_metrics(kpi[n:], held),
                 },
             }
         )
     return out
-
-
-def resample_golden(daily: dict) -> dict:
-    table = np.column_stack([daily["kpi"], daily["spend"]])
-    starts, weekly, dropped = ref.resample_weekly(daily["dates"], table)
-    return {
-        "dataset": daily["name"],
-        "columns": ["kpi", *daily["channels"]],
-        "week_starts": starts,
-        "rows": np.round(weekly, 2).tolist(),
-        "dropped_days": dropped,
-    }
 
 
 def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
@@ -1284,9 +1277,9 @@ def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
     import pymc_model
 
     data, names = model_data(dataset)
-    model = pymc_model.build(data)
-    idata = pymc_model.sample(model, POSTERIOR_SEED, **SAMPLER)
-    post = idata.posterior
+    pm_model = pymc_model.build(data)
+    idata = pymc_model.sample(pm_model, POSTERIOR_SEED, **SAMPLER)
+    posterior = idata.posterior
 
     def stats(chains: np.ndarray) -> dict:
         flat = chains.reshape(-1)
@@ -1303,11 +1296,11 @@ def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
         }
 
     def each(var: str) -> list[dict]:
-        values = post[var].values
+        values = posterior[var].values
         return [stats(values[:, :, i]) for i in range(values.shape[2])]
 
     c = data.n_channels
-    log_roi = post["log_roi"].values
+    log_roi = posterior["log_roi"].values
     roi = np.exp(log_roi)
     kpi_total = float(np.asarray(dataset["kpi"]).sum())
     share = roi * data.spend_total / kpi_total
@@ -1324,7 +1317,7 @@ def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
             "alpha": each("alpha"),
             "ec": each("ec"),
             "b": each("b"),
-            "sigma": stats(post["sigma"].values),
+            "sigma": stats(posterior["sigma"].values),
         },
         "roi": [stats(roi[:, :, i]) for i in range(c)],
         "contribution_share_of_kpi": [stats(share[:, :, i]) for i in range(c)],
@@ -1332,34 +1325,34 @@ def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
     return golden, np.round(log_roi[:, ::THIN, :], 6)
 
 
-def unconstrained_draws(post, data: ref.ModelData) -> np.ndarray:
+def unconstrained_draws(posterior, data: model.ModelData) -> np.ndarray:
     """PyMC's draws as the reference's unconstrained vector (chains x draws x n_params), in
-    the order of ref.unpack(): what the engine's sampler draws."""
-    chains, draws = post["sigma"].values.shape
+    the order of model.unpack(): what the engine's sampler draws."""
+    chains, draws = posterior["sigma"].values.shape
     c = data.n_channels
     effect = np.empty((chains, draws, c))
     ec_raw = np.empty((chains, draws, c))
     if not data.is_share.all():
-        effect[:, :, ~data.is_share] = post["log_roi"].values
+        effect[:, :, ~data.is_share] = posterior["log_roi"].values
     if data.is_share.any():
-        share = post["share"].values
+        share = posterior["share"].values
         effect[:, :, data.is_share] = np.log(share) - np.log1p(-share)
-    alpha = post["alpha"].values
+    alpha = posterior["alpha"].values
     if not data.is_rf.all():
-        frac = (post["ec"].values - ref.EC_LO) / (ref.EC_HI - ref.EC_LO)
+        frac = (posterior["ec"].values - model.EC_LO) / (model.EC_HI - model.EC_LO)
         ec_raw[:, :, ~data.is_rf] = np.log(frac) - np.log1p(-frac)
     if data.n_rf > 0:
-        ec_raw[:, :, data.is_rf] = np.log(post["ec_rf_excess"].values)
-        log_slope = np.log(post["slope"].values)
+        ec_raw[:, :, data.is_rf] = np.log(posterior["ec_rf_excess"].values)
+        log_slope = np.log(posterior["slope"].values)
     else:
         log_slope = np.empty((chains, draws, 0))
-    log_sigma = np.log(post["sigma"].values)[:, :, None]
+    log_sigma = np.log(posterior["sigma"].values)[:, :, None]
     return np.concatenate(
-        [effect, np.log(alpha) - np.log1p(-alpha), ec_raw, log_slope, post["b"].values, log_sigma], axis=2
+        [effect, np.log(alpha) - np.log1p(-alpha), ec_raw, log_slope, posterior["b"].values, log_sigma], axis=2
     )
 
 
-def coordinate_names(data: ref.ModelData, channels: list[str], base_columns: list[str]) -> list[str]:
+def coordinate_names(data: model.ModelData, channels: list[str], base_columns: list[str]) -> list[str]:
     """A name for every coordinate of the unconstrained vector, in its order."""
     effect = [f"{'logit_share' if data.is_share[c] else 'log_roi'}[{name}]" for c, name in enumerate(channels)]
     alpha = [f"logit_alpha[{name}]" for name in channels]
@@ -1400,7 +1393,7 @@ def channels_posterior_golden(dataset: dict) -> dict:
         return [stats(values[:, :, i]) for i in range(values.shape[2])]
 
     c = data.n_channels
-    constrained = [ref.constrain(row, data) for row in theta.reshape(-1, data.n_params)]
+    constrained = [model.constrain(row, data) for row in theta.reshape(-1, data.n_params)]
 
     def of(name: str) -> np.ndarray:
         return np.array([p[name] for p in constrained]).reshape(theta.shape[0], theta.shape[1], -1)
@@ -1905,7 +1898,6 @@ def main() -> None:
     dump("controls.json", controls_golden())
     dump("fit.json", fit_golden([weekly, channel_datasets[0]]))
     dump("next_move.json", next_move_golden([weekly, channel_datasets[0]]))
-    dump("resample.json", resample_golden(daily))
     dump("diagnostics.json", diagnostics_golden())
     dump("random.json", random_golden())
     dump("sampler.json", sampler_golden())

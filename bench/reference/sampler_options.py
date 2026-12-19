@@ -17,8 +17,10 @@ from multiprocessing import Pool
 
 import numpy as np
 
+import diagnostics_reference as diagnostics
 import make_fixtures as mf
-import mmm_reference as ref
+import model_reference as model
+import sampler_reference as sampler
 import synthetic
 
 SEEDS = (20261205, 7)
@@ -34,7 +36,7 @@ VARIANTS = {
 MAKERS = {make.__name__: make for make in (synthetic.weekly_3ch, synthetic.weekly_low, synthetic.weekly_short)}
 
 
-def load(name: str) -> ref.ModelData:
+def load(name: str) -> model.ModelData:
     dataset = MAKERS[name]()
     data, _ = mf.model_data(mf.read_csv(mf.FIXTURES / f"{name}.csv", dataset))
     return data
@@ -43,9 +45,9 @@ def load(name: str) -> ref.ModelData:
 def run(task: tuple[str, str, int, int]) -> dict:
     name, variant, seed, chain = task
     data = load(name)
-    mode = ref.quick_estimate(data)["theta"]
-    out, sampler = ref.sample_chain(data, mode, seed, chain, **VARIANTS[variant][0])
-    warm, kept = out[: ref.SAMPLER_WARMUP], out[ref.SAMPLER_WARMUP :]
+    mode = model.quick_estimate(data)["theta"]
+    out, chain_state = sampler.sample_chain(data, mode, seed, chain, **VARIANTS[variant][0])
+    warm, kept = out[: sampler.SAMPLER_WARMUP], out[sampler.SAMPLER_WARMUP :]
     return {
         "task": task,
         "theta": np.array([o["theta"] for o in kept]),
@@ -55,7 +57,7 @@ def run(task: tuple[str, str, int, int]) -> dict:
         "divergent": sum(o["diverging"] for o in kept),
         "max_depth_reached": sum(o["max_depth_reached"] for o in kept),
         "mean_depth": float(np.mean([o["depth"] for o in kept])),
-        "step": float(np.exp(sampler.dual.log_step_adapted)),
+        "step": float(np.exp(chain_state.dual.log_step_adapted)),
         "accept": float(np.mean([o["accept"] for o in kept])),
     }
 
@@ -70,10 +72,10 @@ def expected(name: str) -> tuple[np.ndarray, np.ndarray]:
 def summary(name: str, chains: list[dict]) -> dict:
     data = load(name)
     theta = np.stack([c["theta"] for c in chains])
-    rhat = [ref.rhat(theta[:, :, i]) for i in range(theta.shape[2])]
-    ess = [ref.ess_bulk(theta[:, :, i]) for i in range(theta.shape[2])]
+    rhat = [diagnostics.rhat(theta[:, :, i]) for i in range(theta.shape[2])]
+    ess = [diagnostics.ess_bulk(theta[:, :, i]) for i in range(theta.shape[2])]
     flat = theta.reshape(-1, theta.shape[2])
-    parts = [ref.constrain(t, data) for t in flat]
+    parts = [model.constrain(t, data) for t in flat]
     constrained = np.array([np.concatenate([np.log(q["roi"]), q["alpha"], q["ec"], q["b"], np.ravel(q["sigma"])]) for q in parts])
     mean, sd = expected(name)
     gradients = sum(c["gradients"] for c in chains)
@@ -100,13 +102,13 @@ def main() -> None:
         for name in MAKERS
         for variant, (_, seeds) in VARIANTS.items()
         for seed in seeds
-        for chain in range(ref.SAMPLER_CHAINS)
+        for chain in range(sampler.SAMPLER_CHAINS)
     ]
     with Pool() as pool:
         results = pool.map(run, tasks, chunksize=1)
     out = {
         "variants": {variant: {"settings": settings, "seeds": list(seeds)} for variant, (settings, seeds) in VARIANTS.items()},
-        "settings": {"chains": ref.SAMPLER_CHAINS, "warmup": ref.SAMPLER_WARMUP, "draws": ref.SAMPLER_DRAWS, "target_accept": ref.SAMPLER_TARGET_ACCEPT},
+        "settings": {"chains": sampler.SAMPLER_CHAINS, "warmup": sampler.SAMPLER_WARMUP, "draws": sampler.SAMPLER_DRAWS, "target_accept": sampler.SAMPLER_TARGET_ACCEPT},
         "python": platform.python_version(),
         "numpy": np.__version__,
         "results": {},
