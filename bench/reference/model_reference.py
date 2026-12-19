@@ -48,12 +48,7 @@ EC_START_INSET = 0.01
 
 
 def default_config(n_times: int, periods_per_year: float) -> dict:
-    """Baseline settings chosen from the length of the data alone (MODEL.md "Defaults").
-
-    With P = floor(periods_per_year): one knot per whole year of data plus one; from one year of
-    data yearly seasonality of order min(SEASON_ORDER, P // 2), shrunk with order (SEASON_SD,
-    SEASON_POWER), none below that; the log ROIs of a group correlated by GROUP_RHO.
-    """
+    """Baseline settings chosen from the length of the data alone (MODEL.md "Defaults")."""
     whole = int(math.floor(periods_per_year))
     return {
         "n_knots": n_times // whole + 1,
@@ -86,14 +81,9 @@ def coef_sd(config: dict, n_base: int) -> np.ndarray:
 
 @dataclass
 class ModelData:
-    """Scaled inputs of one model and the description of its channels (MODEL.md "Channels").
-
-    `media` (T x C) holds each channel's scaled variable: spend, another measure of delivery, or
-    the reach of a reach-and-frequency channel, whose frequency is the same column of
-    `frequency`. `is_share` marks the channels whose effect is a share of the KPI total and not
-    an ROI. The arrays of prior parameters have one value per channel; a channel reads only the
-    ones of its kind. Everything after `max_lag` has the default of a model of spend alone.
-    """
+    """Scaled inputs of one model (MODEL.md "Inputs and scaling") and its channels: `media` (T x C)
+    their variables, the reach for reach and frequency; one prior value per channel. The fields
+    after `max_lag` default to a model of spend alone."""
 
     y: np.ndarray
     media: np.ndarray
@@ -207,18 +197,9 @@ def build_model_data(
     group: list[int] | None = None,
     group_rho: float = 0.0,
 ) -> ModelData:
-    """Scales raw inputs. `base` holds the knot, seasonality and control columns, already built,
-    and `coef_sd` the prior standard deviation of each (`coef_sd()`; COEF_SD for all by default).
-    `group` gives each channel its group (-1 for none) and `group_rho` the correlation of the log
-    ROIs within a group (MODEL.md "Priors", "Groups of media"); by default none.
-
-    Without `channels` every channel is spend with an ROI. Otherwise `channels` has one entry a
-    channel: `variable` ("media" or "reach_frequency"), `effect` ("roi" or "share") and any of
-    PRIOR_KEYS; `media` (T x C) holds the variable of each channel (the reach of a
-    reach-and-frequency channel) and defaults to the spend; `frequency` (T x C) is read in the
-    columns of the reach-and-frequency channels. `kpi_value` is the currency value of one unit
-    of a KPI that is a count.
-    """
+    """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). Without `channels`
+    every channel is spend with an ROI; otherwise each entry has `variable`, `effect` and any of
+    PRIOR_KEYS, and `media` (default: the spend) holds each channel's variable."""
     kpi = np.asarray(kpi, dtype=np.float64)
     spend = np.asarray(spend, dtype=np.float64)
     base = np.asarray(base, dtype=np.float64)
@@ -321,10 +302,8 @@ def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag:
 
 
 def paid_total_prior(kpi_total: float, spend_total: np.ndarray) -> tuple[float, float]:
-    """The ROI prior of the channels with spend when the KPI is a count without a value per
-    unit (MODEL.md "Channels"): (roi_mu, roi_sd) of one LogNormal, in units of KPI per currency,
-    under which the channels together explain PAID_SHARE_MEAN of the KPI, give or take
-    PAID_SHARE_SD. `spend_total` holds the totals of the channels with spend."""
+    """(roi_mu, roi_sd) of the common ROI prior of the channels with spend, given their totals, for
+    a count KPI without a value per unit (MODEL.md "Channels")."""
     spend_total = np.asarray(spend_total, dtype=np.float64)
     if not (math.isfinite(kpi_total) and kpi_total > 0.0 and spend_total.size > 0 and np.all(np.isfinite(spend_total)) and bool(np.all(spend_total > 0.0))):
         raise ValueError("the prior of the paid total needs a KPI total and spend totals above 0")
@@ -400,14 +379,8 @@ def _log_sigmoid(v: np.ndarray) -> np.ndarray:
 
 
 def unpack(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
-    """Splits the unconstrained vector of a model of `data`: log_roi, logit_alpha, ec_raw,
-    log_slope, b, log_sigma.
-
-    The blocks keep the names of a model of spend alone. `log_roi` holds the effect of every
-    channel (the logit of the share for a share channel) and `ec_raw` its half-saturation
-    coordinate (log(ec - RF_EC_SHIFT) for a reach-and-frequency channel); `log_slope` has one
-    value per reach-and-frequency channel, in channel order.
-    """
+    """Splits the unconstrained vector of a model of `data` (MODEL.md "Priors") into blocks named
+    as for spend alone: `log_roi` holds every effect coordinate, `ec_raw` every ec coordinate."""
     c, n_rf, n_base = data.n_channels, data.n_rf, data.n_base
     theta = np.asarray(theta, dtype=np.float64)
     if theta.size != 3 * c + n_rf + n_base + 1:
@@ -423,11 +396,9 @@ def unpack(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
 
 
 def constrain(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
-    """Unconstrained vector to the parameters of a model of `data`, its channels read as it
-    describes them: `effect` (the ROI or the share of each channel), `roi` in currency per
-    currency (NaN for a channel without spend), `share` (the share of the KPI total, of every
-    channel), `alpha`, `ec`, `slope` (1 outside reach and frequency), `b` and `sigma`.
-    """
+    """Unconstrained vector to the parameters of a model of `data`: `effect` is each channel's ROI
+    or share, which `roi` (NaN without spend) and `share` restate; `slope` is 1 outside reach and
+    frequency."""
     n_channels = data.n_channels
     p = unpack(theta, data)
     with np.errstate(over="ignore"):
@@ -659,11 +630,9 @@ def quick_start(data: ModelData) -> np.ndarray:
 def quick_estimate(
     data: ModelData, start: np.ndarray | None = None, max_iterations: int = QUICK_MAX_ITERATIONS
 ) -> dict:
-    """The posterior mode on the unconstrained scale by L-BFGS on -logp (MODEL.md "Sampler").
-
-    `start` replaces quick_start(); the engine always starts there, the tests also elsewhere.
-    `max_iterations` stops it early, which is how its path is compared with the engine's.
-    """
+    """The posterior mode on the unconstrained scale by L-BFGS on -logp (MODEL.md "Sampler"). `start`
+    replaces quick_start(), for the tests; `max_iterations` stops it early, which is how its path is
+    compared with the engine's."""
 
     def f(x: np.ndarray) -> tuple[float, np.ndarray]:
         lp, grad = logp_and_grad(x, data)

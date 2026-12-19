@@ -93,10 +93,9 @@ pub fn log_frequency(frequency : FixedArray[Double]) -> FixedArray[Double] {
 }
 
 ///|
-/// Hill saturation of a frequency with a slope (MODEL.md "Media transforms"),
-/// written into `out`: `f^slope / (f^slope + ec^slope)`, computed as
-/// `1 / (1 + exp(slope * (log ec - log f)))`, and 0 where the frequency is 0.
-/// `log_frequency` is `log_frequency(frequency)`.
+/// Hill saturation of a frequency with a slope (MODEL.md "Media transforms")
+/// into `out`, computed as `1 / (1 + exp(slope * (log ec - log f)))`, 0 where
+/// `f` is 0; `log_frequency` is `log_frequency(frequency)`.
 pub fn frequency_hill(
   frequency : FixedArray[Double],
   log_frequency : FixedArray[Double],

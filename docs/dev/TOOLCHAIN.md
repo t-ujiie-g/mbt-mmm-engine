@@ -1,21 +1,21 @@
 # Toolchain notes
 
-What is known about the tools, and what must be measured before it is relied on. `AGENTS.md` §3 keeps the rules that follow. Measurements go to PROGRESS.md and `bench/results/`.
+What is known about the tools, and what must be measured before it is relied on. The rules that follow from it are in `AGENTS.md` §3 and §4; measurements go to `bench/results/`.
 
 ## MoonBit
 
-- The pinned toolchain is in `scripts/toolchain.env` (moonc v1.0.0-rc2, moon 0.1.20261207; mbt-map still pins rc1). MoonBit 1.0 RC uses the DSL config files `moon.mod` / `moon.pkg`, not `moon.mod.json` / `moon.pkg.json`. Syntax and tooling change quickly: verify with `moon ide doc`, the generated `.mbti` or docs.moonbitlang.com, never from memory.
+- The pinned toolchain and its versions are in `scripts/toolchain.env`; raising it is the user's decision (AGENTS.md §8.1). Config files and how to verify an API: AGENTS.md §3. Syntax and tooling change quickly between releases.
 - mbt-map (`t-ujiie-g/mbt-map`) is the working example of everything structural here: `moon.mod` and `moon.pkg`, a wasm-gc entry (`pkgtype(kind: "foreign_library")`, `#export_name`, `export-memory-name`), per-file targets, linear-memory I/O (`wasmio`), worker glue (`<package>/js/`), CI. Read the file there before writing its counterpart here; its `docs/dev/TOOLCHAIN.md` has the compiler idioms.
 - Seen with this toolchain while writing the first packages: a source line is limited to 65,535 columns (generated data goes one value per line); a `Double` literal needs a fraction (`1.0e+23`, not `1e+23`); deriving is written `#derive(...)` before the type; `try?` is gone (`try Ok(e) catch { err => Err(err) }`); `moon fmt` writes `Int` as `Int32`.
 - `moon.mod` turns on `missing_doc` besides mbt-map's list. To count what the checks that are off by default would report, set `warnings = "+a"` and run `moon clean` first: a cached build reports nothing.
 - A `Double` survives both as a decimal literal in source and through `@json.parse` without changing a bit on wasm, wasm-gc, js and native (3,008 values: random bit patterns, subnormals, the largest double, `-0.0`; a one-off check when the form of the goldens was chosen).
-- Backend facts measured in mbt-map that hold here until measured otherwise: in wasm-gc every call to a `raise` function allocates, even on success; `FixedArray` beats `Array` in tight loops; data crosses the JS boundary as buffers in linear memory, not element by element; never run `wasm-opt` on wasm-gc builds; core `@json` and `strconv` cost 24–27KB gzip each in a wasm-gc entry.
+- Backend facts measured in mbt-map that hold here until measured otherwise (the rules they give are in AGENTS.md §4): in wasm-gc every call to a `raise` function allocates, even on success; `FixedArray` beats `Array` in tight loops; data crosses the JS boundary as buffers in linear memory, not element by element; never run `wasm-opt` on wasm-gc builds; core `@json` and `strconv` cost 24–27KB gzip each in a wasm-gc entry.
 
 ## Elementary functions
 
 The engine computes `exp`, `log`, `log1p`, `sin` and `cos` with MoonBit's `@math`, through `num` and nowhere else (decided 2026-12-05 from the measurement below). On wasm-gc `@math` is MoonBit code, so the wasm imports nothing and returns the same bits in every browser, which the reproducibility aim (MODEL.md "Sampler") needs. The js backend of `@math` calls the host's `Math`: the js target is for tests, not for results. `sqrt` is a wasm instruction.
 
-`node bench/timing/elementary.mjs --browsers` builds the bench entry both ways and measures `logp_and_grad` (`bench/results/elementary.json`; Apple M2; measured again after the Phase 1 review, which made `logp_and_grad` faster and added the quick estimate to the entry):
+`node bench/timing/elementary.mjs --browsers` builds the bench entry both ways and measures `logp_and_grad` (`bench/results/elementary.json`, Apple M2):
 
 | | MoonBit's `@math` | The host's `Math` |
 | --- | --- | --- |
@@ -40,11 +40,11 @@ The fingerprint hashes the bits of the value and gradient at the 24 points of `l
 
 ## Python reference
 
-- Versions the goldens were made with: Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1, PyMC 6.4.0, PyTensor 3.3.8, ArviZ 1.3.0 (`bench/reference/requirements.txt`). `posterior.json` records the last three.
+- The pinned versions are in `bench/reference/requirements.txt`; where each golden was made is in COMMANDS.md "Goldens".
 - PyMC names its unconstrained variables `alpha_interval__`, `ec_interval__`, `sigma_log__`; `pymc_model.py` matches them by prefix and fails loudly if a version renames them.
 - `model.compile_dlogp()` returns the gradient in the order of `model.value_vars`; `pymc_model.logp_and_grad` reorders it into MODEL.md's parameter order.
 - CI installs NumPy only and runs the reference tests; the PyMC, ArviZ and SciPy comparisons are skipped there and run by hand before a change to the model is merged.
 
 ## Browser storage
 
-To check on the target browsers in the storage phase, not assumed: `createSyncAccessHandle()` in a dedicated worker, renaming a directory in OPFS (fall back to a completion marker file if it is missing), what `navigator.storage.persist()` answers without a user gesture, and Safari's eviction of origin storage after a period without visits.
+To check on the target browsers wherever on-device storage ends up, not assumed: `createSyncAccessHandle()` in a dedicated worker, renaming a directory in OPFS (fall back to a completion marker file if it is missing), what `navigator.storage.persist()` answers without a user gesture, and Safari's eviction of origin storage after a period without visits.

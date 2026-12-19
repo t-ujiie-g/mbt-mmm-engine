@@ -1,8 +1,6 @@
-"""Synthetic datasets with known parameters, generated from the model itself.
-
-Deterministic: every array comes from a seeded numpy Generator. make_fixtures.py writes them
-to bench/fixtures/synthetic/ and computes the goldens from the files it wrote.
-"""
+"""Synthetic datasets with known parameters, generated from the model itself, every array from a
+seeded numpy Generator. make_fixtures.py writes them to bench/fixtures/synthetic/ and computes the
+goldens from the files it wrote."""
 
 from __future__ import annotations
 
@@ -19,10 +17,8 @@ WEEKS_PER_YEAR = 365.25 / 7.0
 
 
 def fixture_config(n_times: int, periods_per_year: float) -> dict:
-    """The baseline of the datasets of the goldens, fixed with them (MODEL.md "Defaults"): one knot
-    per whole year plus one, seasonality of order 2 from two years and 1 from one year, every
-    seasonal coefficient with the prior of the other baseline coefficients and the media of a
-    group independent, so the defaults can change without them."""
+    """The baseline of the datasets of the goldens, fixed with them so that the defaults can change
+    without them (MODEL.md "Defaults")."""
     whole = int(math.floor(periods_per_year))
     return {
         "n_knots": n_times // whole + 1,
@@ -195,10 +191,8 @@ def weekly_10ch(seed: int = 20261208) -> dict:
 
 
 def weekly_10ch_mixed(seed: int = 20261212) -> dict:
-    """156 weeks, 10 channels of every kind (MODEL.md "Channels") and one promotion flag, with a
-    KPI in currency: 5 channels of spend, 2 of impressions bought at a varying price, 2 of reach
-    and frequency in bursts, and posts without spend. The size VISION §2 states its time target
-    for, under the extended model. It is only timed; no golden holds its posterior."""
+    """156 weeks, 10 channels of every kind (5 of spend, 2 of impressions, 2 of reach and frequency,
+    posts without spend) and a promotion flag: the size of VISION §2's time target. Only timed."""
     rng = np.random.default_rng(seed)
     t = 156
     week = np.arange(t)
@@ -377,14 +371,9 @@ def weekly_count(
     weeks: int = 156,
     paid_total: float | None = None,
 ) -> dict:
-    """156 weeks, 3 channels of spend and a KPI that is a count without a value per unit, so
-    that every effect is a share of the KPI (MODEL.md "Channels"). `share_scale` multiplies the
-    true shares, which sum to 0.32 without it.
-
-    `weeks` changes the length. `n_channels` beyond 3 adds channels with the spend patterns of
-    weekly_10ch, cycling; each added channel draws its adstock, its saturation and its effect per
-    unit of spend, the last between a third of and three times that of the first three channels
-    together. `paid_total` rescales the true shares to that sum, before the noise of the KPI."""
+    """156 weeks (`weeks`), 3 channels of spend and a count KPI without a value per unit, so every
+    effect is a share (MODEL.md "Channels"); true shares sum to 0.32 times `share_scale`, or to
+    `paid_total`. Channels beyond 3 cycle weekly_10ch's spend patterns with effects of their own."""
     rng = np.random.default_rng(seed)
     t = weeks
     week = np.arange(t)
@@ -620,10 +609,8 @@ def _trial(kind: str, effect: str, seed: int, t: int, n: int, rng: np.random.Gen
 
 
 def span_truth(trial_: dict, spans: list[tuple[int, int]]) -> list[dict]:
-    """The truth of a trial (trial()) over each span (first period, number of periods), as MODEL.md
-    "Results over a span" defines it: per channel what falls in the span, what its spend in the
-    span brought over the data (its true shape with that spend at 0, times the trial's factor)
-    and that over the spend."""
+    """The truth of a trial (trial()) over each span (first period, number of periods), per channel
+    as MODEL.md "Results over a span" defines it, from its true shape times the trial's factor."""
     spend = np.asarray(trial_["spend"], dtype=np.float64)
     contrib = np.asarray(trial_["contribution"], dtype=np.float64)
     medians, factors = trial_["process"]["medians"], trial_["process"]["factor"]
@@ -645,10 +632,9 @@ def span_truth(trial_: dict, spans: list[tuple[int, int]]) -> list[dict]:
 
 
 def curve_truth(trial_: dict, periods, multipliers) -> list[list[float]]:
-    """The true response curve of each channel of a trial (trial()) over the periods `periods`
-    (indices from 0, not necessarily consecutive): what its spend in them, times each multiplier,
-    brings over the same with that spend at 0, the rest of its spend as it was (its true shape
-    times the trial's factor). Per channel, one value per multiplier."""
+    """The true response curve of each channel of a trial (trial()) over the periods `periods`, one
+    value per multiplier, as MODEL.md "Response curves over periods" defines it, from its true
+    shape times the trial's factor."""
     spend = np.asarray(trial_["spend"], dtype=np.float64)
     medians, factors = trial_["process"]["medians"], trial_["process"]["factor"]
     alpha, ec = trial_["true"]["alpha"], trial_["true"]["ec"]
@@ -666,10 +652,9 @@ def curve_truth(trial_: dict, periods, multipliers) -> list[list[float]]:
 
 
 def continue_trial(kind: str, effect: str, seed: int, plan: np.ndarray, noise_seed: int) -> np.ndarray:
-    """The KPI of the periods after trial(kind, effect, seed) under `plan` (H x 3, each channel's
-    spend in each period), from the same truth: its baseline continued (the trend, the season and
-    the peaks), each channel's contribution its true shape over its whole spend, past and planned,
-    times the trial's factor, and noise of the trial's size from `noise_seed`."""
+    """The KPI of the periods after trial(kind, effect, seed) under `plan` (H x 3 spend), from the
+    same truth: its baseline continued, each channel's true shape over its spend past and planned,
+    and noise of the trial's size from `noise_seed`."""
     base = trial(kind, effect, seed)
     spec = TRIAL_KINDS[kind]
     t, per_year = spec["periods"], spec["per_year"]
@@ -700,12 +685,9 @@ _LAYER_SPLIT_RANGE = (0.15, 0.85)
 
 
 def layered_trial(kind: str, effect: str, seed: int) -> dict:
-    """The trial `trial(kind, effect, seed)` with its three channels as groups of two media each,
-    and the truth at three layers: every medium, every group and all advertising as one. Each
-    medium has an effect of its own, made as `trial` makes a channel's (the group's carryover and
-    saturation on the medium's own spend), so the KPI is the trial's with its advertising redone:
-    the same baseline and noise, the same advertising total, the group's spend the trial's channel.
-    A group's truth is its media's contributions over its spend."""
+    """The trial `trial(kind, effect, seed)` with each channel split into two media with effects of
+    their own (same baseline, noise and advertising total), and the truth at every layer (MODEL.md
+    "Layers"); COMMANDS.md "Decisions", `layers.mjs`, says how it is made."""
     kinds, effects = list(TRIAL_KINDS), list(TRIAL_EFFECTS)
     rng = np.random.default_rng(20261211 + 1000 * kinds.index(kind) + 100 * effects.index(effect) + seed)
     return _layered(trial(kind, effect, seed), rng)
@@ -838,11 +820,9 @@ _EVENT_UNDECLARED = (0.5, 5)
 
 
 def event_trial(kind: str, lift: str, seed: int) -> dict:
-    """A daily dataset of type `kind` (EVENT_KINDS, EVENT_NOISY_KINDS) whose event of EVENT_LENGTH days from
-    EVENT_START raises the baseline by EVENT_LIFTS[lift], with the truth of the event and of
-    EVENT_FALSE_WINDOWS windows of the history (event_truth). The baseline is a level with a
-    yearly wave rising through the event, a weekday shape and the events of the history; the
-    advertising is one channel in fortnightly flights, raised during the event by `ad_boost`."""
+    """A daily dataset of type `kind` whose event of EVENT_LENGTH days from EVENT_START raises the
+    baseline by EVENT_LIFTS[lift], with the truth of the event and of EVENT_FALSE_WINDOWS windows of
+    the history; the advertising, one channel in flights, is raised during the event by `ad_boost`."""
     kinds, lifts = [*EVENT_KINDS, *EVENT_NOISY_KINDS], list(EVENT_LIFTS)
     spec = EVENT_KINDS[kind] if kind in EVENT_KINDS else EVENT_NOISY_KINDS[kind]
     rng = np.random.default_rng(20261214 + 1000 * kinds.index(kind) + 100 * lifts.index(lift) + seed)
@@ -920,10 +900,9 @@ def _ad_shape(spend: np.ndarray, median: float) -> np.ndarray:
 
 
 def event_truth(smooth: np.ndarray, events: list[dict], spend: np.ndarray, median: float, factor: float, start: int, length: int) -> float:
-    """The true multiplier of the window of `length` days from `start`: the expected KPI of the
-    window over what it would have been without the undeclared events in it (the event evaluated
-    among them) and with the advertising of the window at its pace before it (the mean spend of
-    the EVENT_PACE_DAYS days before). Declared events stay in both: they are part of the baseline."""
+    """The true multiplier of the window of `length` days from `start`: its expected KPI over that
+    without its undeclared events and with its advertising at its pace (EVENT_PACE_DAYS before).
+    Declared events stay in both: they are part of the baseline."""
     end = start + length
 
     def expected(keep, x: np.ndarray) -> float:
@@ -976,10 +955,9 @@ def unrelated_control(t: int, seed: int, season: float = 0.0) -> np.ndarray:
 
 
 def control_measures(kpi: np.ndarray, x: np.ndarray, periods_per_year: float, first_weekday: int = -1) -> dict:
-    """What can be seen of a control `x` beside the KPI before a run: its correlation with the KPI
-    as they are (`level`), of their logs (`log`, of 1 plus each), of their changes from one period
-    to the next (`change`), and of what remains of each after the default baseline (`rest`: the
-    knots, the Fourier terms and, for days, the weekday columns, fitted by least squares)."""
+    """The correlation of a control `x` with the KPI as they are (`level`), of log(1 + each)
+    (`log`), of their changes (`change`) and of what remains of each after the default baseline
+    fitted by least squares (`rest`)."""
     kpi, x = np.asarray(kpi, float), np.asarray(x, float)
     t = kpi.size
     corr = lambda a, b: float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else math.nan  # noqa: E731

@@ -1,8 +1,7 @@
 ///|
-/// A model of ten periods whose first and last channels are reach and
-/// frequency, the first with a share and no spend, around a channel of spend;
-/// no prior is at its default. The expected values of the tests below are the
-/// reference's for the same inputs.
+/// Ten periods: reach-and-frequency channels first (a share, no spend) and last,
+/// a channel of spend between, no prior at its default. The expected values
+/// below are the reference's for the same inputs.
 fn two_rf_model() -> @model.ModelData raise {
   let none = FixedArray::make(10, 0.0)
   let media : Array[FixedArray[Double]] = [

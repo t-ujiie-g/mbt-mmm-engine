@@ -57,11 +57,8 @@ fn model_data(name : String) -> @model.ModelData raise {
 }
 
 ///|
-/// How many transitions of every trace are compared. A trace is chaotic: the last bits, in
-/// which MoonBit's elementary functions differ from Python's, grow about tenfold every five
-/// transitions. Measured on wasm-gc, the largest difference is 5e-11 after 25 transitions and
-/// 2e-3 after 50; the trace of weekly_3ch stays within 7e-11 over all 60 and is compared whole,
-/// which covers the end of the warm-up and the transitions after it.
+/// How many transitions of every trace are compared; the trace of weekly_3ch is
+/// compared whole. A trace amplifies the last bits (COMMANDS.md "Goldens").
 const COMPARED : Int32 = 25
 
 ///|

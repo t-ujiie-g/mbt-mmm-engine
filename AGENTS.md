@@ -25,6 +25,7 @@ moon check --target all      # wasm, wasm-gc, js, native; --deny-warn after a re
 moon test --target all       # one package: moon test <pkg-dir> --target all [-F "glob"]
 moon fmt
 moon info                    # commit .mbti diffs with the code; a diff means the public API changed
+node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs   # the wasm-gc entry
 (cd bench/reference && python3 -m unittest)   # when MODEL.md, the reference or a golden changed
 ```
 
@@ -57,13 +58,13 @@ Parallel work. Use parallel agents wherever the work splits: research for the ne
 
 ## 4. Architecture
 
-Where things live (`docs/dev/ARCHITECTURE.md` says which packages exist and which are planned):
+Where things live (`docs/dev/ARCHITECTURE.md` says what each package holds):
 
-- Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
+- Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the goldens and synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
 - `npm/`: the package `mbt-mmm`, no UI.
 - `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (what CI runs), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
 
-Dependency direction, never reversed: `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `num ← table`; `model, table ← testdata`, imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
+Dependency direction, never reversed (in full: ARCHITECTURE.md "MoonBit packages"): `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `table` stands alone; `testdata` is imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
 
 Invariants that prevent expensive mistakes:
 
@@ -103,7 +104,7 @@ When the user says **「リファクタリング」 / "refactor" / "tidy up" / "
 5. **Test adequacy.** §6 holds, on all four targets. After a phase, run the `mutation-testing` skill (its `scripts/moonbit-mutate.mjs`, in a throwaway worktree) on the packages the phase added, read every survivor and record the numbers in PROGRESS.md. The score is not a gate, and a golden's tolerance is never tightened or loosened to move it.
 6. **Performance.** Break the run down first (density and gradient, tree building, adaptation, diagnostics). Keep a change only if the measurement shows a win beyond run-to-run noise and the draws stay identical for the same seed (or changing them is the stated purpose). Record what was tried in PROGRESS.md, reverted changes included.
 7. **Documentation.** PROGRESS.md, VISION.md, MODEL.md, FORMATS.md and ARCHITECTURE.md match the code; public APIs have `///` doc comments; `.mbti` is regenerated and its diff is the intended public-API change.
-8. **Comments.** The default is no comment. Keep what the code cannot show: a formula's source (a MODEL.md section name, a paper), an invariant the compiler does not enforce, a deliberate deviation from the code being ported. A comment is at most three lines: one that needs more suggests that the structure or the code is too hard to follow, so fix that first. What explains a design belongs in `docs/dev/`, not in a comment. No phase codes, no narration of the past, and no comments between the fields, variants or arms of a struct, enum or match that break up the list.
+8. **Comments.** The default is no comment. Keep what the code cannot show: a formula's source (a MODEL.md section name, a paper), an invariant the compiler does not enforce, a deliberate deviation from the code being ported. A comment is at most three lines: one that needs more suggests that the structure or the code is too hard to follow, so fix that first. What explains a design belongs in `docs/dev/`, not in a comment. No phase codes, no narration of the past, and no comments between the fields, variants or arms of a struct, enum or match that break up the list. The exception is the TSDoc on the fields of the npm package's public types, which editors show on hover; it too is at most three lines.
 9. **Current MoonBit.** Migrate deprecated constructs instead of suppressing warnings; verify against `moon ide doc` and local sources, not memory (the `moonbit-refactoring` skill helps); land formatting changes from a toolchain bump on their own.
 10. **Security.** §8 on the touched area.
 
@@ -116,7 +117,7 @@ When the user says **「セキュリティチェック」 / "security check"**, 
 ### 8.1 Dependencies and supply chain
 - Before adding a package, besides the skill's checks, confirm **that it makes no network request at run time**, and note the addition in PROGRESS.md. Prefer no new dependency when a few lines will do.
 - npm: exact versions (`--save-exact`), a committed lockfile, `npm ci` in CI, `npm audit` in every directory with a `package.json`.
-- MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env` and recorded in PROGRESS.md; raising it is the user's decision.
+- MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env`; raising it is the user's decision.
 - Sources to port from are read in `.repos/`, never executed.
 
 ### 8.2 Untrusted input (CSV, project files, result files)
@@ -127,7 +128,7 @@ Every file a user drops is untrusted, and a result file comes from another organ
 - **Linear memory**: raw-address load and store in `wasmio` validate every offset and length against the region they own.
 
 ### 8.3 Web platform
-- No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). React's escaping is the default; `dangerouslySetInnerHTML` is not used.
+- No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). The package writes no HTML; an application that shows data from files must escape it.
 - A strict CSP: no `eval`, no `new Function`, `connect-src 'none'`, workers from the same origin. The package's browser check runs under that policy but for the fetch of the wasm (`bench/checks/chromium.mjs`).
 - `postMessage` handlers check message shape and type and ignore unknown messages.
 - Nothing is written to `localStorage`, cookies or the URL that describes the data; projects live in OPFS only.

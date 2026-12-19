@@ -109,11 +109,8 @@ pub fn log_beta(a : Double, b : Double) -> Double {
 }
 
 ///|
-/// The derivative of the digamma function, for `x > 0`: the variance of
-/// `log(G)` for `G ~ Gamma(x)`, so that `trigamma(a) + trigamma(b)` is the
-/// variance of `logit(p)` for `p ~ Beta(a, b)` (MODEL.md "Reliability
-/// labels"). `trigamma(x) = trigamma(x + 1) + 1 / x^2` up to `TRIGAMMA_SHIFT`,
-/// then `1/x + 1/(2x^2) + 1/(6x^3) - 1/(30x^5) + 1/(42x^7) - 1/(30x^9)`.
+/// The derivative of the digamma function, for `x > 0`, by the recurrence and
+/// series of MODEL.md "Reliability labels" (`prior_variance`).
 pub fn trigamma(x : Double) -> Double {
   let mut x = x
   let mut total = 0.0

@@ -6,9 +6,8 @@ let log_sigma_sd : Double = @num.log(SIGMA_SD)
 
 ///|
 /// The arrays `logp_and_grad` works in, allocated once per model so that a
-/// call allocates nothing. `q`, `dq_dalpha` and `dq_dec` hold one series per
-/// channel and `dq_dslope` one per reach-and-frequency channel; `a`, `da` and
-/// `ds` are scratch of one series.
+/// call allocates nothing: one series per channel (`dq_dslope` per
+/// reach-and-frequency channel), and `a`, `da`, `ds` as scratch.
 struct Workspace {
   mean : FixedArray[Double]
   r : FixedArray[Double]
@@ -51,10 +50,9 @@ fn log_sigmoid(v : Double) -> Double {
 }
 
 ///|
-/// The log posterior density at `theta` on the unconstrained scale, with every
-/// constant, and its gradient written into `grad` (MODEL.md "Log density and
-/// gradient"). `theta` and `grad` have `data.n_params()` values and `work`
-/// was made for `data`; nothing is allocated.
+/// The log posterior density at `theta`, unconstrained, with every constant, and
+/// its gradient into `grad` (MODEL.md "Log density and gradient"); `work` was
+/// made for `data`. Allocates nothing.
 pub fn logp_and_grad(
   theta : FixedArray[Double],
   data : ModelData,

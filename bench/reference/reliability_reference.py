@@ -76,10 +76,9 @@ def correlation(a, b) -> float:
 
 
 def trade_offs(effect: np.ndarray, group_of) -> list[dict]:
-    """Per channel the lowest correlation of its effect draws (chains x draws x C, pooled chain
-    after chain) with another channel of its group (`group_of[c] >= 0`), that channel, and
-    `trades_off` when it is below TRADE_OFF_CORRELATION (MODEL.md "Layers"). A tie goes to the
-    first channel; a pair whose correlation is not a number is passed over."""
+    """Per channel the lowest correlation of its effect draws (chains x draws x C) with another
+    channel of its group, that channel, and whether it trades off (MODEL.md "Layers", "Trade-off
+    between media")."""
     effect = np.asarray(effect, dtype=np.float64)
     flat = effect.reshape(-1, effect.shape[2])
     c = flat.shape[1]
@@ -114,10 +113,8 @@ EVENT_USUAL_CHANGE = 0.05
 
 
 def moved_with_event(multiplier: float, usual: float) -> bool:
-    """Whether a control moved with the event, from the medians of the event's multiplier as the
-    plan has the control and with it at its usual level (MODEL.md "Evaluation of an event"): they
-    differ by a factor of at least 1 + EVENT_USUAL_CHANGE, either way. False when either is not
-    finite or not above 0."""
+    """Whether a control moved with the event, from the medians of the event's multiplier with the
+    control as planned and at its usual level (MODEL.md "Evaluation of an event")."""
     if not (math.isfinite(multiplier) and math.isfinite(usual) and multiplier > 0.0 and usual > 0.0):
         return False
     return max(usual / multiplier, multiplier / usual) >= 1.0 + EVENT_USUAL_CHANGE
@@ -126,12 +123,9 @@ def moved_with_event(multiplier: float, usual: float) -> bool:
 def event_label(
     n_times: int, periods_per_year: float, checks: list[tuple[float, float]], kpi_like: bool = False
 ) -> tuple[str, list[str], int]:
-    """The label of an evaluated event fitted on `n_times` days, from the 5% and 95% points of the
-    multipliers of its check windows (MODEL.md "Reliability labels"): the label, its flags and the
-    number of check windows outside 1 +- EVENT_CHECK_BAND or whose multiplier is not a number.
-    Check windows of which none is as narrow as EVENT_CHECK_WIDTH (95% point over 5% point) cannot
-    tell: the label is medium at most. `kpi_like`, a control of the event's model that is mostly
-    the KPI again (`kpi_like_controls` over the days fitted), makes it low."""
+    """The label of an evaluated event fitted on `n_times` days, its flags and the check windows off,
+    from the 5% and 95% points of each check window's multiplier and `kpi_like` (MODEL.md
+    "Reliability labels", label of an evaluated event)."""
     flags = []
     level = "high"
     if n_times < int(math.floor(periods_per_year)):
@@ -200,11 +194,8 @@ def calendar_share(x, periods_per_year: float) -> float:
 
 
 def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
-    """Flags that depend on the inputs alone (MODEL.md "Reliability labels"). `variable` (T x C)
-    holds each channel's variable as the data has it: its spend, its impressions or other
-    volume, its reach for a reach-and-frequency channel, its activity for one without spend.
-    `kpi` and `periods_per_year` give the calendar shares of `seasonal_overlap` and
-    `season_unchecked`."""
+    """Flags that depend on the inputs alone (MODEL.md "Reliability labels"), from each channel's
+    variable (T x C) as the data has it; `kpi` and `periods_per_year` give the calendar shares."""
     spend = np.asarray(variable, dtype=np.float64)
     t, c = spend.shape
     kpi_share = calendar_share(kpi, periods_per_year)
@@ -288,13 +279,8 @@ def effect_prior_variance(data: ModelData) -> np.ndarray:
 
 
 def posterior_flags(effect: np.ndarray, data: ModelData) -> list[dict]:
-    """Flags read off the draws of each channel's effect coordinate (chains x draws x C): its log
-    ROI, or the logit of its share for a share channel.
-
-    `contraction` compares the variance of the draws with the channel's own prior variance
-    (`effect_prior_variance`). `interval_ratio` is the 95% quantile of the channel's effect over
-    its 5% quantile: of the ROI, or of the share. A rhat or ess_bulk that is not a number (a
-    chain that never moved) counts as not converged."""
+    """Flags read off the draws of each channel's effect coordinate (chains x draws x C), with
+    `contraction` and `interval_ratio`, as MODEL.md "Reliability labels" sets them."""
     effect = np.asarray(effect, dtype=np.float64)
     prior_variance = effect_prior_variance(data)
     out = []
@@ -337,10 +323,8 @@ def running_median(y, h: int) -> list[float]:
 
 
 def recurring_peaks(kpi, periods_per_year: float) -> list[tuple[int, int]]:
-    """Periods of the year in which the KPI stands above its running median by more than
-    PEAK_RISE robust spreads in every year (MODEL.md "Recurring peaks of the KPI"): runs of
-    consecutive bins (t mod P) as (first bin, number of bins), a run across the turn of the year
-    joined, in the order of their first bins. None below two years of data."""
+    """Periods of the year in which the KPI rises above its running median every year, as runs of
+    bins (first bin, number of bins) (MODEL.md "Recurring peaks of the KPI")."""
     y = [float(v) for v in kpi]
     t = len(y)
     p = int(math.floor(periods_per_year))

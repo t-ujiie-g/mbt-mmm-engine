@@ -1,8 +1,6 @@
 """Checks of the text layer of data preparation. Run: python3 -m unittest -v (in bench/reference/).
-
 `float()`, `datetime` and `csv` are used here only, as independent statements of what
-table_reference.py computes by hand.
-"""
+table_reference.py computes by hand."""
 
 from __future__ import annotations
 

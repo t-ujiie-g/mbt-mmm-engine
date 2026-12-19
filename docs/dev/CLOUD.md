@@ -1,14 +1,14 @@
 # Claude Code on the web で開発する
 
-claude.ai/code のクラウドのセッションで mbt-mmm の開発を進めるための準備と使い方。作業の決まりは AGENTS.md（特に §2）、いまどこまで進んでいるかは PROGRESS.md の冒頭にある。mbt-map の `docs/dev/CLOUD.md` と同じ作りにしてある。
+claude.ai/code のクラウドセッションで mbt-mmm を開発するための準備と使い方。作業の決まりは AGENTS.md（特に §2）、進捗は PROGRESS.md の冒頭にある。構成は mbt-map の `docs/dev/CLOUD.md` に合わせている。
 
 ## 1. 環境を作る（最初に一度）
 
-claude.ai/code で、このリポジトリの環境を作り、次のように設定する。
+claude.ai/code でこのリポジトリの環境を作り、次のように設定する。
 
 ### ネットワーク
 
-「Network access」を **Custom** にし、「Also include default list of common package managers」に印を付けたうえで、次のドメインを足す。
+「Network access」を **Custom** にし、「Also include default list of common package managers」にチェックを入れたうえで、次のドメインを追加する。
 
 ```
 cli.moonbitlang.com
@@ -18,43 +18,37 @@ cdn.playwright.dev
 playwright.download.prss.microsoft.com
 ```
 
-- `cli.moonbitlang.com`：MoonBit のツールチェーン（`scripts/toolchain.env` で版と sha256 を固定）。`mooncakes.io`、`download.mooncakes.io`：MoonBit の依存。
-- Playwright の 2 つ：ブラウザでの確認を足す段階（VISION §8 の Phase 6）から要る。
-- Firefox と WebKit での確認（Phase 8 の 3 つ目）にも、この 2 つが要る。環境「mbt-mmm」には 2026-12-11 に足した。許したうえで、セッションの中で `scripts/setup.sh --all-browsers` を流し、`BROWSER=firefox node bench/checks/chromium.mjs` と `(cd bench && BROWSER=firefox node app/chromium.mjs)` を回す（COMMANDS.md "npm"、"app"）。既定の Setup script は Chromium だけを入れる。
+- `cli.moonbitlang.com`：MoonBit のツールチェーン（版と sha256 は `scripts/toolchain.env` で固定）。`mooncakes.io`、`download.mooncakes.io`：MoonBit の依存。
+- Playwright の 2 つ：npm パッケージをブラウザで検証する `bench/checks/chromium.mjs`（COMMANDS.md "npm"）が使う。既定の Setup script が入れるのは Chromium だけ。Firefox と WebKit で確認するときは、セッションの中で `scripts/setup.sh --all-browsers` を流してから、`BROWSER=firefox node bench/checks/chromium.mjs`（WebKit は `BROWSER=webkit`）を実行する。環境「mbt-mmm」には 2026-12-11 に追加済み。
 - GitHub、npm、PyPI は既定の一覧に入っている。
 
-実データを取りに行く先は足さない。クラウドのセッションに顧客のデータを置かない（AGENTS.md §8.4）。
+実データの取得先は追加しない。クラウドのセッションに顧客のデータを置かない（AGENTS.md §8.4）。
 
 ### セットアップ
 
-**(a) 環境の「Setup script」**
+環境の「Setup script」に次を設定する。セッションのコンテナが新しく作られるたびに `scripts/setup.sh` が流れる。
 
 ```bash
 #!/bin/bash
 cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)" && [ -x scripts/setup.sh ] && scripts/setup.sh || true
 ```
 
-**(b) リポジトリの SessionStart フック**（`.claude/settings.json` に手で足す。Claude 自身は自分の設定を書き換えられない）
+SessionStart フックは使っていない。リポジトリの `.claude/settings.json` にはプラグインの設定だけがあり、セットアップは上の Setup script が行う。再開したセッションでも自動で流したくなったら、次の `hooks` を `.claude/settings.json` に手で足してコミットする（Claude は自分の設定を書き換えられない）。
 
 ```json
-{
-  "enabledPlugins": {
-    "moonbit-skills@moonbit-code-plugins": true
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = \"true\" ]; then \"$CLAUDE_PROJECT_DIR\"/scripts/setup.sh > /tmp/mbt-mmm-setup.log 2>&1 || echo 'scripts/setup.sh failed: see /tmp/mbt-mmm-setup.log' >&2; fi",
-            "timeout": 600
-          }
-        ]
-      }
-    ]
-  }
+"hooks": {
+  "SessionStart": [
+    {
+      "matcher": "startup|resume",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "if [ \"$CLAUDE_CODE_REMOTE\" = \"true\" ]; then \"$CLAUDE_PROJECT_DIR\"/scripts/setup.sh > /tmp/mbt-mmm-setup.log 2>&1 || echo 'scripts/setup.sh failed: see /tmp/mbt-mmm-setup.log' >&2; fi",
+          "timeout": 600
+        }
+      ]
+    }
+  ]
 }
 ```
 
@@ -62,24 +56,24 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)" && [ -x scripts/setu
 
 最初の指示の例：
 
-> AGENTS.md と PROGRESS.md を読んで、「現在の状況」の次の段階を進めて下さい。
+> AGENTS.md と PROGRESS.md を読んで、「現在の状況」の次のステップを進めてください。
 
-- セッションは、まず `moon version` で準備ができているかを確かめる。なければ `scripts/setup.sh` を流す。
-- `scripts/setup.sh` は、固定した MoonBit のツールチェーン（sha256 を照合）を入れ、`npm/`・`bench/` に `package-lock.json` があれば `npm ci` を行う。`--python` を付けると、参照実装の環境（`.venv`）も作る。何度流してもよく、CI も同じものを使う。
-- 進め方はローカルと同じ（AGENTS.md §2）：段階ごとに PR を出し、CI が通ったら日本語で報告して止まる。「マージしました」で次へ。
+- セッションはまず `moon version` で準備ができているかを確認し、なければ `scripts/setup.sh` を流す。
+- `scripts/setup.sh` は、固定した MoonBit のツールチェーンを sha256 を照合して入れ、`npm/`・`bench/` に `package-lock.json` があれば `npm ci` を行い、Chromium を入れる（`--no-browser` で省ける）。`--python` を付けると、参照実装の環境（`.venv`）も作る。何度流してもよく、CI も同じスクリプトを使う。
+- 進め方はローカルと同じ（AGENTS.md §2）：ステップごとに PR を出し、CI が通ったら日本語で報告して止まる。「マージしました」を受けて次へ進む。
 
 ## 3. クラウドでできないこと
 
-- **時間の計測**（サンプラーの所要時間、初回表示まで）：PROGRESS に載せる数字は、開発機で測ったものだけにする（VISION §2）。目標は利用者のブラウザでの速さで、その代わりになるのは開発機だけだから。クラウドは割り当てられる CPU がセッションごとに変わり、ほかの利用者と共有もしているので、前の数字とは比べられない。測る必要があるときは、報告にそう書く。
-  - クラウドでも、回帰チェックはしてよい。
-    - 同じセッションの中での比較：変更の前と後を同じコンテナで交互に何回か流し、比で報告する。PROGRESS には載せない。小さな差はほかの負荷に埋もれるので、判定に使わない。
-    - 機械に左右されない指標：勾配の評価回数、木の深さ、勾配 1 回あたりの `ess_bulk`、wasm のサイズ。これは記録してよい。
-- **moonbit-skills プラグイン**：クラウドでは読み込まれない。API は `moon ide doc`、生成された `.mbti`、docs.moonbitlang.com で確かめる。
-- **Agent-Skills のスキル**（`refactoring-review`、`mutation-testing`、`security-check`）：開発機の `~/.claude/skills/` にあり、クラウドには届かない（`t-ujiie-g/Agent-Skills` は非公開）。クラウドでの点検は AGENTS.md §7・§8 の一覧に沿って行う。ミューテーションテストは同梱のスクリプトが要るので、開発機で行う。
+- **時間の計測**（サンプラーの所要時間、結果が出るまでの時間）：PROGRESS に載せる数字は、開発機で測ったものだけにする（VISION §2）。目標は利用者のブラウザでの速さで、その代わりになるのは開発機だけだから。クラウドは割り当てられる CPU がセッションごとに変わり、ほかの利用者と共有もしているので、以前の数字とは比べられない。計測が必要なときは、報告にそう書く。
+  - ただし、回帰チェックはクラウドでもしてよい。
+    - 同じセッションの中での比較：変更の前と後を同じコンテナで交互に何回か流し、比で報告する。PROGRESS には載せない。小さな差はほかの負荷に埋もれるので、判定には使わない。
+    - 機械に左右されない指標：勾配の評価回数、木の深さ、勾配 1 回あたりの `ess_bulk`、wasm のサイズ。これらは記録してよい。
+- **moonbit-skills プラグイン**：クラウドでは読み込まれない。API は `moon ide doc`、生成された `.mbti`、docs.moonbitlang.com で確認する。
+- **Agent-Skills のスキル**（`refactoring-review`、`mutation-testing`、`security-check`）：開発機の `~/.claude/skills/` にあり、クラウドには届かない（`t-ujiie-g/Agent-Skills` は非公開）。クラウドでのレビューは AGENTS.md §7・§8 のチェックリストに沿って行う。ミューテーションテストは同梱のスクリプトが要るので、開発機で行う。
 - **ローカルの自動メモリ**：届かない。続けてほしい決まりは AGENTS.md §2 に書く。
-- **実データでの確認**：しない。合成データ（`bench/fixtures/synthetic/`）だけを使う。開発機に持ち越す確かめは、PROGRESS.md の「実データで確かめること」に足す。
-- **GitHub の一部の操作**：`gh pr create` / `gh pr checks` がプロキシで失敗したら REST を使う（`gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`、`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`）。
+- **実データでの確認**：しない。合成データ（`bench/fixtures/synthetic/`）だけを使う。開発機で確認すべきことが出てきたら、PROGRESS.md の「次にやること」に書き足す。
+- **GitHub の一部の操作**：`gh pr create` / `gh pr checks` がプロキシで失敗したら REST API を使う（`gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`、`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`）。
 
 ## 4. ツールチェーンを上げるとき
 
-`scripts/toolchain.env` の `MOONBIT_VERSION` と 2 つの sha256 を書き換える。CI も Web の環境も同じファイルを読む。上げるかどうかはユーザーが決める。上げたら PROGRESS.md に版を記録する（AGENTS.md §8.1）。
+`scripts/toolchain.env` の `MOONBIT_VERSION` と 2 つの sha256 を書き換える。CI も Web の環境も同じファイルを読む。上げるかどうかはユーザーが決め、上げたら PROGRESS.md に版を記録する（AGENTS.md §8.1）。

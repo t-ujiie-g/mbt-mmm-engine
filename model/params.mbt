@@ -1,9 +1,7 @@
 ///|
 /// The parameters on their own scales, one value per channel but for `b` and
-/// `sigma`. `effect` is the parameter of each channel, its ROI or its share
-/// of the KPI total; `roi` and `share` say the same contribution both ways,
-/// `roi` being NaN for a channel without spend; `slope` is 1 outside reach
-/// and frequency.
+/// `sigma`. `effect` is each channel's ROI or share, which `roi` (NaN without
+/// spend) and `share` restate; `slope` is 1 outside reach and frequency.
 pub(all) struct Params {
   effect : FixedArray[Double]
   roi : FixedArray[Double]
@@ -88,10 +86,8 @@ pub fn constrain(
 }
 
 ///|
-/// The parameters of the model `data` as the unconstrained vector: the
-/// inverse of `constrain`. It reads `effect`, `alpha`, `ec`, the `slope` of
-/// the reach-and-frequency channels, `b` and `sigma`; `roi` and `share`
-/// follow from `effect` and are not read.
+/// The parameters of the model `data` as the unconstrained vector, the inverse
+/// of `constrain`. `roi` and `share` follow from `effect` and are not read.
 pub fn unconstrain(params : Params, data : ModelData) -> FixedArray[Double] {
   let c = data.n_channels()
   let n_base = data.n_base()

@@ -45,11 +45,9 @@ def scale_kpi(y: np.ndarray) -> tuple[np.ndarray, float, float]:
 
 
 def knot_design(n_times: int, n_knots: int) -> np.ndarray:
-    """Weights of the time-varying intercept, n_times x n_knots.
-
-    Knots sit at k * (n_times - 1) / (n_knots - 1); row t interpolates linearly between the two
-    knots around t. One knot is a constant intercept.
-    """
+    """Weights of the time-varying intercept, n_times x n_knots (MODEL.md "Baseline"): knot k at
+    k * (n_times - 1) / (n_knots - 1), each row interpolated linearly between the two knots around
+    it; one knot is a constant intercept."""
     if n_knots < 1 or n_knots > n_times:
         raise ValueError("n_knots must be between 1 and n_times")
     w = np.zeros((n_times, n_knots))

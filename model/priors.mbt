@@ -209,11 +209,8 @@ pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
 }
 
 ///|
-/// Whether a channel of this variable can be modelled under these priors:
-/// every parameter is finite, every width and every parameter of a Beta is
-/// positive, none is so large or so small that a constant of the log density
-/// made from it is not finite, and for `Media` the prior of `ec` has at least
-/// `EC_MASS_MIN` of its mass within `[EC_LO, EC_HI]`.
+/// Whether a channel of this variable can be modelled under these priors
+/// (MODEL.md "Priors as they are asked", "Input errors").
 fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
   let positive = [
     self.roi_sd,
@@ -326,12 +323,9 @@ pub fn roi_prior_above(
 }
 
 ///|
-/// The ROI prior of the channels with spend when the KPI is a count without
-/// a value per unit (MODEL.md "Channels"): `(roi_mu, roi_sd)` of one
-/// LogNormal, in units of KPI per currency, under which the channels together
-/// explain `PAID_SHARE_MEAN` of the KPI, give or take `PAID_SHARE_SD`.
-/// `spend_total` holds the totals of the channels with spend. `None` unless
-/// the KPI total and every spend total are positive and finite.
+/// `(roi_mu, roi_sd)` of the common ROI prior of the channels with spend, given
+/// their totals, for a count KPI without a value per unit (MODEL.md "Channels").
+/// `None` unless the KPI total and every spend total are positive and finite.
 pub fn paid_total_prior(
   kpi_total : Double,
   spend_total : FixedArray[Double],

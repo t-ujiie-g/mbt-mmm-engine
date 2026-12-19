@@ -5,8 +5,8 @@ Marketing mix modelling that runs entirely in the browser: an advertiser measure
 This repository holds the engine and the package built on it:
 
 - a [MoonBit](https://www.moonbitlang.com/) engine, module `t-ujiie-g/mbtmmm_engine`, compiled to wasm-gc: one Bayesian model after Google's Meridian, a NUTS sampler, diagnostics, the numbers derived from the posterior and their reliability labels;
-- the TypeScript package `mbt-mmm`, without UI: data preparation, sampling in workers, results;
-- a Python reference of the model (NumPy) and the golden data the engine is tested against.
+- the TypeScript package `mbt-mmm` (`npm/`), without UI: data preparation, sampling in workers, results and result files (on-device storage too, until it moves to the application);
+- a Python reference of the model (NumPy, in `bench/reference/`) and the golden data the engine is tested against (`bench/golden/`).
 
 It is under development and not yet released. Version 0.1.0 is to add a geo-level hierarchy and a two-stage funnel model (media to an intermediate measure such as branded search, then to the KPI).
 
@@ -23,8 +23,9 @@ It is under development and not yet released. Version 0.1.0 is to add a geo-leve
 ```sh
 scripts/setup.sh --python                       # the pinned toolchain, npm dependencies, Chromium, the reference's .venv
 moon test --target all
+node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs
 (cd bench/reference && ../../.venv/bin/python -m unittest)
 (cd npm && npm run build && npm test)
 ```
 
-Apache-2.0. See [NOTICE](NOTICE).
+The engine and the package are under the Apache License 2.0 ([LICENSE](LICENSE)); third-party notices are in [NOTICE](NOTICE).

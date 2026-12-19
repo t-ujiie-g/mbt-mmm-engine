@@ -1,14 +1,6 @@
-"""Reference implementation of the text layer of data preparation. Standard library only.
-
-docs/dev/FORMATS.md "Input files" states what a file may contain; this file is the exact
-algorithm, and the MoonBit package `table` is a port of it: splitting CSV text into cells,
-reading a cell as a number or as a date, the calendar arithmetic behind dates, reading a whole
-column of cells as dates or as numbers, and the cell written to a CSV meant for a spreadsheet.
-
-It is written to be ported line by line: loops over characters, integer arithmetic, no `csv`,
-no `float()` of a text, no `datetime`. Every integer stays below 2^63 in magnitude, so a 64-bit
-integer holds it, and every integer division and remainder has non-negative operands, so that
-it means the same where division truncates.
+"""Reference for the text layer of data preparation (FORMATS.md "Input files"), which the MoonBit
+package `table` ports line by line: standard library only, no `csv`, `float()` of a text or
+`datetime`; integers below 2^63, divisions and remainders on non-negative operands.
 """
 
 from __future__ import annotations
@@ -108,12 +100,8 @@ def is_blank_char(c: str) -> bool:
 
 
 def normalise(text: str) -> str:
-    """A cell as numbers and dates read it.
-
-    Leading and trailing ASCII spaces, tabs and ideographic spaces (U+3000) are dropped. Then
-    the full-width digits `０`-`９` and `＋ － ． ， ％ ／` become their ASCII characters, as does
-    the minus sign U+2212. Nothing else changes: blanks inside the cell stay.
-    """
+    """A cell as numbers and dates read it: its ends trimmed and full-width characters made ASCII, as
+    FORMATS.md "Input files", "Characters" says; blanks inside stay."""
     start = 0
     end = len(text)
     while start < end and is_blank_char(text[start]):
@@ -130,19 +118,9 @@ def normalise(text: str) -> str:
 
 
 def decimal_to_double(mantissa: int, exponent: int) -> float:
-    """`mantissa * 10^exponent` as a double, for 0 <= mantissa < 10^18.
-
-    With a mantissa below 2^53 and an exponent within -22..22 the mantissa and the power of ten
-    are both exact doubles, so one multiplication or division gives the correctly rounded
-    result, the same bits as Python's `float()` of the text. Otherwise the mantissa is rounded
-    to a double and multiplied or divided by powers of ten in steps of at most 10^22, each step
-    rounding once: the result can differ from the correctly rounded one by a few units in the
-    last place (at most 16 operations, each within half a unit).
-
-    Raises ValueError when the result is not finite, and when a mantissa above 0 gives a result
-    below the smallest normal double (2^-1022): a number that was written is never read as 0,
-    and the doubles below that are not reached with the accuracy above.
-    """
+    """`mantissa * 10^exponent` as a double, for 0 <= mantissa < 10^18, with the accuracy and the
+    refusals of FORMATS.md "Input files", "Numbers": exact below 2^53 within 10^±22, else steps of
+    at most 10^22. ValueError when not finite or, for a mantissa above 0, below 2^-1022."""
     if mantissa == 0:
         return 0.0
     value = float(mantissa)
@@ -171,27 +149,9 @@ def decimal_to_double(mantissa: int, exponent: int) -> float:
 
 
 def read_number(text: str) -> float | None:
-    """The number a cell holds; None for a blank cell; ValueError for anything else.
-
-    After `normalise`, in this order:
-
-    - a sign and a currency sign (`¥ ￥ $ € £`), each at most once, in either order; blanks may
-      follow the currency sign (`¥ 100`);
-    - digits, alone or with thousands separators: a first group of one to three digits, then
-      groups of exactly three, each after a `,`;
-    - `.` and digits. At least one digit before or after the point;
-    - `e` or `E`, an optional sign and at least one digit;
-    - `%`, or `円` when there is no currency sign in front.
-
-    Only the digits are required. A trailing `%` is accepted and changes nothing: `12.5%` is
-    12.5, the number as written, not 0.125. Blanks inside, a second sign, parentheses for a
-    negative, `NaN`, `inf`, hexadecimal and a sign without digits are errors.
-
-    The value is built without `float()`: the first 18 significant digits (leading zeros are
-    not significant) make an integer mantissa, digits after them only move the decimal
-    exponent, and `decimal_to_double` does the rest, with its errors. A written zero keeps its
-    sign: `-0` is -0.0.
-    """
+    """The number a cell holds, in the forms of FORMATS.md "Input files", "Numbers"; None for a blank
+    cell; ValueError for anything else. Built without `float()`: the first 18 significant digits
+    make the mantissa of `decimal_to_double`, later digits only move the exponent."""
     s = normalise(text)
     n = len(s)
     if n == 0:
@@ -312,11 +272,9 @@ def days_in_month(y: int, m: int) -> int:
 
 
 def days_from_civil(y: int, m: int, d: int) -> int:
-    """Days from 1970-01-01 to the day y-m-d of the proleptic Gregorian calendar.
-
-    Howard Hinnant's `days_from_civil`: years run from March so that the leap day is the last
-    day of its year, and an era is 400 years, 146097 days. m is 1..12 and d a day of the month.
-    """
+    """Days from 1970-01-01 to the day y-m-d (m 1..12) of the proleptic Gregorian calendar: Howard
+    Hinnant's `days_from_civil`, years running from March so that the leap day ends its year, and
+    eras of 400 years, 146097 days."""
     if m <= 2:
         y -= 1
     era = floor_div(y, 400)
@@ -399,19 +357,9 @@ def is_midnight(s: str, pos: int) -> bool:
 
 
 def read_date(text: str) -> tuple[str, int]:
-    """The day or the month a cell names, as (kind, day number).
-
-    After `normalise`, a day is `2026-01-05`, `2026/1/5`, `20260105` or `2026年1月5日` and gives
-    ("day", its day number); a month is `2026-01`, `2026/1` or `2026年1月` and gives ("month",
-    the day number of its first day). Day numbers count from 1970-01-01. The year has four
-    digits; month and day have one or two, except in the eight bare digits; `-` and `/` are not
-    mixed. A day may be followed by midnight (`2026/1/5 0:00`, `2026-01-05 00:00:00`,
-    `2026-01-05T00:00`; `is_midnight`), as spreadsheets write a day.
-
-    ValueError for anything else: a blank cell (a date is required), a date that does not exist
-    (2026-02-30), a year outside MIN_YEAR..MAX_YEAR, any other time of day (hourly rows are not
-    days), six bare digits, blanks inside.
-    """
+    """The day or the month a cell names, as (kind, day number from 1970-01-01; a month's first
+    day), in the forms of FORMATS.md "Input files", "Dates". ValueError for anything else, a blank
+    cell included."""
     s = normalise(text)
     n = len(s)
     if n == 0:
@@ -468,12 +416,8 @@ def read_date(text: str) -> tuple[str, int]:
 
 
 class CsvError(ValueError):
-    """A CSV text that is refused whole.
-
-    `kind` is one of CSV_ERROR_KINDS. `row` is the line of the text, counted from 1, on which
-    the row concerned starts (what an editor shows: empty lines and line ends inside quotes
-    count), or -1 when the error is about the whole text (`too_large`, `no_rows`).
-    """
+    """A CSV text that is refused whole: `kind` one of CSV_ERROR_KINDS, `row` the line on which the
+    row starts or -1 for the whole text (FORMATS.md "Input files", "Errors")."""
 
     def __init__(self, kind: str, row: int):
         super().__init__(kind if row < 0 else f"{kind} in the row starting on line {row}")
@@ -483,13 +427,8 @@ class CsvError(ValueError):
 
 @dataclass
 class CsvTable:
-    """What `read_csv` returns.
-
-    `rows[0]` is the header and every row has as many cells as it. `skipped_lines` counts the
-    empty lines left out, `padded_rows` the rows that were shorter than the header and were
-    filled with blank cells, `trimmed_rows` the rows whose empty cells beyond the header were
-    dropped.
-    """
+    """What `read_csv` returns: `rows[0]` is the header and every row as wide; the counts of empty
+    lines skipped, of rows padded and of rows trimmed (FORMATS.md "Input files", "Rows")."""
 
     delimiter: str
     rows: list[list[str]]
@@ -510,16 +449,9 @@ def after_line_end(text: str, pos: int) -> int:
 
 
 def detect_delimiter(text: str) -> str:
-    """The delimiter of a CSV text: one of DELIMITERS, decided from its first lines.
-
-    The first DELIMITER_LINES non-empty lines are read (all of them when there are fewer; a
-    U+FEFF at the start is not part of the first). Here every `"` switches between inside and
-    outside quotes, and a line ends at a line end outside quotes. In each line the occurrences
-    of each candidate outside quotes are counted. A candidate qualifies when its count is the
-    same in every line and above 0. The qualifying candidate with the largest count wins; a tie
-    goes to the comma, then the tab, then the semicolon; without a qualifying candidate the
-    delimiter is the comma.
-    """
+    """The delimiter of a CSV text, one of DELIMITERS, decided from its first DELIMITER_LINES
+    non-empty lines (a U+FEFF at the start not counted) by the rule of FORMATS.md "Input files",
+    "Delimiter"."""
     n = len(text)
     pos = 1 if n > 0 and text[0] == "﻿" else 0
     first = [0, 0, 0]
@@ -568,46 +500,9 @@ def read_csv(
     max_field_length: int = MAX_FIELD_LENGTH,
     max_cells: int = MAX_CELLS,
 ) -> CsvTable:
-    """The cells of a CSV text, header row first.
-
-    `delimiter` is one of DELIMITERS, or None for `detect_delimiter(text)`. A U+FEFF at the
-    very start is dropped.
-
-    - A line ends with `\\r\\n`, `\\n` or a lone `\\r`. The last line needs no line end, and a
-      line end at the end of the text adds no row. A line without any character is skipped and
-      counted in `skipped_lines`; a line of blanks is a row.
-    - A field that starts with `"` runs to the closing `"`; inside it `""` is one quote, and
-      delimiters and line ends are kept as they are. After the closing quote only a delimiter,
-      a line end or the end of the text may follow. A `"` elsewhere in a field is an ordinary
-      character. Cells are not trimmed.
-    - The first row is the header. A later row with fewer cells than the header is filled with
-      blank cells and counted in `padded_rows`. One with more cells is an error, unless every
-      cell beyond the header is empty (a delimiter at the end of the line, as spreadsheets
-      write): those cells are dropped and the row is counted in `trimmed_rows`.
-
-    The limits are checked while reading, each before anything grows past it; the text is never
-    cut short. `max_file_bytes` is compared with the number of characters, which is at most the
-    number of bytes: the host compares the size of the file in bytes with MAX_FILE_BYTES before
-    it decodes it. `max_rows` counts the header. A field's length is counted in characters as
-    Python counts them (code points; UTF-16 code units in the port). `max_cells` bounds the rows
-    read so far, the header included, times the number of cells of the header: short rows are
-    filled with blank cells, so a small text of short rows under a wide header could otherwise
-    make far more cells than it has characters.
-
-    Raises CsvError:
-
-    - `too_large`: the text is longer than `max_file_bytes`;
-    - `too_many_rows`: a row begins after `max_rows` rows;
-    - `too_many_columns`: a row has more than `max_columns` cells;
-    - `field_too_long`: a field is longer than `max_field_length`, raised as soon as it is,
-      which is also what an unclosed quote in a long text meets first;
-    - `unclosed_quote`: the text ends inside a quoted field;
-    - `after_quote`: a closing quote is followed by something else than a delimiter or a line
-      end;
-    - `extra_cells`: a row has a cell that is not empty beyond the header;
-    - `too_many_cells`: the rows read, filled to the width of the header, pass `max_cells`;
-    - `no_rows`: there is no row after the header, or no header.
-    """
+    """The cells of a CSV text, header row first, by the rules, limits and errors of FORMATS.md
+    "Input files" (raises CsvError); `delimiter` None is `detect_delimiter(text)`. Lengths count code
+    points (UTF-16 code units in the port); `max_rows` counts the header."""
     n = len(text)
     if n > max_file_bytes:
         raise CsvError("too_large", -1)
@@ -700,15 +595,9 @@ def read_csv(
 
 @dataclass
 class DateColumn:
-    """What `read_date_column` returns.
-
-    `kinds` and `days` have one entry per data row, in the order of the rows: what `read_date`
-    gives for its cell. A row whose cell is not a date holds the placeholder ("day", 0) there;
-    the column is refused when `bad_count` is above 0, so the placeholder is never used.
-    `bad_rows` holds the indices into the rows (the header is 0, the first data row 1) of the
-    first MAX_REPORTED_ROWS cells that are not dates, in increasing order, and `bad_count` the
-    number of all of them.
-    """
+    """What `read_date_column` returns: `read_date` of each data row (the placeholder ("day", 0) for
+    a bad one), the first MAX_REPORTED_ROWS bad rows (header 0) and the count of all of them
+    (FORMATS.md "Input files", "Typed columns")."""
 
     kinds: list[str]
     days: list[int]
@@ -718,12 +607,8 @@ class DateColumn:
 
 @dataclass
 class NumberColumn:
-    """What `read_number_column` returns.
-
-    `values` has one entry per data row, in the order of the rows: what `read_number` gives for
-    its cell, None for a blank cell. A row whose cell is not a number holds None too; the column
-    is refused when `bad_count` is above 0. `bad_rows` and `bad_count` are as in DateColumn.
-    """
+    """What `read_number_column` returns: `read_number` of each data row, None for a blank or a bad
+    cell, with `bad_rows` and `bad_count` as in DateColumn."""
 
     values: list[float | None]
     bad_rows: list[int]
@@ -731,11 +616,8 @@ class NumberColumn:
 
 
 def check_column(rows: list[list[str]], column: int) -> None:
-    """ValueError unless every row, the header first, has a cell at index `column`.
-
-    Rows from `read_csv` all have as many cells as the header, so for them this asks whether
-    `column` is a column of the header. No rows at all is no header: any column is outside.
-    """
+    """ValueError unless every row, the header first, has a cell at index `column`: for rows from
+    `read_csv`, whether it is a column of the header. With no rows any column is outside."""
     if len(rows) == 0 or column < 0:
         raise ValueError("no such column")
     for row in rows:
@@ -744,13 +626,9 @@ def check_column(rows: list[list[str]], column: int) -> None:
 
 
 def read_date_column(rows: list[list[str]], column: int) -> DateColumn:
-    """The cells of column `column` of the data rows (`rows[1:]`; `rows[0]` is the header) as dates.
-
-    Every cell `read_date` refuses, a blank one included, is a bad row (DateColumn). Days and
-    months are returned as read, mixed or not: deciding the granularity of the column, and
-    refusing one that mixes them, is `detect_granularity`'s (prepare_reference.py).
-    ValueError when `column` is outside a row (`check_column`): a caller error, not a bad cell.
-    """
+    """The cells of column `column` of the data rows as dates, days and months as read (the
+    granularity is `detect_granularity`'s, prepare_reference.py). ValueError when `column` is
+    outside a row: a caller error, not a bad cell."""
     check_column(rows, column)
     kinds: list[str] = []
     days: list[int] = []
@@ -770,12 +648,8 @@ def read_date_column(rows: list[list[str]], column: int) -> DateColumn:
 
 
 def read_number_column(rows: list[list[str]], column: int) -> NumberColumn:
-    """The cells of column `column` of the data rows as numbers.
-
-    A blank cell is None and is not a bad row: what a blank means depends on the role of the
-    column ("Data preparation"). Every cell `read_number` refuses is a bad row (NumberColumn),
-    never a 0. ValueError when `column` is outside a row (`check_column`).
-    """
+    """The cells of column `column` of the data rows as numbers, a blank None and not a bad row
+    (FORMATS.md "Input files", "Blank cells"). ValueError when `column` is outside a row."""
     check_column(rows, column)
     values: list[float | None] = []
     bad_rows: list[int] = []
@@ -804,14 +678,9 @@ TRIMMED = frozenset(
 
 
 def csv_cell(text: str) -> str:
-    """A text cell as it is written to a comma-separated file a spreadsheet will open.
-
-    A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front,
-    so that a spreadsheet does not read it as a formula (FORMATS.md "Result file"). Then, per
-    RFC 4180, a cell that contains a quote, a comma, a carriage return or a line feed, or that starts
-    or ends with a character of TRIMMED, is put in quotes with its quotes doubled. Numbers are
-    written by the caller and do not pass here.
-    """
+    """A text cell as written to a CSV a spreadsheet will open: formula prefixes neutralised and RFC
+    4180 quoting, as FORMATS.md "Result file", "Tables written for a spreadsheet" says (white space
+    is TRIMMED). Numbers are written by the caller."""
     if len(text) > 0:
         c = text[0]
         if c == "=" or c == "+" or c == "-" or c == "@" or c == "\t" or c == "\r":

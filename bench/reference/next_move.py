@@ -1,21 +1,6 @@
-"""Three ways to say, before a test is run, how much the interval of each channel's ROI would narrow
-if the next periods followed a plan, for the measurement in bench/decisions/next_move_methods.py, which compares them
-with refitting with the periods appended. The one chosen, importance weighting, is `next_move` in
-post_reference.py (MODEL.md "Next move"); this module keeps the three as they were measured.
-
-- importance_shrink: the pre-posterior by importance weighting of the draws (as PyMC-Marketing's
-  lift-test notebook does): KPIs of the plan's periods are simulated from the draws, each draw is
-  weighted by the likelihood of a simulated KPI, and the interval is read off the weighted draws.
-- fisher_shrink: a linearised update: with the covariance of the draws `S` (unconstrained) and the
-  expected Fisher information of the plan's periods `F` (the Jacobian of their mean, averaged over
-  draws), the covariance after is `(S^-1 + F)^-1`.
-- laplace_shrink: the same update on the Laplace approximation instead of the draws: the
-  precision before is the negative Hessian of the log density at the quick estimate (the mode),
-  `H`, and after `H + F`, with `F` at the mode. It reads the gain relative to the information the
-  data already gave, which the draws' covariance understates when the posterior is not normal.
-
-Each reports, per channel, the ratio of the width of the interval of its ROI after to before, on the
-log scale (`log(q95 / q05)`).
+"""Three ways to say, before a test is run, how much each channel's ROI interval would narrow if
+the next periods followed a plan, as bench/decisions/next_move_methods.py measured them. The one
+chosen, importance weighting, is `next_move` in post_reference.py (MODEL.md "Next move").
 """
 
 from __future__ import annotations
@@ -62,10 +47,9 @@ def roi_draws(draws: np.ndarray, data: model.ModelData) -> np.ndarray:
 def importance_shrink(
     draws: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray, replications: int, seed: int
 ) -> dict:
-    """The ratio of each channel's log interval width after the plan to before, averaged over
-    `replications` KPIs simulated from draws picked at random; each draw is weighted by the
-    likelihood of the simulated KPI, the weights truncated at their mean times sqrt(draws)
-    (Ionides 2008). Also the median effective number of draws, sum(w)^2 / sum(w^2)."""
+    """The ratio of each channel's log interval width after the plan to before, by importance
+    weighting of the draws over `replications` simulated KPIs (MODEL.md "Next move"), and the
+    median effective number of draws."""
     means, sds = plan_means(draws, data, future_base, media)
     roi = roi_draws(draws, data)
     before = np.array([log_width(roi[:, c]) for c in range(data.n_channels)])
@@ -86,10 +70,9 @@ def importance_shrink(
 def fisher_shrink(
     draws: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray, points: int, seed: int, step: float = 1e-5
 ) -> dict:
-    """The ratio of each channel's standard deviation of log ROI after the plan to before, from the
-    covariance of the draws and the Fisher information of the plan's periods: the Jacobian of their
-    standardised mean by central differences at `points` draws picked at random, J^T J / sigma^2
-    averaged over them."""
+    """The ratio of each channel's sd of log ROI after the plan to before: covariance of the draws
+    `S` against `(S^-1 + F)^-1`, `F` the plan's Fisher information (`plan_fisher`) averaged over
+    `points` draws picked at random."""
     cov = np.cov(np.asarray(draws).T)
     rng = np.random.default_rng(seed)
     picks = rng.choice(draws.shape[0], size=points, replace=False)

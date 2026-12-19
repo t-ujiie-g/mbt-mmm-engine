@@ -69,11 +69,9 @@ def daily_to_weeks() -> dict:
 
 
 def weekly_sources() -> dict:
-    """Weeks from weekly sources: a spend whose weeks start on Sunday is spread over days, a spend
-    whose weeks start on Monday is used untouched, and a reach with its frequency is taken as it
-    is. The volume of search queries is among the controls, so the search channel has no flag of
-    its own; the search for the brand's name harvests demand; the KPI is marked as a count the
-    channels report, so every channel takes `reported_kpi`."""
+    """Weeks from weekly sources: spend in weeks from Sunday (spread) and from Monday (untouched), a
+    reach with its frequency; the search volume as a control (no `no_search_volume`), brand search
+    (`demand_harvesting`) and a KPI the channels report (`reported_kpi` on every channel)."""
     monday = D(2026, 3, 2)
     weeks = [monday + 7 * i for i in range(20)]
     reach = [0.0 if i % 6 == 4 else wave(i, 40000.0, 4111, 9001) for i in range(20)]
@@ -127,10 +125,9 @@ def months() -> dict:
 
 
 def joined() -> dict:
-    """Several sources of one channel and role are summed: a search spend in two exports that
-    share a week (reported in `overlap_days`), and impressions in two weekly files with a week
-    between them, which is zero. Joined, they cover the days of all their files, so the kept
-    periods are bounded by the TV spend alone."""
+    """Several sources of one channel and role summed: search spend in two exports sharing a week
+    (`overlap_days`), impressions in two weekly files with a zero week between; the kept periods
+    are bounded by the TV spend alone."""
     monday = D(2026, 6, 1)
     weeks = [monday + 7 * i for i in range(12)]
     return {

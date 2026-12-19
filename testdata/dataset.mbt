@@ -117,9 +117,7 @@ pub fn Dataset::model(
 
 ///|
 /// The baseline the datasets of the goldens were made with, fixed with them
-/// (MODEL.md "Defaults"; `fixture_config` of the reference): one knot per
-/// whole year plus one, seasonality of order 2 from two years and 1 from one
-/// year, the flat seasonal prior and no correlation of groups.
+/// (MODEL.md "Defaults"; `fixture_config` of the reference).
 pub fn fixture_config(
   n_times : Int32,
   periods_per_year : Double,
