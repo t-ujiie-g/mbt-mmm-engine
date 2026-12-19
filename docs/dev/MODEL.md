@@ -415,7 +415,6 @@ Channel flags from the inputs. They read each channel's variable ("Channels"): i
 | `no_search_volume` | the channel's kind is search and no control is the volume of search queries: demand moves both its spend and the KPI, so its effect tends to be overstated |
 | `demand_harvesting` | the channel's kind is one that reaches people already on their way to buy: searches for the brand's own name (`brand_search`) or people who already visited (`retargeting`). Its spend follows demand the advertising did not make, so its effect tends to be overstated whatever the data |
 | `reported_kpi` | the KPI is marked as a count the channels report (the conversions of the advertising platforms, say): it is not the business's own sales, and it falls to nothing when the advertising stops, so it measures how the platforms count, not what the advertising caused. Every channel takes it |
-
 | `seasonal_overlap` | the calendar shares of the variable and of the KPI are both at least 0.4 (`SEASON_OVERLAP`) |
 | `season_unchecked` | the data covers less than two years (`T < 2P`), so the calendar shares cannot be read; every channel takes it |
 
