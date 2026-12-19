@@ -25,6 +25,7 @@ moon check --target all      # wasm, wasm-gc, js, native; --deny-warn after a re
 moon test --target all       # one package: moon test <pkg-dir> --target all [-F "glob"]
 moon fmt
 moon info                    # commit .mbti diffs with the code; a diff means the public API changed
+node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs   # the wasm-gc entry
 (cd bench/reference && python3 -m unittest)   # when MODEL.md, the reference or a golden changed
 ```
 
@@ -57,13 +58,13 @@ Parallel work. Use parallel agents wherever the work splits: research for the ne
 
 ## 4. Architecture
 
-Where things live (`docs/dev/ARCHITECTURE.md` says which packages exist and which are planned):
+Where things live (`docs/dev/ARCHITECTURE.md` says what each package holds):
 
-- Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
+- Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the goldens and synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
 - `npm/`: the package `mbt-mmm`, no UI.
 - `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (what CI runs), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
 
-Dependency direction, never reversed: `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `num ← table`; `model, table ← testdata`, imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
+Dependency direction, never reversed (in full: ARCHITECTURE.md "MoonBit packages"): `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `table` stands alone; `testdata` is imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
 
 Invariants that prevent expensive mistakes:
 
@@ -116,7 +117,7 @@ When the user says **「セキュリティチェック」 / "security check"**, 
 ### 8.1 Dependencies and supply chain
 - Before adding a package, besides the skill's checks, confirm **that it makes no network request at run time**, and note the addition in PROGRESS.md. Prefer no new dependency when a few lines will do.
 - npm: exact versions (`--save-exact`), a committed lockfile, `npm ci` in CI, `npm audit` in every directory with a `package.json`.
-- MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env` and recorded in PROGRESS.md; raising it is the user's decision.
+- MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env`; raising it is the user's decision.
 - Sources to port from are read in `.repos/`, never executed.
 
 ### 8.2 Untrusted input (CSV, project files, result files)
@@ -127,7 +128,7 @@ Every file a user drops is untrusted, and a result file comes from another organ
 - **Linear memory**: raw-address load and store in `wasmio` validate every offset and length against the region they own.
 
 ### 8.3 Web platform
-- No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). React's escaping is the default; `dangerouslySetInnerHTML` is not used.
+- No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). The package writes no HTML; an application that shows data from files must escape it.
 - A strict CSP: no `eval`, no `new Function`, `connect-src 'none'`, workers from the same origin. The package's browser check runs under that policy but for the fetch of the wasm (`bench/checks/chromium.mjs`).
 - `postMessage` handlers check message shape and type and ignore unknown messages.
 - Nothing is written to `localStorage`, cookies or the URL that describes the data; projects live in OPFS only.
