@@ -6,7 +6,7 @@ Everything in this file marked **initial** is a starting value chosen before any
 
 ## Scope
 
-One KPI series, national (no geography), one row per period. The default period is a week starting on Monday; daily inputs are summed to weeks unless the preparation is asked for days ("Data preparation" in [FORMATS.md](FORMATS.md)). The evaluation of an event fits days (365.25 periods per year) with a weekday term in the baseline ("Baseline"). A channel is described by its variable, its effect and its priors ("Channels" below); the default is spend with an ROI under the default priors, and a model in which every channel is that is called a model of spend alone. Geo-level models and calibration with experiments are later work.
+One KPI series, national (no geography), one row per period. The default period is a week starting on Monday; daily inputs are summed to weeks unless the preparation is asked for days ("Data preparation" in [FORMATS.md](FORMATS.md)). The evaluation of an event fits days (365.25 periods per year) with a weekday term in the baseline ("Baseline"). A channel is described by its variable, its effect and its priors ("Channels" below); the default is spend with an ROI under the default priors, and a model in which every channel is that is called a model of spend alone. A model of several geographic areas (geos) is specified in "Geography" and is not implemented yet (steps 2-2 to 2-7 of the plan); calibration with experiments is later work.
 
 The reference (`bench/reference/`) has everything in this document. The engine has the model with every kind of channel of "Channels": its data, parameters, log density and gradient, and the quick estimate. The `post` package computes the results in KPI units (`decompose`, `response_curve`), and the sampler is compared with PyMC on three models of spend alone and two with channels of every kind (COMMANDS.md).
 
@@ -185,6 +185,152 @@ The gradient is written by hand (no automatic differentiation in the engine). Wi
 With the default priors the terms of the Beta priors reduce to those of the uniform and the expressions are written so that the reduction is exact in floating point (`alpha_a - (alpha_a + alpha_b) alpha` is `1 - 2 alpha` exactly).
 
 Checked in `bench/reference/test_model_reference.py` on the three synthetic datasets: against central finite differences (within 3e-7), and against PyMC 6.4.0. The gradient agrees with PyMC's to 2e-13; the value to 8e-10 relative, a constant offset of 3e-7 on PyMC's side: PyTensor holds a constant such as 5.0 in single precision, so the logarithms of the prior widths of `b` and `sigma` are computed in it. The channels of "Channels" are checked the same way (`test_model_reference.py` `Channels`, `test_pymc_extended.py`): a model that mixes delivery with priors of its own, reach and frequency and a share, a model of shares alone and one of reach and frequency alone agree with PyMC to 7e-10 in the value and 8e-14 in the gradient.
+
+## Geography
+
+**Planned** (0.1.0, step 2; the reference comes in step 2-2, the goldens in 2-3, the engine in 2-4 to 2-7). The model of `G >= 2` geographic areas (geos) with one KPI series each: Meridian's geo hierarchy (source read at commit `03e356b`), with the baseline of this document. File references below are to that commit. Decided 2026-12-19: the log-normal hierarchy of the media effects, intercepts per geo, a hierarchy of the control coefficients and population scaling go into 0.1.0; the trend and the seasonality stay shared by the geos.
+
+**`G = 1` is the national model.** A model of one geo is the model of the sections above, evaluated by the same code: its population is 1 whatever is given, the blocks of parameters added here are absent (not zero: they are not in the vector), and every national golden is unchanged. The formulas below reduce to it at `G = 1` (the weights `w` cancel); the reference's tests check that reduction on a dataset of one geo.
+
+### Data
+
+Notation: `G` geos, `T` periods shared by every geo, `pop[g] > 0` the population of geo `g`, `P = sum_g pop[g]` (summed from the first geo). Every series over geos and periods is one contiguous array of length `G T` in **layout order**, geo by geo: the value of geo `g` in period `t` is at `g T + t`. A sum "over all `g, t`" runs in layout order.
+
+| Input | Shape | Note |
+| --- | --- | --- |
+| KPI `y[g,t]` | `G x T` | required in every geo (FORMATS.md "Geography") |
+| a channel's variable `x[g,t,c]`, its frequency | `G x T`, or `T` for a **national** channel | a national channel has one series for the country, allocated by population (below) |
+| spend | its total `S[c]`, summed over every geo and period | only the total is read, as in the national model |
+| a control `x[g,t,k]` | `G x T`, or `T` for a national control | a national control is the same series in every geo |
+| `pop[g]` | `G` | positive and finite |
+
+The baseline columns of "Baseline" other than the controls (knots, seasonality, weekdays) are the shared matrix `B`, `T x Ks`, built from `T` exactly as in the national model. The controls are not in `B`: they are `Kc` columns per geo, and `K = Ks + Kc` as before.
+
+**Baseline geo** `g0`: the most populous geo, the first of them on a tie (Meridian `ModelContext.baseline_geo_idx`, `argmax` of the population). Its intercept is 0.
+
+### Scaling
+
+All on the per-capita scale, with the statistics taken over all `g, t` (Meridian `KpiTransformer`, `MediaTransformer`, `CenteringAndScalingTransformer`):
+
+- **KPI**: `yp[g,t] = y[g,t] / pop[g]`; `ybar` and `sd`, the mean and the population standard deviation of the `G T` values of `yp`, computed as `scale_kpi` computes them on a series of that length in layout order; `y_s[g,t] = (yp[g,t] - ybar) / sd`. A constant `yp` is an input error.
+- **A channel with a series per geo**: `xp[g,t] = x[g,t] / pop[g]`; `med[c]` the median (NumPy's: the mean of the middle two of an even count) of the values of `xp` above 0 over all `g, t`; the scaled variable is `xp[g,t] / med[c]`, the per-capita value divided by the median, in that order (two divisions, not one by `pop[g] med[c]`). A reach is scaled the same way; a frequency is not scaled.
+- **A national channel**: its series `x[t]` stands for `x[t] pop[g] / P` in geo `g`, allocated by population (Meridian's guidance for national media, `skills/meridian_doc_consultant/references/documentation_map.md`). Its per-capita value is the same in every geo, `xp[t] = x[t] / P`, and `med[c]` is the median of the values of `xp` above 0 over `t` (repeating each value `G` times does not move the median). The scaled variable `xp[t] / med[c]` is one series of length `T`, computed once and read by every geo; its shape `h` (below) is also computed once. The allocated series `x[t] pop[g] / P` is never formed: dividing it by `pop[g]` again would not give `x[t] / P` to the last bit. A national reach is allocated the same way and its frequency is the same in every geo.
+- **Controls**: centred and scaled over all `g, t` (`standardize` on the `G T` values in layout order; a constant control becomes zeros); a national control is standardised on its `T` values and read by every geo. Controls are not divided by the population (Meridian's default, `ModelSpec.control_population_scaling_id = None`).
+
+At `G = 1`, `pop = 1`: `x / 1` and `y / 1` are `x` and `y` exactly, so the scaling is that of "Inputs and scaling" bit for bit.
+
+### Mean and likelihood
+
+Per channel and geo, the shape `h[g,t,c]` is that of "Media transforms" on the geo's own scaled series (the adstock reaches back only within the geo; values before its first period are zero); a national channel has one `h[t,c]` for every geo. With `w[g,c] = exp(eta[c] z[g,c])`:
+
+```
+H[g,c]    = sum_t h[g,t,c]
+D[c]      = sum_g pop[g] w[g,c] H[g,c]
+total[c]  = roi[c] * S[c] / v        (effect roi)
+          = share[c] * Y             (effect share, Y = sum over all g, t of y[g,t])
+q[g,t,c]  = w[g,c] h[g,t,c] / D[c]
+gamma[g,k] = b[Ks + k] + xi[k] dev[g,k]
+mean[g,t] = (B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k] + sum_c total[c] / sd * q[g,t,c]
+y_s[g,t]  ~ Normal(mean[g,t], sigma[g])
+```
+
+`bs` is the first `Ks` entries of `b`, `xc` the scaled controls, `tau[g0] = 0`, and `sigma[g]` is one `sigma` for every geo by default.
+
+The contribution of channel `c` in geo `g` and period `t`, in KPI units, is `total[c] / sd * q[g,t,c] * sd * pop[g] = total[c] pop[g] w[g,c] h[g,t,c] / D[c]`, and summed over all `g, t` it is `total[c]` in every draw: the parameter is still the national total, its prior is still on the ROI or the share of the whole country, and the hierarchy only says how that total is spread over the geos (by the population, the shape in each geo and `w`) and over time. This is Meridian's ROI parameterisation with log-normal random effects (`equations.py` `_solve_coefficient_mean`): Meridian's `beta[g,c] = exp(beta[c] + eta[c] z[g,c])` with `beta[c] = log(roi S) - log sum_g M[g,c] exp(eta z[g,c])`, `M[g,c] = H[g,c] v pop[g] sd`, is `total[c] / sd * w[g,c] / D[c]`. Its organic channels take the same form with the contribution prior (`posterior_sampler.py`, `contribution_om * total_outcome`), which is the `share` effect here. At `G = 1`, `q = h / H`: the mean of "Mean and likelihood".
+
+The ROI, the share, the prior of the paid channels of a count KPI (`paid_total_prior`, "Channels") and the correlation of a group's log ROIs ("Groups of media") read the national totals `S[c]` and `Y`, and are unchanged.
+
+### Priors of the hierarchy
+
+| Parameter | Prior | Unconstrained coordinate | Meridian |
+| --- | --- | --- | --- |
+| `eta[c]`, the spread of channel `c`'s effect between geos | HalfNormal(1) (`ETA_SD`) | `log_eta` | `eta_m` and the others (`prior_distribution.py`) |
+| `z[g,c]`, each geo's standardised deviation | Normal(0, 1) | `z` | `beta_gm_dev` |
+| `tau[g]`, `g != g0`, the intercept of a geo | Normal(0, `TAU_SD` 5) | `tau` | `tau_g_excl_baseline` |
+| `xi[k]`, the spread of control `k`'s coefficient between geos | HalfNormal(`XI_SD` 5) | `log_xi` | `xi_c` |
+| `dev[g,k]` | Normal(0, 1) | `dev` | `gamma_gc_dev` |
+| `b[Ks + k]`, the national coefficient of control `k` (`gamma_c` in Meridian) | Normal(0, `COEF_SD` 5), as every control in "Priors" | `b` | `gamma_c`, Normal(0, 5) |
+| `sigma[g]`, per geo when asked | HalfNormal(5) each | `log_sigma` | `unique_sigma_for_each_geo` |
+
+Every channel, of every variable and effect, has the hierarchy (Meridian: media, reach and frequency, organic). The knots, the seasonality and the weekdays are shared and keep their priors. The hierarchy's priors are Meridian's defaults and cannot be set per channel in 0.1.0.
+
+### Parameter vector
+
+```
+[effect (C), logit_alpha (C), ec coordinate (C), log_slope (R), b (K), log_sigma (1 or G),
+ log_eta (C), z (G C), tau (G - 1), log_xi (Kc), dev (G Kc)]
+```
+
+The national vector, then the new blocks appended. `b` keeps its order (knots, seasonality, weekdays, controls), so the coefficient of control `k` stays at `b[Ks + k]`. `log_sigma` has one entry, or `G` in geo order with a `sigma` per geo. `z` and `dev` are geo by geo: `z[g,c]` at offset `g C + c` of its block, `dev[g,k]` at `g Kc + k`. `tau` lists the geos in order with `g0` left out. Length `3C + R + K + S + C + GC + (G - 1) + Kc + G Kc`, with `S` the length of `log_sigma`. At `G = 1` the five new blocks are absent and the vector is the national one.
+
+### Log density and gradient
+
+The log density adds, to the terms of "Log density and gradient" (with `T` observations replaced by the `G T` of the geos and the KPI's terms summed over them):
+
+- per channel, `log 2 - 0.5 log 2pi - eta^2 / 2 + log_eta` (HalfNormal(1) and the Jacobian of `log`);
+- per `z` and per `dev`, `-0.5 v^2 - 0.5 log 2pi`;
+- per `tau`, `-0.5 (tau / 5)^2 - log 5 - 0.5 log 2pi`;
+- per control, `log 2 - 0.5 log 2pi - log 5 - xi^2 / 50 + log_xi`;
+- the likelihood `sum_g [-0.5 SS[g] / sigma[g]^2 - T log sigma[g] - 0.5 T log 2pi]` with `SS[g] = sum_t (y_s[g,t] - mean[g,t])^2`, and each `sigma` its HalfNormal(5) and Jacobian as now. With one `sigma` this is `-0.5 SS / sigma^2 - G T log sigma - 0.5 G T log 2pi`.
+
+The gradient, with `r[g,t] = (y_s[g,t] - mean[g,t]) / sigma[g]^2` and `gain[c] = total[c] / sd` as in "Log density and gradient". Per channel, three sums over the geos, each `O(G T)`:
+
+```
+R[g,c] = gain[c] sum_t r[g,t] q[g,t,c]          (the pull of geo g)
+Rsum[c] = sum_g R[g,c]
+Pw[g,c] = pop[g] w[g,c] H[g,c] / D[c]           (geo g's part of the total; sum_g Pw = 1)
+```
+
+- **Effect**: `r . q` of the national formulas becomes `sum_g sum_t r[g,t] q[g,t,c] = Rsum[c] / gain[c]`: `d/d log_roi[c] = Rsum[c] + (the prior's part as now)`, and so for `logit(share)`.
+- **Shape parameters** `theta` (`alpha`, `ec`, `slope`): with `dh` the derivative of `h` as now (per geo, or once for a national channel), `dH[g] = sum_t dh[g,t]`, `A1 = sum_g w[g,c] sum_t r[g,t] dh[g,t]`, `A0 = sum_g w[g,c] sum_t r[g,t] h[g,t,c]` and `dD = sum_g pop[g] w[g,c] dH[g]`,
+  `sum_g sum_t r dq/dtheta = A1 / D[c] - A0 dD / D[c]^2`,
+  which takes the place of `r . dq/dtheta[:,c]` in the formulas of "Log density and gradient"; at `G = 1` it is `r . dh / H - (r . h) dH / H^2`, the national quotient rule.
+- `d/d z[g,c] = eta[c] (R[g,c] - Pw[g,c] Rsum[c]) - z[g,c]`.
+- `d/d log_eta[c] = eta[c] sum_g z[g,c] (R[g,c] - Pw[g,c] Rsum[c]) - eta[c]^2 + 1`.
+- `d/d tau[g] = sum_t r[g,t] - tau[g] / 25`.
+- shared baseline, `k < Ks`: `d/d b[k] = B[:,k] . rbar - b[k] / coef_sd[k]^2`, with `rbar[t] = sum_g r[g,t]` formed once (`O(G T + T Ks)`, not `O(G T Ks)`).
+- controls, with `U[g,k] = sum_t xc[g,t,k] r[g,t]`: `d/d b[Ks + k] = sum_g U[g,k] - b[Ks + k] / coef_sd[Ks + k]^2`; `d/d dev[g,k] = xi[k] U[g,k] - dev[g,k]`; `d/d log_xi[k] = xi[k] sum_g dev[g,k] U[g,k] - xi[k]^2 / 25 + 1`.
+- `d/d log_sigma = -G T + SS / sigma^2 - sigma^2 / 25 + 1` with one `sigma`, `SS = sum_g SS[g]`; with one per geo, `d/d log_sigma[g] = -T + SS[g] / sigma[g]^2 - sigma[g]^2 / 25 + 1`.
+
+Derivation of the `z` and `log_eta` lines: `dw[g]/dz[g] = eta w[g]` and `dD/dz[g] = eta pop[g] w[g] H[g]`, so `dq[g',t]/dz[g] = eta (q[g,t] [g' = g] - q[g',t] Pw[g])`; for `log_eta`, `dw[g]/dlog_eta = eta z[g] w[g]`, so `dq[g',t]/dlog_eta = eta q[g',t] (z[g'] - sum_g Pw[g] z[g])`. Contracted with `gain r` they give the lines above. These are checked against central finite differences and PyMC in the reference's tests (step 2-2), as the national gradient is.
+
+The hierarchy blocks keep `logp_and_grad` free of allocation: `w`, `D`, `R`, `Pw` and `U` are preallocated with the workspace. One evaluation costs about `T (2 Ks + 30 C_nat) + G T (34 C_geo + 2 Kc)` operations, `C_nat` the national channels and `C_geo` the others: about `G` times the national model for channels with a series per geo (an estimate from the operation counts, not a measurement; `bench/timing/logp_geo_scale.mjs` measures the national evaluation on a series of length `G T` as a proxy).
+
+### Quick estimate and sampler
+
+The quick estimate starts the new blocks at `z = 0`, `log_eta = 0` (`eta = 1`, the mode of HalfNormal(1) on the scale of `log_eta`), `tau = 0`, `log_xi = 0` (`xi = 1`, as `sigma` starts at 1) and `dev = 0`, the rest as "Quick estimate" says. The sampler is unchanged (its jitter covers every coordinate). Its defaults (target acceptance, warm-up, draws, maximum tree depth) are measured again on geo models on the dev machine in step 2-5; the time target is decided there.
+
+The non-centred form (`z` standard normal, `eta` multiplying it) is what Meridian uses and suits geos with little data each. With one geo much larger than the rest (Tokyo against the other areas of Japan) a centred form can sample better for that geo; step 2-5 checks the divergent transitions and tree depths on synthetic data with a population as skewed as Japan's before keeping it ("Open questions").
+
+### Results of a geo model
+
+What "Results" and its subsections compute, per draw, then summarised over the draws as there. In 0.1.0 a geo model reports **national aggregates**; results per geo are later work.
+
+- **The national shape.** Per channel and draw, `hbar[t,c] = sum_g pop[g] w[g,c] h[g,t,c]` (summed from the first geo), with `sum_t hbar[t,c] = D[c]`. Every result of "Results" that reads `total[c] h[t,c] / H[c]` reads `total[c] hbar[t,c] / D[c]`: the contribution in each period (`sum_g` of the contributions of the geos), the response curve and marginal ROI, the results over a span, the response curves over periods, the trial of amounts and the reallocation. Under a change of a channel's variable (a multiplier, a span set to zero, a set of periods multiplied) the shape is recomputed **geo by geo**, from each geo's own adstock, before it is summed into `hbar`: saturation acts per geo, so the change cannot be applied to the national shape. A multiplier applies to every geo and period alike (Meridian `Analyzer`: one multiplier per channel for all geos); no allocation between geos is offered. The cost is about `G` times the national one.
+- **Baseline** in each period: `sum_g (((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]`. Baseline plus contributions is the fitted national KPI `sum_g` of the fitted KPI of each geo, in KPI units.
+- **ROI, contribution share, baseline share**: from `total[c]`, `S[c]` and `Y` as now.
+- **Spend over a span or a set of periods** (`S_P[c]`) and **the spend seen** (`b_P[c]`) read the national series of the channel, the sum over geos of its variable in each period (for a national channel, its series).
+- **Forecast.** The plan gives each channel's national variable in each future period, as now. It is allocated to the geos by the channel's **geo shares**, `s[g,c] = sum_t x[g,t,c] / sum over all g, t of x[g,t,c]` over the history (by population, `pop[g] / P`, for a national channel, which needs no allocation: its planned series is scaled as its history). The intercepts `tau[g]` stay as they are; the knots and seasonality continue as now. A control of the plan must be national (one series, read by every geo); a control with a series per geo is at its mean. The predicted KPI adds `sigma[g] sd pop[g] z` per geo and period, the `z` drawn draw by draw, then in layout order.
+- **Model comparison**: the fit metrics are of the national series; the holdout is the last periods of every geo.
+- **Next move** is not offered for a geo model in 0.1.0 (its likelihood would cover `G H` periods): the engine refuses it.
+- **Evaluation of an event** stays a national model of days: a file of geos is summed to the country first (FORMATS.md "Geography").
+- **Layers**: the run of the groups is a geo model too, with each group's variable the sum of its media in each geo.
+- **Result file**: national only (FORMATS.md "Result file"). A ROI index per geo would let an agency that knows its spend in each geo work back the ratios of the clients' sales between geos.
+- **Memory**: the decomposition per geo, period and channel of every draw is not kept (at 47 geos, 156 weeks, 10 channels and 8,000 draws it would be about 6e8 numbers); the post-processing sums over geos draw by draw and keeps the national series.
+
+### Reliability labels of a geo model
+
+**Open**: to be measured on synthetic geo data in step 2-6, then decided with the user (a threshold of the labels is a design change). Until then:
+
+- `points_per_effect`: the national rule `T / (C + K)` leaves out that `G T` points inform the effects; counting them (`G T` over the parameters) would make most geo runs `high` on volume alone. Which count to use, and whether `RATIO_LOW` and `RATIO_HIGH` stay, is measured.
+- The flags read from the inputs (`few_active_periods`, `low_variation`, `collinear`, `seasonal_overlap`, `season_unchecked`, the calendar share) read the national series of each channel and the national KPI, provisionally.
+- **`national_only`** (planned flag): the channel has no series per geo and was allocated by population. Its variation between geos is then the population's, so the geos add nothing to tell its effect apart; whether the flag lowers the label is measured.
+- **Few geos** (a candidate flag): with two or three geos `eta` is barely informed by the data. Whether to flag it, and below how many geos, is measured.
+- The flags from the posterior and the results read the national effect coordinate and the national results, as now. `not_converged` among the run's warnings includes the hierarchy's parameters.
+
+### Input errors of a geo model
+
+Besides "Input errors": more than `MAX_GEOS` geos (FORMATS.md "Geography"); a population that is not positive and finite; geos whose periods differ; a KPI missing in a geo (a KPI is never allocated); a per-capita KPI that is constant over all `g, t`; a channel whose variable is zero in every geo and period. A channel that is zero in some geos only is modelled: those geos add nothing to its `D`, and their `z` follow the prior.
 
 ## Sampler
 
@@ -539,7 +685,16 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 
 | | Meridian | mbt-mmm v1 |
 | --- | --- | --- |
-| Geography | geo-level hierarchy; a national model sets the population to 1 and the geo random effects to 0 | national only |
+| Geography | geo-level hierarchy; a national model sets the population to 1 and the geo random effects to 0 | national; the geo hierarchy is specified ("Geography") and not implemented yet. A model of one geo is the national model, population 1, as in Meridian |
+| Geo: media effects | log-normal random effects by default (`ModelSpec.media_effects_dist`), normal as an option, `eta` HalfNormal(1) | log-normal only, the same prior, sampled as `log_eta` |
+| Geo: trend and seasonality | `n_knots = T` by default for a geo model (`knots.py`: a fixed effect of every period, shared by the geos), no seasonality term | the national baseline ("Defaults": `T // P + 1` knots and Fourier seasonality), shared by the geos. With a knot per period a channel whose variation is national (most of the variation of a national channel allocated by population) is absorbed by the time effects and cannot be estimated; `n_knots = T` may be offered as a setting. Decided 2026-12-19 |
+| Geo: national media | no national media type; the documentation recommends allocating them to geos by population | a channel may be national: allocated by population, scaled once from `x[t] / P` and computed once for every geo ("Geography", "Scaling") |
+| Geo: media scaling | `x / (pop[g] median)` with the product formed first (`MediaTransformer.forward`) | `(x / pop[g]) / median`, two divisions, so that a national channel is scaled once and `G = 1` is the national scaling bit for bit; the two differ in the last bit |
+| Geo: controls | `gamma[g,c] = gamma[c] + xi[c] dev`, `gamma[c]` Normal(0, 5), `xi` HalfNormal(5); per-capita controls optional (`population_scaled_controls`) | the same hierarchy, `gamma[c]` being the control's entry of `b`; controls are never divided by the population in 0.1.0 |
+| Geo: `sigma` | one by default, one per geo optional (`unique_sigma_for_each_geo`) | the same |
+| Geo: baseline geo | the most populous by default, or one named | the most populous, first on a tie; not settable in 0.1.0 |
+| Geo: results | summed over geos by default (`aggregate_geos=True`), per geo on request; one multiplier per channel for every geo in curves and optimisation | national aggregates only in 0.1.0, the same multipliers; per-geo results later. No next move for a geo model; an event is evaluated nationally |
+| Geo: left out in 0.1.0 | normal random effects, `revenue_per_kpi` varying by geo and period, non-media treatments, binomial adstock, changepoints, calibration, holdout by geo, the non-negative aggregated baseline constraint (off by default, `ModelSpec`), per-capita controls | not modelled |
 | KPI scaling | `(y - mean) / sd`, `sd` with `ddof = 0` (`model/transformers.py`) | the same; a constant KPI is refused ("Input errors") |
 | Media scaling | divided by the median of its values above 0 (`MediaTransformer`) | the same |
 | Controls | centred and scaled with `ddof = 0`, Normal(0, 5) | the same |
@@ -566,3 +721,4 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 ## Open questions
 
 - Thresholds of every flag, once real datasets have been run.
+- Geo models ("Geography"), to be measured in steps 2-5 and 2-6 before deciding: the sampler's behaviour (divergent transitions, tree depth, funnels between `z` and `eta`) on synthetic data with a population as skewed as Japan's, and whether a centred form suits the largest geo; whether one `sigma` per geo should be the default; the time of a run on the dev machine and its target (VISION §2); the labels' data-volume rule, the effect of `national_only` and of few geos on the labels.
