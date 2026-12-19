@@ -142,11 +142,9 @@ fn prepare(data : @model.ModelData, described : Bool) -> Int32 {
 }
 
 ///|
-/// The baseline the synthetic datasets carry (`fixture_config` of
-/// bench/reference/synthetic.py and of testdata, which an entry cannot import):
-/// one knot per whole year plus one, seasonality of order 2 from two years
-/// and 1 from one year, the flat seasonal prior and independent groups. Their
-/// goldens and PyMC posteriors are of this model, whatever the defaults are.
+/// The baseline of the synthetic datasets, whose goldens and PyMC posteriors
+/// are of this model whatever the defaults are: `fixture_config` of
+/// bench/reference/synthetic.py and of testdata, which an entry cannot import.
 fn fixture_config(n_times : Int32, periods_per_year : Double) -> @model.Config {
   let whole = periods_per_year.to_int()
   {
@@ -163,15 +161,14 @@ fn fixture_config(n_times : Int32, periods_per_year : Double) -> @model.Config {
     season_sd: @model.COEF_SD,
     season_power: 0.0,
     group_rho: 0.0,
-    first_weekday: -1,
+    first_weekday: @transform.NO_WEEKDAY,
   }
 }
 
 ///|
 /// Builds the model of the pushed dataset with the baseline of the synthetic
-/// datasets (`fixture_config`). Returns
-/// the number of parameters, or -1 when the data cannot be modelled or a year
-/// has less than one period.
+/// datasets. Returns the number of parameters, or -1 when the data cannot be
+/// modelled or a year has less than one period.
 #export_name("bench_build")
 pub fn build(periods_per_year : Double) -> Int32 {
   guard periods_per_year >= 1.0 else { return -1 }
@@ -191,11 +188,9 @@ pub fn build(periods_per_year : Double) -> Int32 {
 }
 
 ///|
-/// Builds the model of the pushed dataset and the pushed description of its
-/// channels with the baseline of the synthetic datasets. Every channel has a spend series (zeros
-/// without spend), a variable series and a frequency series (zeros without
-/// reach and frequency). Returns the number of parameters, or -1 when the data
-/// or the description cannot be modelled or a year has less than one period.
+/// Builds the model of the pushed dataset and description of its channels
+/// (each with spend, variable and frequency series, zeros where it has none).
+/// Returns the number of parameters, or -1 when they cannot be modelled.
 #export_name("bench_build_channels")
 pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
   guard periods_per_year >= 1.0 &&

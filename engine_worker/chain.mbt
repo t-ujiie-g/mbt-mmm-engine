@@ -1,3 +1,5 @@
+// One chain of the sampler, run in this instance from the quick estimate (MODEL.md "Sampler").
+
 ///|
 /// The quick estimate of the built model, from which every chain starts.
 let mode : Ref[FixedArray[Double]?] = Ref(None)
@@ -40,10 +42,8 @@ pub fn quick() -> Int32 {
 }
 
 ///|
-/// Starts chain `chain` of the run of seed `seed_high * 2^32 + seed_low` from
-/// the quick estimate: `warmup` transitions of adaptation, then `draws` kept,
-/// at the target acceptance `target_accept` (MODEL.md "Sampler"). Returns 0,
-/// or `ERROR_INPUT`.
+/// Starts chain `chain` of the run of seed `seed_of(seed_high, seed_low)` from
+/// the quick estimate (MODEL.md "Sampler"). Returns 0, or `ERROR_INPUT`.
 #export_name("mmm_chain_start")
 pub fn chain_start(
   seed_high : Int32,
@@ -69,8 +69,7 @@ pub fn chain_start(
       theta
     }
   }
-  let seed = (seed_high.reinterpret_as_uint().to_uint64() << 32) |
-    seed_low.reinterpret_as_uint().to_uint64()
+  let seed = seed_of(seed_high, seed_low)
   let settings = { ..@sampler.Settings::default(), warmup, target_accept, }
   let sampler = @sampler.Chain::new(data, start, seed, chain, settings~) catch {
     _ => return ERROR_INPUT
@@ -143,15 +142,4 @@ pub fn chain_draws() -> Int32 {
   let n = r.draws.length()
   let p = r.draws[0].length()
   written(FixedArray::makei(n * p, k => r.draws[k / p][k % p]))
-}
-
-///|
-/// Writes `values` as the output: their number, or `ERROR_OUTPUT`.
-fn written(values : FixedArray[Double]) -> Int32 {
-  let n = @wasmio.write_f64s(values)
-  if n < 0 {
-    ERROR_OUTPUT
-  } else {
-    n
-  }
 }

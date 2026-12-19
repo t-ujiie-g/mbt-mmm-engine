@@ -1,3 +1,6 @@
+// The draws of every chain pooled, and what they say: the results, the reliability labels and
+// the layers (MODEL.md "Results", "Reliability labels", "Layers").
+
 ///|
 /// The draws of every chain handed back for `mmm_summarise`: chain x draw x
 /// parameter, unconstrained.
@@ -13,10 +16,9 @@ let pooled_divergent : Ref[Int32] = Ref(0)
 let pooled_labels : Array[@reliability.Level] = []
 
 ///|
-/// Takes the input as the draws of one chain, draw by draw, each its
-/// parameters unconstrained, with `divergent` divergent transitions after
-/// its warm-up. Every chain must have as many draws. Returns the number of
-/// chains pooled, or `ERROR_INPUT`.
+/// Takes the input as the draws of one chain as `mmm_chain_draws` wrote them,
+/// with `divergent` divergent transitions; every chain must have as many draws.
+/// Returns the number of chains pooled, or `ERROR_INPUT`.
 #export_name("mmm_pool_chain")
 pub fn pool_chain(divergent : Int32) -> Int32 {
   guard inputs.data is Some(data) && divergent >= 0 else { return ERROR_INPUT }
@@ -40,99 +42,17 @@ pub fn pool_chain(divergent : Int32) -> Int32 {
 ///|
 /// The draws of every pooled chain, one after another.
 fn pooled_draws() -> Array[FixedArray[Double]] {
-  pooled.fold(init=[], (all : Array[FixedArray[Double]], chain) => {
+  let all = []
+  for chain in pooled {
     all.append(chain)
-    all
-  })
-}
-
-///|
-/// Appends `s` to `out` as 4 f64s: mean, 5%, 50% and 95% points.
-fn put(out : Array[Double], s : @post.Summary) -> Unit {
-  out.push(s.mean)
-  out.push(s.q05)
-  out.push(s.q50)
-  out.push(s.q95)
-}
-
-///|
-/// The bit of each flag in the flag words `mmm_summarise` writes: the order
-/// of `@reliability.Flag`.
-fn flag_bit(flag : @reliability.Flag) -> Int32 {
-  match flag {
-    FewActivePeriods => 0
-    LowVariation => 1
-    Collinear => 2
-    ReportedOutcome => 3
-    NoSearchVolume => 4
-    PriorDominated => 5
-    WideInterval => 6
-    ModerateInterval => 7
-    NotConverged => 8
-    DivergentTransitions => 9
-    ManyDivergentTransitions => 10
-    SeasonalOverlap => 11
-    SeasonUnchecked => 12
-    SmallEffect => 13
-    DemandHarvesting => 14
-    ReportedKpi => 15
-    NegativeBaseline => 16
-    TradesOff => 17
-    KpiLikeControl => 18
   }
+  all
 }
 
 ///|
-/// The flags from the inputs that `mmm_push_channel` takes, in their order in
-/// a flag word.
-let input_flags : FixedArray[@reliability.Flag] = [
-  ReportedOutcome,
-  NoSearchVolume,
-  DemandHarvesting,
-  ReportedKpi,
-]
-
-///|
-/// The flags from the inputs set in `word`, or `None` when it sets any other
-/// bit.
-fn input_flags_of(word : Int32) -> Array[@reliability.Flag]? {
-  let mut known = 0
-  let flags = []
-  for flag in input_flags {
-    let bit = 1 << flag_bit(flag)
-    known = known | bit
-    if (word & bit) != 0 {
-      flags.push(flag)
-    }
-  }
-  if (word & known.lnot()) != 0 {
-    None
-  } else {
-    Some(flags)
-  }
-}
-
-///|
-fn flag_word(flags : Array[@reliability.Flag]) -> Double {
-  flags.fold(init=0, (word, flag) => word | (1 << flag_bit(flag))).to_double()
-}
-
-///|
-fn level_code(level : @reliability.Level) -> Double {
-  match level {
-    High => 0.0
-    Medium => 1.0
-    Low => 2.0
-  }
-}
-
-///|
-/// Summarises the pooled draws: the results with the response curves at the
-/// multipliers of the input (MODEL.md "Results") and the reliability of each
-/// channel (MODEL.md "Reliability labels"), written as f64s in the layout of
-/// FORMATS.md "Engine exports". The calendar shares of the labels are taken
-/// over the period of the model's seasonality. Returns their number, or a
-/// negative `ERROR_*`.
+/// Summarises the pooled draws with the response curves at the multipliers of
+/// the input, and labels each channel, in the layout of FORMATS.md "Engine
+/// exports". Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_summarise")
 pub fn summarise() -> Int32 {
   guard inputs.data is Some(data) &&
@@ -210,14 +130,9 @@ pub fn summarise() -> Int32 {
 }
 
 ///|
-/// The layers of the pooled chains (MODEL.md "Layers"), after `mmm_summarise`:
-/// the input is each channel's group, a whole number from -1 (none) up. Writes
-/// the pooled ROI of each group from 0 to the largest (a summary each), the
-/// pooled ROI of every channel and the lowest label of the channels with
-/// spend, then per channel the lowest correlation of its effect with another
-/// channel of its group, that channel (-1 when none) and 1 when they trade off,
-/// in the layout of FORMATS.md "Engine exports". Returns their number, or a
-/// negative `ERROR_*`.
+/// The layers of the pooled chains after `mmm_summarise` (MODEL.md "Layers"):
+/// the input is each channel's group, from -1 (none). Writes them in the layout
+/// of FORMATS.md "Engine exports"; returns their number, or `ERROR_INPUT`.
 #export_name("mmm_layers")
 pub fn layers() -> Int32 {
   guard inputs.data is Some(data) &&
@@ -232,7 +147,7 @@ pub fn layers() -> Int32 {
   let mut groups = 0
   for i in 0..<c {
     let g = values[i]
-    guard g >= -1.0 && g < c.to_double() && g == g.floor() else {
+    guard is_whole(g) && g >= -1.0 && g < c.to_double() else {
       return ERROR_INPUT
     }
     group_of[i] = g.to_int()

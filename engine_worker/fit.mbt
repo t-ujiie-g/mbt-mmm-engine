@@ -1,0 +1,56 @@
+// The fit of the pooled draws to the KPI, in the sample and on the periods held out (MODEL.md
+// "Model comparison").
+
+///|
+/// Writes the mean expected KPI of the pooled draws in each period, then the
+/// fit metrics (MODEL.md "Model comparison"). Returns their number, or
+/// `ERROR_INPUT`.
+#export_name("mmm_fit")
+pub fn fit() -> Int32 {
+  guard inputs.data is Some(data) && pooled.length() > 0 else {
+    return ERROR_INPUT
+  }
+  let found = try {
+    let fitted = @post.fitted(pooled_draws(), data)
+    (fitted, @post.fit_metrics(inputs.kpi, fitted))
+  } catch {
+    _ => return ERROR_INPUT
+  }
+  let (fitted, metrics) = found
+  let out = []
+  push_all(out, fitted)
+  out.append(metrics_of(metrics))
+  written(FixedArray::from_array(out))
+}
+
+///|
+/// R², MAPE, the periods MAPE leaves out and wMAPE.
+fn metrics_of(m : @post.FitMetrics) -> Array[Double] {
+  [m.r2, m.mape, m.mape_excluded.to_double(), m.wmape]
+}
+
+///|
+/// The fit metrics of the input, the actual KPI then the fitted KPI: R², MAPE,
+/// the periods MAPE leaves out and wMAPE. Returns 4, or `ERROR_INPUT`.
+#export_name("mmm_fit_metrics")
+pub fn fit_metrics() -> Int32 {
+  let values = @wasmio.input_f64s()
+  let n = values.length() / 2
+  guard n >= 1 && values.length() == 2 * n else { return ERROR_INPUT }
+  let metrics = @post.fit_metrics(
+    FixedArray::makei(n, t => values[t]),
+    FixedArray::makei(n, t => values[n + t]),
+  ) catch {
+    _ => return ERROR_INPUT
+  }
+  written(FixedArray::from_array(metrics_of(metrics)))
+}
+
+///|
+/// The number of last periods of `n_times` held out to compare models
+/// (MODEL.md "Model comparison"), or `ERROR_INPUT` for fewer than 1.
+#export_name("mmm_holdout_length")
+pub fn holdout_length(n_times : Int32) -> Int32 {
+  guard n_times >= 1 else { return ERROR_INPUT }
+  @post.holdout_length(n_times)
+}

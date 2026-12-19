@@ -7,8 +7,7 @@ let csv_read : Ref[@table.CsvTable?] = Ref(None)
 ///|
 /// The next value of a linear congruential sequence: invented values, the same everywhere.
 fn next_value(state : Ref[UInt64]) -> Int32 {
-  state.val = state.val * 6364136223846793005UL + 1442695040888963407UL
-  (state.val >> 33).to_int()
+  (lcg_step(state) >> 33).to_int()
 }
 
 ///|

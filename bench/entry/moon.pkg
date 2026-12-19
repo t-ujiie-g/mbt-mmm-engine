@@ -2,6 +2,7 @@
 // feeds a dataset value by value and times the log density, the quick estimate and the sampler. Not part of the engine.
 
 import {
+  "t-ujiie-g/mbtmmm_engine/transform",
   "t-ujiie-g/mbtmmm_engine/model",
   "t-ujiie-g/mbtmmm_engine/sampler",
   "t-ujiie-g/mbtmmm_engine/diagnostics",
