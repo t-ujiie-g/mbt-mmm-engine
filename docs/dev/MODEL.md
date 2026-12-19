@@ -143,7 +143,7 @@ The screens do not ask for the parameters above. They ask for what a user of the
 
 Beside the entry the screen shows the density and one sentence made from it: the range again, and the probability of an ROI above 1 (`roi_prior_above`; 59% under the default), or of a cost per unit below a value the user names. Nothing translates an experiment into a prior by formula alone: the screen says to widen the range for an experiment that is old, was small next to the channel's spend, or ran for less time than the effect lasts (Meridian's guidance, "Differences from Meridian").
 
-The carryover and the saturation of a `media` channel are chosen among three steps each. What each step says before any data is shown with it: the time by which half of the effect has arrived (`weeks_to_half`, in weeks from the start of the week of delivery, under the weights of "Media transforms") and how far the channel is saturated at its median delivery, `1 / (1 + ec)`; 5%, median and 95% of the prior.
+The carryover and the saturation of a `media` channel are chosen among three steps each. What each step says before any data is shown with it: the time by which half of the effect has arrived (`weeks_to_half` in the reference, in weeks from the start of the week of delivery, under the weights of "Media transforms") and how far the channel is saturated at its median delivery, `1 / (1 + ec)`; 5%, median and 95% of the prior.
 
 | Asked | Step | Becomes | Says |
 | --- | --- | --- | --- |
