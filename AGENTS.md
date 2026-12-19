@@ -30,7 +30,7 @@ moon info                    # commit .mbti diffs with the code; a diff means th
 
 - First use: `scripts/setup.sh` (`--python` also builds `.venv` for the reference).
 - The goldens, what each compares and its pass condition: `docs/dev/COMMANDS.md`. Regenerate with `python3 bench/reference/make_fixtures.py` in the pinned `.venv`; never edit one by hand, nor the `testdata/*_golden.mbt` and `*_fixture.mbt` it writes.
-- `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/npm/chromium.mjs` runs it in Chromium (COMMANDS.md "npm").
+- `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/checks/chromium.mjs` runs it in Chromium (COMMANDS.md "npm").
 - Numbers in PROGRESS.md come from `bench/results/*.json` (VISION §2: never claim "fast" without a reproducible script).
 
 ## 2. Workflow
@@ -61,7 +61,7 @@ Where things live (`docs/dev/ARCHITECTURE.md` says which packages exist and whic
 
 - Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
 - `npm/`: the package `mbt-mmm`, no UI.
-- `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `results/` (measurements). `scripts/`: setup and the pinned toolchain.
+- `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (what CI runs), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
 
 Dependency direction, never reversed: `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `num ← table`; `model, table ← testdata`, imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
 
@@ -128,7 +128,7 @@ Every file a user drops is untrusted, and a result file comes from another organ
 
 ### 8.3 Web platform
 - No `innerHTML`/`outerHTML`/`insertAdjacentHTML` with data from files (channel names, file names, column headers). React's escaping is the default; `dangerouslySetInnerHTML` is not used.
-- A strict CSP: no `eval`, no `new Function`, `connect-src 'none'`, workers from the same origin. The package's browser check runs under that policy but for the fetch of the wasm (`bench/npm/chromium.mjs`).
+- A strict CSP: no `eval`, no `new Function`, `connect-src 'none'`, workers from the same origin. The package's browser check runs under that policy but for the fetch of the wasm (`bench/checks/chromium.mjs`).
 - `postMessage` handlers check message shape and type and ignore unknown messages.
 - Nothing is written to `localStorage`, cookies or the URL that describes the data; projects live in OPFS only.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux x86_64 machine (Claude Code on the web, a CI runner, a new
-# container) for the work in AGENTS.md: the pinned MoonBit toolchain and, where the
-# directories exist, npm dependencies and Chromium for Playwright. Safe to run again.
+# container) for the work in AGENTS.md: the pinned MoonBit toolchain, the npm dependencies
+# of npm/ and bench/, and Chromium for Playwright. Safe to run again.
 # scripts/setup.sh [--no-browser] [--all-browsers] [--python]
-# --all-browsers adds Firefox and WebKit to Chromium (BROWSER= in bench/npm).
+# --all-browsers adds Firefox and WebKit to Chromium (BROWSER= of bench/checks/chromium.mjs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 browser=1 all_browsers=0 python=0
@@ -59,12 +59,11 @@ moon version --all
 moon update
 
 for dir in npm bench; do
-  [ -f "$dir/package-lock.json" ] || continue
   if [ ! -d "$dir/node_modules" ] || [ "$dir/package-lock.json" -nt "$dir/node_modules" ]; then
     npm ci --prefix "$dir" --no-audit --no-fund
   fi
 done
-if [ "$browser" = 1 ] && [ -f bench/package-lock.json ] && grep -q '"playwright"' bench/package.json; then
+if [ "$browser" = 1 ]; then
   browsers=chromium
   [ "$all_browsers" = 1 ] && browsers="chromium firefox webkit"
   # shellcheck disable=SC2086

@@ -13,7 +13,7 @@ from reference_testing import golden
 
 
 class Trials(unittest.TestCase):
-    """The datasets bench/labels.mjs measures the labels on (synthetic.trial)."""
+    """The datasets bench/decisions/labels.mjs measures the labels on (synthetic.trial)."""
 
     def test_every_type_effect_and_seed_is_there_once(self):
         names = [d["name"] for d in synthetic.trials()]
@@ -46,7 +46,7 @@ class Trials(unittest.TestCase):
 
 
 class LayeredTrials(unittest.TestCase):
-    """The datasets bench/layers.mjs measures the layers on (synthetic.layered_trial)."""
+    """The datasets bench/decisions/layers.mjs measures the layers on (synthetic.layered_trial)."""
 
     def test_every_type_effect_and_seed_is_there_once(self):
         names = [d["name"] for d in synthetic.layered_trials()]
@@ -83,7 +83,7 @@ class LayeredTrials(unittest.TestCase):
 
 
 class VolumeTrials(unittest.TestCase):
-    """The datasets bench/data_volume.mjs measures the data-volume rule on (synthetic.volume_trial)."""
+    """The datasets bench/decisions/data_volume.mjs measures the data-volume rule on (synthetic.volume_trial)."""
 
     def test_every_type_effect_size_and_seed_is_there_once(self):
         names = [d["name"] for d in synthetic.volume_trials()]
@@ -115,7 +115,7 @@ class VolumeTrials(unittest.TestCase):
 
 
 class EventTrials(unittest.TestCase):
-    """The datasets bench/event.mjs measures the evaluation of an event on (synthetic.event_trial)."""
+    """The datasets bench/decisions/event.mjs measures the evaluation of an event on (synthetic.event_trial)."""
 
     def test_every_type_lift_and_seed_is_there_once(self):
         names = [d["name"] for d in synthetic.event_trials()]

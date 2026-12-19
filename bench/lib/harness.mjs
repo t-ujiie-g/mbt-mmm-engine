@@ -1,23 +1,21 @@
-// What the measurement scripts in bench/ share: building the bench entry, reading the synthetic
-// datasets, and running one measuring function in Node and in every browser that opens a local
-// page. Results go to bench/results/<name>.json with the machine and the engine commit.
+// Building the bench entry, reading the synthetic datasets, and running one measuring function in
+// Node and in every browser that opens a local page. The engine's glue tests use it too.
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { cpus, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { root } from "./repo.mjs";
+import { fingerprint, machine, moonVersion, writeResult } from "./results.mjs";
 
-export const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+export { root };
 export const WEEKS_PER_YEAR = 365.25 / 7;
 export const MODELLED = ["weekly_3ch", "weekly_low", "weekly_short"];
 // The datasets of channels.json, whose channels are more than spend with an ROI.
 export const DESCRIBED = ["weekly_mixed", "weekly_count"];
 const WASM = "_build/wasm-gc/release/build/bench/entry/entry.wasm";
 const PORT = 8377;
-
-const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
 export function buildEntry(dir = root) {
   execFileSync("moon", ["build", "--target", "wasm-gc", "--release"], { cwd: dir, stdio: "pipe" });
@@ -108,10 +106,8 @@ export function readDescribed(name, description, extra = {}) {
   };
 }
 
-// The baseline the synthetic datasets carry, fixed with them (`fixture_config` of
-// bench/reference/synthetic.py; MODEL.md "Defaults"): their goldens are of this model, whatever the
-// defaults are, and the seasonal prior and the correlation of groups were measured against it. The
-// flat seasonal prior and independent groups.
+// The baseline the synthetic datasets carry (synthetic.fixture_config): their goldens are of this
+// model whatever the defaults are, with the flat seasonal prior and independent groups.
 export function fixtureConfig(nTimes, periodsPerYear) {
   const whole = Math.floor(periodsPerYear);
   return {
@@ -215,10 +211,8 @@ function serve(variants, datasets, measure, onReport) {
 // and may only use loadDataset, hex and the web platform. `describe` adds facts about a variant.
 export async function run({ name, variants, datasets, measure, describe = () => ({}) }) {
   const results = {
-    measured: new Date().toISOString().slice(0, 10),
-    engine_commit: git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain") ? " with uncommitted changes" : ""),
-    machine: `${cpus()[0].model}, ${process.platform} ${process.arch}`,
-    moon: execFileSync("moon", ["version"], { encoding: "utf8" }).trim(),
+    machine: machine(),
+    moon: moonVersion(),
     variants: Object.fromEntries(Object.entries(variants).map(([k, bytes]) => [k, describe(bytes)])),
     runtimes: {},
   };
@@ -226,11 +220,11 @@ export async function run({ name, variants, datasets, measure, describe = () => 
     results.runtimes[runtime] = {};
     console.log(runtime);
     for (const [variant, m] of Object.entries(measured)) {
-      const fingerprint = createHash("sha256").update(String(m.fingerprint)).digest("hex").slice(0, 16);
-      results.runtimes[runtime][variant] = { datasets: m.datasets, fingerprint_sha256: fingerprint };
-      console.log(`  ${variant}: ${fingerprint} ${JSON.stringify(m.datasets)}`);
+      const bits = fingerprint(String(m.fingerprint));
+      results.runtimes[runtime][variant] = { datasets: m.datasets, fingerprint_sha256: bits };
+      console.log(`  ${variant}: ${bits} ${JSON.stringify(m.datasets)}`);
     }
-    writeFileSync(join(root, "bench/results", `${name}.json`), JSON.stringify(results, null, 1) + "\n");
+    writeResult(name, results);
   };
   const inNode = {};
   for (const [variant, bytes] of Object.entries(variants)) {

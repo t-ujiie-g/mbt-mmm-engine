@@ -1,5 +1,5 @@
 """Three ways to say, before a test is run, how much the interval of each channel's ROI would narrow
-if the next periods followed a plan, for the measurement in bench/next_move.py, which compares them
+if the next periods followed a plan, for the measurement in bench/decisions/next_move_methods.py, which compares them
 with refitting with the periods appended. The one chosen, importance weighting, is `next_move` in
 post_reference.py (MODEL.md "Next move"); this module keeps the three as they were measured.
 

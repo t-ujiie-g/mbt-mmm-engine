@@ -1,4 +1,4 @@
-// What bench/sampler.mjs and bench/posterior.mjs share: the settings of a run and the function
+// What timing/sampler.mjs and checks/posterior.mjs share: the settings of a run and the function
 // that runs them on the bench entry. The function also runs in a page, so it uses nothing but
 // loadDataset and the web platform.
 import { loadDataset, readDataset, readDescribed, readGolden } from "./harness.mjs";

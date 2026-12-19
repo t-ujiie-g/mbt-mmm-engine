@@ -15,7 +15,7 @@ What is known about the tools, and what must be measured before it is relied on.
 
 The engine computes `exp`, `log`, `log1p`, `sin` and `cos` with MoonBit's `@math`, through `num` and nowhere else (decided 2026-12-05 from the measurement below). On wasm-gc `@math` is MoonBit code, so the wasm imports nothing and returns the same bits in every browser, which the reproducibility aim (MODEL.md "Sampler") needs. The js backend of `@math` calls the host's `Math`: the js target is for tests, not for results. `sqrt` is a wasm instruction.
 
-`node bench/elementary.mjs --browsers` builds the bench entry both ways and measures `logp_and_grad` (`bench/results/elementary.json`; Apple M2; measured again after the Phase 1 review, which made `logp_and_grad` faster and added the quick estimate to the entry):
+`node bench/timing/elementary.mjs --browsers` builds the bench entry both ways and measures `logp_and_grad` (`bench/results/elementary.json`; Apple M2; measured again after the Phase 1 review, which made `logp_and_grad` faster and added the quick estimate to the entry):
 
 | | MoonBit's `@math` | The host's `Math` |
 | --- | --- | --- |

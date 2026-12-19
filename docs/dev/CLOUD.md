@@ -20,7 +20,7 @@ playwright.download.prss.microsoft.com
 
 - `cli.moonbitlang.com`：MoonBit のツールチェーン（`scripts/toolchain.env` で版と sha256 を固定）。`mooncakes.io`、`download.mooncakes.io`：MoonBit の依存。
 - Playwright の 2 つ：ブラウザでの確認を足す段階（VISION §8 の Phase 6）から要る。
-- Firefox と WebKit での確認（Phase 8 の 3 つ目）にも、この 2 つが要る。環境「mbt-mmm」には 2026-12-11 に足した。許したうえで、セッションの中で `scripts/setup.sh --all-browsers` を流し、`(cd bench && BROWSER=firefox node npm/chromium.mjs)` と `(cd bench && BROWSER=firefox node app/chromium.mjs)` を回す（COMMANDS.md "npm"、"app"）。既定の Setup script は Chromium だけを入れる。
+- Firefox と WebKit での確認（Phase 8 の 3 つ目）にも、この 2 つが要る。環境「mbt-mmm」には 2026-12-11 に足した。許したうえで、セッションの中で `scripts/setup.sh --all-browsers` を流し、`BROWSER=firefox node bench/checks/chromium.mjs` と `(cd bench && BROWSER=firefox node app/chromium.mjs)` を回す（COMMANDS.md "npm"、"app"）。既定の Setup script は Chromium だけを入れる。
 - GitHub、npm、PyPI は既定の一覧に入っている。
 
 実データを取りに行く先は足さない。クラウドのセッションに顧客のデータを置かない（AGENTS.md §8.4）。

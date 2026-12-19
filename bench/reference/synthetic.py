@@ -503,7 +503,7 @@ def base_design(dataset: dict) -> tuple[np.ndarray, list[str]]:
 
 # --- Trials of the labels -------------------------------------------------------------------
 # Datasets of the shapes the labels must not be fooled by, each with a large and a small effect of
-# advertising and a few seeds (bench/labels.mjs); none copies a real dataset.
+# advertising and a few seeds (bench/decisions/labels.mjs); none copies a real dataset.
 
 # Type: periods, periods per year; the baseline's yearly wave (`season`) and sharp peaks (`peaks`:
 # three short seasons a year, too sharp for the default baseline); how much the spend follows each
@@ -784,7 +784,7 @@ def trials() -> list[dict]:
 
 
 # --- Trials of the evaluation of an event ---------------------------------------------------
-# Daily datasets with one event (a sale, a campaign) of known uplift (bench/event.mjs). Each type
+# Daily datasets with one event (a sale, a campaign) of known uplift (bench/decisions/event.mjs). Each type
 # changes one thing from `base`; none copies a real dataset.
 
 # Type: days of history; the yearly wave; the rise of advertising in the event (1.0 doubles it);

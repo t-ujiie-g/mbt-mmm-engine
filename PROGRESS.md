@@ -26,7 +26,7 @@ Where things stand, decisions and open issues, for the engine and the npm packag
 
 1. **土台**。
    - 1 つ目：移して CI を通す（この PR）。
-   - 2 つ目：保存を npm から外す。`npm/src` の `store.ts`、`container.ts`、`templates.ts` と、`validate.ts`・`worker.ts`・`limits.ts` のうち保存に使う部分、FORMATS.md "On-device storage"、`bench/npm` の保存の検査。外したものはアプリの側に置く。
+   - 2 つ目：保存を npm から外す。`npm/src` の `store.ts`、`container.ts`、`templates.ts` と、`validate.ts`・`worker.ts`・`limits.ts` のうち保存に使う部分、FORMATS.md "On-device storage"、`bench/checks/chromium.mjs` の保存の検査。外したものはアプリの側に置く。
 2. **地域の階層**：MODEL.md、参照実装、ゴールデン、MoonBit、npm の型の順。初めに、ブラウザでの速さを開発機で測る（Meridian の手本は GPU を求めている。クラウドのセッションは時間を記録しない）。地域の次元は表・モデル・結果の形を変えるので、公開の前に入れる。
 3. **二段つなぎ**。地域の階層のあとにする。先に全国だけで作ると、作り直しになる。
 4. **公開の形**（下の「公開に足りないもの」の 1〜4）。
