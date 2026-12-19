@@ -1,9 +1,6 @@
-"""The mbt-mmm v1 model stated in PyMC.
-
-An independent statement of docs/dev/MODEL.md: test_model_reference.py and test_pymc_extended.py
-compare its log density and gradient with model_reference.py, and make_fixtures.py samples it for
-the posterior golden.
-Needs pymc (requirements.txt); nothing else in bench/reference/ does.
+"""The mbt-mmm v1 model stated in PyMC, independently of model_reference.py, which the tests compare
+it with; make_fixtures.py samples it for the posterior golden. Needs pymc (requirements.txt);
+nothing else in bench/reference/ does.
 """
 
 from __future__ import annotations
@@ -95,11 +92,9 @@ def build(data: ModelData) -> pm.Model:
 
 
 def logp_and_grad(model: pm.Model, theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray]:
-    """PyMC's log density (with Jacobians) and gradient at model_reference's unconstrained vector.
-
-    Every PyMC transform is the reference's coordinate: log-odds for alpha and a share, the
-    interval's logit for ec, the log for ec_rf_excess, slope and sigma.
-    """
+    """PyMC's log density (with Jacobians) and gradient at model_reference's unconstrained vector:
+    every PyMC transform is the reference's coordinate (log-odds for alpha and a share, the
+    interval's logit for ec, the log for ec_rf_excess, slope and sigma)."""
     c, k, n_rf = data.n_channels, data.n_base, data.n_rf
     theta = np.asarray(theta, dtype=np.float64)
     blocks = {

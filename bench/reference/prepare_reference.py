@@ -1,10 +1,6 @@
-"""Reference for the `table` package, the part after the text is read: from several sources of
-dated values to one table with a row per period of the model (docs/dev/FORMATS.md "Data
-preparation"). The text itself (CSV, numbers, dates) is read by table_reference.py.
-
-A day is its number of days since 1970-01-01 (a Thursday), as `days_from_civil` of
-table_reference.py gives it. Sums
-run from the first day to the last, so that the MoonBit port adds in the same order.
+"""Reference for the `table` package after the text is read: from dated sources to one table with
+a row per period of the model (docs/dev/FORMATS.md "Data preparation"). Days count from 1970-01-01
+as `days_from_civil` of table_reference.py; sums run from the first day, as in the MoonBit port.
 """
 
 from __future__ import annotations
@@ -115,10 +111,8 @@ def period_end(start: int, granularity: str) -> int:
 
 
 def detect_granularity(kinds: list[str], days: list[int]) -> str:
-    """What the rows of a date column are: `kinds` and `days` are what `read_date` gave for each
-    row. Months when every row is a month; weeks when the dates are at least two and every step
-    between them is a multiple of 7 days; days otherwise. A column that mixes months and days is
-    refused. The user can override the answer (a single row cannot tell a week from a day)."""
+    """The granularity of a date column from what `read_date` gave for each row (`kinds`, `days`),
+    by the rule of FORMATS.md "Data preparation"; a column that mixes months and days is refused."""
     months = sum(1 for kind in kinds if kind == MONTH)
     if months == len(kinds) and months > 0:
         return MONTH
@@ -134,11 +128,9 @@ def detect_granularity(kinds: list[str], days: list[int]) -> str:
 
 
 def split_values(keys: list[str], values: list[float | None]) -> tuple[list[str], list[float]]:
-    """The distinct values of a `split` column, in the order they first appear, each with the sum of
-    one numeric column over its rows (a blank adds nothing), summed in the order of the file: what a
-    screen lists to group them. A blank value is refused (`blank_split_value`), and so are more
-    than MAX_SPLIT_VALUES values (`too_many_split_values`); lists of different lengths are an
-    error of the caller (`bad_source`)."""
+    """The distinct values of a `split` column in the order they first appear, each with the sum of
+    one numeric column over its rows, for grouping (FORMATS.md "Column roles", "Grouping"). Refuses
+    as that section says; lists of different lengths are `bad_source`."""
     if len(keys) != len(values):
         raise PrepareError("bad_source")
     names: list[str] = []
@@ -159,11 +151,8 @@ def split_values(keys: list[str], values: list[float | None]) -> tuple[list[str]
 
 
 def group_keys(keys: list[str], groups: list[tuple[str, str]]) -> list[str]:
-    """The cells of a `split` column with each value that `groups` names replaced by its channel:
-    `groups` pairs a value with the name of the channel it is put in, so that several campaigns
-    make one channel. A value `groups` does not name stays as it is; when a value is named twice,
-    the first pair counts. A blank channel name is refused (`blank_split_value`). `split_sum` of
-    the result sums the rows of a channel's values together."""
+    """The cells of a `split` column with each value that `groups` (pairs of a value and a channel)
+    names replaced by its channel, by the rules of FORMATS.md "Column roles", "Grouping"."""
     target: dict[str, str] = {}
     for value, channel in groups:
         if channel == "":
@@ -174,12 +163,9 @@ def group_keys(keys: list[str], groups: list[tuple[str, str]]) -> list[str]:
 
 
 def split_sum(days: list[int], keys: list[str], values: list[float | None]) -> tuple[list[str], list[int], list[list[float]]]:
-    """Turns the long rows of a `split` column into one series per value of the column: `keys`
-    are its cells and `values` the cells of one numeric column. Rows of the same day and value are
-    summed in the order of the file; a blank is zero activity; a day on which a value has no row
-    is 0. Returns the values in the order they first appear, the days in ascending order and one
-    series per value. The three lists have one entry per row; lists of different lengths are an
-    error of the caller (`bad_source`)."""
+    """One series per value of a `split` column (`keys`) of one numeric column (`values`): the values
+    in the order they first appear, the days ascending, rows of a day and value summed in file
+    order, a blank or a day without a row 0. Lists of different lengths are `bad_source`."""
     if not len(days) == len(keys) == len(values):
         raise PrepareError("bad_source")
     names: list[str] = []
@@ -224,10 +210,8 @@ def _sorted_rows(source: dict) -> tuple[list[int], list[float | None]]:
 
 
 def check_shape(source: dict) -> None:
-    """Refuses a source whose lists cannot be read as rows: no row, `days` and `values` of
-    different lengths, or a day outside FIRST_DAY to LAST_DAY (`bad_source`), and a value that is
-    not finite (`too_large`: a `split` summed past the largest double). A source made from the
-    columns of a file meets none of these; one rebuilt from a stored project may."""
+    """Refuses a source whose lists cannot be read as rows (`bad_source`) or that holds a value that
+    is not finite (`too_large`), as FORMATS.md "Data preparation" lists them."""
     days, values = source["days"], source["values"]
     if not days or len(days) != len(values):
         raise PrepareError("bad_source", source["name"])
@@ -240,12 +224,9 @@ def check_shape(source: dict) -> None:
 
 
 def check_source(source: dict) -> None:
-    """Refuses a source the table cannot use: the shape `check_shape` checks, two rows of one
-    period (or periods that overlap),
-    a negative `spend`, `media`, `reach` or `frequency`, and for `kpi` and `control` a blank cell
-    or a date missing inside the source. The error names the days: the first day of each blank
-    row and of each gap. Sales and controls are never guessed; a blank or a missing date in the
-    other roles is zero activity."""
+    """Refuses a source the table cannot use (FORMATS.md "Data preparation", 7): its shape, two rows
+    of one period or overlapping, a negative value, a blank or a missing date in `kpi` or `control`.
+    The error names the first day of each blank row and of each gap."""
     check_shape(source)
     days, values = _sorted_rows(source)
     role, granularity = source["role"], source["granularity"]
@@ -271,10 +252,9 @@ def _aligned(source: dict, period: str) -> bool:
 
 
 def daily(source: dict, mean: bool = False) -> tuple[int, list[float]]:
-    """Puts a checked source on days: its first day and one value per day up to the last day of
-    its last row. A weekly value is spread evenly over its 7 days and a monthly value over the
-    days of its month; with `mean` (a control that is averaged) every day gets the value itself.
-    A blank cell and a date missing inside the source are 0."""
+    """A checked source on days (FORMATS.md "Data preparation", 4 and 5): its first day and one value
+    per day to the end of its last row; with `mean` each day gets its row's value. A blank cell and
+    a missing date are 0."""
     days, values = _sorted_rows(source)
     granularity = source["granularity"]
     first = days[0]
@@ -397,18 +377,9 @@ def _reach(reach: dict, frequency: dict, starts: list[int], period: str) -> tupl
 
 
 def prepare(spec: dict) -> dict:
-    """From the sources of a project to the model's table (FORMATS.md "Data preparation").
-
-    `spec` holds `sources` (each a `name`, a `role`, a `granularity`, the `days` its rows start on
-    and their `values`, `None` for a blank cell), `channels` (each a `name`, the lists of its
-    `spend` and `media` sources, summed when there are several, the names of its `reach` and
-    `frequency` sources or `None`, its `kind` and whether its
-    variable is an `outcome` it reports), `controls` (each the name of its `source`, whether it is
-    averaged (`mean`) and whether it is the volume of search queries (`search_volume`)),
-    `intervals` (each a `name` and its `ranges` of days), whether the KPI is a count the
-    channels report (`kpi_outcome`) and whether the model is one of days (`daily`, for the
-    evaluation of an event: every source must be daily).
-    """
+    """From the sources of a project to the model's table (FORMATS.md "Data preparation"); `spec`
+    has the fields of the packed sources of `mmm_prepare` (FORMATS.md "Engine exports"), a blank
+    cell `None` and each interval's `ranges` of days."""
     sources = {source["name"]: source for source in spec["sources"]}
 
     def find(name: str) -> dict:

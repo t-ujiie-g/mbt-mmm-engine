@@ -1,14 +1,7 @@
 ///|
-/// The scaled inputs of one model and the description of its channels
-/// (MODEL.md "Channels"). `media` and `base` hold one series of `n_times`
-/// values per channel and per baseline column; `media` is each channel's
-/// scaled variable, the reach of a reach-and-frequency channel, whose
-/// frequency and its logarithm are in `frequency` and `log_frequency` (empty
-/// for the other channels); `media_median` is what each channel's variable
-/// was divided by. The prior parameters have one value per channel.
-/// What follows `slope_sd` is computed from the rest once, for the log
-/// density: `rf_channels` lists the reach-and-frequency channels in channel
-/// order and `slope_index` is the place of each in it (-1 for the others).
+/// The scaled inputs of one model (MODEL.md "Inputs and scaling") and its
+/// channels, one series or prior value per channel; `frequency` is empty but
+/// for reach and frequency. The fields after `slope_sd` are derived once.
 pub struct ModelData {
   y : FixedArray[Double]
   media : Array[FixedArray[Double]]
@@ -128,11 +121,9 @@ pub fn ModelData::n_params(self : ModelData) -> Int32 {
 }
 
 ///|
-/// The baseline columns in MODEL.md's order: knots, seasonality, weekdays, then
-/// the controls, each standardized. Raises `KnotCount` for fewer than one knot
-/// or more knots than periods, `FourierOrder` for a negative order or more
-/// seasonal columns than periods, and `FirstWeekday` for a day of the week out
-/// of range, before anything is allocated.
+/// The baseline columns in the order of MODEL.md "Baseline", the controls
+/// standardized. Raises, before anything is allocated, for more knots or
+/// seasonal columns than periods or a day of the week out of range.
 pub fn base_design(
   n_times : Int32,
   config : Config,
@@ -176,13 +167,9 @@ fn append_columns(
 }
 
 ///|
-/// Scales the raw KPI and spend (one series per channel) of a model of spend
-/// alone: every channel is its spend with an ROI under the default priors.
-/// `base` is already built (`base_design`), and `coef_sd` holds the prior
-/// width of each of its columns (`coef_sd`), `COEF_SD` for all when empty.
-/// `group` gives each channel its group (-1 for none; empty for none at all)
-/// and `group_rho` the correlation of the log ROIs within a group (MODEL.md
-/// "Groups of media"). It raises as `build_channel_model_data` does.
+/// Scales a model of spend alone: every channel is its spend with an ROI under
+/// the default priors. `coef_sd` empty is `COEF_SD` for every column of `base`,
+/// `group` empty no groups. Raises as `build_channel_model_data` does.
 pub fn build_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -283,13 +270,9 @@ fn check_inputs(
 }
 
 ///|
-/// Scales the raw inputs of a model whose channels are described one by one
-/// (MODEL.md "Channels"). `media` holds each channel's variable (the reach of
-/// a reach-and-frequency channel, the spend of one modelled on its spend);
-/// `frequency` is read for the reach-and-frequency channels only; `kpi_value`
-/// is the currency value of one unit of a count KPI; the rest is as in
-/// `build_model_data`. It raises `DataError`, `ChannelError` (MODEL.md "Input
-/// errors") or `@transform.ScaleError`.
+/// Scales a model whose channels are described one by one (MODEL.md
+/// "Channels"): `media` is each one's variable, `kpi_value` the value of a unit
+/// of a count KPI. Raises the errors of MODEL.md "Input errors".
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -343,11 +326,9 @@ pub fn build_channel_model_data(
 }
 
 ///|
-/// The truncation constant of the prior of `ec`: the logarithm of the mass of
-/// Normal(`ec_mu`, `ec_sd`) within `[EC_LO, EC_HI]`. Under the default
-/// parameters it is the constant `EC_LOG_NORM`, not the value `@num.norm_cdf`
-/// gives, which need not have the same last bit (MODEL.md "Log density and
-/// gradient").
+/// The log of the mass of Normal(`ec_mu`, `ec_sd`) within `[EC_LO, EC_HI]`;
+/// under the defaults the constant `EC_LOG_NORM` itself (MODEL.md "Log density
+/// and gradient").
 fn ec_log_norm(ec_mu : Double, ec_sd : Double) -> Double {
   if ec_mu == EC_MU && ec_sd == EC_SD {
     EC_LOG_NORM

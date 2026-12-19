@@ -107,7 +107,7 @@ pub fn Reader::count(self : Reader, size : Int32) -> Int32 {
 }
 
 ///|
-/// A `u32` byte length, then that many bytes of UTF-8.
+/// An `i32` byte length, then that many bytes of UTF-8.
 pub fn Reader::string(self : Reader) -> String {
   let n = self.count(1)
   guard self.take(n) else { return "" }

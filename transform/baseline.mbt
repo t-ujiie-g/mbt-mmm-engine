@@ -47,8 +47,7 @@ pub fn knot_design(
 
 ///|
 /// The seasonality columns of the baseline (MODEL.md "Baseline"), `n_times`
-/// rows stored row by row: `sin(2 pi k t / period)` then `cos(2 pi k t / period)`
-/// for `k = 1..order`, with `t` counted from `first` (later than 0 for the
+/// rows stored row by row, with `t` counted from `first` (later than 0 for the
 /// periods after the data).
 pub fn fourier_design(
   n_times : Int32,
@@ -86,10 +85,8 @@ pub fn check_fourier_order(
 
 ///|
 /// The weekday columns of the baseline (MODEL.md "Baseline"), `n_times` rows
-/// stored row by row: column `j - 1` is 1 in the periods whose day of the week
-/// `(first_weekday + t) mod WEEKDAYS` is `j`, Monday (0) being the reference;
-/// `t` counts from `first` (later than 0 for the periods after the data). No
-/// columns for `NO_WEEKDAY`. It expects a day `check_first_weekday` accepts.
+/// stored row by row, `t` counted from `first`; none for `NO_WEEKDAY`. Expects
+/// a day `check_first_weekday` accepts.
 pub fn weekday_design(
   n_times : Int32,
   first_weekday : Int32,

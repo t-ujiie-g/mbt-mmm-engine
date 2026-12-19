@@ -54,6 +54,8 @@ python3 make_fixtures.py --next-move            # only next_move.json, the golde
 python3 make_fixtures.py --prepare              # only prepare.json, the golden of the tables made from sources
 ```
 
+`make_fixtures.py` writes `bench/fixtures/synthetic/*.csv`, `bench/golden/*.json` and the embedded strings of `testdata` ("Goldens"). `posterior.json`, `posterior_channels.json` and the draws of the datasets of spend kept in `reliability.json` come from PyMC and depend on the versions they record; everything else is a function of the reference, and a run without `--posterior` recomputes it (the flags of `reliability.json` from the draws already stored). `--channels` leaves every other dataset and golden as it is, so that those can be made where the environment the others were made in is not at hand (another interpreter or platform moves last bits). Each option that names one golden writes that golden alone; `--text` depends on nothing but `table_reference.py`, `--prepare` on `prepare_reference.py` and `prepare_cases.py`.
+
 - `num_reference.py`, `transform_reference.py`, `model_reference.py`, `sampler_reference.py`, `diagnostics_reference.py`, `post_reference.py`, `reliability_reference.py`: the reference of the engine package of the same name (MODEL.md). NumPy only. Each has its tests in `test_<module>.py`.
 - `pymc_model.py`: the same model stated in PyMC, independent of the hand-written density and gradient.
 - `synthetic.py`: the datasets, from seeded generators with known parameters.

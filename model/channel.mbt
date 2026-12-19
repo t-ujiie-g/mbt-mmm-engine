@@ -38,10 +38,8 @@ pub fn Channel::new(
 }
 
 ///|
-/// A description of the channels that cannot be modelled (MODEL.md "Input
-/// errors"): it does not have one entry and one series per channel, a
-/// reach-and-frequency channel lacks its frequency, or a channel without
-/// spend has an ROI, or a prior parameter is out of range (`Priors::usable`).
+/// A description of the channels that does not fit the data (MODEL.md "Input
+/// errors"); `PriorOutOfRange` is a prior `Priors::usable` refuses.
 pub suberror ChannelError {
   ChannelCount(expected~ : Int32, got~ : Int32)
   MissingFrequency(channel~ : Int32)

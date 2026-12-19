@@ -45,10 +45,9 @@ fn State::copy_from(self : State, other : State) -> Unit {
 }
 
 ///|
-/// A span of a trajectory: its two ends, the state drawn from it and the log
-/// of the sum of its weights. Every tree owns its three states, so a merge
-/// exchanges them with the half it takes in and nothing is allocated.
-/// `is_main` marks the tree that holds the start of the trajectory.
+/// A span of a trajectory: its ends, its draw and the log of its total weight;
+/// `is_main` if it holds the start. A tree owns its three states, so a merge
+/// swaps them with the half it takes in and allocates nothing.
 priv struct Tree {
   mut left : State
   mut right : State

@@ -1,8 +1,7 @@
 ///|
-/// What the log density reads of the joint prior of the log ROIs of each
-/// group of media (MODEL.md "Groups of media"): the channels pooled, per pool
-/// `rho / (1 + (n - 1) rho)` and the log of its normalising constant, and the
-/// pool of each channel (-1 for none).
+/// What the log density reads of the joint prior of each group of media
+/// (MODEL.md "Groups of media"): per pool its channels, `rho / (1 + (n - 1)
+/// rho)` and log normalising constant; the pool of each channel (-1 for none).
 priv struct GroupPrior {
   pools : Array[FixedArray[Int32]]
   shrink : FixedArray[Double]

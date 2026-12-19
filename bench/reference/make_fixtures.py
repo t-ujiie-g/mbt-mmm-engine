@@ -1,34 +1,10 @@
-"""Writes the synthetic datasets and the goldens computed from them.
+"""Writes the synthetic datasets and the goldens computed from them (COMMANDS.md "The Python
+reference" lists every option and what each output depends on).
 
     python3 make_fixtures.py              # datasets and the deterministic goldens
     python3 make_fixtures.py --posterior  # also samples the PyMC model (needs pymc, a few minutes)
     python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
-    python3 make_fixtures.py --timed      # only the datasets of TIMED_CHANNEL_DATASETS
     python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
-
-Outputs: bench/fixtures/synthetic/*.csv, bench/golden/*.json and, for each golden and dataset in
-EMBEDDED, a MoonBit string in testdata, the package only tests import. posterior.json,
-posterior_channels.json and the draws of the datasets of spend kept in reliability.json come
-from PyMC and depend on the versions they record; everything else is a function of the code
-here, and a run without --posterior recomputes it (the reliability flags from the draws already
-stored).
-
---channels writes the files of CHANNEL_DATASETS and leaves every other dataset and golden as it
-is, so that they can be made where the environment the others were made in is not at hand
-(another interpreter or platform moves last bits); with --posterior it samples those datasets.
-
---timed writes the datasets of TIMED_CHANNEL_DATASETS, which are only timed: each CSV and, beside
-it, <name>.json with the description of its channels that the measurements in bench/ read. It
-writes nothing else.
-
---text writes text.json, which depends on nothing but table_reference.py, and nothing else;
---prepare writes prepare.json, which depends on prepare_reference.py and prepare_cases.py.
---daily writes daily.json (a model of days with weekday columns, with and without a channel).
---spans writes spans.json (results over spans of the data).
---event writes event.json (the evaluation of an event, its check windows and its label) and the
-fixture of the daily event trial the package's check in Chromium reads.
---controls writes controls.json (the controls that are the KPI again).
---period-curves writes period_curves.json (response curves over sets of periods).
 """
 
 from __future__ import annotations
@@ -732,10 +708,9 @@ def peaks_golden() -> dict:
 
 
 def reliability_golden(datasets: list[dict], thinned: dict) -> dict:
-    """Flags and labels. The data flags read each channel's variable; the posterior flags are a
-    function of the effect draws stored here (log ROI, or the logit of a share), and so is the
-    median contribution share that `small_effect` reads; each entry is labelled under the
-    divergent transitions of RELIABILITY_DIVERGENT."""
+    """Flags and labels: the data flags from each channel's variable, the posterior flags and
+    `small_effect` from the effect draws stored here, each entry labelled under the divergent
+    transitions of RELIABILITY_DIVERGENT."""
     out = {}
     for dataset in datasets:
         data, _ = model_data(dataset)
@@ -777,10 +752,9 @@ LAYERS_SEED = 20261211
 
 
 def layers_golden(datasets: list[dict], thinned: dict) -> dict:
-    """MODEL.md "Layers". The pooled ROI of sets of channels over RESULTS_DRAWS points of each
-    dataset (a channel without spend among them in weekly_mixed); the trade-offs of the effect
-    draws kept in reliability.json (named, not repeated here) under a few groupings, and of draws
-    made to trade off."""
+    """MODEL.md "Layers": the pooled ROI of sets of channels over RESULTS_DRAWS points of each
+    dataset, and the trade-offs of the effect draws of reliability.json (named, not repeated)
+    under a few groupings and of draws made to trade off."""
     rng = np.random.default_rng(LAYERS_SEED)
     pooled = {}
     for dataset in datasets:
@@ -1022,10 +996,8 @@ CONTROLS_SEED = 3
 
 
 def controls_golden() -> dict:
-    """The correlation of each control with the KPI and the KPI-like controls among them: the KPI
-    plus noise at each of synthetic.KPI_LIKE_CORRELATIONS, the true peaks, a constant, the KPI turned
-    upside down and the KPI itself; and on the days before an event, the KPI plus noise and a
-    declared period."""
+    """The correlation of each control with the KPI and the KPI-like controls among them, on the
+    cases COMMANDS.md "Goldens" lists for controls.json."""
     cases = []
     weekly = synthetic.trial("seasonal_flat", "large", 0)
     kpi = np.asarray(weekly["kpi"], dtype=np.float64)
@@ -1624,16 +1596,8 @@ def double_bits(value: float) -> str:
 
 
 def text_golden() -> dict:
-    """Cells, numbers, dates and calendar days as table_reference.py reads them.
-
-    Every family lists what is accepted and what is refused: a number has `value` and its
-    `bits`, or `blank`, or `error`; a date its `kind` and `day`, or `error`; a CSV text its
-    `table`, or the `kind` and `row` of its `error`. `limits` of a CSV case holds all four, as
-    they were given, and its `delimiter` is the one given, null when it is to be detected. A
-    column case is a CSV text, read with its delimiter detected, and a column index; it holds the
-    column read as `dates` and as `numbers` (each number by its bits, null for a blank or a bad
-    cell), or `error` when the index is outside the header.
-    """
+    """Cells, numbers, dates and calendar days as table_reference.py reads them, accepted and
+    refused, in the layout COMMANDS.md "Goldens" gives for text.json."""
     numbers = []
     for text in TEXT_NUMBERS:
         try:

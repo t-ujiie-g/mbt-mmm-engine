@@ -127,10 +127,9 @@ pub(all) enum ScaleFrom {
 }
 
 ///|
-/// What a chain can be told (MODEL.md "Sampler"): the warm-up transitions
-/// (not negative), the acceptance rate the step size is adapted to (between 0
-/// and 1), the most doublings of one trajectory (from 1 to `MAX_DEPTH_LIMIT`)
-/// and what the scale is estimated from.
+/// What a chain can be told (MODEL.md "Sampler"): warm-up transitions, target
+/// acceptance in (0, 1), the most doublings (1 to `MAX_DEPTH_LIMIT`) and what
+/// the scale is estimated from.
 pub(all) struct Settings {
   warmup : Int32
   target_accept : Double

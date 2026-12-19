@@ -3,12 +3,9 @@
 pub const MAX_LAG : Int32 = 8
 
 ///|
-/// The baseline and carry-over settings of a run (MODEL.md "Defaults").
-/// `season_sd` and `season_power` set the prior of the seasonal coefficients
-/// (`coef_sd`), `group_rho` the correlation of the log ROIs of a group of
-/// media (MODEL.md "Groups of media"), `first_weekday` the day of the week of
-/// the first period for the weekday columns, or `@transform.NO_WEEKDAY` for
-/// none (MODEL.md "Baseline").
+/// The baseline and carry-over settings of a run (MODEL.md "Defaults"; the
+/// seasonal prior and `group_rho` in "Priors", `first_weekday` in "Baseline",
+/// `@transform.NO_WEEKDAY` for no weekday columns).
 pub(all) struct Config {
   n_knots : Int32
   fourier_order : Int32
@@ -38,13 +35,9 @@ pub const SEASON_POWER : Double = 1.0
 pub const GROUP_RHO : Double = 0.5
 
 ///|
-/// The settings chosen from the length of the data alone (MODEL.md
-/// "Defaults"): one knot per whole year of data plus one; from one year of
-/// data yearly seasonality of order `min(SEASON_ORDER, P / 2)` with `P` the
-/// whole periods of a year, shrunk with the order (`SEASON_SD`,
-/// `SEASON_POWER`), none below that; the log ROIs of a group correlated by
-/// `GROUP_RHO`; no weekday columns, which the preparation of a model of days
-/// sets. `periods_per_year` must be at least 1 (the entry refuses less).
+/// The settings chosen from the length of the data alone, by the rules of
+/// MODEL.md "Defaults". `periods_per_year` must be at least 1 (the entry
+/// refuses less).
 pub fn default_config(n_times : Int32, periods_per_year : Double) -> Config {
   let whole = periods_per_year.to_int()
   let half = whole / 2
@@ -69,11 +62,8 @@ pub fn default_config(n_times : Int32, periods_per_year : Double) -> Config {
 
 ///|
 /// The prior standard deviation of each of the `n_base` baseline columns
-/// (MODEL.md "Priors"): `COEF_SD` for a knot or a control, `season_sd *
-/// k^-season_power` for the sine and the cosine of order `k`. It raises
-/// `SeasonPrior` for a `season_sd` that is not positive and finite or a
-/// `season_power` that is negative or not finite, and `SeriesLength` when
-/// `n_base` is short of the knots and the seasonality.
+/// (MODEL.md "Priors"). Raises `SeasonPrior` for a seasonal prior out of range
+/// ("Input errors") and `SeriesLength` for fewer columns than knots and seasons.
 pub fn coef_sd(
   config : Config,
   n_base : Int32,

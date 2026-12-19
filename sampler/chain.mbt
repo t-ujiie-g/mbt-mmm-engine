@@ -3,15 +3,9 @@
 // and of random numbers is that of `Chain` in bench/reference/sampler_reference.py.
 
 ///|
-/// What the last transition of a chain did. A chain keeps one of these and
-/// overwrites it with every transition. `logp` and `energy` (kinetic energy
-/// minus `logp`) are those of the draw, `index` where it lies on the
-/// trajectory in steps from its start; `depth` counts the doublings and
-/// `n_steps` the gradients taken. `diverging` and `max_depth_reached` say how
-/// the trajectory ended. `accept` is the mean over its steps of
-/// `min(1, e^-d)` and `accept_sym` that of `2 min(1, e^-d) / (1 + e^-d)`, `d`
-/// being the energy error. `step` is the step size used, and `warmup` whether
-/// the transition belongs to the warm-up.
+/// What the last transition of a chain did, overwritten by every transition:
+/// the draw's `logp` and energy, its place on the trajectory, the doublings and
+/// gradients, how it ended, and the two acceptance means of MODEL.md "Sampler".
 pub struct Stats {
   mut logp : Double
   mut energy : Double
@@ -27,13 +21,9 @@ pub struct Stats {
 }
 
 ///|
-/// One chain of the sampler (MODEL.md "Sampler"). `transition` makes one draw
-/// and adapts the step size and the scale during the warm-up. The same data,
-/// start, seed, chain and settings give the same draws.
-///
-/// Of its private fields, `x`, `grad` and `logp` are the current draw.
-/// `trees` holds the trajectory of one transition: `trees[0]` contains its
-/// start, and the half that doubles `trees[k]` is built in `trees[k + 1]`.
+/// One chain of the sampler (MODEL.md "Sampler"); the same data, start, seed,
+/// chain and settings give the same draws. `trees[0]` holds the start of a
+/// trajectory, and the half that doubles `trees[k]` is built in `trees[k + 1]`.
 pub struct Chain {
   priv density : (FixedArray[Double], FixedArray[Double]) -> Double
   priv rng : @num.Rng
@@ -75,11 +65,9 @@ pub suberror StartError {
 }
 
 ///|
-/// The chain `chain` (from 0) of a run with `seed`, started near `mode`, the
-/// posterior mode on the unconstrained scale (`@model.quick_estimate`): each
-/// coordinate is moved by a uniform number in
-/// [-`SAMPLER_START_JITTER`, `SAMPLER_START_JITTER`) from the chain's stream.
-/// Raises when `mode` does not have one number per parameter.
+/// The chain `chain` (from 0) of a run with `seed`, started from the posterior
+/// mode `mode` moved by `SAMPLER_START_JITTER` at most in each coordinate
+/// (MODEL.md "Sampler", "Start"). Raises unless `mode` has one value a parameter.
 pub fn Chain::new(
   data : @model.ModelData,
   mode : FixedArray[Double],
@@ -238,10 +226,8 @@ fn Chain::momentum(self : Chain) -> Unit {
 }
 
 ///|
-/// Makes one draw: a new velocity, a trajectory doubled until it turns,
-/// diverges or reaches the maximum depth, a state drawn from it, and during
-/// the warm-up the adaptation. `stats` then describes it and
-/// `write_position` gives the draw.
+/// Makes one draw, with the adaptation during the warm-up (MODEL.md "Sampler",
+/// "One transition"); `stats` then describes it and `write_position` gives it.
 pub fn Chain::transition(self : Chain) -> Unit {
   self.momentum()
   self.initial_energy = self.start.energy()

@@ -12,12 +12,9 @@ let jump_words : FixedArray[UInt64] = [
 ]
 
 ///|
-/// The random numbers of one chain (MODEL.md "Sampler"): xoshiro256++
-/// 1.0 by David Blackman and Sebastiano Vigna (public domain,
-/// https://prng.di.unimi.it/). The same seed and chain give the same bits
-/// and the same uniform numbers on every backend; the normal numbers go
-/// through `log`, `sin` and `cos` and can differ in the last bit from one
-/// backend to another.
+/// The random numbers of one chain (MODEL.md "Sampler", "Random numbers"):
+/// xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna (public domain,
+/// https://prng.di.unimi.it/).
 pub struct Rng {
   priv mut s0 : UInt64
   priv mut s1 : UInt64

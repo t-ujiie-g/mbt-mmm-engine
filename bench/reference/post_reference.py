@@ -238,10 +238,9 @@ def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray,
 
 
 def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multipliers) -> list[dict]:
-    """The response curve of each channel over the set of periods `periods` (MODEL.md "Response
-    curves over periods"), summarised over the unconstrained draws: per channel with spend in the
-    set, its index, its spend in the set `S_P` (`spend` T x C is the data's, unscaled), the end of
-    the spend seen `b_P`, and at each multiplier the curve and the next unit's return."""
+    """The response curve of each channel over the set of periods `periods`, summarised over the
+    unconstrained draws, as MODEL.md "Response curves over periods" reports it; `spend` (T x C) is
+    the data's, unscaled."""
     draws = np.asarray(draws, dtype=np.float64)
     spend_all, inside, multipliers = _period_set(data, spend, periods, multipliers)
     out = []
@@ -264,12 +263,8 @@ def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multiplier
 
 
 def period_trial(draws: np.ndarray, data: ModelData, spend, periods, multipliers) -> dict:
-    """New amounts tried over the set of periods `periods` (MODEL.md "Response curves over
-    periods", "Trying amounts"): `multipliers` one per channel of the model. Per channel with spend
-    in the set its index, spend in the set, end of the spend seen, multiplier and the summaries of
-    its curve, its change against the present spend and its next unit's return at the multiplier;
-    the summary of the total change, the changes summed draw by draw; and the present and tried
-    spend of those channels together, summed from the first."""
+    """New amounts tried over the set of periods `periods`, one multiplier per channel of the
+    model, reported as MODEL.md "Response curves over periods", "Trying amounts" says."""
     draws = np.asarray(draws, dtype=np.float64)
     if len(multipliers) != data.n_channels:
         raise ValueError("not one multiplier per channel")
@@ -473,10 +468,9 @@ def future_base_design(
     controls: list[np.ndarray],
     planned: list[np.ndarray | None],
 ) -> tuple[np.ndarray, list[int]]:
-    """The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the
-    trend at its last knot, the seasonality and the weekdays continued, each control's planned values standardised
-    with its history, or 0 (its mean) where there are none. Returns the rows (horizon x K) and the
-    controls assumed at their mean. A control past the end of `planned` is at its mean."""
+    """The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the rows
+    (horizon x K) and the controls assumed at their mean, including any past the end of
+    `planned`."""
     if horizon < 0:
         raise ValueError("the horizon is negative")
     if len(planned) > len(controls):

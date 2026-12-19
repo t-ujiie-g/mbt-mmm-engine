@@ -23,10 +23,8 @@ TRIGAMMA_SHIFT = 20.0
 
 
 def trigamma(x: float) -> float:
-    """The derivative of the digamma function, for x > 0: the variance of log(G) for G ~ Gamma(x),
-    so that trigamma(a) + trigamma(b) is the variance of logit(p) for p ~ Beta(a, b).
-    trigamma(x) = trigamma(x + 1) + 1 / x^2 up to TRIGAMMA_SHIFT, then the asymptotic series
-    1/x + 1/(2x^2) + 1/(6x^3) - 1/(30x^5) + 1/(42x^7) - 1/(30x^9)."""
+    """The derivative of the digamma function, for x > 0, by the recurrence and series of MODEL.md
+    "Reliability labels" (`prior_variance`)."""
     total = 0.0
     while x < TRIGAMMA_SHIFT:
         total += 1.0 / (x * x)
