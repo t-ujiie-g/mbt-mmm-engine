@@ -1,0 +1,286 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/model"
+
+import {
+  "t-ujiie-g/mbtmmm_engine/transform",
+}
+
+// Values
+pub const ALPHA_A : Double = 1.0
+
+pub const ALPHA_B : Double = 1.0
+
+pub const ALPHA_LASTING_A : Double = 3.0
+
+pub const ALPHA_LASTING_B : Double = 2.0
+
+pub const ALPHA_QUICK_A : Double = 1.0
+
+pub const ALPHA_QUICK_B : Double = 3.0
+
+pub const COEF_SD : Double = 5.0
+
+pub const EC_EARLY_MU : Double = 0.4
+
+pub const EC_EARLY_SD : Double = 0.4
+
+pub const EC_HI : Double = 10.0
+
+pub const EC_LATE_MU : Double = 2.0
+
+pub const EC_LATE_SD : Double = 1.0
+
+pub const EC_LO : Double = 0.1
+
+pub const EC_LOG_NORM : Double = -0.21169305030457777
+
+pub const EC_MASS_MIN : Double = 0.01
+
+pub const EC_MU : Double = 0.8
+
+pub const EC_SD : Double = 0.8
+
+pub const EC_START_INSET : Double = 0.01
+
+pub const GROUP_RHO : Double = 0.5
+
+pub const MAX_LAG : Int32 = 8
+
+pub const PAID_SHARE_MEAN : Double = 0.4
+
+pub const PAID_SHARE_SD : Double = 0.2
+
+pub const PRIOR_RANGE_MASS : Double = 0.9
+
+pub const QUICK_ARMIJO : Double = 1.0e-4
+
+pub const QUICK_CURVATURE : Double = 1.0e-10
+
+pub const QUICK_GRADIENT_TOLERANCE : Double = 1.0e-6
+
+pub const QUICK_IMPROVEMENT_TOLERANCE : Double = 1.0e-12
+
+pub const QUICK_MAX_HALVINGS : Int32 = 40
+
+pub const QUICK_MAX_ITERATIONS : Int32 = 500
+
+pub const QUICK_MEMORY : Int32 = 8
+
+pub const RANGE_Z : Double = 1.6448536269514722
+
+pub const RF_EC_MU : Double = 0.7
+
+pub const RF_EC_SD : Double = 0.4
+
+pub const RF_EC_SHIFT : Double = 0.1
+
+pub const RF_SLOPE_MU : Double = 0.7
+
+pub const RF_SLOPE_SD : Double = 0.4
+
+pub const ROI_MU : Double = 0.2
+
+pub const ROI_SD : Double = 0.9
+
+pub const SEASON_ORDER : Int32 = 8
+
+pub const SEASON_POWER : Double = 1.0
+
+pub const SEASON_SD : Double = 1.0
+
+pub const SHARE_A : Double = 1.0
+
+pub const SHARE_B : Double = 99.0
+
+pub const SIGMA_SD : Double = 5.0
+
+pub fn base_design(Int32, Config, Array[FixedArray[Double]]) -> Array[FixedArray[Double]] raise @transform.BaselineError
+
+pub fn build_channel_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
+
+pub fn build_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
+
+pub fn coef_sd(Config, Int32) -> FixedArray[Double] raise DataError
+
+pub fn constrain(FixedArray[Double], ModelData) -> Params raise ParamsError
+
+pub fn default_config(Int32, Double) -> Config
+
+pub fn logp_and_grad(FixedArray[Double], ModelData, Workspace, FixedArray[Double]) -> Double
+
+pub fn paid_total_prior(Double, FixedArray[Double]) -> (Double, Double)?
+
+pub fn quick_estimate(ModelData, max_iterations? : Int32) -> QuickEstimate
+
+pub fn quick_start(ModelData) -> FixedArray[Double]
+
+pub fn roi_prior_above(Double, Double, value? : Double) -> Double
+
+pub fn roi_prior_from_estimate(Double, Double) -> (Double, Double)?
+
+pub fn roi_prior_from_range(Double, Double) -> (Double, Double)?
+
+pub fn roi_prior_range(Double, Double) -> (Double, Double)
+
+pub fn unconstrain(Params, ModelData) -> FixedArray[Double]
+
+pub fn weeks_to_half(Double, Int32) -> Double
+
+// Errors
+pub suberror ChannelError {
+  ChannelCount(expected~ : Int32, got~ : Int32)
+  MissingFrequency(channel~ : Int32)
+  RoiWithoutSpend(channel~ : Int32)
+  PriorOutOfRange(channel~ : Int32)
+}
+
+pub suberror DataError {
+  SeriesLength(Series)
+  NotFinite(Series)
+  Negative(Series)
+  MaxLag(Int32)
+  KpiValue
+  FrequencyWithoutReach(channel~ : Int32)
+  ShareOfNoKpi(channel~ : Int32)
+  SeasonPrior
+  CoefSd
+  GroupRho
+  Group
+}
+
+pub suberror ParamsError {
+  ThetaLength(expected~ : Int32, got~ : Int32)
+}
+
+// Types and methods
+pub(all) struct Channel {
+  variable : Variable
+  effect : Effect
+  priors : Priors
+}
+pub fn Channel::new(variable? : Variable, effect? : Effect, priors? : Priors) -> Self
+
+pub(all) struct Config {
+  n_knots : Int32
+  fourier_order : Int32
+  period : Double
+  max_lag : Int32
+  season_sd : Double
+  season_power : Double
+  group_rho : Double
+  first_weekday : Int32
+}
+
+pub(all) enum Effect {
+  Roi
+  Share
+}
+
+pub struct ModelData {
+  y : FixedArray[Double]
+  media : Array[FixedArray[Double]]
+  media_median : FixedArray[Double]
+  base : Array[FixedArray[Double]]
+  spend_total : FixedArray[Double]
+  y_mean : Double
+  y_std : Double
+  max_lag : Int32
+  frequency : Array[FixedArray[Double]]
+  is_rf : FixedArray[Bool]
+  is_share : FixedArray[Bool]
+  kpi_total : Double
+  kpi_value : Double
+  roi_mu : FixedArray[Double]
+  roi_sd : FixedArray[Double]
+  share_a : FixedArray[Double]
+  share_b : FixedArray[Double]
+  alpha_a : FixedArray[Double]
+  alpha_b : FixedArray[Double]
+  ec_mu : FixedArray[Double]
+  ec_sd : FixedArray[Double]
+  slope_mu : FixedArray[Double]
+  slope_sd : FixedArray[Double]
+  log_frequency : Array[FixedArray[Double]]
+  rf_channels : FixedArray[Int32]
+  slope_index : FixedArray[Int32]
+  effect_scale : FixedArray[Double]
+  log_roi_sd : FixedArray[Double]
+  log_ec_sd : FixedArray[Double]
+  log_slope_sd : FixedArray[Double]
+  share_log_beta : FixedArray[Double]
+  alpha_log_beta : FixedArray[Double]
+  ec_log_norm : FixedArray[Double]
+  coef_sd : FixedArray[Double]
+  log_coef_sd : FixedArray[Double]
+  group_rho : Double
+  pools : Array[FixedArray[Int32]]
+  pool_shrink : FixedArray[Double]
+  pool_log_norm : FixedArray[Double]
+  pool_of : FixedArray[Int32]
+}
+pub fn ModelData::n_base(Self) -> Int32
+pub fn ModelData::n_channels(Self) -> Int32
+pub fn ModelData::n_params(Self) -> Int32
+pub fn ModelData::n_rf(Self) -> Int32
+pub fn ModelData::n_times(Self) -> Int32
+
+pub(all) struct Params {
+  effect : FixedArray[Double]
+  roi : FixedArray[Double]
+  share : FixedArray[Double]
+  alpha : FixedArray[Double]
+  ec : FixedArray[Double]
+  slope : FixedArray[Double]
+  b : FixedArray[Double]
+  sigma : Double
+}
+
+pub(all) struct Priors {
+  roi_mu : Double
+  roi_sd : Double
+  share_a : Double
+  share_b : Double
+  alpha_a : Double
+  alpha_b : Double
+  ec_mu : Double
+  ec_sd : Double
+  slope_mu : Double
+  slope_sd : Double
+}
+pub fn Priors::default(variable? : Variable) -> Self
+pub fn Priors::usable(Self, variable? : Variable) -> Bool
+
+pub struct QuickEstimate {
+  theta : FixedArray[Double]
+  logp : Double
+  iterations : Int32
+  evaluations : Int32
+  stop : QuickStop
+}
+
+pub(all) enum QuickStop {
+  Gradient
+  Improvement
+  LineSearch
+  Iterations
+}
+
+pub(all) enum Series {
+  Kpi
+  Spend(Int32)
+  Media(Int32)
+  Frequency(Int32)
+  Base(Int32)
+}
+
+pub(all) enum Variable {
+  Media
+  ReachFrequency
+}
+
+type Workspace
+pub fn Workspace::new(ModelData) -> Self
+
+// Type aliases
+
+// Traits

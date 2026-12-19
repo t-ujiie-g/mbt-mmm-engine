@@ -1,0 +1,83 @@
+{
+ "measured": "2026-12-10",
+ "engine_commit": "1e8e4dc with uncommitted changes",
+ "machine": "Apple M2, darwin arm64",
+ "runtime": "node v22.23.4",
+ "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+ "dataset": {
+  "name": "weekly_10ch",
+  "periods": 156,
+  "channels": 10
+ },
+ "sampler": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 2000,
+  "targetAccept": 0.99,
+  "seed": 1,
+  "draws_pooled": 8000
+ },
+ "reallocation": {
+  "by_steps": {
+   "1": {
+    "ms": [
+     169,
+     155.2,
+     164.3
+    ],
+    "ms_median": 164.3,
+    "fingerprint_sha256": "45d694fe1026fe24"
+   },
+   "10": {
+    "ms": [
+     174.5,
+     178.6,
+     202.9
+    ],
+    "ms_median": 178.6,
+    "fingerprint_sha256": "675c9880bd318452"
+   },
+   "100": {
+    "ms": [
+     243.8,
+     251.7,
+     243.8
+    ],
+    "ms_median": 243.8,
+    "fingerprint_sha256": "5398a20627a29d64"
+   },
+   "1000": {
+    "ms": [
+     1087.4,
+     1104.7,
+     1114
+    ],
+    "ms_median": 1104.7,
+    "fingerprint_sha256": "72fa903ef48f9583"
+   }
+  },
+  "setup_ms": 163.4,
+  "per_step_ms": 0.941
+ },
+ "summary": {
+  "ms": [
+   1334.9,
+   1271.6,
+   1287.7
+  ],
+  "ms_median": 1287.7,
+  "fingerprint_sha256": "156037fa0ceba624"
+ },
+ "diagnostics": {
+  "parameters": 10,
+  "chains": 4,
+  "draws": 2000,
+  "ms": [
+   72.7,
+   66.1,
+   65.3
+  ],
+  "ms_median": 66.1,
+  "fingerprint_sha256": "134e8efa3b73c8a8"
+ }
+}

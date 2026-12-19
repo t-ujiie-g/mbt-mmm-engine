@@ -1,0 +1,579 @@
+{
+ "variants": {
+  "draws": {
+   "settings": {
+    "scale_from": "draws"
+   },
+   "seeds": [
+    20261205,
+    7
+   ]
+  },
+  "draws_and_gradients": {
+   "settings": {
+    "scale_from": "draws_and_gradients"
+   },
+   "seeds": [
+    20261205,
+    7
+   ]
+  },
+  "draws_and_gradients_no_jitter": {
+   "settings": {
+    "scale_from": "draws_and_gradients",
+    "step_jitter": 0.0
+   },
+   "seeds": [
+    20261205
+   ]
+  },
+  "draws_and_gradients_unit_start": {
+   "settings": {
+    "scale_from": "draws_and_gradients",
+    "initial_scale": "unit"
+   },
+   "seeds": [
+    20261205
+   ]
+  },
+  "draws_and_gradients_unit_start_no_jitter": {
+   "settings": {
+    "scale_from": "draws_and_gradients",
+    "initial_scale": "unit",
+    "step_jitter": 0.0
+   },
+   "seeds": [
+    20261205
+   ]
+  }
+ },
+ "settings": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 1000,
+  "target_accept": 0.95
+ },
+ "python": "3.13.3",
+ "numpy": "2.3.2",
+ "results": {
+  "weekly_3ch": {
+   "draws": {
+    "20261205": {
+     "warmup_gradients": 582713,
+     "gradients": 546112,
+     "divergent_warmup": 10,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 6.91975,
+     "step": [
+      0.030052540496755598,
+      0.02750046293947013,
+      0.029984680784267772,
+      0.03138047904787964
+     ],
+     "accept": 0.9421849370981961,
+     "max_rhat": 1.0036506583427671,
+     "min_ess_bulk": 563.1177337495755,
+     "min_ess_per_1000_gradients": 1.0311396448889156,
+     "max_mean_distance_in_sd": 0.017622411935688344,
+     "sd_ratio_range": [
+      0.9866810660562373,
+      1.0289333620375005
+     ]
+    },
+    "7": {
+     "warmup_gradients": 613741,
+     "gradients": 575420,
+     "divergent_warmup": 11,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 6.948,
+     "step": [
+      0.02579054688603005,
+      0.028959883570312067,
+      0.028725405785027133,
+      0.027406378908315106
+     ],
+     "accept": 0.9479318446917397,
+     "max_rhat": 1.0068181665448726,
+     "min_ess_bulk": 692.4561754518595,
+     "min_ess_per_1000_gradients": 1.2033926096622631,
+     "max_mean_distance_in_sd": 0.06089512859236307,
+     "sd_ratio_range": [
+      0.9591344950071129,
+      1.0264827302257968
+     ]
+    }
+   },
+   "draws_and_gradients": {
+    "20261205": {
+     "warmup_gradients": 223895,
+     "gradients": 204330,
+     "divergent_warmup": 9,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.16725,
+     "step": [
+      0.11417918565072534,
+      0.12957541798683464,
+      0.12397045194298467,
+      0.13165936066396028
+     ],
+     "accept": 0.9461323725440836,
+     "max_rhat": 1.0049652347805034,
+     "min_ess_bulk": 352.03740605265125,
+     "min_ess_per_1000_gradients": 1.722886536742775,
+     "max_mean_distance_in_sd": 0.14579898661825288,
+     "sd_ratio_range": [
+      0.878561704140718,
+      1.0754389930575985
+     ]
+    },
+    "7": {
+     "warmup_gradients": 216208,
+     "gradients": 204134,
+     "divergent_warmup": 12,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.15675,
+     "step": [
+      0.13357903800342344,
+      0.12863730041169288,
+      0.1252387746595695,
+      0.11362355257765154
+     ],
+     "accept": 0.9433669244885554,
+     "max_rhat": 1.0315395230936681,
+     "min_ess_bulk": 172.76403108021677,
+     "min_ess_per_1000_gradients": 0.846326584891379,
+     "max_mean_distance_in_sd": 0.07520833074211598,
+     "sd_ratio_range": [
+      0.9693450855421795,
+      1.031925886739695
+     ]
+    }
+   },
+   "draws_and_gradients_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 232271,
+     "gradients": 198114,
+     "divergent_warmup": 11,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.1465,
+     "step": [
+      0.12598827531900744,
+      0.13037001587029953,
+      0.12203796627884224,
+      0.12825133735068242
+     ],
+     "accept": 0.9477417577471193,
+     "max_rhat": 1.01740735015136,
+     "min_ess_bulk": 258.6776781238429,
+     "min_ess_per_1000_gradients": 1.3057011524871684,
+     "max_mean_distance_in_sd": 0.09868505490018467,
+     "sd_ratio_range": [
+      0.8937491751057397,
+      1.0316810689872435
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start": {
+    "20261205": {
+     "warmup_gradients": 221752,
+     "gradients": 216556,
+     "divergent_warmup": 8,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.232,
+     "step": [
+      0.1112813969091346,
+      0.12323008936548505,
+      0.11041459236467331,
+      0.12991121013398552
+     ],
+     "accept": 0.9477094934999791,
+     "max_rhat": 1.0104877178008314,
+     "min_ess_bulk": 403.25411121314806,
+     "min_ess_per_1000_gradients": 1.8621239365944515,
+     "max_mean_distance_in_sd": 0.12514357503232204,
+     "sd_ratio_range": [
+      0.8534066619860594,
+      1.0325301333128818
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 210880,
+     "gradients": 202526,
+     "divergent_warmup": 8,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.1530000000000005,
+     "step": [
+      0.11794623702063221,
+      0.11686777531801448,
+      0.12580495859720417,
+      0.14552961282580756
+     ],
+     "accept": 0.9420511671597638,
+     "max_rhat": 1.0141102966448277,
+     "min_ess_bulk": 310.6134061479559,
+     "min_ess_per_1000_gradients": 1.5336964446439267,
+     "max_mean_distance_in_sd": 0.15386976299556548,
+     "sd_ratio_range": [
+      0.9237569630529444,
+      1.031775744224798
+     ]
+    }
+   }
+  },
+  "weekly_low": {
+   "draws": {
+    "20261205": {
+     "warmup_gradients": 523143,
+     "gradients": 448054,
+     "divergent_warmup": 10,
+     "divergent": 6,
+     "max_depth_reached": 0,
+     "mean_depth": 6.534,
+     "step": [
+      0.037659185286704026,
+      0.03836543287613397,
+      0.03749616015030991,
+      0.034230291345487274
+     ],
+     "accept": 0.9383534299949352,
+     "max_rhat": 1.0105378666081632,
+     "min_ess_bulk": 687.2822924247364,
+     "min_ess_per_1000_gradients": 1.5339273668458184,
+     "max_mean_distance_in_sd": 0.06350865255550657,
+     "sd_ratio_range": [
+      0.9804547916669686,
+      1.0821030908591427
+     ]
+    },
+    "7": {
+     "warmup_gradients": 527620,
+     "gradients": 436078,
+     "divergent_warmup": 13,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 6.519499999999999,
+     "step": [
+      0.03575939125968716,
+      0.03586335552389506,
+      0.03794430402089886,
+      0.04147948659024601
+     ],
+     "accept": 0.9473250803308249,
+     "max_rhat": 1.0044818025194011,
+     "min_ess_bulk": 1413.5836812988503,
+     "min_ess_per_1000_gradients": 3.241584490157381,
+     "max_mean_distance_in_sd": 0.04041712957442971,
+     "sd_ratio_range": [
+      0.9447863148754624,
+      1.0280589237149902
+     ]
+    }
+   },
+   "draws_and_gradients": {
+    "20261205": {
+     "warmup_gradients": 319275,
+     "gradients": 253102,
+     "divergent_warmup": 10,
+     "divergent": 3,
+     "max_depth_reached": 0,
+     "mean_depth": 5.45625,
+     "step": [
+      0.11995066403451883,
+      0.12534007190413018,
+      0.12136245671887717,
+      0.12585270203924687
+     ],
+     "accept": 0.9375494580862042,
+     "max_rhat": 1.0064477591523224,
+     "min_ess_bulk": 572.4857705741358,
+     "min_ess_per_1000_gradients": 2.2618777037484326,
+     "max_mean_distance_in_sd": 0.04174656838943349,
+     "sd_ratio_range": [
+      0.9649427160623064,
+      1.065131472489772
+     ]
+    },
+    "7": {
+     "warmup_gradients": 300616,
+     "gradients": 262646,
+     "divergent_warmup": 15,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 5.498,
+     "step": [
+      0.12095842552458608,
+      0.12139429910494842,
+      0.12427918498614086,
+      0.11197657941207804
+     ],
+     "accept": 0.9389462551916808,
+     "max_rhat": 1.0031931987229348,
+     "min_ess_bulk": 644.8309036439287,
+     "min_ess_per_1000_gradients": 2.455133158867558,
+     "max_mean_distance_in_sd": 0.06359118964397453,
+     "sd_ratio_range": [
+      0.9254300902851328,
+      1.023333581429941
+     ]
+    }
+   },
+   "draws_and_gradients_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 313001,
+     "gradients": 252310,
+     "divergent_warmup": 11,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.45375,
+     "step": [
+      0.13066669650955037,
+      0.12612153878194857,
+      0.11186300894832164,
+      0.11929882474197515
+     ],
+     "accept": 0.9404541971985776,
+     "max_rhat": 1.0092104818152468,
+     "min_ess_bulk": 499.633599835984,
+     "min_ess_per_1000_gradients": 1.9802370093772899,
+     "max_mean_distance_in_sd": 0.0546706461752448,
+     "sd_ratio_range": [
+      0.9507128481854756,
+      1.0223608386975396
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start": {
+    "20261205": {
+     "warmup_gradients": 287812,
+     "gradients": 275548,
+     "divergent_warmup": 7,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.554250000000001,
+     "step": [
+      0.11613562248250166,
+      0.12525045454131647,
+      0.11663551604434985,
+      0.11512846727591897
+     ],
+     "accept": 0.9487467885679794,
+     "max_rhat": 1.0042941904753668,
+     "min_ess_bulk": 576.6162532931376,
+     "min_ess_per_1000_gradients": 2.092616361915665,
+     "max_mean_distance_in_sd": 0.04856033563456071,
+     "sd_ratio_range": [
+      0.9548453489992408,
+      1.0422636732083268
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 279386,
+     "gradients": 261184,
+     "divergent_warmup": 8,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 5.4775,
+     "step": [
+      0.12213785362163729,
+      0.12165921475855267,
+      0.1273442608593528,
+      0.12096601655491093
+     ],
+     "accept": 0.9422262806695574,
+     "max_rhat": 1.0061537639346962,
+     "min_ess_bulk": 609.2241099762887,
+     "min_ess_per_1000_gradients": 2.3325475908795665,
+     "max_mean_distance_in_sd": 0.052858991061623915,
+     "sd_ratio_range": [
+      0.9497617213310086,
+      1.0314644721899147
+     ]
+    }
+   }
+  },
+  "weekly_short": {
+   "draws": {
+    "20261205": {
+     "warmup_gradients": 443472,
+     "gradients": 351810,
+     "divergent_warmup": 10,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 6.183,
+     "step": [
+      0.03941456147611385,
+      0.051583866514698845,
+      0.044120292170643824,
+      0.04137925569688566
+     ],
+     "accept": 0.9453100411944314,
+     "max_rhat": 1.004949909453644,
+     "min_ess_bulk": 1629.4613944361327,
+     "min_ess_per_1000_gradients": 4.631651728024026,
+     "max_mean_distance_in_sd": 0.05887603945881412,
+     "sd_ratio_range": [
+      0.9249178148965252,
+      1.0193846815016177
+     ]
+    },
+    "7": {
+     "warmup_gradients": 407566,
+     "gradients": 341472,
+     "divergent_warmup": 5,
+     "divergent": 2,
+     "max_depth_reached": 0,
+     "mean_depth": 6.14325,
+     "step": [
+      0.04863409800727054,
+      0.042177376572101605,
+      0.04055704913273473,
+      0.046532904436590056
+     ],
+     "accept": 0.9419399893235021,
+     "max_rhat": 1.0038426576594217,
+     "min_ess_bulk": 1673.4843116604109,
+     "min_ess_per_1000_gradients": 4.9007951212995815,
+     "max_mean_distance_in_sd": 0.06167237707065968,
+     "sd_ratio_range": [
+      0.934012095260807,
+      1.0219176114612696
+     ]
+    }
+   },
+   "draws_and_gradients": {
+    "20261205": {
+     "warmup_gradients": 243592,
+     "gradients": 189468,
+     "divergent_warmup": 8,
+     "divergent": 0,
+     "max_depth_reached": 0,
+     "mean_depth": 5.12725,
+     "step": [
+      0.1342950955507781,
+      0.13545263966216162,
+      0.1383171651924892,
+      0.12963044652367212
+     ],
+     "accept": 0.9330257960279742,
+     "max_rhat": 1.0203848840707617,
+     "min_ess_bulk": 407.5043743415409,
+     "min_ess_per_1000_gradients": 2.1507820547086625,
+     "max_mean_distance_in_sd": 0.09853755186789986,
+     "sd_ratio_range": [
+      0.9554898182762399,
+      1.0206295410339052
+     ]
+    },
+    "7": {
+     "warmup_gradients": 253612,
+     "gradients": 191543,
+     "divergent_warmup": 10,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 5.149500000000001,
+     "step": [
+      0.12441028734642019,
+      0.14403611131033506,
+      0.14221160574735106,
+      0.12627346282393875
+     ],
+     "accept": 0.9394022045042212,
+     "max_rhat": 1.004916898730848,
+     "min_ess_bulk": 533.3382542763177,
+     "min_ess_per_1000_gradients": 2.784430933400426,
+     "max_mean_distance_in_sd": 0.041002885575485384,
+     "sd_ratio_range": [
+      0.9718736557354416,
+      1.0312081751311513
+     ]
+    }
+   },
+   "draws_and_gradients_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 247365,
+     "gradients": 187100,
+     "divergent_warmup": 9,
+     "divergent": 8,
+     "max_depth_reached": 0,
+     "mean_depth": 5.0985,
+     "step": [
+      0.1374791260449875,
+      0.13309755825307637,
+      0.12694674348629703,
+      0.13476969919937898
+     ],
+     "accept": 0.9353990432363333,
+     "max_rhat": 1.0135661200809245,
+     "min_ess_bulk": 319.59493898055445,
+     "min_ess_per_1000_gradients": 1.708150395406491,
+     "max_mean_distance_in_sd": 0.0680501539181658,
+     "sd_ratio_range": [
+      0.9640582622449599,
+      1.040964044351122
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start": {
+    "20261205": {
+     "warmup_gradients": 216440,
+     "gradients": 186942,
+     "divergent_warmup": 9,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 5.131,
+     "step": [
+      0.13156296595970732,
+      0.14014094523058268,
+      0.1419748338920592,
+      0.13649938892214683
+     ],
+     "accept": 0.9421909656243344,
+     "max_rhat": 1.0113222351027122,
+     "min_ess_bulk": 560.727297777215,
+     "min_ess_per_1000_gradients": 2.999472016867344,
+     "max_mean_distance_in_sd": 0.050622360806390994,
+     "sd_ratio_range": [
+      0.9318994870025005,
+      1.0191137009465825
+     ]
+    }
+   },
+   "draws_and_gradients_unit_start_no_jitter": {
+    "20261205": {
+     "warmup_gradients": 216097,
+     "gradients": 178934,
+     "divergent_warmup": 9,
+     "divergent": 1,
+     "max_depth_reached": 0,
+     "mean_depth": 5.10275,
+     "step": [
+      0.14119932247586184,
+      0.13476924298689,
+      0.14210972400402497,
+      0.13993299534468676
+     ],
+     "accept": 0.9331703641521989,
+     "max_rhat": 1.0045366826187134,
+     "min_ess_bulk": 570.8024590510778,
+     "min_ess_per_1000_gradients": 3.190016760655201,
+     "max_mean_distance_in_sd": 0.04996733911470127,
+     "sd_ratio_range": [
+      0.8918101512750884,
+      1.0180494950416243
+     ]
+    }
+   }
+  }
+ }
+}

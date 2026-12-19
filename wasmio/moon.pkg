@@ -1,0 +1,9 @@
+// Linear memory as the I/O region of the wasm-gc entry: page 0 is left to MoonBit, input starts
+// at `PAGE` and output follows it. Adapted from the same author's mbt-map `wasmio`. Every load
+// and store stays inside the region the caller was given (AGENTS.md §8.2).
+
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "+wasm-gc"

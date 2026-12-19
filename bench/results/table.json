@@ -1,0 +1,236 @@
+{
+ "measured": "2026-12-06",
+ "engine_commit": "75373d6",
+ "machine": "Apple M2, darwin arm64",
+ "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+ "variants": {
+  "engine": {}
+ },
+ "runtimes": {
+  "node v22.23.4": {
+   "engine": {
+    "datasets": {
+     "3 years x 50 campaigns, 8 columns": {
+      "rows": 54750,
+      "columns": 8,
+      "code_units": 3731631,
+      "share_of_max_file_bytes": 0.07,
+      "rows_read": 54751,
+      "read_csv_ms": [
+       35,
+       24,
+       27
+      ],
+      "read_number_ms": 18,
+      "read_number_ns_per_cell": 54,
+      "read_date_ms": 6,
+      "heap_text_mb": 7.5,
+      "heap_cells_mb": 25.3
+     },
+     "the most rows (999,999 after the header), 5 columns": {
+      "rows": 999999,
+      "columns": 5,
+      "code_units": 44478509,
+      "share_of_max_file_bytes": 0.85,
+      "rows_read": 1000000,
+      "read_csv_ms": [
+       419,
+       324,
+       357
+      ],
+      "read_number_ms": 133,
+      "read_number_ns_per_cell": 44,
+      "read_date_ms": 77,
+      "heap_text_mb": 89,
+      "heap_cells_mb": 341.9
+     },
+     "near the size limit, 8 columns": {
+      "rows": 700000,
+      "columns": 8,
+      "code_units": 47710329,
+      "share_of_max_file_bytes": 0.91,
+      "rows_read": 700001,
+      "read_csv_ms": [
+       343,
+       322,
+       315
+      ],
+      "read_number_ms": 182,
+      "read_number_ns_per_cell": 43,
+      "read_date_ms": 57,
+      "heap_text_mb": 94.1,
+      "heap_cells_mb": 325.2
+     },
+     "the most columns (500), 2,000 rows": {
+      "rows": 2000,
+      "columns": 500,
+      "code_units": 7905600,
+      "share_of_max_file_bytes": 0.15,
+      "rows_read": 2001,
+      "read_csv_ms": [
+       52,
+       62,
+       57
+      ],
+      "read_number_ms": 40,
+      "read_number_ns_per_cell": 40,
+      "read_date_ms": 1,
+      "heap_text_mb": 15.8,
+      "heap_cells_mb": 48.1
+     }
+    },
+    "fingerprint_sha256": "8b7ebc972e35296f"
+   }
+  },
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36": {
+   "engine": {
+    "datasets": {
+     "3 years x 50 campaigns, 8 columns": {
+      "rows": 54750,
+      "columns": 8,
+      "code_units": 3731631,
+      "share_of_max_file_bytes": 0.07,
+      "rows_read": 54751,
+      "read_csv_ms": [
+       39,
+       15,
+       17
+      ],
+      "read_number_ms": 23,
+      "read_number_ns_per_cell": 70,
+      "read_date_ms": 9,
+      "heap_text_mb": 0,
+      "heap_cells_mb": 62.8
+     },
+     "the most rows (999,999 after the header), 5 columns": {
+      "rows": 999999,
+      "columns": 5,
+      "code_units": 44478509,
+      "share_of_max_file_bytes": 0.85,
+      "rows_read": 1000000,
+      "read_csv_ms": [
+       222,
+       229,
+       225
+      ],
+      "read_number_ms": 106,
+      "read_number_ns_per_cell": 35,
+      "read_date_ms": 48,
+      "heap_text_mb": 193.1,
+      "heap_cells_mb": 589.2
+     },
+     "near the size limit, 8 columns": {
+      "rows": 700000,
+      "columns": 8,
+      "code_units": 47710329,
+      "share_of_max_file_bytes": 0.91,
+      "rows_read": 700001,
+      "read_csv_ms": [
+       223,
+       249,
+       229
+      ],
+      "read_number_ms": 133,
+      "read_number_ns_per_cell": 32,
+      "read_date_ms": 36,
+      "heap_text_mb": -505.4,
+      "heap_cells_mb": 363.4
+     },
+     "the most columns (500), 2,000 rows": {
+      "rows": 2000,
+      "columns": 500,
+      "code_units": 7905600,
+      "share_of_max_file_bytes": 0.15,
+      "rows_read": 2001,
+      "read_csv_ms": [
+       42,
+       31,
+       31
+      ],
+      "read_number_ms": 34,
+      "read_number_ns_per_cell": 34,
+      "read_date_ms": 0,
+      "heap_text_mb": 0,
+      "heap_cells_mb": -614.9
+     }
+    },
+    "fingerprint_sha256": "8b7ebc972e35296f"
+   }
+  },
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15": {
+   "engine": {
+    "datasets": {
+     "3 years x 50 campaigns, 8 columns": {
+      "rows": 54750,
+      "columns": 8,
+      "code_units": 3731631,
+      "share_of_max_file_bytes": 0.07,
+      "rows_read": 54751,
+      "read_csv_ms": [
+       32,
+       25,
+       24
+      ],
+      "read_number_ms": 27,
+      "read_number_ns_per_cell": 82,
+      "read_date_ms": 8,
+      "heap_text_mb": null,
+      "heap_cells_mb": null
+     },
+     "the most rows (999,999 after the header), 5 columns": {
+      "rows": 999999,
+      "columns": 5,
+      "code_units": 44478509,
+      "share_of_max_file_bytes": 0.85,
+      "rows_read": 1000000,
+      "read_csv_ms": [
+       356,
+       463,
+       515
+      ],
+      "read_number_ms": 494,
+      "read_number_ns_per_cell": 165,
+      "read_date_ms": 290,
+      "heap_text_mb": null,
+      "heap_cells_mb": null
+     },
+     "near the size limit, 8 columns": {
+      "rows": 700000,
+      "columns": 8,
+      "code_units": 47710329,
+      "share_of_max_file_bytes": 0.91,
+      "rows_read": 700001,
+      "read_csv_ms": [
+       277,
+       283,
+       332
+      ],
+      "read_number_ms": 246,
+      "read_number_ns_per_cell": 59,
+      "read_date_ms": 130,
+      "heap_text_mb": null,
+      "heap_cells_mb": null
+     },
+     "the most columns (500), 2,000 rows": {
+      "rows": 2000,
+      "columns": 500,
+      "code_units": 7905600,
+      "share_of_max_file_bytes": 0.15,
+      "rows_read": 2001,
+      "read_csv_ms": [
+       38,
+       33,
+       36
+      ],
+      "read_number_ms": 52,
+      "read_number_ns_per_cell": 52,
+      "read_date_ms": 0,
+      "heap_text_mb": null,
+      "heap_cells_mb": null
+     }
+    },
+    "fingerprint_sha256": "8b7ebc972e35296f"
+   }
+  }
+ }
+}

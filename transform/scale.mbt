@@ -1,0 +1,72 @@
+///|
+/// The inputs that cannot be scaled (MODEL.md "Input errors").
+pub suberror ScaleError {
+  ConstantKpi
+  NoSpend
+}
+
+///|
+/// The population standard deviation of `xs` around `center`.
+fn std(xs : FixedArray[Double], center : Double) -> Double {
+  let mut squares = 0.0
+  for x in xs {
+    squares += (x - center) * (x - center)
+  }
+  (squares / xs.length().to_double()).sqrt()
+}
+
+///|
+/// One channel's spend divided by the median of its non-zero values, and that
+/// median.
+pub fn scale_media(
+  spend : FixedArray[Double],
+) -> (FixedArray[Double], Double) raise ScaleError {
+  let nonzero = []
+  for x in spend {
+    if x > 0.0 {
+      nonzero.push(x)
+    }
+  }
+  if nonzero.is_empty() {
+    raise NoSpend
+  }
+  let median = @num.median(FixedArray::from_array(nonzero))
+  (spend.map(x => x / median), median)
+}
+
+///|
+/// The KPI centred and scaled with its population standard deviation, then its
+/// mean and that standard deviation.
+pub fn scale_kpi(
+  kpi : FixedArray[Double],
+) -> (FixedArray[Double], Double, Double) raise ScaleError {
+  let center = @num.mean(kpi)
+  let spread = std(kpi, center)
+  if spread == 0.0 {
+    raise ConstantKpi
+  }
+  (kpi.map(y => (y - center) / spread), center, spread)
+}
+
+///|
+/// A control column centred and scaled; a constant column becomes zeros.
+pub fn standardize(xs : FixedArray[Double]) -> FixedArray[Double] {
+  standardize_like(xs, xs)
+}
+
+///|
+/// `values` centred and scaled with the mean and population standard deviation
+/// of `history`, as `standardize` scales `history` itself; zeros when `history`
+/// is constant. Used for the future values of a control.
+pub fn standardize_like(
+  values : FixedArray[Double],
+  history : FixedArray[Double],
+) -> FixedArray[Double] {
+  let center = @num.mean(history)
+  let spread = std(history, center)
+  if spread > 0.0 {
+    values.map(x => (x - center) / spread)
+  } else {
+    FixedArray::make(values.length(), 0.0)
+  }
+}

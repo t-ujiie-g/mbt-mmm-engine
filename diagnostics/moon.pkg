@@ -1,0 +1,11 @@
+// What the draws say about the sampler: rank-normalised split R-hat and the bulk effective
+// sample size (MODEL.md "Diagnostics"). Pure MoonBit, tested on every backend.
+
+import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/json",
+} for "test"

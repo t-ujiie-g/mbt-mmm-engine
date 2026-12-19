@@ -1,0 +1,1012 @@
+"""Synthetic datasets with known parameters, generated from the model itself.
+
+Deterministic: every array comes from a seeded numpy Generator. make_fixtures.py writes them
+to bench/fixtures/synthetic/ and computes the goldens from the files it wrote.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import numpy as np
+
+import mmm_reference as ref
+
+WEEKS_PER_YEAR = 365.25 / 7.0
+
+
+def fixture_config(n_times: int, periods_per_year: float) -> dict:
+    """The baseline of the datasets of the goldens, fixed with them (MODEL.md "Defaults"): one knot
+    per whole year plus one, seasonality of order 2 from two years and 1 from one year, every
+    seasonal coefficient with the prior of the other baseline coefficients and the media of a
+    group independent, so the defaults can change without them."""
+    whole = int(math.floor(periods_per_year))
+    return {
+        "n_knots": n_times // whole + 1,
+        "fourier_order": 2 if n_times >= 2 * whole else (1 if n_times >= whole else 0),
+        "period": periods_per_year,
+        "max_lag": ref.MAX_LAG,
+        "season_sd": ref.COEF_SD,
+        "season_power": 0.0,
+        "group_rho": 0.0,
+    }
+
+
+def weekly_3ch(
+    seed: int = 20261205,
+    alpha: tuple[float, float, float] = (0.3, 0.5, 0.7),
+    ec: tuple[float, float, float] = (1.0, 0.8, 1.5),
+) -> dict:
+    """156 weeks, 3 channels with different spend patterns, one promotion flag. `alpha` and `ec`
+    are the true adstock and saturation of the channels; the spend does not depend on them."""
+    rng = np.random.default_rng(seed)
+    t = 156
+    week = np.arange(t)
+    season = np.sin(2.0 * math.pi * week / WEEKS_PER_YEAR)
+    search = 100.0 * (1.0 + 0.3 * season) * rng.lognormal(0.0, 0.25, t)
+    social = np.where((week % 13) < 6, 80.0 * rng.lognormal(0.0, 0.2, t), 5.0 * rng.lognormal(0.0, 0.2, t))
+    video = np.zeros(t)
+    for start in (10, 49, 88, 127):
+        video[start : start + 4] = 300.0 * rng.lognormal(0.0, 0.15, 4)
+    spend = np.round(np.column_stack([search, social, video]), 2)
+    promo = (rng.random(t) < 0.1).astype(np.float64)
+
+    true = {
+        "roi": [3.0, 1.5, 0.8],
+        "alpha": list(alpha),
+        "ec": list(ec),
+        "sigma_kpi": 40.0,
+    }
+    media, _ = ref.scale_media(spend)
+    contrib = np.zeros((t, 3))
+    for c in range(3):
+        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        contrib[:, c] = true["roi"][c] * spend[:, c].sum() * h / h.sum()
+    baseline = 1000.0 + 1.2 * week + 120.0 * season + 60.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 150.0 * promo
+    kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
+    start = dt.date(2023, 12, 4)
+    dates = [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week]
+    return {
+        "name": "weekly_3ch",
+        "dates": dates,
+        "channels": ["search", "social", "video"],
+        "spend": spend,
+        "controls": {"promo": promo},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def weekly_low(seed: int = 20261206) -> dict:
+    """52 weeks, 5 channels: two move together, one barely changes, one runs for 5 weeks."""
+    rng = np.random.default_rng(seed)
+    t = 52
+    week = np.arange(t)
+    base_wave = 60.0 * (1.0 + 0.5 * np.sin(2.0 * math.pi * week / 13.0)) * rng.lognormal(0.0, 0.1, t)
+    display = base_wave
+    social = 0.7 * base_wave * rng.lognormal(0.0, 0.05, t)
+    search = 120.0 * rng.lognormal(0.0, 0.05, t)
+    video = np.zeros(t)
+    video[20:25] = 250.0 * rng.lognormal(0.0, 0.1, 5)
+    affiliate = 30.0 * rng.lognormal(0.0, 0.5, t)
+    spend = np.round(np.column_stack([display, social, search, video, affiliate]), 2)
+    true = {
+        "roi": [1.2, 1.0, 2.5, 0.6, 1.8],
+        "alpha": [0.4, 0.4, 0.2, 0.6, 0.3],
+        "ec": [0.9, 0.9, 1.2, 1.5, 0.7],
+        "sigma_kpi": 50.0,
+    }
+    media, _ = ref.scale_media(spend)
+    total = np.zeros(t)
+    for c in range(5):
+        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        total += true["roi"][c] * spend[:, c].sum() * h / h.sum()
+    kpi = np.round(900.0 + 2.0 * week + total + rng.normal(0.0, true["sigma_kpi"], t), 2)
+    start = dt.date(2025, 12, 1)
+    dates = [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week]
+    return {
+        "name": "weekly_low",
+        "dates": dates,
+        "channels": ["display", "social", "search", "video", "affiliate"],
+        "spend": spend,
+        "controls": {},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def weekly_short() -> dict:
+    """The first 26 weeks of weekly_low: too little data, and the engine must still answer."""
+    full = weekly_low()
+    t = 26
+    return {
+        "name": "weekly_short",
+        "dates": full["dates"][:t],
+        "channels": full["channels"],
+        "spend": full["spend"][:t],
+        "controls": {},
+        "kpi": full["kpi"][:t],
+        "true": full["true"],
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def weekly_10ch(seed: int = 20261208) -> dict:
+    """156 weeks, 10 channels, one promotion flag: the size VISION §2 states its time target for.
+    It is only timed; no golden holds its posterior."""
+    rng = np.random.default_rng(seed)
+    t = 156
+    week = np.arange(t)
+    season = np.sin(2.0 * math.pi * week / WEEKS_PER_YEAR)
+    noise = lambda sd: rng.lognormal(0.0, sd, t)
+
+    def flights(starts: tuple, length: int, level: float) -> np.ndarray:
+        out = np.zeros(t)
+        for start in starts:
+            out[start : start + length] = level * rng.lognormal(0.0, 0.15, length)
+        return out
+
+    columns = {
+        "search": 100.0 * (1.0 + 0.3 * season) * noise(0.25),
+        "shopping": 70.0 * (1.0 + 0.2 * season) * noise(0.3),
+        "social": np.where((week % 13) < 6, 80.0, 5.0) * noise(0.2),
+        "display": 40.0 * noise(0.4),
+        "video": flights((10, 49, 88, 127), 4, 300.0),
+        "tv": flights((20, 72, 124), 6, 500.0),
+        "audio": flights((5, 31, 57, 83, 109, 135), 3, 120.0),
+        "outdoor": flights((40, 92, 144), 8, 150.0),
+        "affiliate": 30.0 * (1.0 + 0.004 * week) * noise(0.2),
+        "native": np.where((week % 26) < 10, 60.0, 0.0) * noise(0.25),
+    }
+    names = list(columns)
+    spend = np.round(np.column_stack([columns[name] for name in names]), 2)
+    promo = (rng.random(t) < 0.1).astype(np.float64)
+
+    true = {
+        "roi": [3.0, 2.5, 1.5, 0.6, 0.8, 1.2, 0.9, 0.5, 2.0, 1.0],
+        "alpha": [0.3, 0.2, 0.5, 0.4, 0.7, 0.8, 0.6, 0.7, 0.1, 0.4],
+        "ec": [1.0, 0.9, 0.8, 1.2, 1.5, 1.3, 1.0, 2.0, 0.7, 1.1],
+        "sigma_kpi": 60.0,
+    }
+    media, _ = ref.scale_media(spend)
+    contrib = np.zeros((t, len(names)))
+    for c in range(len(names)):
+        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        contrib[:, c] = true["roi"][c] * spend[:, c].sum() * h / h.sum()
+    baseline = 2000.0 + 2.0 * week + 200.0 * season + 80.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 250.0 * promo
+    kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
+    start = dt.date(2023, 12, 4)
+    dates = [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week]
+    return {
+        "name": "weekly_10ch",
+        "dates": dates,
+        "channels": names,
+        "spend": spend,
+        "controls": {"promo": promo},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def weekly_10ch_mixed(seed: int = 20261212) -> dict:
+    """156 weeks, 10 channels of every kind (MODEL.md "Channels") and one promotion flag, with a
+    KPI in currency: 5 channels of spend, 2 of impressions bought at a varying price, 2 of reach
+    and frequency in bursts, and posts without spend. The size VISION §2 states its time target
+    for, under the extended model. It is only timed; no golden holds its posterior."""
+    rng = np.random.default_rng(seed)
+    t = 156
+    week = np.arange(t)
+    season = np.sin(2.0 * math.pi * week / WEEKS_PER_YEAR)
+    noise = lambda sd: rng.lognormal(0.0, sd, t)
+
+    def flights(starts: tuple, length: int, level: float) -> np.ndarray:
+        out = np.zeros(t)
+        for start in starts:
+            out[start : start + length] = level * rng.lognormal(0.0, 0.15, length)
+        return out
+
+    def bursts(starts: tuple, length: int, level: float, price: float) -> tuple:
+        reach = np.zeros(t)
+        frequency = np.zeros(t)
+        for start in starts:
+            reach[start : start + length] = np.round(level * rng.lognormal(0.0, 0.2, length))
+            frequency[start : start + length] = np.round(rng.uniform(1.2, 6.0, length), 2)
+        return np.round(reach * frequency * price * noise(0.1), 2), reach, frequency
+
+    names = ["search", "shopping", "social", "outdoor", "affiliate", "display", "native", "video", "tv", "posts"]
+    spend = np.zeros((t, len(names)))
+    spend[:, 0] = np.round(100.0 * (1.0 + 0.3 * season) * noise(0.25), 2)
+    spend[:, 1] = np.round(70.0 * (1.0 + 0.2 * season) * noise(0.3), 2)
+    spend[:, 2] = np.round(np.where((week % 13) < 6, 80.0, 5.0) * noise(0.2), 2)
+    spend[:, 3] = np.round(flights((40, 92, 144), 8, 150.0), 2)
+    spend[:, 4] = np.round(30.0 * (1.0 + 0.004 * week) * noise(0.2), 2)
+    media = spend.copy()
+    frequency = np.zeros_like(spend)
+    media[:, 5] = np.round(np.where((week % 13) < 7, 4.0e5, 3.0e4) * noise(0.25))
+    spend[:, 5] = np.round(media[:, 5] * 2.0e-4 * noise(0.3), 2)
+    media[:, 6] = np.round(np.where((week % 26) < 10, 2.5e5, 0.0) * noise(0.25))
+    spend[:, 6] = np.round(media[:, 6] * 2.4e-4 * noise(0.2), 2)
+    spend[:, 7], media[:, 7], frequency[:, 7] = bursts((10, 49, 88, 127), 4, 2.0e5, 1.5e-4)
+    spend[:, 8], media[:, 8], frequency[:, 8] = bursts((20, 72, 124), 6, 6.0e5, 2.5e-4)
+    posts = np.round(rng.poisson(6.0, t) * noise(0.4) * 1000.0)
+    posts[posts <= 0.0] = 1000.0
+    media[:, 9] = posts
+    promo = (rng.random(t) < 0.1).astype(np.float64)
+
+    true = {
+        "roi": [3.0, 2.5, 1.5, 0.5, 2.0, 0.6, 1.0, 0.8, 1.2, None],
+        "alpha": [0.3, 0.2, 0.5, 0.7, 0.1, 0.4, 0.4, 0.6, 0.8, 0.4],
+        "ec": [1.0, 0.9, 0.8, 2.0, 0.7, 1.2, 1.1, 2.5, 2.0, 1.2],
+        "slope": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.5, 1.0],
+        "organic_total": 9000.0,
+        "sigma_kpi": 60.0,
+    }
+    specs = [{} for _ in names]
+    specs[7] = {"variable": "reach_frequency"}
+    specs[8] = {"variable": "reach_frequency"}
+    specs[9] = {"effect": "share"}
+    scaled, _ = ref.scale_media(media)
+    contrib = np.zeros((t, len(names)))
+    for c, spec in enumerate(specs):
+        if spec.get("variable") == "reach_frequency":
+            g = ref.frequency_hill(frequency[:, c], true["ec"][c], true["slope"][c])
+            shape = ref.adstock(scaled[:, c] * g, true["alpha"][c])
+        else:
+            shape = ref.hill(ref.adstock(scaled[:, c], true["alpha"][c]), true["ec"][c])
+        total = true["organic_total"] if true["roi"][c] is None else true["roi"][c] * spend[:, c].sum()
+        contrib[:, c] = _spread(shape, total)
+    baseline = 2000.0 + 2.0 * week + 200.0 * season + 80.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 250.0 * promo
+    kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
+    true["contribution"] = contrib.sum(axis=0).tolist()
+    true["share"] = (contrib.sum(axis=0) / kpi.sum()).tolist()
+    start = dt.date(2023, 12, 4)
+    return {
+        "name": "weekly_10ch_mixed",
+        "dates": [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week],
+        "channels": names,
+        "specs": specs,
+        "spend": spend,
+        "media": media,
+        "frequency": frequency,
+        "kpi_value": 1.0,
+        "controls": {"promo": promo},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def daily_2ch(seed: int = 20261207) -> dict:
+    """400 days from a Wednesday, for the daily-to-weekly aggregation: both ends are partial weeks."""
+    rng = np.random.default_rng(seed)
+    n = 400
+    start = dt.date(2025, 10, 1)
+    dates = [(start + dt.timedelta(days=d)).isoformat() for d in range(n)]
+    weekday = np.array([(start + dt.timedelta(days=d)).weekday() for d in range(n)])
+    search = np.round(15.0 * rng.lognormal(0.0, 0.3, n), 2)
+    social = np.round(np.where(weekday >= 4, 20.0, 6.0) * rng.lognormal(0.0, 0.2, n), 2)
+    kpi = np.round(150.0 + 40.0 * (weekday >= 5) + 1.5 * search + 0.9 * social + rng.normal(0.0, 12.0, n), 2)
+    return {
+        "name": "daily_2ch",
+        "dates": dates,
+        "channels": ["search", "social"],
+        "spend": np.column_stack([search, social]),
+        "controls": {},
+        "kpi": kpi,
+    }
+
+
+def _spread(shape: np.ndarray, total: float) -> np.ndarray:
+    return total * shape / shape.sum()
+
+
+def weekly_mixed(seed: int = 20261210, organic_total: float = 9000.0) -> dict:
+    """156 weeks, a KPI in currency and one channel of each kind (MODEL.md "Channels"): spend,
+    impressions bought at a varying price, reach and frequency, and posts without spend.
+    `organic_total` is the true contribution of the posts, in KPI units."""
+    rng = np.random.default_rng(seed)
+    t = 156
+    week = np.arange(t)
+    season = np.sin(2.0 * math.pi * week / WEEKS_PER_YEAR)
+    search = np.round(100.0 * (1.0 + 0.3 * season) * rng.lognormal(0.0, 0.25, t), 2)
+    on_display = (week % 13) < 7
+    impressions = np.round(np.where(on_display, 4.0e5, 3.0e4) * rng.lognormal(0.0, 0.25, t))
+    display = np.round(impressions * 2.0e-4 * rng.lognormal(0.0, 0.3, t), 2)
+    reach = np.zeros(t)
+    frequency = np.zeros(t)
+    for start in (6, 32, 58, 84, 110, 136):
+        reach[start : start + 5] = np.round(2.0e5 * rng.lognormal(0.0, 0.2, 5))
+        frequency[start : start + 5] = np.round(rng.uniform(1.2, 6.0, 5), 2)
+    video = np.round(reach * frequency * 1.5e-4 * rng.lognormal(0.0, 0.1, t), 2)
+    posts = np.round(rng.poisson(6.0, t) * rng.lognormal(0.0, 0.4, t) * 1000.0)
+    posts[posts <= 0.0] = 1000.0
+    spend = np.column_stack([search, display, video, np.zeros(t)])
+    media = np.column_stack([search, impressions, reach, posts])
+    freq = np.column_stack([np.zeros(t), np.zeros(t), frequency, np.zeros(t)])
+    promo = (rng.random(t) < 0.1).astype(np.float64)
+
+    true = {
+        "roi": [2.5, 1.2, 1.8, None],
+        "alpha": [0.3, 0.5, 0.6, 0.4],
+        "ec": [1.0, 0.8, 2.5, 1.2],
+        "slope": [1.0, 1.0, 2.0, 1.0],
+        "organic_total": organic_total,
+        "sigma_kpi": 40.0,
+    }
+    scaled, _ = ref.scale_media(media)
+    contrib = np.zeros((t, 4))
+    for c in range(4):
+        if c == 2:
+            g = ref.frequency_hill(frequency, true["ec"][c], true["slope"][c])
+            shape = ref.adstock(scaled[:, c] * g, true["alpha"][c])
+        else:
+            shape = ref.hill(ref.adstock(scaled[:, c], true["alpha"][c]), true["ec"][c])
+        total = true["organic_total"] if c == 3 else true["roi"][c] * spend[:, c].sum()
+        contrib[:, c] = _spread(shape, total)
+    baseline = 1000.0 + 1.2 * week + 120.0 * season + 60.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 150.0 * promo
+    kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
+    true["contribution"] = contrib.sum(axis=0).tolist()
+    true["share"] = (contrib.sum(axis=0) / kpi.sum()).tolist()
+    start = dt.date(2023, 12, 4)
+    return {
+        "name": "weekly_mixed",
+        "dates": [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week],
+        "channels": ["search", "display", "video", "posts"],
+        "specs": [{}, {}, {"variable": "reach_frequency"}, {"effect": "share"}],
+        "spend": spend,
+        "media": media,
+        "frequency": freq,
+        "kpi_value": 1.0,
+        "controls": {"promo": promo},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def weekly_count(
+    seed: int = 20261211,
+    share_scale: float = 1.0,
+    n_channels: int = 3,
+    weeks: int = 156,
+    paid_total: float | None = None,
+) -> dict:
+    """156 weeks, 3 channels of spend and a KPI that is a count without a value per unit, so
+    that every effect is a share of the KPI (MODEL.md "Channels"). `share_scale` multiplies the
+    true shares, which sum to 0.32 without it.
+
+    `weeks` changes the length. `n_channels` beyond 3 adds channels with the spend patterns of
+    weekly_10ch, cycling; each added channel draws its adstock, its saturation and its effect per
+    unit of spend, the last between a third of and three times that of the first three channels
+    together. `paid_total` rescales the true shares to that sum, before the noise of the KPI."""
+    rng = np.random.default_rng(seed)
+    t = weeks
+    week = np.arange(t)
+    season = np.sin(2.0 * math.pi * week / WEEKS_PER_YEAR)
+    noise = lambda sd: rng.lognormal(0.0, sd, t)
+
+    def flights(starts: tuple, length: int, level: float) -> np.ndarray:
+        out = np.zeros(t)
+        for start in starts:
+            if start < t:
+                out[start : start + length] = (level * rng.lognormal(0.0, 0.15, length))[: t - start]
+        return out
+
+    patterns = {
+        "search": lambda: 100.0 * (1.0 + 0.3 * season) * noise(0.25),
+        "social": lambda: np.where((week % 13) < 6, 80.0 * noise(0.2), 5.0 * noise(0.2)),
+        "video": lambda: flights((10, 49, 88, 127), 4, 300.0),
+        "shopping": lambda: 70.0 * (1.0 + 0.2 * season) * noise(0.3),
+        "display": lambda: 40.0 * noise(0.4),
+        "tv": lambda: flights((20, 72, 124), 6, 500.0),
+        "audio": lambda: flights((5, 31, 57, 83, 109, 135), 3, 120.0),
+        "outdoor": lambda: flights((40, 92, 144), 8, 150.0),
+        "affiliate": lambda: 30.0 * (1.0 + 0.004 * week) * noise(0.2),
+        "native": lambda: np.where((week % 26) < 10, 60.0, 0.0) * noise(0.25),
+    }
+    kinds = [list(patterns)[c % len(patterns)] for c in range(n_channels)]
+    names = [kind if c < len(patterns) else f"{kind}_{c // len(patterns) + 1}" for c, kind in enumerate(kinds)]
+    spend = np.round(np.column_stack([patterns[kind]() for kind in kinds]), 2)
+
+    true = {
+        "share": [share * share_scale for share in (0.2, 0.08, 0.04)][:n_channels],
+        "alpha": [0.3, 0.5, 0.7][:n_channels],
+        "ec": [1.0, 0.8, 1.5][:n_channels],
+        "sigma_kpi": 12.0,
+    }
+    per_spend = 0.32 * share_scale / spend[:, :3].sum()
+    for c in range(3, n_channels):
+        true["share"].append(float(per_spend * math.exp(rng.uniform(-math.log(3.0), math.log(3.0))) * spend[:, c].sum()))
+        true["alpha"].append(float(rng.uniform(0.1, 0.8)))
+        true["ec"].append(float(rng.uniform(0.7, 2.0)))
+    if paid_total is not None:
+        scale = paid_total / sum(true["share"])
+        true["share"] = [share * scale for share in true["share"]]
+    if sum(true["share"]) >= 1.0:
+        raise ValueError("the true shares sum to 1 or more: pass paid_total")
+    baseline = 220.0 + 0.2 * week + 25.0 * season
+    organic_total = baseline.sum()
+    kpi_total = organic_total / (1.0 - sum(true["share"]))
+    media, _ = ref.scale_media(spend)
+    contrib = np.zeros((t, n_channels))
+    for c in range(n_channels):
+        shape = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        contrib[:, c] = _spread(shape, true["share"][c] * kpi_total)
+    kpi = np.maximum(np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t)), 0.0)
+    true["contribution"] = contrib.sum(axis=0).tolist()
+    true["share"] = (contrib.sum(axis=0) / kpi.sum()).tolist()
+    roi_mu, roi_sd = ref.paid_total_prior(float(kpi.sum()), spend.sum(axis=0))
+    start = dt.date(2023, 12, 4)
+    return {
+        "name": "weekly_count",
+        "dates": [(start + dt.timedelta(weeks=int(w))).isoformat() for w in week],
+        "channels": names,
+        "specs": [{"roi_mu": roi_mu, "roi_sd": roi_sd}] * n_channels,
+        "spend": spend,
+        "media": spend,
+        "frequency": np.zeros_like(spend),
+        "kpi_value": 1.0,
+        "controls": {},
+        "kpi": kpi,
+        "true": true,
+        "config": fixture_config(t, WEEKS_PER_YEAR),
+    }
+
+
+def model_data(dataset: dict, specs: list[dict] | None = None) -> ref.ModelData:
+    """The model of a dataset. `specs` replaces the dataset's own description of its channels,
+    to try other effects or priors on the same data. A dataset's `group` (one per channel, -1 for
+    none) and its config's `group_rho` give the prior of the groups (MODEL.md "Groups of media")."""
+    base, _ = base_design(dataset)
+    more = {
+        "coef_sd": ref.coef_sd(dataset["config"], base.shape[1]),
+        "group": dataset.get("group"),
+        "group_rho": dataset["config"].get("group_rho", ref.GROUP_RHO),
+    }
+    if "specs" not in dataset:
+        return ref.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], **more)
+    return ref.build_model_data(
+        dataset["kpi"],
+        dataset["spend"],
+        base,
+        dataset["config"]["max_lag"],
+        dataset["specs"] if specs is None else specs,
+        dataset["media"],
+        dataset["frequency"],
+        dataset["kpi_value"],
+        **more,
+    )
+
+
+def base_design(dataset: dict) -> tuple[np.ndarray, list[str]]:
+    """Knot, seasonality, weekday and control columns of a dataset, in that order, with their names."""
+    cfg = dataset["config"]
+    t = len(dataset["dates"])
+    knots = ref.knot_design(t, cfg["n_knots"])
+    fourier = ref.fourier_design(t, cfg["period"], cfg["fourier_order"])
+    weekdays = ref.weekday_design(t, ref.first_weekday(cfg))
+    controls = [ref.standardize(v) for v in dataset["controls"].values()]
+    names = [f"knot_{i}" for i in range(cfg["n_knots"])]
+    for k in range(1, cfg["fourier_order"] + 1):
+        names += [f"sin_{k}", f"cos_{k}"]
+    names += [f"weekday_{j}" for j in range(1, weekdays.shape[1] + 1)]
+    names += list(dataset["controls"])
+    cols = [knots, fourier, weekdays] + [c[:, None] for c in controls]
+    return np.column_stack(cols), names
+
+
+# --- Trials of the labels (Phase 9) ----------------------------------------------------------
+#
+# Datasets of a few types, each with a large and a small effect of advertising and a few seeds,
+# to measure how often the engine's labels are wrong (bench/labels.mjs). The types are the
+# shapes of data the labels must not be fooled by, not copies of any real dataset.
+
+# Type: periods, periods per year; the baseline's smooth yearly wave (`season`, its amplitude) and
+# its sharp peaks (`peaks`, the rise in each: three short seasons a year, such as gift seasons,
+# that the default baseline is too smooth to follow); how much the spend follows each
+# (`spend_season`, `spend_peaks`); growth of both over the data; a KPI that is a count.
+_TRIAL_BASE = {"periods": 156, "per_year": WEEKS_PER_YEAR, "season": 0.15, "peaks": 0.6, "spend_season": 0.0, "spend_peaks": 0.0, "growth": 0.0, "count": False}
+TRIAL_KINDS = {
+    "seasonal_spend": {**_TRIAL_BASE, "spend_season": 0.3, "spend_peaks": 1.5},
+    "seasonal_flat": dict(_TRIAL_BASE),
+    "no_season": {**_TRIAL_BASE, "season": 0.0, "peaks": 0.0},
+    "growing": {**_TRIAL_BASE, "season": 0.1, "peaks": 0.0, "growth": 0.6},
+    "short": {**_TRIAL_BASE, "periods": 40, "spend_season": 0.3, "spend_peaks": 1.0},
+    "monthly": {**_TRIAL_BASE, "periods": 36, "per_year": 12.0, "peaks": 0.4, "spend_season": 0.3, "spend_peaks": 1.0},
+    "count": {**_TRIAL_BASE, "spend_season": 0.3, "spend_peaks": 1.0, "count": True},
+}
+# Where the peaks start, as fractions of the year.
+_TRIAL_PEAKS = (0.12, 0.45, 0.9)
+# The share of the KPI that advertising brings, large and small.
+TRIAL_EFFECTS = {"large": 0.3, "small": 0.03}
+TRIAL_SEEDS = 5
+_TRIAL_ROI_WEIGHTS = (1.5, 1.0, 0.6)
+_TRIAL_ALPHA = (0.3, 0.5, 0.6)
+_TRIAL_EC = (1.0, 0.8, 1.2)
+
+
+def trial_peaks(kind: str) -> np.ndarray:
+    """The periods of the recurring peaks of the trials of type `kind`: 1 in a peak, else 0, whether
+    or not the type's KPI rises in them."""
+    return _peaks(kind, TRIAL_KINDS[kind]["periods"])
+
+
+def _peaks(kind: str, t: int) -> np.ndarray:
+    """trial_peaks() over the first `t` periods, which may run past the trial's own."""
+    per_year = TRIAL_KINDS[kind]["per_year"]
+    width = max(1, round(per_year / 17))
+    peak = np.zeros(t)
+    for year in range(math.ceil(t / per_year) + 1):
+        for at in _TRIAL_PEAKS:
+            first = round((year + at) * per_year)
+            peak[max(first, 0) : max(first + width, 0)] = 1.0
+    return peak
+
+
+def trial(kind: str, effect: str, seed: int) -> dict:
+    """A dataset of type `kind` (TRIAL_KINDS) whose three channels together bring the share
+    TRIAL_EFFECTS[effect] of the KPI: one always on, one in flights, one in bursts. The true ROI of
+    each channel is its contribution over its spend, in KPI units per currency."""
+    kinds, effects = list(TRIAL_KINDS), list(TRIAL_EFFECTS)
+    rng = np.random.default_rng(20261209 + 1000 * kinds.index(kind) + 100 * effects.index(effect) + seed)
+    return _trial(kind, effect, seed, TRIAL_KINDS[kind]["periods"], 3, rng)
+
+
+def _trial(kind: str, effect: str, seed: int, t: int, n: int, rng: np.random.Generator) -> dict:
+    """trial() over `t` periods with its first `n` channels (1 to 3), drawn from `rng`."""
+    spec = TRIAL_KINDS[kind]
+    per_year = spec["per_year"]
+    p = np.arange(t)
+    season = np.sin(2.0 * math.pi * p / per_year)
+    peak = _peaks(kind, t)
+    trend = 1.0 + spec["growth"] * p / t
+    cycle = max(3, round(per_year / 4))
+    burst = max(1, round(per_year / 13))
+    bursts = np.zeros(t)
+    for start in range(burst, t, round(per_year * 0.75)):
+        bursts[start : start + burst] = 1.0
+    patterns = [
+        lambda: 100.0 * rng.lognormal(0.0, 0.25, t),
+        lambda: np.where((p % cycle) < cycle // 2, 80.0, 4.0) * rng.lognormal(0.0, 0.2, t),
+        lambda: np.where(bursts > 0, 300.0, 0.0) * rng.lognormal(0.0, 0.15, t),
+    ]
+    shapes = [patterns[c]() for c in range(n)]
+    follow = (1.0 + spec["spend_season"] * season) * (1.0 + spec["spend_peaks"] * peak) * trend
+    spend = np.round(np.column_stack([s * follow for s in shapes]), 2)
+    alpha, ec = list(_TRIAL_ALPHA[:n]), list(_TRIAL_EC[:n])
+
+    level = 300.0 if spec["count"] else 1000.0
+    baseline = level * trend * (1.0 + spec["season"] * season) * (1.0 + spec["peaks"] * peak)
+    share = TRIAL_EFFECTS[effect]
+    media, _ = ref.scale_media(spend)
+    unit = np.zeros((t, n))
+    for c in range(n):
+        shape = ref.hill(ref.adstock(media[:, c], alpha[c]), ec[c])
+        unit[:, c] = _spread(shape, _TRIAL_ROI_WEIGHTS[c] * spend[:, c].sum())
+    contrib = unit * (share / (1.0 - share) * baseline.sum() / unit.sum())
+    kpi = baseline + contrib.sum(axis=1) + rng.normal(0.0, 0.04 * level, t)
+    kpi = np.maximum(np.round(kpi), 0.0) if spec["count"] else np.round(kpi, 2)
+    if per_year == 12.0:
+        dates = [dt.date(2023 + (m // 12), m % 12 + 1, 1).isoformat() for m in p]
+    else:
+        dates = [(dt.date(2023, 12, 4) + dt.timedelta(weeks=int(w))).isoformat() for w in p]
+    return {
+        "name": f"{kind}_{effect}_{seed}",
+        "kind": kind,
+        "effect": effect,
+        "dates": dates,
+        "periods_per_year": per_year,
+        "count": spec["count"],
+        "channels": ["always_on", "flights", "bursts"][:n],
+        "spend": spend,
+        "kpi": kpi,
+        "true": {
+            "roi": (contrib.sum(axis=0) / spend.sum(axis=0)).tolist(),
+            "share": (contrib.sum(axis=0) / kpi.sum()).tolist(),
+            "alpha": alpha,
+            "ec": ec,
+        },
+        "contribution": contrib,
+        # What continue_trial() needs: the medians the true effects scaled the spend with, and the
+        # factor of each channel's shape in its contribution.
+        "process": {
+            "medians": ref.scale_media(spend)[1].tolist(),
+            "factor": [float(contrib[:, c].sum() / ref.hill(ref.adstock(media[:, c], alpha[c]), ec[c]).sum()) for c in range(n)],
+        },
+    }
+
+
+def span_truth(trial_: dict, spans: list[tuple[int, int]]) -> list[dict]:
+    """The truth of a trial (trial()) over each span (first period, number of periods), as MODEL.md
+    "Results over a span" defines it: per channel what falls in the span, what its spend in the
+    span brought over the data (its true shape with that spend at 0, times the trial's factor)
+    and that over the spend."""
+    spend = np.asarray(trial_["spend"], dtype=np.float64)
+    contrib = np.asarray(trial_["contribution"], dtype=np.float64)
+    medians, factors = trial_["process"]["medians"], trial_["process"]["factor"]
+    alpha, ec = trial_["true"]["alpha"], trial_["true"]["ec"]
+    out = []
+    for first, days in spans:
+        end = first + days
+        rows = []
+        for c in range(spend.shape[1]):
+            held = spend[:, c].copy()
+            held[first:end] = 0.0
+            shape = ref.hill(ref.adstock(spend[:, c] / medians[c], alpha[c]), ec[c])
+            shape_held = ref.hill(ref.adstock(held / medians[c], alpha[c]), ec[c])
+            activity = factors[c] * float(shape.sum() - shape_held.sum())
+            spent = float(spend[first:end, c].sum())
+            rows.append({"within": float(contrib[first:end, c].sum()), "activity": activity, "roi": activity / spent if spent > 0 else None, "spend": spent})
+        out.append({"first": first, "days": days, "channels": rows})
+    return out
+
+
+def curve_truth(trial_: dict, periods, multipliers) -> list[list[float]]:
+    """The true response curve of each channel of a trial (trial()) over the periods `periods`
+    (indices from 0, not necessarily consecutive): what its spend in them, times each multiplier,
+    brings over the same with that spend at 0, the rest of its spend as it was (its true shape
+    times the trial's factor). Per channel, one value per multiplier."""
+    spend = np.asarray(trial_["spend"], dtype=np.float64)
+    medians, factors = trial_["process"]["medians"], trial_["process"]["factor"]
+    alpha, ec = trial_["true"]["alpha"], trial_["true"]["ec"]
+    inside = np.zeros(spend.shape[0], dtype=bool)
+    inside[list(periods)] = True
+    out = []
+    for c in range(spend.shape[1]):
+        def total(m: float) -> float:
+            x = np.where(inside, m * spend[:, c], spend[:, c])
+            return float(ref.hill(ref.adstock(x / medians[c], alpha[c]), ec[c]).sum())
+
+        zero = total(0.0)
+        out.append([factors[c] * (total(float(m)) - zero) for m in multipliers])
+    return out
+
+
+def continue_trial(kind: str, effect: str, seed: int, plan: np.ndarray, noise_seed: int) -> np.ndarray:
+    """The KPI of the periods after trial(kind, effect, seed) under `plan` (H x 3, each channel's
+    spend in each period), from the same truth: its baseline continued (the trend, the season and
+    the peaks), each channel's contribution its true shape over its whole spend, past and planned,
+    times the trial's factor, and noise of the trial's size from `noise_seed`."""
+    base = trial(kind, effect, seed)
+    spec = TRIAL_KINDS[kind]
+    t, per_year = spec["periods"], spec["per_year"]
+    plan = np.asarray(plan, dtype=np.float64)
+    horizon = plan.shape[0]
+    p = np.arange(t + horizon)
+    season = np.sin(2.0 * math.pi * p / per_year)
+    peak = _peaks(kind, t + horizon)
+    trend = 1.0 + spec["growth"] * p / t
+    level = 300.0 if spec["count"] else 1000.0
+    baseline = level * trend * (1.0 + spec["season"] * season) * (1.0 + spec["peaks"] * peak)
+    spend = np.vstack([base["spend"], plan])
+    kpi = baseline[t:].copy()
+    for c in range(3):
+        shape = ref.hill(ref.adstock(spend[:, c] / base["process"]["medians"][c], _TRIAL_ALPHA[c]), _TRIAL_EC[c])
+        kpi += base["process"]["factor"][c] * shape[t:]
+    kpi += np.random.default_rng(noise_seed).normal(0.0, 0.04 * level, horizon)
+    return np.maximum(np.round(kpi), 0.0) if spec["count"] else np.round(kpi, 2)
+
+
+# A layered trial splits each channel of a trial into two media of one group: the first takes a
+# share of the group's spend around one half each period, and earns LAYER_ROI_RATIO times as much
+# per unit as the second.
+LAYER_MEDIA = ("a", "b")
+LAYER_ROI_RATIO = 2.0
+_LAYER_SPLIT_SD = 0.2
+_LAYER_SPLIT_RANGE = (0.15, 0.85)
+
+
+def layered_trial(kind: str, effect: str, seed: int) -> dict:
+    """The trial `trial(kind, effect, seed)` with its three channels as groups of two media each,
+    and the truth at three layers: every medium, every group and all advertising as one. Each
+    medium has an effect of its own, made as `trial` makes a channel's (the group's carryover and
+    saturation on the medium's own spend), so the KPI is the trial's with its advertising redone:
+    the same baseline and noise, the same advertising total, the group's spend the trial's channel.
+    A group's truth is its media's contributions over its spend."""
+    kinds, effects = list(TRIAL_KINDS), list(TRIAL_EFFECTS)
+    rng = np.random.default_rng(20261211 + 1000 * kinds.index(kind) + 100 * effects.index(effect) + seed)
+    return _layered(trial(kind, effect, seed), rng)
+
+
+def _layered(base: dict, rng: np.random.Generator) -> dict:
+    """layered_trial() of the trial `base`, its media split with `rng`: each channel of `base`
+    becomes a group of two media."""
+    group_spend, old = base["spend"], base["contribution"]
+    t, groups = group_spend.shape
+    low, high = _LAYER_SPLIT_RANGE
+    spend = np.zeros((t, 2 * groups))
+    for g in range(groups):
+        w = np.clip(0.5 + _LAYER_SPLIT_SD * rng.standard_normal(t), low, high)
+        spend[:, 2 * g] = np.round(group_spend[:, g] * w, 2)
+        spend[:, 2 * g + 1] = np.round(group_spend[:, g] - spend[:, 2 * g], 2)
+    media, _ = ref.scale_media(spend)
+    unit = np.zeros((t, 2 * groups))
+    for m in range(2 * groups):
+        g = m // 2
+        shape = ref.hill(ref.adstock(media[:, m], base["true"]["alpha"][g]), base["true"]["ec"][g])
+        earns = LAYER_ROI_RATIO if m % 2 == 0 else 1.0
+        unit[:, m] = _spread(shape, _TRIAL_ROI_WEIGHTS[g] * earns * spend[:, m].sum())
+    contrib = unit * (old.sum() / unit.sum())
+    kpi = base["kpi"] - old.sum(axis=1) + contrib.sum(axis=1)
+    kpi = np.maximum(np.round(kpi), 0.0) if base["count"] else np.round(kpi, 2)
+    group_contrib = contrib.reshape(t, groups, 2).sum(axis=2)
+    return {
+        **{k: base[k] for k in ("kind", "effect", "dates", "periods_per_year", "count")},
+        "name": base["name"],
+        "groups": base["channels"],
+        "media": [f"{g}_{m}" for g in base["channels"] for m in LAYER_MEDIA],
+        "group_of": [g for g in range(groups) for _ in LAYER_MEDIA],
+        "spend": spend,
+        "kpi": kpi,
+        "true": {
+            "media_roi": (contrib.sum(axis=0) / spend.sum(axis=0)).tolist(),
+            "group_roi": (group_contrib.sum(axis=0) / group_spend.sum(axis=0)).tolist(),
+            "total_roi": float(contrib.sum() / spend.sum()),
+        },
+    }
+
+
+def layered_trials() -> list[dict]:
+    """Every layered trial: each type, each effect, TRIAL_SEEDS seeds."""
+    return [layered_trial(kind, effect, seed) for kind in TRIAL_KINDS for effect in TRIAL_EFFECTS for seed in range(TRIAL_SEEDS)]
+
+
+# Trials of the data-volume rule (MODEL.md "Reliability labels"): two years of weeks, the
+# shortest data the seasonal flags can read, with one to three groups of two media each, so that
+# the run of the media has 2 to 6 channels and the run of the groups 1 to 3.
+VOLUME_PERIODS = 104
+VOLUME_GROUPS = (1, 2, 3)
+VOLUME_KINDS = ("seasonal_spend", "seasonal_flat", "no_season", "growing", "count")
+
+
+def volume_trial(kind: str, effect: str, groups: int, seed: int) -> dict:
+    """A layered trial (layered_trial) of type `kind` over VOLUME_PERIODS weeks whose `groups`
+    groups each have two media, from a trial with `groups` channels (_trial)."""
+    kinds, effects = list(TRIAL_KINDS), list(TRIAL_EFFECTS)
+    at = 1000 * kinds.index(kind) + 100 * effects.index(effect) + 10 * groups + seed
+    base = _trial(kind, effect, seed, VOLUME_PERIODS, groups, np.random.default_rng(20261213 + at))
+    out = _layered(base, np.random.default_rng(20271213 + at))
+    out["name"] = f"{kind}_{effect}_{groups}g_{seed}"
+    return out
+
+
+def volume_trials() -> list[dict]:
+    """Every trial of the data-volume rule: each type, effect and number of groups, TRIAL_SEEDS seeds."""
+    return [volume_trial(k, f, g, s) for k in VOLUME_KINDS for f in TRIAL_EFFECTS for g in VOLUME_GROUPS for s in range(TRIAL_SEEDS)]
+
+
+def trials() -> list[dict]:
+    """Every trial: each type, each effect, TRIAL_SEEDS seeds."""
+    return [trial(kind, effect, seed) for kind in TRIAL_KINDS for effect in TRIAL_EFFECTS for seed in range(TRIAL_SEEDS)]
+
+
+# --- Trials of the evaluation of an event (Phase 12) -----------------------------------------
+#
+# Daily datasets with one event to evaluate (a sale, a seasonal campaign) whose true uplift is
+# known: the KPI it brought over what the days would have brought without it, with advertising
+# at its pace before the event (bench/event.mjs). Each type changes one thing from `base`; none
+# copies any real dataset.
+
+# Type: days of history before the event; the amplitude of the yearly wave; how much the
+# advertising rises during the event (1.0 doubles it); events in the history nobody declared; a
+# lasting change of the level (`shift`: its rise, from `shift_before` days before the event); an
+# undeclared event that ends `near` days before the event (0 for none); the noise of a day (`noise`:
+# None for a normal noise of _EVENT_NOISE of the level, or the standard deviation of the log of a
+# lognormal factor of mean 1, the jumps of a KPI sold in few, large orders).
+_EVENT_BASE = {"history": 730, "season": 0.2, "ad_boost": 1.0, "undeclared": 0, "shift": 0.0, "shift_before": 0, "near": 0, "noise": None}
+EVENT_KINDS = {
+    "base": dict(_EVENT_BASE),
+    "no_season": {**_EVENT_BASE, "season": 0.0},
+    "history_365": {**_EVENT_BASE, "history": 365},
+    "history_182": {**_EVENT_BASE, "history": 182},
+    "no_ad_boost": {**_EVENT_BASE, "ad_boost": 0.0},
+    "undeclared": {**_EVENT_BASE, "undeclared": 3},
+    "level_shift": {**_EVENT_BASE, "shift": 0.25, "shift_before": 60},
+    "undeclared_near": {**_EVENT_BASE, "near": 14},
+}
+# Types whose days jump, alone and with what makes a baseline miss (the shift of `level_shift`,
+# the undeclared event of `undeclared_near`): the intervals of their check windows are wide.
+EVENT_NOISY_KINDS = {
+    "noise_30": {**_EVENT_BASE, "noise": 0.3},
+    "noise_70": {**_EVENT_BASE, "noise": 0.7},
+    "noise_30_shift": {**_EVENT_BASE, "noise": 0.3, "shift": 0.25, "shift_before": 60},
+    "noise_70_shift": {**_EVENT_BASE, "noise": 0.7, "shift": 0.25, "shift_before": 60},
+    "noise_30_near": {**_EVENT_BASE, "noise": 0.3, "near": 14},
+    "noise_70_near": {**_EVENT_BASE, "noise": 0.7, "near": 14},
+}
+# The event's rise of the KPI over its baseline, large, small and none.
+EVENT_LIFTS = {"large": 1.5, "small": 0.3, "none": 0.0}
+EVENT_SEEDS = 3
+EVENT_LENGTH = 14
+# The first day of the event; the history ends the day before it.
+EVENT_START = dt.date(2026, 7, 1)
+# Days of the KPI and advertising after the event, which no evaluation reads.
+EVENT_AFTER = 14
+# The pace of the advertising before a window: the mean spend of these days.
+EVENT_PACE_DAYS = 56
+# Windows of the history, outside any event, that the evaluation is also run on.
+EVENT_FALSE_WINDOWS = 4
+# The fewest days of history before a window of the history.
+EVENT_MIN_HISTORY = 120
+# The weekday shape of the KPI, Monday first.
+EVENT_WEEKDAY = (1.0, 0.95, 0.95, 1.0, 1.1, 1.3, 1.2)
+_EVENT_LEVEL = 1000.0
+_EVENT_NOISE = 0.06
+_EVENT_AD_SHARE = 0.15
+_EVENT_ALPHA, _EVENT_EC = 0.5, 1.0
+# A declared event in the history (a sale of the year before, entered as a period): its rise and days.
+_EVENT_DECLARED = (0.8, 7)
+# An event nobody declared: its rise and days.
+_EVENT_UNDECLARED = (0.5, 5)
+
+
+def event_trial(kind: str, lift: str, seed: int) -> dict:
+    """A daily dataset of type `kind` (EVENT_KINDS, EVENT_NOISY_KINDS) whose event of EVENT_LENGTH days from
+    EVENT_START raises the baseline by EVENT_LIFTS[lift], with the truth of the event and of
+    EVENT_FALSE_WINDOWS windows of the history (event_truth). The baseline is a level with a
+    yearly wave rising through the event, a weekday shape and the events of the history; the
+    advertising is one channel in fortnightly flights, raised during the event by `ad_boost`."""
+    kinds, lifts = [*EVENT_KINDS, *EVENT_NOISY_KINDS], list(EVENT_LIFTS)
+    spec = EVENT_KINDS[kind] if kind in EVENT_KINDS else EVENT_NOISY_KINDS[kind]
+    rng = np.random.default_rng(20261214 + 1000 * kinds.index(kind) + 100 * lifts.index(lift) + seed)
+    s, n = spec["history"], EVENT_LENGTH
+    t = s + n + EVENT_AFTER
+    day = np.arange(t)
+    dates = [EVENT_START + dt.timedelta(days=int(d) - s) for d in day]
+    weekday = np.array([EVENT_WEEKDAY[d.weekday()] for d in dates])
+    weekday /= weekday.mean()
+    # The wave is at -0.5 and rising on the first day of the event.
+    season = np.sin(2.0 * math.pi * (day - s) / 365.25 - math.pi / 6.0)
+    smooth = _EVENT_LEVEL * (1.0 + spec["season"] * season) * weekday
+    smooth[s - spec["shift_before"] :] *= 1.0 + spec["shift"]
+
+    events = [{"start": s, "length": n, "rise": EVENT_LIFTS[lift], "declared": False, "main": True}]
+    rise, days = _EVENT_DECLARED
+    events.append({"start": s // 2, "length": days, "rise": rise, "declared": True, "main": False})
+    rise, days = _EVENT_UNDECLARED
+    if spec["near"] > 0:
+        events.append({"start": s - spec["near"] - days, "length": days, "rise": rise, "declared": False, "main": False})
+    for _ in range(spec["undeclared"]):
+        while True:
+            at = int(rng.integers(EVENT_PACE_DAYS, s - n - days))
+            if all(at + days <= e["start"] or e["start"] + e["length"] <= at for e in events):
+                break
+        events.append({"start": at, "length": days, "rise": rise, "declared": False, "main": False})
+
+    flight = np.where((day // 14) % 2 == 0, 1.5, 0.5)
+    spend = 100.0 * flight * rng.lognormal(0.0, 0.3, t)
+    spend[s : s + n] *= 1.0 + spec["ad_boost"]
+    spend = np.round(spend, 2)
+    median = float(np.median(spend[:s]))
+    factor = _EVENT_AD_SHARE / (1.0 - _EVENT_AD_SHARE) * smooth[:s].sum() / _ad_shape(spend[:s], median).sum()
+
+    def expected(keep) -> np.ndarray:
+        lifted = np.ones(t)
+        for e in events:
+            if keep(e):
+                lifted[e["start"] : e["start"] + e["length"]] += e["rise"]
+        return smooth * lifted
+
+    base = expected(lambda e: True)
+    ads = factor * _ad_shape(spend, median)
+    if spec["noise"] is None:
+        kpi = np.round(base + ads + rng.normal(0.0, _EVENT_NOISE * _EVENT_LEVEL, t), 2)
+    else:
+        sd = spec["noise"]
+        kpi = np.round((base + ads) * rng.lognormal(-0.5 * sd * sd, sd, t), 2)
+
+    def truth(start: int) -> float:
+        return event_truth(smooth, events, spend, median, factor, start, n)
+
+    lo = EVENT_MIN_HISTORY
+    starts = [int(round(x)) for x in np.linspace(lo, s - n, EVENT_FALSE_WINDOWS)] if s - n >= lo else []
+    declared = [e for e in events if e["declared"]]
+    starts = [a for a in starts if all(a + n <= e["start"] or e["start"] + e["length"] <= a for e in declared)]
+    return {
+        "name": f"{kind}_{lift}_{seed}",
+        "kind": kind,
+        "lift": lift,
+        "dates": [d.isoformat() for d in dates],
+        "kpi": kpi,
+        "spend": spend,
+        "declared": [{"start": e["start"], "length": e["length"]} for e in declared],
+        "event": {"start": s, "length": n, "truth": truth(s)},
+        "windows": [{"start": a, "length": n, "truth": truth(a)} for a in starts],
+        "checks": [{"start": a, "length": n, "truth": truth(a)} for a in ref.check_windows(s, n, [(e["start"], e["length"]) for e in declared], 365.25)],
+        "true": {"events": events, "ad_share": float(ads[:s].sum() / (base + ads)[:s].sum())},
+    }
+
+
+def _ad_shape(spend: np.ndarray, median: float) -> np.ndarray:
+    return ref.hill(ref.adstock(spend / median, _EVENT_ALPHA), _EVENT_EC)
+
+
+def event_truth(smooth: np.ndarray, events: list[dict], spend: np.ndarray, median: float, factor: float, start: int, length: int) -> float:
+    """The true multiplier of the window of `length` days from `start`: the expected KPI of the
+    window over what it would have been without the undeclared events in it (the event evaluated
+    among them) and with the advertising of the window at its pace before it (the mean spend of
+    the EVENT_PACE_DAYS days before). Declared events stay in both: they are part of the baseline."""
+    end = start + length
+
+    def expected(keep, x: np.ndarray) -> float:
+        lifted = np.ones(smooth.size)
+        for e in events:
+            if keep(e):
+                lifted[e["start"] : e["start"] + e["length"]] += e["rise"]
+        return float((smooth * lifted + factor * _ad_shape(x, median))[start:end].sum())
+
+    inside = lambda e: e["start"] < end and start < e["start"] + e["length"]  # noqa: E731
+    paced = spend.copy()
+    paced[start:end] = spend[start - EVENT_PACE_DAYS : start].mean()
+    return expected(lambda e: True, spend) / expected(lambda e: e["declared"] or not inside(e), paced)
+
+
+def event_trials() -> list[dict]:
+    """Every trial of the evaluation of an event: each type, lift and seed."""
+    return [event_trial(k, f, s) for k in EVENT_KINDS for f in EVENT_LIFTS for s in range(EVENT_SEEDS)]
+
+
+def event_noisy_trials() -> list[dict]:
+    """Every trial of the evaluation of an event on days that jump: each noisy type, lift and seed."""
+    return [event_trial(k, f, s) for k in EVENT_NOISY_KINDS for f in EVENT_LIFTS for s in range(EVENT_SEEDS)]
+
+
+# --- A control that is the KPI again (before Phase 13) ---------------------------------------
+#
+# A column exported with the KPI that moves with it (units sold beside sales, page views) and is
+# entered as a control explains the KPI itself, advertising and events included. These controls
+# are the KPI plus a normal noise sized so that their correlation with the KPI is about `r`; none
+# copies any real dataset.
+
+KPI_LIKE_CORRELATIONS = (0.999, 0.99, 0.95, 0.8, 0.6)
+
+
+def kpi_like_control(kpi: np.ndarray, r: float, seed: int) -> np.ndarray:
+    """The KPI plus a normal noise whose standard deviation is the KPI's times sqrt(1 / r^2 - 1),
+    held at 0 or above and rounded to cents."""
+    kpi = np.asarray(kpi, float)
+    rng = np.random.default_rng(20261216 + seed + round(1000 * r))
+    noise = rng.normal(0.0, kpi.std() * math.sqrt(1.0 / (r * r) - 1.0), kpi.size)
+    return np.round(np.maximum(kpi + noise, 0.0), 2)
+
+
+def unrelated_control(t: int, seed: int, season: float = 0.0) -> np.ndarray:
+    """A daily control that has nothing to do with the KPI or its events: a level of 100 with a
+    yearly wave of `season` of it (a temperature, say) and a noise that lasts from day to day."""
+    rng = np.random.default_rng(20261217 + seed)
+    noise = np.zeros(t)
+    for d, e in enumerate(rng.normal(0.0, 6.0, t)):
+        noise[d] = 0.8 * noise[d - 1] + e if d > 0 else e
+    return np.round(100.0 * (1.0 + season * np.sin(2.0 * math.pi * np.arange(t) / 365.25)) + noise, 2)
+
+
+def control_measures(kpi: np.ndarray, x: np.ndarray, periods_per_year: float, first_weekday: int = -1) -> dict:
+    """What can be seen of a control `x` beside the KPI before a run: its correlation with the KPI
+    as they are (`level`), of their logs (`log`, of 1 plus each), of their changes from one period
+    to the next (`change`), and of what remains of each after the default baseline (`rest`: the
+    knots, the Fourier terms and, for days, the weekday columns, fitted by least squares)."""
+    kpi, x = np.asarray(kpi, float), np.asarray(x, float)
+    t = kpi.size
+    corr = lambda a, b: float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else math.nan  # noqa: E731
+    config = ref.default_config(t, periods_per_year)
+    cols = [ref.knot_design(t, config["n_knots"])]
+    if config["fourier_order"] > 0:
+        cols.append(ref.fourier_design(t, periods_per_year, config["fourier_order"]))
+    if first_weekday >= 0:
+        cols.append(ref.weekday_design(t, first_weekday))
+    design = np.column_stack(cols)
+
+    def rest(y: np.ndarray) -> np.ndarray:
+        beta, *_ = np.linalg.lstsq(design, y, rcond=None)
+        return y - design @ beta
+
+    return {
+        "level": corr(kpi, x),
+        "log": corr(np.log1p(np.maximum(kpi, 0.0)), np.log1p(np.maximum(x, 0.0))),
+        "change": corr(np.diff(kpi), np.diff(x)),
+        "rest": corr(rest(kpi), rest(x)),
+    }

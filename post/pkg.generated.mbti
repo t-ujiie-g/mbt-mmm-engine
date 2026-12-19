@@ -1,0 +1,208 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/post"
+
+import {
+  "moonbitlang/core/debug",
+  "t-ujiie-g/mbtmmm_engine/model",
+}
+
+// Values
+pub const EVENT_CHECKS : Int32 = 4
+
+pub const EVENT_PACE_DAYS : Int32 = 56
+
+pub const HOLDOUT_DIVISOR : Int32 = 10
+
+pub const NEXT_MOVE_REPLICATIONS : Int32 = 30
+
+pub const REALLOCATION_RANGE : Double = 0.3
+
+pub const REALLOCATION_STEPS : Int32 = 1000
+
+pub fn baseline_share(FixedArray[Double], FixedArray[Double]) -> Double
+
+pub fn channel_total(@model.Params, @model.ModelData, Int32) -> Double
+
+pub fn check_windows(Int32, Int32, Array[(Int32, Int32)], Double) -> Array[Int32] raise PlanError
+
+pub fn decompose(@model.Params, @model.ModelData) -> Decomposition
+
+pub fn event_effect(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], FixedArray[Double], Array[(Int32, Int32)], UInt64, frequency? : Array[FixedArray[Double]]) -> Array[EventEffect] raise
+
+pub fn event_pace(FixedArray[Double], Int32) -> Double
+
+pub fn fit_metrics(FixedArray[Double], FixedArray[Double]) -> FitMetrics raise FitError
+
+pub fn fitted(Array[FixedArray[Double]], @model.ModelData) -> FixedArray[Double] raise
+
+pub fn forecast(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], noise_seed? : UInt64) -> Forecast raise
+
+pub fn future_base_design(Int32, @model.Config, Int32, Array[FixedArray[Double]], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
+
+pub fn holdout_length(Int32) -> Int32
+
+pub fn marginal_roi(@model.Params, @model.ModelData, Int32) -> Double
+
+pub fn next_move(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], seed~ : UInt64, replications? : Int32) -> NextMove raise
+
+pub fn period_curves(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> Array[PeriodCurve] raise
+
+pub fn period_trial(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> PeriodTrial raise
+
+pub fn pooled_roi(Array[FixedArray[Double]], @model.ModelData, Array[Int32]) -> Summary raise @model.ParamsError
+
+pub fn reallocate(Array[FixedArray[Double]], @model.ModelData, budget? : Double, lower? : FixedArray[Double], upper? : FixedArray[Double], steps? : Int32) -> Reallocation raise
+
+pub fn response_curve(@model.Params, @model.ModelData, Int32, FixedArray[Double]) -> FixedArray[Double]
+
+pub fn results(Array[FixedArray[Double]], @model.ModelData, FixedArray[Double]) -> Results raise @model.ParamsError
+
+pub fn spans(Array[FixedArray[Double]], @model.ModelData, FixedArray[Double], Array[FixedArray[Double]], Array[(Int32, Int32)]) -> Array[SpanResults] raise
+
+pub fn summarize(FixedArray[Double]) -> Summary
+
+// Errors
+pub suberror FitError {
+  FitLength(expected~ : Int32, got~ : Int32)
+}
+
+pub suberror PlanError {
+  Horizon(horizon~ : Int32)
+  ControlPlan(control~ : Int32)
+  MediaPlan(channel~ : Int32)
+  FrequencyPlan(channel~ : Int32)
+  BaseColumns(expected~ : Int32, got~ : Int32)
+  NoDraws
+  Replications(replications~ : Int32)
+  ActualKpi
+  Segment(first~ : Int32, days~ : Int32)
+  EventLength(length~ : Int32)
+  PeriodSet(period~ : Int32)
+  Multiplier(value~ : Double)
+  MultiplierCount(expected~ : Int32, got~ : Int32)
+}
+
+pub suberror ReallocationError {
+  BoundsLength(expected~ : Int32, got~ : Int32)
+  Bounds(channel~ : Int32)
+  Budget
+  Steps(steps~ : Int32)
+}
+
+// Types and methods
+pub struct ChannelResults {
+  contribution : Summary
+  roi : Summary
+  share : Summary
+  marginal_roi : Summary
+  response_curve : Array[Summary]
+}
+
+pub struct Decomposition {
+  baseline : FixedArray[Double]
+  contributions : Array[FixedArray[Double]]
+}
+
+pub struct EventEffect {
+  first : Int32
+  days : Int32
+  actual : Double
+  baseline : Summary
+  multiplier : Summary
+  uplift : Summary
+}
+
+#derive(@debug.Debug)
+pub(all) struct FitMetrics {
+  r2 : Double
+  mape : Double
+  mape_excluded : Int32
+  wmape : Double
+}
+
+pub struct Forecast {
+  baseline : Array[Summary]
+  contributions : Array[Array[Summary]]
+  expected : Array[Summary]
+  predicted : Array[Summary]?
+  channel_totals : Array[Summary]
+  uplift : Summary
+  expected_total : Summary
+  predicted_total : Summary?
+}
+
+pub struct NextMove {
+  ratio : FixedArray[Double]
+  effective_draws : Double
+  draws : Int32
+}
+
+pub struct PeriodCurve {
+  channel : Int32
+  spend : Double
+  boundary : Double
+  curve : Array[Summary]
+  marginal : Array[Summary]
+}
+
+pub struct PeriodTrial {
+  channels : Array[PeriodTrialChannel]
+  total : Summary
+  spend : Double
+  tried : Double
+}
+
+pub struct PeriodTrialChannel {
+  channel : Int32
+  spend : Double
+  boundary : Double
+  multiplier : Double
+  curve : Summary
+  change : Summary
+  marginal : Summary
+}
+
+pub struct Reallocation {
+  budget : Double
+  spend_before : FixedArray[Double]
+  spend_after : FixedArray[Double]
+  steps_taken : FixedArray[Int32]
+  contribution_before : Array[Summary]
+  contribution_after : Array[Summary]
+  roi_after : Array[Summary]
+  total_before : Summary
+  total_after : Summary
+  uplift : Summary
+}
+
+pub struct Results {
+  baseline : Array[Summary]
+  contributions : Array[Array[Summary]]
+  baseline_share : Summary
+  channels : Array[ChannelResults]
+}
+
+pub struct SpanResults {
+  first : Int32
+  periods : Int32
+  kpi : Double
+  spend : FixedArray[Double]
+  baseline : Summary
+  contribution : Array[Summary]
+  activity : Array[Summary]
+  roi : Array[Summary]
+  share : Array[Summary]
+}
+
+#derive(@debug.Debug)
+pub(all) struct Summary {
+  mean : Double
+  q05 : Double
+  q50 : Double
+  q95 : Double
+}
+pub fn Summary::missing() -> Self
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,23 @@
+// The wasm-gc entry: what the worker glue calls. The host writes each input into linear memory
+// (`wasmio`), calls an export, and reads the output it wrote; one wasm instance runs in its own
+// worker per chain (FORMATS.md "Worker messages", "Engine exports").
+
+import {
+  "t-ujiie-g/mbtmmm_engine/transform",
+  "t-ujiie-g/mbtmmm_engine/model",
+  "t-ujiie-g/mbtmmm_engine/sampler",
+  "t-ujiie-g/mbtmmm_engine/post",
+  "t-ujiie-g/mbtmmm_engine/reliability",
+  "t-ujiie-g/mbtmmm_engine/wasmio",
+  "moonbitlang/core/double",
+  "moonbitlang/core/encoding/utf8",
+  "t-ujiie-g/mbtmmm_engine/table",
+}
+
+supported_targets = "+wasm-gc"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "wasm-gc": { "export-memory-name": "memory" } },
+)

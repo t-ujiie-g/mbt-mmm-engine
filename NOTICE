@@ -1,0 +1,66 @@
+mbt-mmm
+Copyright 2026 t-ujiie-g
+
+The engine (the MoonBit module `t-ujiie-g/mbtmmm_engine`) is licensed under the
+Apache License, Version 2.0 (see LICENSE). The application under `app/` is not
+covered by that license and is not distributed in source form.
+
+This file covers what is distributed. Nothing is published yet. Each port or derived work gets an entry here, with its source,
+version, copyright notice and license text, in the PR that adds it.
+
+Test data, fixtures and development dependencies used only in the repository
+are in NOTICE-dev.md.
+
+================================================================================
+1. Third-party code included in mbt-mmm
+================================================================================
+
+- num/random.mbt: xoshiro256++ 1.0 and its jump, and the splitmix64 seeding, by
+  David Blackman and Sebastiano Vigna, dedicated to the public domain (CC0),
+  https://prng.di.unimi.it/. Written from the published algorithms.
+- num/norm_ppf.mbt: inverse normal CDF by P. J. Acklam's rational
+  approximation (coefficients as published by the author).
+- num/special.mbt: the logarithm of the gamma function by the Lanczos
+  approximation (C. Lanczos, "A Precision Approximation of the Gamma Function",
+  SIAM Journal on Numerical Analysis, Series B, 1 (1964), 86-96) with g = 7 and
+  9 coefficients, the widely published set for that g (the table of the
+  Wikipedia article "Lanczos approximation"). The normal distribution function
+  by the series of erf and the continued fraction of erfc (Abramowitz and
+  Stegun, "Handbook of Mathematical Functions", 7.1.6 and 7.1.14). Written
+  from the formulas; no code is copied.
+- transform/, model/: the model follows Google's Meridian
+  (https://github.com/google/meridian, Apache License 2.0): the geometric
+  adstock and the Hill saturation, the transform of reach and frequency, the
+  ROI parameterisation, the prior on the share of a channel without spend, the
+  ROI prior made from the paid total and the default priors. The formulas and
+  defaults were checked against its source at commit 03e356b (version 2.2.2),
+  which was read and not executed. No code of Meridian is included.
+- diagnostics/: rank-normalised split R-hat and effective sample size after
+  Vehtari, Gelman, Simpson, Carpenter and Buerkner (2021), following the
+  implementations in Stan (BSD 3-Clause) and ArviZ (Apache License 2.0). No
+  code of either is included.
+- sampler/: a port of the NUTS sampler of nuts-rs 0.19.0
+  (https://github.com/pymc-devs/nuts-rs, commit f9a4e84): the tree, the U-turn
+  criterion, the dual averaging of the step size and the adaptation of a
+  diagonal mass matrix, rewritten in MoonBit and reduced to what one model
+  needs. MIT License:
+
+  Copyright (c) 2022 Adrian Seyboldt
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

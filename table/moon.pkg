@@ -1,0 +1,12 @@
+// The table the model is fitted to, from the text of the files a user drops: CSV cells, numbers
+// and dates (docs/dev/FORMATS.md "Input files"), then the sources put on the model's periods
+// ("Data preparation"). Pure MoonBit, tested on every backend.
+
+import {
+  "moonbitlang/core/double",
+}
+
+import {
+  "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/num",
+} for "test"

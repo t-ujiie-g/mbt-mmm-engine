@@ -1,0 +1,109 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/sampler"
+
+import {
+  "t-ujiie-g/mbtmmm_engine/model",
+}
+
+// Values
+pub const DUAL_AVERAGE_GAMMA : Double = 0.05
+
+pub const DUAL_AVERAGE_K : Double = 0.75
+
+pub const DUAL_AVERAGE_T0 : Double = 10.0
+
+pub const EXP_LIMIT : Double = 709.0
+
+pub const MAX_DEPTH_LIMIT : Int32 = 20
+
+pub const SAMPLER_CHAINS : Int32 = 4
+
+pub const SAMPLER_DRAWS : Int32 = 2000
+
+pub const SAMPLER_MAX_DEPTH : Int32 = 10
+
+pub const SAMPLER_MAX_ENERGY_ERROR : Double = 1000.0
+
+pub const SAMPLER_START_JITTER : Double = 1.0
+
+pub const SAMPLER_TARGET_ACCEPT : Double = 0.99
+
+pub const SAMPLER_WARMUP : Int32 = 1000
+
+pub const SCALE_LOWER : Double = 1.0e-20
+
+pub const SCALE_MIN_SAMPLES : Int32 = 3
+
+pub const SCALE_MIN_STEPS_DIVERGED : Int32 = 4
+
+pub const SCALE_UPPER : Double = 1.0e20
+
+pub const STEP_INITIAL : Double = 0.1
+
+pub const STEP_JITTER : Double = 0.1
+
+pub const STEP_MAX : Double = 3.141592653589793
+
+pub const STEP_SEARCH_ITERATIONS : Int32 = 100
+
+pub const STEP_SEARCH_MAX : Double = 1.0e5
+
+pub const STEP_SEARCH_MIN : Double = 1.0e-10
+
+pub const WARMUP_EARLY_SHARE : Double = 0.3
+
+pub const WARMUP_STEP_SHARE : Double = 0.15
+
+pub const WINDOW_EARLY : Int32 = 10
+
+pub const WINDOW_FIRST : Int32 = 80
+
+pub const WINDOW_GROWTH : Double = 1.5
+
+// Errors
+pub suberror StartError {
+  StartLength(expected~ : Int32, got~ : Int32)
+}
+
+// Types and methods
+pub struct Chain {
+  // private fields
+}
+pub fn Chain::n_params(Self) -> Int32
+pub fn Chain::new(@model.ModelData, FixedArray[Double], UInt64, Int32, settings? : Settings) -> Self raise StartError
+pub fn Chain::stats(Self) -> Stats
+pub fn Chain::step(Self) -> Double
+pub fn Chain::transition(Self) -> Unit
+pub fn Chain::write_position(Self, FixedArray[Double]) -> Unit
+pub fn Chain::write_scale(Self, FixedArray[Double]) -> Unit
+
+pub(all) enum ScaleFrom {
+  Draws
+  DrawsAndGradients
+}
+
+pub(all) struct Settings {
+  warmup : Int32
+  target_accept : Double
+  max_depth : Int32
+  scale_from : ScaleFrom
+}
+pub fn Settings::default() -> Self
+
+pub struct Stats {
+  mut logp : Double
+  mut energy : Double
+  mut index : Int32
+  mut depth : Int32
+  mut n_steps : Int32
+  mut diverging : Bool
+  mut max_depth_reached : Bool
+  mut accept : Double
+  mut accept_sym : Double
+  mut step : Double
+  mut warmup : Bool
+}
+
+// Type aliases
+
+// Traits

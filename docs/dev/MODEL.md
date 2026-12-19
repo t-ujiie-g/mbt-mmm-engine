@@ -1,0 +1,569 @@
+# Model
+
+The statistical model of mbt-mmm v1, the numbers derived from it and the rules of the reliability labels. `bench/reference/mmm_reference.py` is this document as arithmetic: where the two disagree, fix one of them in the same PR. Code cites the section names here.
+
+Everything in this file marked **initial** is a starting value chosen before any real data was seen. Changing one is a design change (AGENTS.md §2): measure, show the options, ask.
+
+## Scope
+
+One KPI series, national (no geography), one row per period. The default period is a week starting on Monday; daily inputs are summed to weeks unless the preparation is asked for days ("Data preparation" in [FORMATS.md](FORMATS.md)). The evaluation of an event fits days (365.25 periods per year) with a weekday term in the baseline ("Baseline"). A channel is described by its variable, its effect and its priors ("Channels" below); the default is spend with an ROI under the default priors, and a model in which every channel is that is called a model of spend alone. Geo-level models and calibration with experiments are later work.
+
+The reference (`bench/reference/`) has everything in this document. The engine has the model with every kind of channel of "Channels": its data, parameters, log density and gradient, and the quick estimate. The results in KPI units (`decompose`, `response_curve`) come with the `post` package, and the sampler is compared with PyMC on three models of spend alone and two with channels of every kind (COMMANDS.md).
+
+Notation: `T` periods, `C` channels of which `R` are reach-and-frequency channels, `K` baseline columns. `y[t]` is the KPI, `x[t,c]` the variable of channel `c`, `S[c]` its total spend.
+
+## Channels
+
+Each channel has three settings.
+
+**Variable**: what its shape over time is computed from.
+
+| Variable | Input | Use |
+| --- | --- | --- |
+| `media` | one series `x[t,c]`: spend (the default), or another measure of the same activity such as impressions, clicks, or an outcome the channel reports (visits to a product page, conversions the platform counts) | The series gives the shape; spend, if the channel has any, is used only as the total `S[c]` |
+| `reach_frequency` | two series: reach `x[t,c]` and average frequency `f[t,c]`, with `f = 0` exactly where the reach is 0 | Saturation acts on the frequency, not on the volume |
+
+**Effect**: the parameter that sets the channel's total contribution over the modelled period.
+
+| Effect | Parameter | Total contribution in KPI units | Default for |
+| --- | --- | --- | --- |
+| `roi` | `roi[c] > 0`, KPI in currency per currency of spend | `roi[c] * S[c] / v` | a channel with spend |
+| `share` | `share[c]` in (0, 1), the share of the KPI total `Y = sum_t y[t]` | `share[c] * Y` | a channel without spend |
+
+`v` is the value of one unit of KPI in currency: 1 for a KPI in currency, the value the user gives for a count. A channel without spend cannot have an ROI. For a channel with spend, both numbers are reported whatever the parameter is: `roi = contribution * v / S` and `share = contribution / Y`.
+
+**A count without a value per unit.** `v` is taken as 1, so the `roi` of a channel is units of KPI per currency of spend, and what is shown is its inverse, the cost per unit `S / contribution`. The default LogNormal(0.2, 0.9) is about currency per currency and does not fit that scale, so the channels with spend get one prior made from the data (`paid_total_prior`, Meridian's default for this case): together they explain 40% of the KPI, give or take 20%.
+
+```
+mean  = 0.4 * Y / sum_c S[c]
+sd    = 0.2 * Y / sqrt(sum_c S[c]^2)
+roi_sd = sqrt(log(sd^2 / mean^2 + 1))
+roi_mu = log(mean) - roi_sd^2 / 2
+```
+
+The sums run over the channels with spend. A channel whose ROI prior the user sets keeps it. Decided 2026-12-06 from `bench/results/prior_options.json` (PROGRESS.md has the numbers): a Beta(1, 99) share per channel, the first candidate, held the paid total 34% to 68% below its true value at every size of effect.
+
+**Priors**: the parameters of the table in "Priors", each of which can be set per channel.
+
+**No channels.** A model may have no channel (`C = 0`): its mean is the baseline alone, its parameters are `b` and `sigma`, and its results have no channel. It gives the baseline of an event when there is no advertising data. The reliability labels then read the run alone ("Reliability labels": `points_per_effect = T / K`).
+
+An outcome that a channel reports is itself moved by the other channels and by demand, so using it as a variable can credit the channel with sales it only recorded. It is allowed, flagged in the result, and the flag lowers the channel's label (the rule is written with the labels, VISION §8 Phase 5).
+
+## Inputs and scaling
+
+- KPI: `y_s = (y - mean(y)) / sd(y)`, population standard deviation (`scale_kpi`). A constant KPI is an input error.
+- Media: each channel's variable (the reach, for reach and frequency) is divided by the median of its non-zero values (`scale_media`). Frequency is not scaled. The layer that prepares the data leaves a channel whose variable is zero in every modelled period out of the model and reports it (`left_out` of `prepare`, FORMATS.md "Data preparation"); handed such a channel, the engine refuses it ("Input errors").
+- Controls: centred and scaled; a constant control becomes zeros (`standardize`).
+- A KPI in currency is in the same currency as spend. A KPI that is a count (conversions, units) may come with a value per unit `v`; without one the ROI of its channels is in units per currency ("Channels", "A count without a value per unit").
+
+## Baseline
+
+`base` is a `T x K` matrix built before sampling, columns in this order:
+
+1. **Knots** (`knot_design`): `n_knots` columns; knot `k` sits at `k (T-1) / (n_knots-1)` and row `t` interpolates linearly between the two knots around it. One knot is a constant intercept.
+2. **Seasonality** (`fourier_design`): `sin(2 pi k t / period)`, `cos(2 pi k t / period)` for `k = 1..order`, with `period = 365.25 / 7` for weeks. Its `2 order` columns are at most `T`.
+3. **Weekdays** (`weekday_design`): with `first_weekday = w` from 0 to 6, the day of the week of the first period (Monday 0), six columns; column `j` (1 to 6, Tuesday to Sunday) is 1 in the periods whose day of the week `(w + t) mod 7` is `j` and 0 elsewhere, so Monday is the reference. None with `first_weekday = -1`. It is meant for periods of one day: the layer that prepares the data sets it for a model of days (FORMATS.md "Data preparation").
+4. **Controls**, in the order the user mapped them.
+
+### Defaults
+
+`default_config` picks the baseline from the length of the data alone (`n_knots` and `max_lag` **initial**). With `P = floor(periods per year)` (52 for weeks, 12 for months):
+
+| Setting | Rule |
+| --- | --- |
+| `n_knots` | `T // P + 1` (one per whole year, plus one) |
+| `fourier_order` | `min(SEASON_ORDER, floor(P / 2))` if `T >= P` (8 for weeks, 6 for months), else 0; `SEASON_ORDER = 8` |
+| `season_sd`, `season_power` | `SEASON_SD` (1) and `SEASON_POWER` (1): the pair of order `k` has Normal(0, `1 / k`) ("Priors") |
+| `group_rho` | `GROUP_RHO` (0.5): the log ROIs of the media of a group are correlated by 0.5 a priori ("Priors", "Groups of media") |
+| `max_lag` | 8 |
+| `first_weekday` | -1: no weekday columns. The preparation of a model of days sets the day of the week of its first day |
+
+The settings a run used are written into its config, so a result can always be traced to them. A config that leaves out `season_sd`, `season_power`, `group_rho` or `first_weekday` takes their defaults above. The synthetic datasets of the goldens carry configs of their own, fixed with the data so that the goldens do not move with the defaults: order 2 from two years, 1 from one year, 0 below; `season_sd = COEF_SD` and `season_power = 0` (every seasonal coefficient with the prior of the other baseline coefficients); `group_rho = 0` (the media of a group independent). A golden written before `season_sd`, `season_power` and `group_rho` existed records the four others only; it was made with those values.
+
+A model of days (365.25 periods a year, the evaluation of an event) takes the same rules: one knot per whole year plus one, order 8, `max_lag` 8 days. Decided 2026-12-13 from `bench/event.mjs --baseline` (PROGRESS.md, Phase 12): a knot every quarter took the share of events whose 90% interval held the true uplift from 93% to 72%; a carryover of 28 days changed nothing; order 16 took it to 98% (and the windows of the history fitted on a year or more from 90% to 94%), within the noise of 54 events. The order and the carryover are to be looked at again on real data.
+
+The seasonal prior and the correlation of groups were decided 2026-12-12 from the synthetic trials (PROGRESS.md, Phase 11): order 8 shrunk as `1 / k` took the share of wrong `high` from 11.8% to 3.0% and of wrong `high` or `medium` from 10.9% to 5.7%, with fewer right channels kept from `high` (42.6% to 36.7%); `rho = 0.5` took the share of wrong `high` or `medium` media from 14.3% to 7.7% and narrowed their intervals.
+
+## Media transforms
+
+Per channel, on the scaled variable. Both give the channel's shape `h[t,c]`.
+
+- **Adstock** (`adstock`): `adstock(x)[t] = sum_{s=0..L} alpha^s x[t-s] / sum_{s=0..L} alpha^s`, `L = max_lag`, values before the first period taken as zero.
+- `media`: adstock, then saturation with slope 1 (`hill`): `a = adstock(x)`, `h = a / (a + ec)`.
+- `reach_frequency`: saturation of the frequency with a slope (`frequency_hill`), times the reach, then adstock: `g[t] = f[t]^slope / (f[t]^slope + ec^slope)`, 0 where `f[t] = 0`; `h = adstock(x * g)`. This is Meridian's form: the effect is proportional to the reach at a given frequency.
+
+## Mean and likelihood
+
+```
+H[c]      = sum_t h[t,c]
+total[c]  = roi[c] * S[c] / v        (effect roi)
+          = share[c] * Y             (effect share)
+mean[t]   = (base b)[t] + sum_c  total[c] / sd(y) * h[t,c] / H[c]
+y_s[t]    ~ Normal(mean[t], sigma)
+```
+
+The parameter is the total itself: the channel's contribution over the period is `total[c]` by construction, so the prior is on the quantity people argue about, and the adstock and saturation parameters only shape how that total is spread over time.
+
+## Priors
+
+| Parameter | Prior, with its default | Set per channel | Unconstrained coordinate |
+| --- | --- | --- | --- |
+| `roi[c]` | LogNormal(`roi_mu` 0.2, `roi_sd` 0.9) | `roi_mu`, `roi_sd` | `log_roi` |
+| `share[c]` | Beta(`share_a` 1, `share_b` 99) | `share_a`, `share_b` | `logit(share)` |
+| `alpha[c]` | Beta(`alpha_a` 1, `alpha_b` 1), which is Uniform(0, 1) | `alpha_a`, `alpha_b` | `logit_alpha` |
+| `ec[c]`, `media` | Normal(`ec_mu` 0.8, `ec_sd` 0.8) truncated to [0.1, 10] | `ec_mu`, `ec_sd` | `ec_raw`, `ec = 0.1 + 9.9 sigmoid(ec_raw)` |
+| `ec[c]`, `reach_frequency` | `ec - 0.1` is LogNormal(`ec_mu` 0.7, `ec_sd` 0.4) | `ec_mu`, `ec_sd` | `log(ec - 0.1)` |
+| `slope[c]`, `reach_frequency` | LogNormal(`slope_mu` 0.7, `slope_sd` 0.4) | `slope_mu`, `slope_sd` | `log_slope` |
+| `b[k]` | Normal(0, `COEF_SD` 5) for a knot, a weekday or a control; a seasonal pair of order `k` (its sine and its cosine), Normal(0, `season_sd k^-season_power`) | `season_sd`, `season_power` in the config ("Defaults") | `b` |
+| `sigma` | HalfNormal(5) | | `log_sigma` |
+
+The seasonal coefficients are shrunk more the higher their order, so that a higher order can follow sharp yearly peaks without letting the season take everything: with `season_power > 0` the prior of order `k` narrows as `k^-season_power`. By default ("Defaults") `season_sd = 1` and `season_power = 1`; `season_sd = COEF_SD` and `season_power = 0` give every coefficient Normal(0, 5). The prior standard deviation of each baseline column is computed once with the model (`coef_sd`, length `K`); the log density reads it.
+
+**Groups of media.** With `group_rho = rho > 0`, the log ROIs of the channels with an ROI that share a group (`group[c] >= 0`, the group of "Layers") are jointly normal: each keeps its own `Normal(roi_mu, roi_sd)` as its marginal, and any two of them are correlated by `rho`. For the `n >= 2` such channels of a group, with `z[c] = (log_roi[c] - roi_mu[c]) / roi_sd[c]`, `Q = sum z^2` and `S = sum z` over them, their joint log density is
+
+`-0.5 (Q - rho S^2 / (1 + (n - 1) rho)) / (1 - rho) - sum log roi_sd - 0.5 n log 2pi - 0.5 ((n - 1) log(1 - rho) + log(1 + (n - 1) rho))`
+
+(the inverse and the determinant of the equicorrelation matrix). It takes the place of their independent terms; a channel with a share, in no group or alone with an ROI in its group keeps its own term, and with `rho = 0` every channel does, so the density is exactly the independent one. A medium's own prior, and so its `contraction`, is unchanged; what moves is how much the data on one medium of a group says about the others. `0 <= rho < 1`; 0.5 by default ("Defaults").
+
+The defaults are Meridian's (source read at commit `03e356b`, version 2.2.2, 2026-12-06; "Differences from Meridian" below). The default of the `share` effect and the prior of a count KPI ("Channels") were confirmed with measurements on synthetic data (`bench/results/prior_options.json`, 2026-12-06). Beta(1, 99) for a channel without spend is right when its effect is small and holds a true share of 4% or 15% about a third to a half too low; the screens say when to widen it.
+
+The parameter vector is `[effect (C), logit_alpha (C), ec coordinate (C), log_slope (R), b (K), log_sigma (1)]`, length `3C + R + K + 1`; the effect of a channel is its `log_roi` or its `logit(share)`, and `log_slope` has the reach-and-frequency channels in channel order. With spend alone it is `[log_roi, logit_alpha, ec_raw, b, log_sigma]`. The sampler works on it; `constrain` and `unconstrain` convert.
+
+The truncated normal of `ec` needs the normal distribution function at run time once `ec_mu` or `ec_sd` is set per channel (its normalising constant); with the defaults it is a constant.
+
+### Priors as they are asked
+
+The screens do not ask for the parameters above. They ask for what a user of the tool can answer, and the table says what that becomes. The project stores what was entered (FORMATS.md "Channels"); the engine is given the parameters.
+
+| Asked | Becomes |
+| --- | --- |
+| **ROI: a range**, "probably between `low` and `high`" | the LogNormal whose middle 90% (`PRIOR_RANGE_MASS`) is that range: `roi_mu = (log low + log high) / 2`, `roi_sd = (log high - log low) / (2 z)`, `z` the standard normal quantile at 0.95 (`RANGE_Z = 1.6448536269514722`, `roi_prior_from_range`). The default, LogNormal(0.2, 0.9), reads back as 0.28 to 5.4 (`roi_prior_range`, its inverse: `exp(roi_mu ± z roi_sd)`) |
+| **ROI: the result of an experiment**, an estimate and its standard error | the LogNormal with that mean and standard deviation: `roi_sd = sqrt(log(se^2 / estimate^2 + 1))`, `roi_mu = log(estimate) - roi_sd^2 / 2` (`roi_prior_from_estimate`, Meridian's `lognormal_dist_from_mean_std`) |
+| **A count without a value per unit: a range of the cost per unit** | the ROI range `1 / high` to `1 / low`, in units of KPI per currency |
+
+Beside the entry the screen shows the density and one sentence made from it: the range again, and the probability of an ROI above 1 (`roi_prior_above`; 59% under the default), or of a cost per unit below a value the user names. Nothing translates an experiment into a prior by formula alone: the screen says to widen the range for an experiment that is old, was small next to the channel's spend, or ran for less time than the effect lasts (Meridian's guidance, "Differences from Meridian").
+
+The carryover and the saturation of a `media` channel are chosen among three steps each. What each step says before any data is shown with it: the time by which half of the effect has arrived (`weeks_to_half`, in weeks from the start of the week of delivery, under the weights of "Media transforms") and how far the channel is saturated at its median delivery, `1 / (1 + ec)`; 5%, median and 95% of the prior.
+
+| Asked | Step | Becomes | Says |
+| --- | --- | --- | --- |
+| How long the effect lasts | don't know (default) | `alpha` ~ Beta(1, 1) | half within 0.2 / 1.0 / 4.0 weeks |
+| | gone quickly | Beta(1, 3) (`ALPHA_QUICK_A`, `ALPHA_QUICK_B`) | 0.2 / 0.4 / 1.5 weeks |
+| | lasts several weeks | Beta(3, 2) (`ALPHA_LASTING_A`, `ALPHA_LASTING_B`) | 0.5 / 1.4 / 3.5 weeks |
+| Where saturation sets in | default | `ec` ~ Normal(0.8, 0.8) truncated | 82% / 50% / 31% saturated at the median delivery |
+| | saturates early | Normal(0.4, 0.4) truncated (`EC_EARLY_MU`, `EC_EARLY_SD`) | 87% / 66% / 47% |
+| | saturates late | Normal(2.0, 1.0) truncated (`EC_LATE_MU`, `EC_LATE_SD`) | 63% / 33% / 21% |
+
+Decided 2026-12-06 from `bench/results/prior_presets.json` (189 PyMC fits on `weekly_3ch` with known `alpha` and `ec`; PROGRESS.md has the tables):
+
+- **Carryover is a small choice.** On a channel with flights the data overrule any step (the ROI is within 3% of the truth under all six candidates). On a channel spent every week a right step leaves the ROI where the default has it, and a wrong "gone quickly" puts it 5 to 15 points further below the truth. Beta(3, 2) and Meridian's Beta(3, 1) did not differ; Beta(3, 2) puts no weight on an `alpha` above 0.98, where the window of 8 weeks cuts the effect off.
+- **Saturation is a large one.** On a channel spent every week the data hardly move `ec`: its posterior is close to its prior, and the step moves the ROI. A right step takes the error of the ROI from -58% to -47% (early) and from +12% to -1% (late); the opposite step gives +36% (the 90% interval holds the truth in 1 dataset of 3) or -66% (in none, with an interval narrower than the default's). The screen says so beside the choice (this step moves the ROI and the data usually cannot correct it) and offers to run both and compare. The tighter Normal(0.3, 0.2) was better where the truth is a strong saturation and the worst elsewhere.
+
+The measurement has 3 datasets per cell, one continuous channel with a narrow range of spend, and no reach-and-frequency channel, whose `ec` and `slope` keep their defaults on the screens.
+
+A channel's kind (television, search, social, ...) changes no prior: the published figures per kind do not agree with each other in order or even in sign, measure different things, and none is from Japan (PROGRESS.md, Phase 3, has the sources). The kind chooses the explanation shown beside the entry.
+
+A prior that cannot be used is an input error ("Input errors"): a parameter that is not finite, a width or a Beta parameter that is not positive, or a Normal(`ec_mu`, `ec_sd`) with less than 1% (`EC_MASS_MIN`) of its mass within [0.1, 10].
+
+## Log density and gradient
+
+`logp_and_grad` returns the log posterior density on the unconstrained scale, with every normalising constant and the Jacobian of each transform, so its value equals PyMC's `model.logp()` for the same point. The truncation constant of `ec` is `EC_LOG_NORM = log(Phi(11.5) - Phi(-0.875)) = -0.21169305030457777`; with `ec_mu` and `ec_sd` set per channel it is `log(Phi((10 - ec_mu) / ec_sd) - Phi((0.1 - ec_mu) / ec_sd))` per channel. The engine computes that once when the model is built, and takes the constant itself for a channel whose `ec_mu` and `ec_sd` are the defaults: its `norm_cdf` need not give the last bit of the constant.
+
+The gradient is written by hand (no automatic differentiation in the engine). With `r = (y_s - mean) / sigma^2`, `gain = total / sd(y)` and `q = h / H`, and the prior parameters under their names in "Priors":
+
+- `d/d log_roi[c] = gain[c] (r . q[:,c]) - (log_roi[c] - roi_mu) / roi_sd^2`; for a channel of a group with `rho > 0` ("Groups of media") the prior's part is `-(z[c] - rho S / (1 + (n - 1) rho)) / ((1 - rho) roi_sd[c])`
+- `d/d logit(share)[c] = gain[c] (1 - share) (r . q[:,c]) + share_a - (share_a + share_b) share`
+- `d/d logit_alpha[c] = gain[c] (r . dq/dalpha[:,c]) alpha (1 - alpha) + alpha_a - (alpha_a + alpha_b) alpha`
+- `media`: `d/d ec_raw[c] = (gain[c] (r . dq/dec[:,c]) - (ec - ec_mu) / ec_sd^2) * 9.9 f (1 - f) + (1 - 2 f)`, `f = sigmoid(ec_raw)`
+- `reach_frequency`, with `u = log(ec - 0.1)`: `d/du = gain[c] (r . dq/dec[:,c]) (ec - 0.1) - (u - ec_mu) / ec_sd^2`
+- `reach_frequency`: `d/d log_slope = gain[c] (r . dq/dslope[:,c]) slope - (log_slope - slope_mu) / slope_sd^2`
+- `d/d b[k] = base[:,k]^T r - b[k] / coef_sd[k]^2` (`coef_sd[k]` is 5 for a knot or a control, "Priors")
+- `d/d log_sigma = -T + SS / sigma^2 - sigma^2 / 25 + 1`, `SS` the residual sum of squares
+
+`dq/dalpha` and `dq/dec` follow from the derivative of the adstock (`adstock_dalpha` in the reference, `adstock_with_dalpha` in the engine) and the quotient rule, including the derivative of `H`; the reference has each term. For reach and frequency, with `g` the saturation of the frequency: `dg/dec = -slope / ec * g (1 - g)` and `dg/dslope = g (1 - g) (log f - log ec)`, both 0 where `f = 0`, and the derivative of `h` is the adstock of the reach times each.
+
+With the default priors the terms of the Beta priors reduce to those of the uniform and the expressions are written so that the reduction is exact in floating point (`alpha_a - (alpha_a + alpha_b) alpha` is `1 - 2 alpha` exactly).
+
+Checked in `bench/reference/test_reference.py` on the three synthetic datasets: against central finite differences (within 3e-7), and against PyMC 6.4.0. The gradient agrees with PyMC's to 2e-13; the value to 8e-10 relative, a constant offset of 3e-7 on PyMC's side: PyTensor holds a constant such as 5.0 in single precision, so the logarithms of the prior widths of `b` and `sigma` are computed in it. The channels of "Channels" are checked the same way (`test_reference.py` `Channels`, `test_pymc_extended.py`): a model that mixes delivery with priors of its own, reach and frequency and a share, a model of shares alone and one of reach and frequency alone agree with PyMC to 7e-10 in the value and 8e-14 in the gradient.
+
+## Sampler
+
+A port of the NUTS sampler of [nuts-rs](https://github.com/pymc-devs/nuts-rs) (MIT), version 0.19.0 (commit `f9a4e84`): multinomial NUTS with the generalised U-turn criterion, dual-averaging step-size adaptation and a diagonal mass matrix adapted during warm-up. The port keeps its notice (AGENTS.md §8.4). Only this model's `logp_and_grad` is implemented, not a general model language.
+
+The defaults, decided from measurements with the engine (`bench/results/sampler.json` on models of spend alone, below, and `sampler_channels.json` and `sampler_large.json` on the model with every kind of channel):
+
+| Setting | Value |
+| --- | --- |
+| Chains | 4, one worker each |
+| Warm-up / draws per chain | 1,000 / 2,000 |
+| Target acceptance | 0.99. A run is not repeated: divergent transitions that remain raise the warning `divergent_transitions` and are to lower the labels ("Reliability labels") |
+| Maximum tree depth | 10 |
+| Start | the posterior mode from the quick estimate below, moved in every unconstrained coordinate by a uniform number in [-1, 1) drawn from the chain's stream (the jitter PyMC uses) |
+| Scale of each parameter | estimated from the draws (below) |
+
+Measured with the engine on the three synthetic datasets, 8 seeds each (24 runs of 4 chains, 1,000 draws after the warm-up; "within bounds" are the bounds of COMMANDS.md against PyMC's posterior; gradients and time are the medians on `weekly_3ch`, the time that of the slowest chain on the dev machine):
+
+| Scale from / target / warm-up | Runs within bounds | Runs without a divergent transition | Gradients | Slowest chain |
+| --- | --- | --- | --- | --- |
+| draws / 0.90 / 1,000 | 12 of 24 | 5 | 0.86 M | 2.2 s |
+| draws / 0.95 / 1,000 | 22 | 10 | 1.15 M | 2.8 s |
+| **draws / 0.99 / 1,000** | **24** | **24** | 2.09 M | 5.2 s |
+| draws / 0.99 / 500 | 24 | 24 | 1.53 M | 3.9 s |
+| draws / 0.99 / 1,500 | 23 | 24 | 2.65 M | 6.7 s |
+| draws and gradients / 0.95 / 1,000 | 10 | 10 | 0.42 M | 1.0 s |
+| draws and gradients / 0.99 / 1,000 | 9 | 24 | 0.78 M | 1.9 s |
+
+The 2,000 draws per chain come from the two datasets of "Channels" (`weekly_mixed`, `weekly_count`; 8 seeds each, `bench/results/sampler_channels.json`). With 1,000 draws a chain set has an `ess_bulk` of about 700 in its worst coordinate, and 3 runs of 16 touch a bound without being wrong (`rhat` 1.0107, a 5% quantile 0.301 sd from PyMC's, a standard deviation 1.27 times PyMC's in a coordinate with a long tail; no mean is further than 0.1 sd). With 2,000 all 16 are within bounds, the largest `rhat` is 1.0037 and the smallest `ess_bulk` 1,235. A longer warm-up does not do the same (1,500: 15 of 16).
+
+At 0.95 more than half of the runs end with divergent transitions, so starting at 0.99 costs less than repeating them. The scale from the draws and the gradients, the default of nuts-rs, takes fewer gradients but misses the convergence bounds (`rhat` below 1.01, `ess_bulk` above 400) on `weekly_3ch` in every run. A warm-up of 500 did as well as 1,000 here, but one run of three did not converge with it on ten channels of every kind (`rhat` 1.019 on `weekly_10ch_mixed`, `bench/results/sampler_large.json`), so 1,000 stays.
+
+Why the target has to be high: this posterior has curved regions (ROI against `ec`, `alpha` near its ends). Measured with PyMC's NUTS on the synthetic datasets, 4 chains (2026-12-05):
+
+| Target acceptance | `weekly_3ch` | `weekly_low` | `weekly_short` |
+| --- | --- | --- | --- |
+| 0.90 (1,000 warm-up, 4,000 draws) | 33 divergent | 18 | not run |
+| 0.95 (1,500 warm-up, 4,000 draws) | 3 | 1 | not run |
+| 0.99 (1,500 warm-up, 8,000 draws) | 0 | 0 | 0 |
+
+The 0.90 and 0.95 rows for `weekly_low` were measured with 3 knots, before the default rule gave it 2; with 3 knots it also had 0 divergent transitions at 0.99. Between the three settings the posterior means of `log_roi` differed by at most 0.04, about two standard errors of such a difference. The step size at 0.99 was about half of that at 0.95, so roughly twice the work per draw.
+
+**Quick estimate** (`quick_estimate`). Before sampling, the engine finds the mode of the posterior on the unconstrained scale, the maximum of the same `logp_and_grad` the sampler uses. It gives the screens a first decomposition in a few milliseconds and gives the chains a starting point. A quick estimate carries no interval and no reliability label; the screen says the full calculation is still running.
+
+The method is L-BFGS on `f = -logp` (**initial** settings):
+
+- **Start** (`quick_start`): the centre of each prior: `log_roi = roi_mu`, `share = share_a / (share_a + share_b)`, `alpha = alpha_a / (alpha_a + alpha_b)`, `ec = ec_mu` (for `reach_frequency`, `log(ec - 0.1) = ec_mu`), `log_slope = slope_mu`, `b = 0`, `sigma = 1`; under the defaults `log_roi = 0.2`, `alpha = 0.5`, `ec = 0.8`. The `ec` of a media channel starts no nearer an end of `[0.1, 10]` than 1% of its width (`EC_START_INSET`), since `ec_mu` may lie outside it.
+- **Direction**: the two-loop recursion over the last 8 pairs `s = x' - x`, `y = g' - g`, scaled by `(s . y) / (y . y)` of the newest pair. Without pairs, or when the direction does not descend, it is `-g` and the pairs are dropped.
+- **Step**: 1, or `min(1, 1 / |g|)` when there are no pairs, halved up to 40 times until `f(x + step d) <= f(x) + 1e-4 step (g . d)`.
+- **Pairs**: one is kept only if `s . y > 1e-10 |s| |y|`.
+- **Stop**, with the reason reported: the largest `|g|` is at most 1e-6 (`gradient`); a step improved `f` by at most `1e-12 max(1, |f|)` (`improvement`); no step was accepted (`line_search`); 500 iterations (`iterations`). The engine returns the point it reached in every case.
+
+Measured on the three synthetic datasets with the reference: it stops on `improvement` after 138 to 372 evaluations of `logp_and_grad` (the count moves with the last bits of the arithmetic). From 20 starts moved by a standard normal in every coordinate it reaches the same mode: the parameters differ by at most 3e-4 and the log density by at most 1e-7. The engine takes 3.4 to 4.5 ms on `weekly_3ch` and returns the same bits in Node, Chrome, Safari and Firefox (`bench/results/quick.json`).
+
+**The algorithm**, as nuts-rs has it; the reference (`Chain` in `mmm_reference.py`) is the definition, and what follows is what a reader needs to find their way in it.
+
+- **Space.** There is no momentum and no mass matrix as such. With `scale` the square root of the diagonal of the inverse mass matrix, the sampler moves in `z = x / scale` with a velocity `v` of unit kinetic energy `v . v / 2`; the energy is that minus `logp`. A leapfrog step of size `eps` is `v += eps/2 * grad * scale`, `x += eps * v * scale`, a new gradient, `v += eps/2 * grad * scale`.
+- **One transition.** A velocity of standard normal numbers; then the tree doubles, forwards or backwards by the top bit of one output, until it turns, diverges or reaches the maximum depth. A new half is built recursively from single steps. It is merged into the tree when the U-turn is between the two halves themselves, and dropped whole when a part of it turned or a step in it diverged.
+- **U-turn** between two states, the earlier `a` and the later `b`: `(x_b - x_a) / scale . v_a < 0` or `. v_b < 0`. It is checked across the merged span and, from depth 1, also between the right ends and between the left ends of the two halves.
+- **Divergence**: the energy rose by more than 1,000 from the start of the trajectory, or is not finite. A fall of any size is not one.
+- **The draw.** Each step weighs `exp(-energy error)`. A half takes over the draw of the tree it joins with probability `w_half / w_total` inside a half and `min(1, w_half / w_tree)` for the tree that holds the start; one uniform number is drawn only when that probability is below 1.
+- **Step size**: dual averaging (`gamma` 0.05, `t0` 10, `kappa` 0.75, never above pi) on the mean over the steps of a transition of `min(1, exp(-energy error))`; a diverging step counts as 0. In the last part of the warm-up (below) the mean is of `2 min(1, e^-d) / (1 + e^-d)` instead, which also counts a large fall of the energy against the step. Before the first transition, and once more when the scale first changes, the starting step is searched by doubling or halving from 0.1 until the acceptance of one step crosses the target; the dual average continues from there without forgetting its history. The step actually used is the adapted one times a uniform number in [0.9, 1.1), drawn anew for every transition, after warm-up too.
+- **Scale.** At the start `scale^2 = 1 / |gradient|` at the starting point. During warm-up two estimators run over the draws that moved (a draw that stayed at its start is left out, and so is one from a diverged transition that ended within 4 steps of it): the one in use and the next one, which replaces it at each switch. From 3 draws on the scale is recomputed after every transition, `scale^2` being the mean of the squares the estimator holds (it adds `(x_n - mean_(n-1))^2`, which is nuts-rs's sum, not the usual variance), kept within [1e-20, 1e20]. nuts-rs's own default, `scale^2 = sqrt(squares of the draws / squares of the gradients)`, is kept as a setting: on the synthetic datasets it took 2 to 2.7 times fewer gradients but mixed worse (the table above).
+- **Warm-up of `W` transitions**: the first `0.3 W` switch every 10 counted draws; then the windows are 80, 120, 180, ... draws (1.5 times the last), a switch being made only while the next window still fits before the last `0.15 W`; in those the scale is fixed and only the step size adapts. The transition `W - 1` hands over the averaged step size.
+
+The engine (`sampler`) follows the reference step by step: the same arithmetic in the same order and the same random numbers in the same order, checked against `sampler.json` (COMMANDS.md). It differs in what cannot show in a draw: a trajectory is built in states that are allocated once per chain, and a setting out of range is brought into it (a negative warm-up is none, a maximum depth below 1 is 1 and one above 20 is 20, so that a setting cannot make a chain allocate without bound). Where the reference catches an arithmetic error of Python and calls the step divergent, the engine's arithmetic gives an infinity or a NaN, and the step is divergent when its energy comes out not finite or more than 1,000 above the start; that the two agree at every such step is not proven.
+
+Left out of the port: nuts-rs's soft clipping of gradients above 1e9, the offset of `z` (it cancels in everything above), and every other sampler, adaptation and storage it has.
+
+**Random numbers.** Defined here and in the reference, not taken from nuts-rs (ChaCha8 and a ziggurat, which cannot be matched bit for bit):
+
+- **Generator**: xoshiro256++ 1.0 (Blackman and Vigna). Its four words are the first four outputs of splitmix64 started at the seed, an unsigned 64-bit integer.
+- **Chains**: chain `k` (from 0) uses the generator after `k` jumps. A jump is 2^128 outputs, so the streams of the chains cannot overlap. The reference tests prove the jump from the generator's linear map.
+- **Uniform**: the top 53 bits of one output times 2^-53, in [0, 1).
+- **Normal**: Box-Muller. With `u1 = (top 53 bits + 1) 2^-53` in (0, 1] and `u2` a uniform from the next output, `r = sqrt(-2 log u1)`; the value is `r cos(2 pi u2)` and the next call returns `r sin(2 pi u2)`.
+
+The engine's bits and uniform numbers equal the reference's exactly. Its normal numbers differ from the reference's by at most 4.4e-16 on the golden's 180 values, because MoonBit's `log`, `sin` and `cos` are not Python's; among MoonBit's own backends they also differ in the last bit, so the promise below is about the wasm-gc build.
+
+**Reproducibility.** The seed is part of the run config, and chain `k` draws from the stream above. The aim is that the same data, settings and seed give the same draws in every browser. That holds only if the elementary functions (`exp`, `log`, `sin`, `cos`) are computed by the same code everywhere; the engine uses MoonBit's own, which the wasm-gc build computes without calling the host (TOOLCHAIN.md "Elementary functions").
+
+## Diagnostics
+
+Per parameter, from `chains x draws`:
+
+- `rhat`: rank-normalised split R-hat, the larger of the bulk and the folded value.
+- `ess_bulk`: the effective sample size of the rank-normalised split chains, with Geyer's initial monotone sequence on the autocorrelations.
+
+Both follow Vehtari, Gelman, Simpson, Carpenter and Buerkner (2021) as Stan and ArviZ compute them; on the test chains they differ from ArviZ 1.3.0 by at most 3e-11 (`rhat`) and 1.3e-10 relative (`ess_bulk`). Ranks give ties their average; the normal score of rank `r` among `n` is `norm_ppf((r - 3/8) / (n + 1/4))`; `norm_ppf` is P. J. Acklam's rational approximation (relative error below 1.2e-9).
+
+Where the reference has no value the engine returns NaN instead of an error: both for no chain, fewer than 4 draws a chain or chains of different lengths, `rhat` for chains whose draws are all equal (`ess_bulk` is then `n log10(n)` for `n` draws in all, as in the reference). A NaN `rhat` counts as not converged.
+
+Quantiles everywhere are NumPy's default: linear interpolation between order statistics at position `q (n - 1)`.
+
+Per run: the number of divergent transitions after warm-up, the step size and the tree depths.
+
+## Results
+
+All in KPI units, per draw, then summarised over draws (mean and the 5%, 50% and 95% quantiles):
+
+- **Decomposition** (`decompose`): `baseline[t] = (base b)[t] sd(y) + mean(y)`, `contribution[t,c] = total[c] h[t,c] / H[c]`. Baseline plus contributions is the fitted KPI.
+- **ROI**: `total[c] v / S[c]`, which is `roi[c]` for an `roi` channel; none for a channel without spend. **Contribution share**: `total[c] / sum_t y[t]`, which is `share[c]` for a `share` channel.
+- **Baseline share**: `B / (B + sum_c total[c])` with `B = sum_t baseline[t]`, the share of the fitted KPI the baseline gives. Below 0 when the contributions exceed the fitted KPI.
+- **Response curve** (`response_curve`): the channel's total contribution if its variable in every period were multiplied by `m`. For `media`: `beta sum_t hill(m a[t], ec)` with `beta = total / H`. At `m = 1` it is `total`; at `m = 0` it is 0. For `reach_frequency` it is the reach that is multiplied, at the frequency of the data, so the curve is the straight line `m total`; the curve over frequency is specified with the screens that show it.
+- **Marginal ROI** (`marginal_roi`): the slope of the response curve at `m = 1` times `v / S[c]`, the KPI value of the last unit of spend at the channel's present level. For `media` the slope is `beta sum_t a[t] ec / (a[t] + ec)^2`; for `reach_frequency` it is `total`, so the marginal ROI equals the ROI. None for a channel without spend.
+
+Summary over draws (`summarize`): the mean (the sum over draws from the first, divided by their number) and the 5%, 50% and 95% quantiles ("Diagnostics": NumPy's default; between two order statistics `x[i]` and `x[i+1]` at fraction `g` the value is `x[i] + (x[i+1] - x[i]) g` for `g < 0.5` and `x[i+1] - (x[i+1] - x[i]) (1 - g)` otherwise, as NumPy computes it). A value that is not a number in any draw (the ROI of a channel without spend) makes the whole summary not a number. `results` summarises, from the unconstrained draws: the baseline and every channel's contribution in each period, the baseline share, and per channel its total contribution, ROI, contribution share, marginal ROI and the response curve at each multiplier asked for.
+
+### Results over a span
+
+What the run of the whole data says about a span of its periods (a month, a season, the weeks of a campaign): `spans(draws, data, kpi, spend, spans)`, each span its first period and its number of periods, with the data's KPI and spend as they are. Decided 2026-12-14 (PROGRESS.md, Phase 12).
+
+- **Per draw**, for a span `P`, with `contribution[t,c]` and `baseline[t]` as "Results" decomposes them:
+  - the **contribution in the span** `sum_{t in P} contribution[t,c]`: what falls in it, the carryover of earlier spend included. Over a set of spans that covers the data once, these add up to the channel's total;
+  - the **contribution of the span's activity** `total[c] (H[c] - H_P[c]) / H[c]`: what the channel's variable in the span brought over the whole data, its carryover into later periods included, as the difference with the same draw's shape `h_P` when the variable (the reach, for reach and frequency) is 0 in the span, `H_P[c] = sum_t h_P[t,c]` (sums from the first period). What would come after the last period of the data is not counted;
+  - the **ROI of the span** `(contribution of the span's activity) v / S_P[c]`, with `S_P[c]` the channel's spend in the span (summed from its first period); not a number when it is 0 or the channel has no spend;
+  - the **share of the span** `(contribution in the span) / sum_{t in P} y[t]`, and the baseline in the span `sum_{t in P} baseline[t]`.
+- **What it reports** per span, summarised over the draws ("Summary over draws"): the baseline in the span; per channel the contribution in the span, the contribution of its activity, its ROI and its share; and the span's KPI and each channel's spend in it.
+- **What is refused**: a span that is empty or reaches outside the data.
+- **Its label** ("Reliability labels"): each channel's span takes the channel's label in the run.
+
+### Response curves over periods
+
+What a channel's spend in a set of periods brings when it is changed, the rest of its spend as it was: `period_curves(draws, data, spend, periods, multipliers)`, with `P` a set of periods (any, not only consecutive: a month, the busy months of the year, the whole data) and the multipliers asked. Decided 2026-12-16 (PROGRESS.md "Phase 13 反応曲線と試算").
+
+- **Per draw**, for each channel `c`: with `h_{P,m}` the shape of the channel ("Media transforms") when its variable (the reach, for reach and frequency, at the frequency of the data) is multiplied by `m` in the periods of `P` and kept elsewhere, and `H_{P,m}[c] = sum_t h_{P,m}[t,c]` (sums from the first period),
+  `curve_P(c, m) = total[c] (H_{P,m}[c] - H_{P,0}[c]) / H[c]`.
+  What would come after the last period of the data is not counted. The amount on the axis is `m S_P[c]`, with `S_P[c]` the channel's spend in `P`.
+- **The next unit's return** at `m`, `marginal_P(c, m) = (d curve_P(c, m) / dm) v / S_P[c]`: the slope of the curve over the spend. The adstock is linear in the variable, so with `a` the adstocked variable at `m` and `a_P` that of the variable in `P` alone, `d H_{P,m} / dm = sum_t ec a_P[t] / (a[t] + ec)^2` (`hill` with slope 1); for reach and frequency the curve is a straight line.
+- **What holds** (tested besides the goldens): `curve_P(c, 0) = 0`. At `m = 1` a run of consecutive periods gives "the contribution of the span's activity" of "Results over a span". With `P` every period the curve is "Results"' response curve and `marginal_P(c, 1)` its marginal ROI. For spend and volume channels the curve increases with `m` and bends down (it is concave); for reach and frequency it is a straight line.
+- **Sets are not added.** Changing two sets at once is not the sum of changing each when the carryover of one reaches the periods of the other (within `max_lag`): carryover and saturation overlap there. Several months are one `P`, never the curves of each month added.
+- **The spend seen.** The curve is inside the spend seen up to `b_P[c] = max_t x[t,c] / max_{t in P} x[t,c]`, with `x` the channel's variable: past it, the variable of a period of `P` is beyond the largest of any period of the data. With `P` every period `b_P = 1`, as Meridian draws its curves dotted above the present spend; a quiet month has room up to what the busy months saw. Past `b_P` the curve rests on the form of the model, not on data: the screens draw it dotted and say so. Decided 2026-12-16.
+- **Its label** ("Reliability labels"): the channel's label in the run, inside and outside the spend seen alike. On the trials of `bench/curves.mjs` (PROGRESS.md "Phase 13 反応曲線と試算"), the 90% interval of the curves of `high` channels missed the truth at 3.3% of the points inside the spend seen and 5.6% outside, over the whole data, single months and three months together, at multipliers 0.5 to 5; the truth there has the model's own form, so this does not measure what a wrong form would do far outside the data, which the screens say instead of lowering the label. Decided 2026-12-16.
+- **What it reports**, per channel with spend in `P`, summarised over the draws ("Summary over draws"): `S_P[c]`, `b_P[c]`, and at each multiplier `curve_P(c, m)` and `marginal_P(c, m)`. A channel without spend has no amount to put on the axis and is left out; the screens say so.
+- **Trying amounts** (`period_trial(draws, data, spend, periods, multipliers)`): one multiplier `m[c]` per channel of the model, the new amount in `P` being `m[c] S_P[c]`. Per draw, for each channel with spend in `P`, its curve `curve_P(c, m[c])`, its **change** `curve_P(c, m[c]) - curve_P(c, 1)` against the present spend, and `marginal_P(c, m[c])`; and the **total change** `sum_c change[c]` over those channels, summed from the first. The channels' shapes do not depend on one another, so the total is what changing them all at once gives. Differences and totals are taken draw by draw and then summarised: the median of a total is not the total of medians. It reports per channel `S_P[c]`, `b_P[c]`, `m[c]` and the summaries of its curve, change and next unit's return, the summary of the total change, and the present and tried spend of those channels together (`sum_c S_P[c]` and `sum_c m[c] S_P[c]`, from the first channel); channels without spend in `P` are left out, whatever their multiplier. Multipliers that are not one per channel are refused. The screens take amounts up to 5 times the present one (`TRIAL_MAX_MULTIPLIER` of the application; decided 2026-12-16), and the multipliers are refused as above.
+- **What is refused**: an empty `P`, a period outside the data, and a multiplier below 0 or not finite.
+
+### Budget reallocation
+
+`reallocate` finds the spend of each channel, over the periods of the data, that gives the most KPI for a total budget, and what that spend is expected to give. Decided 2026-12-07 (PROGRESS.md, Phase 5); the bounds follow the budget as Meridian's do since 2026-12-10 (PROGRESS.md, Phase 8).
+
+- **What moves.** Each channel with spend (`S[c] > 0`) between `lower[c] g S[c]` and `upper[c] g S[c]`, where `g = budget / sum_c S[c]` scales the present spend to the budget (Meridian's bounds: `(1 -+ range) x budget x present share`); by default `lower = 1 - REALLOCATION_RANGE` and `upper = 1 + REALLOCATION_RANGE` with `REALLOCATION_RANGE = 0.3`, Meridian's default. With the present budget `g = 1`. A channel without spend keeps its contribution; with no channel with spend, `g = 1`. The budget defaults to the present total `sum_c S[c]`. Bounds whose sum leaves out the budget (`sum lower g S > budget` or `sum upper g S < budget`, which the defaults never do) bring it to the nearer end, and the budget used is reported. The curves are read at `spend / S[c]`, so a budget far from the present one reads them far from the spend the data saw.
+- **What is maximised.** The mean over the draws of the channels' total contribution, each channel at multiplier `m[c] = spend[c] / S[c]` on its response curve ("Results": the variable of every period is multiplied by `m[c]`, so the spend keeps its pattern over time).
+- **How.** Every channel starts at its lower bound. What remains of the budget is given out in `REALLOCATION_STEPS = 1000` equal steps; each step goes to the channel whose curve, averaged over the draws, gains the most from it, among those still below their upper bound; a tie goes to the first channel. The curves are concave (`hill` with slope 1; a straight line for reach and frequency), so the result is the optimum within one step. Channel `c`'s spend after `k` steps is `lower[c] g S[c] + k step`, and a channel takes a step only if that stays at or below `upper[c] g S[c]`; when the upper bounds bind, up to a step per channel can be left over. A step's gain for channel `c` at spend `x` is `mean_d [curve_d(c, (x + step) / S[c]) - curve_d(c, x / S[c])]`, each curve summed over the periods from the first, the draws averaged from the first.
+- **Cost.** Each draw keeps the adstocked variable of each channel that moves, and each step recomputes one channel's curve in every draw: memory and time grow with draws x channels x periods. The caller chooses the draws it passes (all of them, or a thinned set).
+- **What is refused.** Bounds that are not one per channel or not `0 <= lower[c] <= upper[c]` and finite, a budget that is not finite or is below 0, and fewer than one step.
+- **What it reports.** The budget used; per channel the spend before (`S[c]`) and after and the steps it took; and summarised over the draws ("Summary over draws"): each channel's contribution before and after, its ROI after (`contribution v / spend`, none without spend), and the total contribution of all channels before and after, and their difference.
+
+### Forecast
+
+`forecast` gives the KPI expected over `H` periods after the data under a planned spend: what the channels add, the carryover of past spend included, and the baseline. Decided 2026-12-07 (PROGRESS.md, Phase 5).
+
+- **The plan.** Per channel its variable in each future period, in the data's units (spend, impressions or other volume, reach, activity), and per reach-and-frequency channel its frequency. The variable is divided by the median the model scaled the channel's history with (`media_median`).
+- **The baseline in the future** (`future_base_design`, row `h` for period `t = T + h`):
+  - Knots: the trend stays at its last level, so the row is 1 on the last knot and 0 on the others.
+  - Seasonality continues: `sin(2 pi k t / period)`, `cos(2 pi k t / period)`.
+  - Weekdays continue: the row is 1 on the column of the day of the week `(w + t) mod 7`, none on Monday.
+  - Controls: a control with planned values is standardised with the mean and standard deviation of its history (0 if the history is constant). A control without them is at its mean, which is 0. The result says which controls were assumed.
+- **The channels.** Each channel's planned variable is appended to its history and transformed as the history is ("Media transforms"). This puts the carryover of the last `max_lag` periods into the first future periods. The contribution in period `t` is `beta h[t]`, with `beta = total / sum_t h[t]` over the history, as in "Results".
+- **Expected KPI** `baseline + sum_c contribution[c]`. With a noise seed it also gives the **predicted KPI**, `expected + sigma sd(y) z`, which adds the observation noise. The `z` are standard normal numbers from the engine's generator (seed, chain 0), drawn draw by draw and within a draw period by period.
+- **What it reports**, summarised over the draws ("Summary over draws"):
+  - in each future period: the baseline, each channel's contribution, the expected KPI and, with a seed, the predicted KPI;
+  - over the horizon: each channel's total contribution, the uplift (the sum of all contributions), and the expected and predicted totals.
+- A plan whose series do not have `H` values for each channel, or hold a value that is negative or not finite, is refused; so are a negative `H` and a plan for a control the model does not have.
+
+### Next move
+
+`next_move` says, before a test is run, how much the interval of each channel's effect would narrow if the next `H` periods followed a plan: the pre-posterior by importance weighting of the draws (as PyMC-Marketing's lift-test notebook does). Decided 2026-12-12 from `bench/next_move.py` (PROGRESS.md, Phase 11): against refitting with the periods appended it was as close as a Laplace update at the mode and closer than a Fisher update of the draws' covariance.
+
+- **The plan** is given as for `forecast` ("Forecast"): the baseline columns of the plan's periods and each channel's variable (and frequency) in each of them. The caller chooses the plans; the screens show which.
+- **Per draw `d`** (of `S`): the expected KPI of each period of the plan, `m[d,h]`, as `forecast` computes it, and the noise in KPI units, `s[d] = sigma sd(y)`; and each channel's total contribution over the data's periods, `total[d,c]` ("Mean and likelihood"). The ROI is `total v / S[c]`, a constant times the total, so its interval narrows in the same ratio, and the total also covers a channel without spend.
+- **Replications.** For `r = 0 .. NEXT_MOVE_REPLICATIONS - 1` (30; at least 1), with the engine's generator (the seed, chain 0): one uniform number `u` picks the draw `k = floor(u S)`, then `H` standard normal numbers `z` give a KPI of the plan's periods, `y[h] = m[k,h] + s[k] z[h]`, period by period. Each draw is weighted by the likelihood of `y`: `l[d] = -0.5 sum_h ((y[h] - m[d,h]) / s[d])^2 - H log s[d]` (sum from the first period), `w[d] = exp(l[d] - max_d l)`, then truncated at `mean(w) sqrt(S)` (Ionides 2008; the mean is the sum from the first draw over `S`). The effective number of draws of the replication is `(sum w)^2 / sum w^2`, the sums from the first draw.
+- **Width.** `width(x, w)` of positive values is `q(0.95) - q(0.05)` on `log x`, with the weighted quantile: sort the values ascending (ties in the order of the draws), normalise the weights to sum 1 (the sum from the first), give each sorted value the midpoint of its cumulative weight, `c[i] = (w[0] + ... + w[i]) - w[i] / 2`. `q(p)` is the first value if `p <= c[0]`, the last if `p > c[S-1]`, and otherwise, with `j` the first index such that `c[j] >= p`, `x[j-1] + (x[j] - x[j-1]) (p - c[j-1]) / (c[j] - c[j-1])`. Before the plan every draw weighs `1 / S`.
+- **What it reports.** Per channel the **ratio** of the width after the plan to before, the mean over the replications (the sum from the first over their number); not a number when the width before is 0. And the **effective draws**, the median over the replications of their effective number ("Summary over draws"' quantile), with the number of draws `S`. A ratio of 0.9 means the 90% interval of the channel's ROI would be about 10% narrower on the log scale.
+- **What it assumes.** That the model keeps its form: the periods appended are fitted with the same baseline. On data under one year, a plan that reaches one year would bring in the seasonal terms ("Defaults"), and on the trials no prediction matched the refit then.
+- **Its label** ("Reliability labels", `next_move_label`): at most the channel's own label; at most `medium` when the effective draws are below `NEXT_MOVE_ESS_SHARE = 0.4` of `S`; `low` when the data covers less than one year (`T < P`) and the plan reaches it (`T + H >= P`). On the trials, below 0.4 of the draws the 90% point of the error in the log ratio rose from 0.18 to about 0.4.
+- **What is refused**: what `forecast` refuses, and fewer than one draw.
+
+### Evaluation of an event
+
+What a sale, a campaign or a season's event brought: the KPI of its days over what those days would have brought without it, with the advertising at its pace before it. Decided 2026-12-13 from `bench/event.mjs` and `bench/event_labels.mjs` (PROGRESS.md, Phase 12).
+
+- **The model** is one of days ("Baseline": the weekday columns) fitted on the days before the event, `T = a` for an event that starts on day `a` (from 0) and lasts `n` days, with the periods the user declared as controls and the advertising, if any, as channels ("No channels" otherwise).
+- **The model's channels** are those with activity before the event; a channel with none is left out of the model (there is nothing to fit its effect on).
+- **The plan** of the event's days is given as for `forecast` ("Forecast"): the baseline columns of its days (the declared periods as they fall in them, but the event's **own declared period**, when it has one, 0 on the event's days: the baseline is that of the days without the event) and each channel's variable at its **pace** (`event_pace`), the mean of its variable over the `EVENT_PACE_DAYS` (56) days before the event (all of them when fewer); for reach and frequency the frequency's pace is its plain mean over the same days. Days after the event may follow in the same plan.
+- **Per draw `d`**: the predicted KPI of each day of the plan, `expected + sigma sd(y) z`, with the `z` drawn as `forecast` draws them (the seed, chain 0; draw by draw, day by day). For each **segment** (a first day and a number of days within the plan; the event, and the days after it), the baseline `B[d] = sum` of the predicted KPI over its days and the actual `A = sum` of the KPI over them, both from the first day.
+- **What it reports** per segment, the baseline `B[d]` and the **uplift** `A - B[d]`, summarised over the draws ("Summary over draws"); `A`; and the **multiplier** `A / B`, read from the quantiles of the baseline (`event_multiplier`), since a draw whose `B[d]` is not above 0 has no multiplier and a KPI of days with spikes has such draws (PROGRESS.md "Phase 12 の実データでの確かめ"). With `b05`, `b50` and `b95` the 5%, 50% and 95% points of `B`: when `b05 > 0`, its 5%, 50% and 95% points are `A / b95`, `A / b50` and `A / b05` (the first and the last exchanged for `A < 0`), and its mean is the mean of `A / B[d]` when every `B[d]` is above 0, not a number otherwise; when `b05 <= 0 < b50` and `A > 0`, its 5% and 50% points are `A / b95` and `A / b50`, its 95% point is infinite (the baseline may be nothing: no upper bound) and its mean is not a number; otherwise it is not a number. This is how the label's rule was measured (`bench/lib/event.mjs`). The uplift is that of the event and of the advertising above its pace together: it is never said to be the advertising's (PROGRESS.md "単発の評価の試し").
+- **Against earlier occurrences.** When the event's own declared period has days before the event (last year's sale declared under the same name), its coefficient holds what those brought. The event's days are then read a second time from the same draws, with the period as declared (1 on the event's days): the multiplier against a baseline that holds the effect of the earlier occurrences, about what the event brought over an occurrence like those. It is reported beside the first and takes the event's label. Measured 2026-12-15 (`bench/event_own_period.mjs`): with the period left at 1 in the only baseline, the multiplier was 0.60 of the truth over the 72 trials and no interval held the truth; at 0 it is the evaluation the label's rule was measured with. A period with no day before the event gave the same numbers either way.
+- **Check windows** (`check_windows(a, n, declared, P)`): up to `EVENT_CHECKS` (4) windows of `n` days that end before the event, the latest first, each with at least `P` days before it (`P = floor(periods per year)`, 365 for days), clear of the declared periods. From the end `e = a`: the window `[e - n, e)` is taken when `e - n >= P` and it meets no declared period, and then `e = e - n`; when it meets one, `e` becomes the first day of the earliest declared period it meets. Each is evaluated as the event is, on the days before it, but with `EVENT_CHECK_SAMPLER` (4 chains of 500 + 500 transitions, the sampler the label's rule was measured with; a caller may give fewer, and the screens then say the label is only a guide), and its multiplier read as a check of the baseline: nothing was declared there, so it should be near 1. A declared period whose first day is before the data's first day still keeps the windows clear of it.
+- **A control that moved with the event.** A control may jump during the event because of the event (page views, baskets): its coefficient then explains part of what the event brought and the multiplier comes out too near 1. For each control the caller names (the user's own columns, not the declared periods), the event's days are read again from the same draws with that control at its usual level, its `event_pace`, and the rest of the plan as it was. The control **moved with the event** (`moved_with_event`) when the medians of the two multipliers, both finite and above 0, differ by a factor of at least `1 + EVENT_USUAL_CHANGE` (0.05), either way. It is reported with that multiplier and does not change the label: a cause of the event's sales (a price cut) moves the multiplier just as its result does, and no number tells them apart, so the user decides whether to leave the column out. The second multiplier is a sign, not a better estimate. Decided 2026-12-17 from `bench/comoving.mjs` (PROGRESS.md): on 36 trials the KPI plus noise at correlation 0.8 made all 24 intervals of the events with a lift miss the truth, and the rule names it in 23; two controls that have nothing to do with the event moved the multiplier by at most 4.1% and were never named (72 runs).
+- **Its label** (`event_label`, "Reliability labels").
+- **What is refused**: what `forecast` refuses, a segment that is empty or reaches outside the plan, and an actual KPI that is not as long as the plan or holds a number that is not finite.
+
+### Model comparison
+
+How well a model fits and predicts, so that models with different settings can be compared side by side. Decided 2026-12-07 (PROGRESS.md, Phase 5).
+
+- **Fit metrics** (`fit_metrics(actual, fitted)`), as fractions, over the periods given, sums from the first period:
+  - `r2 = 1 - sum_t (y[t] - f[t])^2 / sum_t (y[t] - mean(y))^2`; not a number when the KPI is constant.
+  - `mape = mean over the periods with y[t] != 0 of |y[t] - f[t]| / |y[t]|`. Periods where the KPI is 0 are left out and their number is reported (`mape_excluded`); not a number when every period is 0.
+  - `wmape = sum_t |y[t] - f[t]| / sum_t |y[t]|`, over every period; not a number when the KPI is 0 throughout.
+- **The fitted KPI** is one series: in each period the mean over the draws of the expected KPI, baseline plus contributions (`fitted`; Meridian does the same). Over the data it gives the in-sample metrics.
+- **Holdout.** The last `ceil(T / HOLDOUT_DIVISOR)` periods (`holdout_length`, `HOLDOUT_DIVISOR = 10`: 11 of 104 weeks, 16 of 156) are held out. A second model with the same settings (channels, priors, baseline configuration, sampler) is fitted to the periods before them, and `forecast` predicts the held-out periods from the actual media, frequency and controls of those periods; its expected KPI, averaged over the draws, is the fitted series of the holdout metrics. The caller runs the second fit (it costs a second run); when the earlier periods cannot make a model ("Input errors"), the comparison shows the in-sample metrics alone.
+
+## Layers
+
+The results are given at three layers: every medium, every group of media (a function such as search or video, as the user classifies them), and all advertising. Decided 2026-12-11 from `bench/layers.mjs` (PROGRESS.md, Phase 10).
+
+- **Two runs.** The media layer is a model whose channels are the media; the group layer is a model whose channels are the groups, each group's variable the sum of its media's spend over the periods. Each is fitted on its own, so the two layers' numbers need not add up.
+- **All advertising** is read from the run of the groups, not fitted as one channel: fitted as one, media with different carryover and saturation are forced into one shape and the interval comes out narrow and off (on the trials 15 of 25 `high` were wrong).
+- **Pooled ROI** (`pooled_roi(draws, members)`): the ROI of a set of channels taken together in one run, per draw `sum_c total[c] v / sum_c S[c]` over the members with spend (`S[c] > 0`), both sums from the first member, then summarised ("Summary over draws"). Not a number when no member has spend. All advertising is the pooled ROI of every channel of the run of the groups. Within the run of the media, the pooled ROI of a group is what is shown beside a pair that trades off (below).
+- **Trade-off between media** (`trade_offs(effect, group_of)`): two media of the same group whose effects the data cannot tell apart move in opposite directions over the draws, so each one's ROI is unreliable while their sum may not be. For every pair of channels in the same group (`group_of[c] >= 0`) the correlation of their effect coordinates ("Priors") over the draws of every chain pooled, chain after chain: `r = sum_d (a_d - mean a)(b_d - mean b) / sqrt(sum_d (a_d - mean a)^2 sum_d (b_d - mean b)^2)`, means and sums from the first draw. A channel takes the flag `trades_off` when its lowest `r` with another channel of its group is below `TRADE_OFF_CORRELATION = -0.5`; the lowest `r` and that channel are reported, a tie going to the first channel; a pair whose `r` is not a number (either has no spread) is passed over, and with no other pair the lowest `r` is not a number and the channel `-1`. `trades_off` does not change the label; the screens show beside it the pooled ROI of its group in the run of the media, labelled with the group's label from the run of the groups (decided 2026-12-12). On the trials, of 31 pairs below -0.5 one medium was wrong in 15 and the pooled ROI of the pair in 4.
+- **Labels across layers** (`lower_label`): a medium's label is the lower of its own and its group's (from the run of the groups); all advertising takes the lowest label of the channels with spend in the run of the groups. On the trials this took the share of wrong among `high` media from 54% to 14%, and of all advertising from 60% to none `high` (22% wrong among `medium`).
+
+## Reliability labels
+
+**The engine always answers.** Too little data lowers the label; it never withholds the numbers. Each channel gets `high`, `medium` or `low` with the flags that explain it, and the label travels with the number into every screen, report and result file.
+
+Run level, from the inputs (`data_flags`): `points_per_effect = T / (C + K)`, and `data_level` is `low` below 5, `medium` below 15, `high` otherwise. The two bounds lean on Meridian's guidance: about 4 data points per effect is too few, about 15 gives directional results. `K` counts every seasonal column, though the seasonal prior shrinks them: on two years of weeks this makes most runs with two or more channels `low`, and counting the columns as their prior scale (`k^-season_power`) or not at all left 20.6% of the `high` media and 14.0% of the `high` groups wrong, against 3.0% on three years (`bench/data_volume.mjs`; kept as it is, decided 2026-12-13, PROGRESS.md "データの量の規則").
+
+Channel flags from the inputs. They read each channel's variable ("Channels"): its spend, its impressions or other measure of delivery, its reach for a `reach_frequency` channel, its activity for a channel without spend.
+
+| Flag | Condition (**initial**) |
+| --- | --- |
+| `few_active_periods` | fewer than 8 periods in which the variable is above 0 |
+| `low_variation` | coefficient of variation of the variable over all periods below 0.2 |
+| `collinear` | absolute correlation with another channel's variable above 0.8 |
+| `reported_outcome` | the channel's variable is an outcome the channel reports ("Channels") |
+| `no_search_volume` | the channel's kind is search and no control is the volume of search queries: demand moves both its spend and the KPI, so its effect tends to be overstated |
+| `demand_harvesting` | the channel's kind is one that reaches people already on their way to buy: searches for the brand's own name (`brand_search`) or people who already visited (`retargeting`). Its spend follows demand the advertising did not make, so its effect tends to be overstated whatever the data |
+| `reported_kpi` | the KPI is marked as a count the channels report (the conversions of the advertising platforms, say): it is not the business's own sales, and it falls to nothing when the advertising stops, so it measures how the platforms count, not what the advertising caused. Every channel takes it |
+
+| `seasonal_overlap` | the calendar shares of the variable and of the KPI are both at least 0.4 (`SEASON_OVERLAP`) |
+| `season_unchecked` | the data covers less than two years (`T < 2P`), so the calendar shares cannot be read; every channel takes it |
+
+**Calendar share** (`calendar_share(x, P)`) is how much of a series repeats with the calendar, with what pure noise would give subtracted. `P` is the whole number of periods in a year (`floor(periods_per_year)`: 52 for weeks, 12 for months, 365 for days); period `t` (from 0) falls in bin `t mod P`; `profile[b]` is the mean of `x` over the periods of bin `b`; with `SSR = sum_t (x[t] - profile[t mod P])^2` and `SST = sum_t (x[t] - mean(x))^2`, both summed from the first period,
+`calendar_share = 1 - (SSR / (T - P)) / (SST / (T - 1))`.
+It is not a number when `T < 2P` or the series is constant. Without the correction, a series of noise would show about 0.5 over two years and 0.33 over three; with it, noise gives about 0, a pattern that repeats every year exactly gives 1, and the share can fall below 0.
+
+Why `seasonal_overlap` and `season_unchecked`. When the spend of a channel rises and falls with the same calendar as the KPI, the model cannot tell the channel's effect from the season: on the synthetic trials (`bench/labels.mjs`, PROGRESS.md Phase 9) a channel with spend in every period took the KPI's seasonal peaks into its own effect, with a narrow interval and a converged run, and its ROI came out two to five times the truth while labelled `high`. Under two years nobody can see whether this happens, so every channel is `low`. Both make the label `low`. The threshold 0.4 is **provisional** (decided 2026-12-09): on the trials the KPI with a season gives 0.7 to 0.98, a channel run in flights tied to the calendar 0.84 to 0.97, a channel without a season about 0.
+
+`reported_outcome`, `no_search_volume`, `demand_harvesting` and `reported_kpi` are set when the data is prepared ("Data preparation" in FORMATS.md), not by `data_flags`, and travel with the channel into the model. `reported_outcome` makes the label `low`: the channel's own count of what it caused moves with the KPI for reasons other than the channel, and its effect cannot be told from them. `no_search_volume` and `demand_harvesting` keep the label from `high`: the ROI is still shown. `reported_kpi` makes it `low`. `demand_harvesting` and `reported_kpi` were decided 2026-12-09 (PROGRESS.md Phase 9); the kinds that harvest demand are the constant `DEMAND_KINDS`.
+
+Channel flags from the posterior of the channel's effect coordinate (`posterior_flags`): `log_roi`, or `logit(share)` for a `share` channel ("Priors").
+
+| Flag | Condition (**initial**) |
+| --- | --- |
+| `prior_dominated` | `contraction = 1 - var(draws) / prior_variance` below 0.2: the data moved the channel's own prior little |
+| `wide_interval` | the 95% quantile of the effect is more than 6 times its 5% quantile: of the ROI, or of the share |
+| `moderate_interval` | more than 3 times (and not `wide_interval`) |
+| `not_converged` | `rhat` above 1.01 or `ess_bulk` below 400, or either is not a number (a chain that never moved) |
+
+`prior_variance` is the variance of the prior of the coordinate: `roi_sd^2` for `log_roi`, and `trigamma(share_a) + trigamma(share_b)` for `logit(share)` (the variance of the logit of a Beta(a, b) variable; 1.655 under the default Beta(1, 99)). `trigamma` is the derivative of the digamma function: `trigamma(x) = trigamma(x + 1) + 1 / x^2` until `x` reaches 20 (`TRIGAMMA_SHIFT`), then `1/x + 1/(2x^2) + 1/(6x^3) - 1/(30x^5) + 1/(42x^7) - 1/(30x^9)`.
+
+Channel flag from the results (`effect_flags`), from the median over the draws of the channel's contribution share ("Results"):
+
+| Flag | Condition (**provisional**, 2026-12-09) |
+| --- | --- |
+| `small_effect` | the median contribution share is below 0.02 (`MIN_EFFECT_SHARE`) |
+
+An effect this small is hard to tell from the noise of the KPI: on the synthetic trials most channels whose true share was under 2% came out two to five times too large, with intervals that did not say so. It makes the label `low`. Under the default prior a `share` channel is about 1% unless the data says otherwise, so it usually takes this flag.
+
+Flags of the run, which every channel takes (`run_flags`), from the divergent transitions after the warm-up of all chains:
+
+| Flag | Condition |
+| --- | --- |
+| `divergent_transitions` | at least one |
+| `many_divergent_transitions` | at least 1% (`MAX_DIVERGENT_SHARE`) of the draws kept |
+
+Flag of the run from the results, which every channel takes (`baseline_flags`), from the median over the draws of the baseline share ("Results"):
+
+| Flag | Condition (**provisional**, 2026-12-09) |
+| --- | --- |
+| `negative_baseline` | the median baseline share is below 0: the channels together are given more than the KPI |
+
+A negative baseline means the model has the advertising explain more than all of the KPI and something negative make up the rest: the channels have taken the baseline's part and their effects cannot be read. It makes every channel `low`. A median that is not a number raises no flag.
+
+Flag of the run from the inputs, which every channel takes (`control_flags`), from the KPI and each control as the model reads them (over the periods fitted, before they are centred and scaled):
+
+| Flag | Condition (**provisional**, 2026-12-16) |
+| --- | --- |
+| `kpi_like_control` | the correlation of a control with the KPI is at least 0.95 (`KPI_LIKE_CORRELATION`) |
+
+The correlation is Pearson's, of the values as they are; it is not a number when either series is constant, and then raises no flag. The flag carries the names of the controls that raise it. A control that moves with the KPI this closely is mostly the KPI again (units sold beside sales, say): the baseline explains the KPI with it, the advertising's part goes into it, and nothing in the fit says so, since the fit is good. On real data a column of units sold (correlation 0.998) took an event's multiplier from 2.8 to 0.98 and the ROI of all advertising from 2.7 to 0.27, labelled `high` (PROGRESS.md "KPI とほぼ同じ列が外部要因に入る"). It makes every channel `low`, and an evaluated event `low`.
+
+Decided 2026-12-16 from `bench/kpi_like.mjs` (PROGRESS.md): with a control that is the KPI plus noise, at correlations 0.999, 0.99 and 0.95, all 36 evaluated events stayed `high` and all missed the true multiplier; the weekly runs were mostly `low` already (3 `high` of 378 channels, all wrong). The threshold catches every such control at 0.999 and 0.99 and 44 of 54 at 0.95, and none of the legitimate controls of the trials: the weeks of the KPI's true peaks correlate 0.80 to 0.92 with it. A control at 0.8 still biases the results (41% of the weekly `high` wrong, against 5% without it; 8 of 12 events missed), but correlation cannot tell it from those peaks, so it is left to the wording where controls are chosen: a column made from the KPI, or decided with it, is not a control. The correlation of the changes from one period to the next, and of what is left after the default baseline, put the peaks higher than such controls and were not used.
+
+A divergent transition means the sampler met a region of the posterior it could not follow, so the draws may miss part of it; a few keep every channel from `high`, many make every channel `low`.
+
+Label (`label`): `low` if `data_level` is `low` or the channel has `prior_dominated`, `wide_interval`, `not_converged`, `reported_outcome`, `reported_kpi`, `many_divergent_transitions`, `negative_baseline`, `seasonal_overlap`, `season_unchecked`, `small_effect` or `kpi_like_control` (`LOW_FLAGS`); otherwise `medium` if it has any flag; otherwise `high`. `trades_off` ("Layers") is not among the flags the label reads. `data_level` `medium` does not cap the label: on the synthetic datasets it would leave no channel `high` (PROGRESS.md, 2026-12-06).
+
+Label of a span ("Results over a span"): the channel's label in the run, unchanged, so a span never says more than the whole. Decided 2026-12-14 from `bench/span_labels.mjs` (PROGRESS.md, Phase 12): over the months, quarters, halves and years of the trials (5,100 spans of a channel with spend), 9.6% of `high` and 17.7% of `high` or `medium` missed the true ROI of the span (11.4% and 20.8% over months); lowering a span by the width of its own interval, as a channel's is, changed almost nothing.
+
+Label of an evaluated event (`event_label`, "Evaluation of an event"), from the days fitted `T`, the multipliers of its check windows and its controls:
+
+| Flag | Condition | Label |
+| --- | --- | --- |
+| `short_history` | `T < P`: under a year, the baseline has no seasonality ("Defaults") | `low` |
+| `no_check_windows` | no check window could be taken | at most `medium` |
+| `check_windows_off` | a check window's 90% interval of the multiplier lies outside `1 ± EVENT_CHECK_BAND` (0.1): `q05 > 1.1` or `q95 < 0.9`; or its multiplier is not a number (the median of its baseline is not above 0: that window's baseline is the least to be trusted). An infinite 95% point is not below 0.9 | one: at most `medium`; two or more (`EVENT_CHECKS_LOW`): `low` |
+| `check_windows_wide` | there are check windows and none can tell: none has a multiplier whose 90% interval is as narrow as `EVENT_CHECK_WIDTH` (1.25), `q05 > 0` and `q95 <= 1.25 q05`. A window wider than the band's own `1.1 / 0.9` touches the band wherever its median is | at most `medium` |
+| `kpi_like_control` | a control of the event's model, over the days fitted, as above | `low` |
+
+Otherwise `high`. The flag `check_windows_off` carries the number of such windows. Decided 2026-12-13 (PROGRESS.md, Phase 12): on the trials, 5.9% of `high` and 7.4% of `high` or `medium` missed the true uplift, and none said there was one where there was none; a shift of the level two months before the event, which the baseline misses every time, was `low` every time. With the band at 0 (any check window whose interval leaves out 1), the advertising's own swings put 128 of 216 check windows outside it. `check_windows_wide` was decided 2026-12-15 from `bench/event_noise.mjs` (PROGRESS.md): on 54 trials whose days jump (check windows 1.5 and 3 wide), the rule without it called 48 `high`, of which 12.5% missed and 40% in the worst type, a lasting shift of the level that the wide windows let pass; reading the windows' medians did not tell the misses apart. With it none of them is `high`, 11.3% of `high` or `medium` miss (25% in the worst type), and no label of the earlier trials changes (their windows are under 1.1 wide).
+
+Label of a next move (`next_move_label`, "Next move"): the channel's label, lowered to at most `medium` with `few_effective_draws` (the effective draws below `NEXT_MOVE_ESS_SHARE` of the draws), and to `low` with `form_changes` (`T < P <= T + H`). Decided 2026-12-12 (PROGRESS.md, Phase 11).
+
+Run-level warnings shown above the results: `insufficient_data` (`data_level` is `low`), `divergent_transitions` (some remain after the warm-up), `not_converged` (any parameter), `negative_baseline`, `reported_kpi` (the KPI is a count the channels report), and `kpi_like_control` (with the names of the controls).
+
+What the rule does on the synthetic datasets (`bench/golden/reliability.json`, true values in `posterior.json`):
+
+| Dataset | Channel | True ROI | 90% interval | Flags | Label |
+| --- | --- | --- | --- | --- | --- |
+| `weekly_3ch` (156 weeks, 13 points per effect) | search | 3.0 | 1.62 – 4.25 | `seasonal_overlap` | low |
+| | social | 1.5 | 0.61 – 2.67 | `seasonal_overlap`, `moderate_interval` | low |
+| | video | 0.8 | 0.58 – 0.79 | `small_effect` | low |
+| `weekly_low` (52 weeks, 5.8) | display | 1.2 | 0.27 – 2.34 | `collinear`, `season_unchecked`, `wide_interval` | low |
+| | social | 1.0 | 0.29 – 2.85 | `collinear`, `season_unchecked`, `wide_interval` | low |
+| | search | 2.5 | 0.26 – 2.55 | `low_variation`, `season_unchecked`, `wide_interval` | low |
+| | video | 0.6 | 0.48 – 1.10 | `few_active_periods`, `season_unchecked`, `small_effect` | low |
+| | affiliate | 1.8 | 0.32 – 3.77 | `season_unchecked`, `wide_interval` | low |
+| `weekly_short` (26 weeks, 4.3) | all five | | | `insufficient_data`, `season_unchecked` | low |
+
+Three things to read from it. A channel whose spend barely changes (`weekly_low` search) cannot be measured: its estimate sits near the prior, far from the true 2.5, and the label says low. One synthetic interval misses its true value by a hair (`weekly_3ch` video, 0.79 against 0.8): a 90% interval misses one time in ten, and the label does not promise otherwise. Wording on screen must not suggest it does. And the rules of 2026-12-09 cost labels that were right: the search and social spend of `weekly_3ch` follow the KPI's yearly season (calendar shares 0.54 and 0.95, the KPI's 0.52), and although their intervals hold the truth, the data cannot show that the season did not lend them its effect, so they are low. How often this happens against how often it stops a wrong `high` is measured on the trials (`bench/labels.mjs`, PROGRESS.md Phase 9).
+
+### Recurring peaks of the KPI
+
+Periods of the year in which the KPI rises above its neighbours every year (`recurring_peaks`): a gift season, a holiday, a sale held at the same time each year. The engine proposes them as periods to enter ("Periods entered on a screen" in FORMATS.md), each becoming a control; it changes nothing by itself and needs no calendar, so it works the same for any business. Decided 2026-12-09 (PROGRESS.md, Phase 9); the thresholds are **provisional**.
+
+With `P = floor(periods_per_year)`, and only when `T >= 2P` (none otherwise):
+
+1. The running median `m[t]` of the KPI over the periods `t - h` to `t + h` that exist, with `h = w // 2` and the window `w = max(3, (P // 4) | 1)` (the odd number at or just above a quarter of a year: 13 weeks, 3 months, 91 days). The median of an even number of values is the mean of the middle two, as NumPy takes it. A peak of a few periods stands out from it; the smooth season and the trend do not.
+2. The rise `r[t] = y[t] - m[t]` and its spread `s = MAD_SCALE * median_t |r[t] - median(r)|`, `MAD_SCALE = 1.4826` (the median absolute deviation scaled to the standard deviation of normal noise). No peak when `s` is not above 0.
+3. Bin `b` (periods `t` with `t mod P = b`) is a peak when `r[t] > PEAK_RISE * s` in every one of its periods, `PEAK_RISE = 3`. Over two years, noise alone passes this in about one bin in ten thousand.
+4. Consecutive peak bins make one run, and a run that reaches bin `P - 1` joins one that starts at bin 0 (a peak across the turn of the year). Each run is its first bin and its number of bins (a run across the turn of the year starts near `P - 1` and counts on through 0), in the order of their first bins.
+
+The application turns a run into the date ranges of its periods in each year, and offers it beside the periods of its calendar table whose dates overlap them (a table in the application, not the engine, which the user can replace).
+
+On the trials of `bench/labels.mjs` (PROGRESS.md Phase 9) it finds the three peaks a year of every type that has them (the middle 21 of 27 weeks, all 9 months) and nothing in the types without them. Entering the peaks makes the estimates better; it does not change `seasonal_overlap`, which still reads the KPI and the variable as they are: judged on what is left after the entered periods, it made wrong `high` labels common when the periods were not exact (PROGRESS.md).
+
+## Input errors
+
+The cases where no result can be computed, each reported with what to fix:
+
+- what the preparation of the data refuses (`PrepareError`, "Data preparation" in FORMATS.md): fewer than 8 periods, a blank or a missing date in the KPI or a control, a reach finer than the model's period, a negative spend, and the others listed there;
+- a constant KPI (`ScaleError`);
+- a channel whose variable is zero in every period (`ScaleError`);
+- inputs that are not the series of a model (`DataError`): an empty KPI or a series that is not as long as it; a number that is not finite in the KPI, the spend, a variable, a frequency or a base column (or a KPI so large that its spread is not finite); a negative spend, variable or frequency; a frequency that is not 0 exactly where the reach is 0; `max_lag` outside 0 to `T`; more knots than periods, or more seasonal columns (`2 fourier_order`) than periods, or a negative order; a `season_sd` that is not positive and finite or a `season_power` that is negative or not finite; a `group_rho` outside `[0, 1)`; a group that is not a whole number from -1, or not one per channel; a `first_weekday` that is not a whole number from -1 to 6; a value of a unit of KPI that is not positive and finite; a share of a KPI whose total is not above 0;
+- a description of the channels that does not fit the data: not one entry and one series per channel, a reach-and-frequency channel without its frequency, an ROI for a channel without spend, a prior out of range ("Priors as they are asked"), which includes parameters so large or so small that a constant of the log density (`log B(a, b)`, `1 / sd^2`) is not finite (`ChannelError`).
+
+## Differences from Meridian
+
+Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Compared line by line against its source at commit `03e356b` (version 2.2.2) for a national model on 2026-12-10 (PROGRESS.md, Phase 8); file references are to that commit.
+
+| | Meridian | mbt-mmm v1 |
+| --- | --- | --- |
+| Geography | geo-level hierarchy; a national model sets the population to 1 and the geo random effects to 0 | national only |
+| KPI scaling | `(y - mean) / sd`, `sd` with `ddof = 0` (`model/transformers.py`) | the same; a constant KPI is refused ("Input errors") |
+| Media scaling | divided by the median of its values above 0 (`MediaTransformer`) | the same |
+| Controls | centred and scaled with `ddof = 0`, Normal(0, 5) | the same |
+| Media variable | impressions or other execution, with spend for ROI (its total only) | the same; spend is the default variable |
+| Reach and frequency | `adstock(reach * hill(frequency))`, `ec - 0.1` and slope LogNormal(0.7, 0.4), reach scaled like media, frequency not scaled | the same |
+| ROI to coefficient | `beta = roi S / sum_t h rpk sd(y)`; `revenue_per_kpi` may vary by period | the same with one value per unit `v` for every period |
+| Channels without spend | organic media with a contribution prior Beta(1, 99) on the share of the total outcome | the same, as the `share` effect |
+| Treatments that are not media | linear, with a contribution prior (TruncatedNormal(0, 0.1, -1, 1) by default) | not modelled as channels: they are control columns (`b`, Normal(0, 5)) |
+| A count KPI without a value per unit | one ROI prior for every paid channel, in KPI per currency, derived from a prior on the total share of paid media (mean 0.4, sd 0.2), used only when every paid channel keeps the default ROI prior; a mix of default and custom priors is an error (`model/context.py`) | the same prior (`paid_total_prior`), per channel: a channel whose prior is set keeps it, the others take the derived one, and its sums take every channel with spend (decided 2026-12-10: the screens set priors channel by channel) |
+| Priors per channel | any distribution | the families of "Priors", their parameters set per channel |
+| Adstock | geometric by default (a binomial decay is an option), weights divided by their sum over `max_lag + 1`, `max_lag = 8` | geometric only, the same weights and default; with `max_lag = T` the window has `T + 1` weights where Meridian's has `T` |
+| Transform order | adstock then Hill by default | the same |
+| ROI, `alpha`, `ec`, slope priors | LogNormal(0.2, 0.9), Uniform(0, 1), TruncatedNormal(0.8, 0.8, 0.1, 10), slope 1 | the same |
+| Noise | Normal, `sigma` HalfNormal(5) | the same |
+| Baseline | a national model defaults to 1 knot (a constant intercept) and has no seasonality term; knots sit at whole periods (`np.linspace(..., dtype=int)`), Normal(0, 5) | `T // P + 1` knots at real-valued positions plus Fourier seasonality of order up to 2 ("Defaults"), Normal(0, 5). This changes the posterior: it is a choice made here, so that a seasonal KPI is not taken for advertising (PROGRESS.md, Phase 9) |
+| Contribution and baseline share | divided by the posterior mean of the fitted total | the contribution share by the KPI's total; the baseline share per draw by `B + sum_c total[c]` ("Results"): the means are close, the intervals of the baseline share differ |
+| Marginal ROI | a 1% increase (`incremental_increase = 0.01`) | the derivative at the present spend; Meridian's is lower by under 1% |
+| Response curves | multipliers 0 to 2 by 0.2; mean and 90% interval | multipliers 0 to 2 by 0.25 (the npm default); mean, median and 90% interval |
+| Budget reallocation | fixed budget by default; bounds `(1 -+ 0.3) x budget x present share`; a grid of about 1e-4 to 1e-3 of the budget, whole-number spends; reach-and-frequency channels at their optimal frequency | the same bounds (since 2026-12-10); 1,000 equal steps; reach and frequency at the present frequency; no flexible-budget mode |
+| Forecast | none (`expected_outcome` refuses new periods) | "Forecast" |
+| Convergence | classic Gelman-Rubin R-hat (TFP `potential_scale_reduction`, no split), "bad" above 1.2, NaN ignored; no ESS | rank-normalised split and folded R-hat with bulk ESS ("Diagnostics"), `not_converged` above 1.01, NaN counts as not converged |
+| Sampler | NUTS in TensorFlow Probability (`windowed_adaptive_nuts`) | port of nuts-rs |
+
+## Open questions
+
+- Thresholds of every flag, once real datasets have been run (PROGRESS.md keeps the list of runs).

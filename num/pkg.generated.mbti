@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/num"
+
+// Values
+pub fn clamp(Double, Double, Double) -> Double
+
+pub fn cos(Double) -> Double
+
+pub fn dot(FixedArray[Double], FixedArray[Double]) -> Double
+
+pub fn exp(Double) -> Double
+
+pub fn log(Double) -> Double
+
+pub fn log10(Double) -> Double
+
+pub fn log1p(Double) -> Double
+
+pub fn log_beta(Double, Double) -> Double
+
+pub fn mean(FixedArray[Double]) -> Double
+
+pub fn median(FixedArray[Double]) -> Double
+
+pub fn norm_cdf(Double) -> Double
+
+pub fn norm_ppf(Double) -> Double
+
+pub fn pow(Double, Double) -> Double
+
+pub fn sigmoid(Double) -> Double
+
+pub fn sin(Double) -> Double
+
+pub fn sum(FixedArray[Double]) -> Double
+
+pub fn trigamma(Double) -> Double
+
+pub fn within(Double, Double, Double) -> Bool
+
+// Errors
+
+// Types and methods
+pub struct Rng {
+  // private fields
+}
+pub fn Rng::new(UInt64, chain? : Int32) -> Self
+pub fn Rng::next_u64(Self) -> UInt64
+pub fn Rng::normal(Self) -> Double
+pub fn Rng::uniform(Self) -> Double
+
+// Type aliases
+
+// Traits

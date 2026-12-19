@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "t-ujiie-g/mbtmmm_engine/diagnostics"
+
+// Values
+pub fn ess_bulk(Array[FixedArray[Double]]) -> Double
+
+pub fn rhat(Array[FixedArray[Double]]) -> Double
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,31 @@
+# MoonBit
+_build/
+target/
+.mooncakes/
+.moonagent/
+
+# Reference sources cloned at pinned commits to port from (docs/dev/COMMANDS.md)
+.repos/
+
+# Node and build outputs
+node_modules/
+dist/
+*.tgz
+
+# Python (bench/reference)
+__pycache__/
+*.pyc
+.venv/
+
+# Measurements: raw results (the summaries under bench/results/ are committed)
+bench/results/*.raw.json
+
+# Real data never enters the repository (AGENTS.md §8.4)
+bench/fixtures/private/
+*.private.csv
+
+# Editors, OS, agents
+.DS_Store
+.vscode/
+.idea/
+.claude/worktrees/
