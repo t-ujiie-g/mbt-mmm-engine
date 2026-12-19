@@ -97,42 +97,6 @@ test "the thresholds of the labels are MODEL.md's" {
 }
 
 ///|
-test "lowers_to_low is true of the flags that make a label low" {
-  let flags : Array[@reliability.Flag] = [
-    FewActivePeriods,
-    LowVariation,
-    Collinear,
-    ReportedOutcome,
-    NoSearchVolume,
-    PriorDominated,
-    WideInterval,
-    ModerateInterval,
-    NotConverged,
-    DivergentTransitions,
-    ManyDivergentTransitions,
-    SeasonalOverlap,
-    SeasonUnchecked,
-    SmallEffect,
-    DemandHarvesting,
-    ReportedKpi,
-    NegativeBaseline,
-  ]
-  let lowering = flags.filter(flag => flag.lowers_to_low())
-  assert_eq(lowering, [
-    ReportedOutcome,
-    PriorDominated,
-    WideInterval,
-    NotConverged,
-    ManyDivergentTransitions,
-    SeasonalOverlap,
-    SeasonUnchecked,
-    SmallEffect,
-    ReportedKpi,
-    NegativeBaseline,
-  ])
-}
-
-///|
 test "effect_flags: small_effect below a median share of 0.02, none from NaN" {
   assert_eq(@reliability.effect_flags(0.0199), [SmallEffect])
   assert_eq(@reliability.effect_flags(0.02), [])

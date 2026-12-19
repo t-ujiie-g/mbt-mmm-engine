@@ -82,7 +82,9 @@ fn all_close(got : FixedArray[Double], want : Array[Double]) -> Bool {
 
 ///|
 test "a chain follows the traces of sampler.json: counts and flags identical, numbers within 1e-8" {
-  let golden : SamplerGolden = @json.from_json(@json.parse(sampler_golden))
+  let golden : SamplerGolden = @json.from_json(
+    @json.parse(@testdata.sampler_golden),
+  )
   assert_eq(golden.settings.max_depth, @sampler.SAMPLER_MAX_DEPTH)
   assert_eq(golden.traces.length(), 3)
   for trace in golden.traces {

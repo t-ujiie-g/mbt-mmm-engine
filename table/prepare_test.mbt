@@ -122,7 +122,7 @@ priv struct PrepareGolden {
 
 ///|
 fn prepare_cases() -> PrepareGolden raise {
-  @json.from_json(@json.parse(prepare_golden))
+  @json.from_json(@json.parse(@testdata.prepare_golden))
 }
 
 ///|

@@ -141,7 +141,9 @@ priv struct ChannelsGolden {
 ///|
 /// The model of each dataset of results.json, with its entry.
 fn results_cases() -> Array[(@model.ModelData, ResultsCase)] raise {
-  let golden : ResultsGolden = @json.from_json(@json.parse(results_golden))
+  let golden : ResultsGolden = @json.from_json(
+    @json.parse(@testdata.results_golden),
+  )
   [
     (spend_model(golden.weekly_3ch.config), golden.weekly_3ch),
     (
@@ -158,7 +160,9 @@ fn results_cases() -> Array[(@model.ModelData, ResultsCase)] raise {
 ///|
 /// The model of each dataset of channels.json, with its entry.
 fn channel_cases() -> Array[(@model.ModelData, ChannelCase)] raise {
-  let golden : ChannelsGolden = @json.from_json(@json.parse(channels_golden))
+  let golden : ChannelsGolden = @json.from_json(
+    @json.parse(@testdata.channels_golden),
+  )
   [
     (
       channel_model(@testdata.weekly_mixed_fixture, golden.weekly_mixed.config),

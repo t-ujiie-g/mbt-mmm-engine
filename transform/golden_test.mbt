@@ -54,7 +54,7 @@ priv struct TransformsGolden {
 
 ///|
 fn golden() -> TransformsGolden raise {
-  @json.from_json(@json.parse(transforms_golden))
+  @json.from_json(@json.parse(@testdata.transforms_golden))
 }
 
 ///|

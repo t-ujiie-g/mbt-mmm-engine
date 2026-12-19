@@ -43,7 +43,9 @@ fn pooled_channels(
 
 ///|
 test "trade_offs match layers.json: partners and flags identical, correlations within 1e-12" {
-  let golden : LayersGolden = @json.from_json(@json.parse(layers_golden))
+  let golden : LayersGolden = @json.from_json(
+    @json.parse(@testdata.layers_golden),
+  )
   assert_eq(golden.trade_off_correlation, @reliability.TRADE_OFF_CORRELATION)
   let kept : Map[String, Array[Array[Array[Double]]]] = Map([])
   for case_ in cases() {
@@ -113,12 +115,6 @@ test "trade_offs: a tie goes to the first channel" {
   assert_eq(got[0].partner, 1)
   assert_true(got[0].trades_off)
   assert_eq(got[1].partner, 0)
-}
-
-///|
-test "trades_off has its name" {
-  assert_eq(@reliability.Flag::TradesOff.name(), "trades_off")
-  assert_false(@reliability.Flag::TradesOff.lowers_to_low())
 }
 
 ///|

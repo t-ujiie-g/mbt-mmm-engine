@@ -83,7 +83,7 @@ let two_rf_thetas : Array[FixedArray[Double]] = [
 ///|
 test "two channels of reach and frequency have a slope each, in channel order" {
   let data = two_rf_model()
-  assert_eq(data.n_rf(), 2)
+  assert_eq(data.rf_channels.length(), 2)
   assert_eq(data.n_params(), 14)
   assert_eq(data.rf_channels, [0, 2])
   assert_eq(data.slope_index, [0, -1, 1])

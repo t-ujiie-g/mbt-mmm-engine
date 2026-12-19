@@ -63,8 +63,6 @@ pub fn data_flags(Array[FixedArray[Double]], Int32, FixedArray[Double], Double) 
 
 pub fn effect_flags(Double) -> Array[Flag]
 
-pub fn effect_prior_variance(@model.ModelData) -> FixedArray[Double]
-
 pub fn event_label(Int32, Double, Array[(Double, Double)], kpi_like? : Bool) -> EventLabel
 
 pub fn kpi_like_controls(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Int32]
@@ -82,8 +80,6 @@ pub fn posterior_flags(Array[FixedArray[Double]], @model.ModelData, Int32) -> Po
 pub fn recurring_peaks(FixedArray[Double], Double) -> Array[PeakRun]
 
 pub fn run_flags(Int32, Int32) -> Array[Flag]
-
-pub fn running_median(FixedArray[Double], Int32) -> FixedArray[Double]
 
 pub fn trade_offs(Array[FixedArray[Double]], FixedArray[Int32]) -> Array[TradeOff]
 
@@ -144,7 +140,6 @@ pub(all) enum Flag {
   TradesOff
   KpiLikeControl
 }
-pub fn Flag::lowers_to_low(Self) -> Bool
 pub fn Flag::name(Self) -> String
 
 #derive(Eq, @debug.Debug)

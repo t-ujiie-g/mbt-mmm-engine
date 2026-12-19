@@ -66,7 +66,7 @@ priv struct ReliabilityGolden {
 /// Each dataset with its entry of reliability.json.
 fn cases() -> Array[(@testdata.Dataset, ReliabilityCase)] raise {
   let golden : ReliabilityGolden = @json.from_json(
-    @json.parse(reliability_golden),
+    @json.parse(@testdata.reliability_golden),
   )
   let read = @testdata.Dataset::parse
   [

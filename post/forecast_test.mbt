@@ -39,7 +39,9 @@ priv struct ForecastGolden {
 fn forecast_cases() -> Array[
   (@model.ModelData, @testdata.Dataset, ForecastEntry),
 ] raise {
-  let golden : ForecastGolden = @json.from_json(@json.parse(forecast_golden))
+  let golden : ForecastGolden = @json.from_json(
+    @json.parse(@testdata.forecast_golden),
+  )
   let history = @testdata.Dataset::parse
   [
     (

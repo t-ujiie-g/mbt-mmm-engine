@@ -17,7 +17,9 @@ priv struct EventLabels {
 
 ///|
 test "event_label matches the cases of event.json" {
-  let golden : EventLabels = @json.from_json(@json.parse(event_golden))
+  let golden : EventLabels = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
   assert_true(golden.labels.length() >= 12)
   for case in golden.labels {
     // A multiplier that is not a number is null in JSON.

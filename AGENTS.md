@@ -29,7 +29,7 @@ moon info                    # commit .mbti diffs with the code; a diff means th
 ```
 
 - First use: `scripts/setup.sh` (`--python` also builds `.venv` for the reference).
-- The goldens, what each compares and its pass condition: `docs/dev/COMMANDS.md`. Regenerate with `python3 bench/reference/make_fixtures.py` in the pinned `.venv`; never edit one by hand, nor the `*_golden_test.mbt` it writes into the packages.
+- The goldens, what each compares and its pass condition: `docs/dev/COMMANDS.md`. Regenerate with `python3 bench/reference/make_fixtures.py` in the pinned `.venv`; never edit one by hand, nor the `testdata/*_golden.mbt` and `*_fixture.mbt` it writes.
 - `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/npm/chromium.mjs` runs it in Chromium (COMMANDS.md "npm").
 - Numbers in PROGRESS.md come from `bench/results/*.json` (VISION §2: never claim "fast" without a reproducible script).
 
@@ -85,7 +85,7 @@ Invariants that prevent expensive mistakes:
 
 ## 6. Testing conventions
 
-- Golden data: compare with the reference through `bench/golden/`. A package's tests read their golden from the generated `<name>_golden_test.mbt` beside them (a dataset from the `testdata` package), decode it with `@json`, imported `for "test"` only, and compare with `@num.within`. Besides goldens, test identities that hold exactly: contributions sum to `roi * spend`, baseline plus contributions is the fit, resampling preserves totals, `constrain` inverts `unconstrain`.
+- Golden data: compare with the reference through `bench/golden/`. A package's tests read their golden (`@testdata.<name>_golden`) and datasets from the `testdata` package, decode them with `@json`, both imported `for "test"` only, and compare with `@num.within`. Besides goldens, test identities that hold exactly: contributions sum to `roi * spend`, baseline plus contributions is the fit, resampling preserves totals, `constrain` inverts `unconstrain`.
 - Every `pub fn` gets ≥1 direct test; every error path (`raise`, `None`) is covered. Tests run on all backends (CI runs wasm-gc and js; wasm and native are tested by the local loop only).
 - Prefer `assert_eq` (or `assert_true(x is Pattern(...))`) over snapshots for stable results.
 - Statistical tests (the sampler against `posterior.json`) fix their seed and state their bounds; a bound that fails is investigated, not widened.

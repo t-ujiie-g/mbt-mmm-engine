@@ -20,3 +20,9 @@ test "lower" {
   assert_eq(Level::High.lower(High), High)
   assert_eq(Level::Medium.lower(Low), Low)
 }
+
+///|
+test "trades_off has its name" {
+  assert_eq(Flag::TradesOff.name(), "trades_off")
+  assert_false(Flag::TradesOff.lowers_to_low())
+}

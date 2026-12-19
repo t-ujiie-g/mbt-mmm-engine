@@ -13,7 +13,9 @@ priv struct PpfGolden {
 
 ///|
 test "norm_ppf agrees with the golden within 1e-13" {
-  let golden : PpfGolden = @json.from_json(@json.parse(diagnostics_golden))
+  let golden : PpfGolden = @json.from_json(
+    @json.parse(@testdata.diagnostics_golden),
+  )
   assert_eq(golden.norm_ppf.length(), 8)
   for point in golden.norm_ppf {
     assert_true(@num.within(@num.norm_ppf(point.p), point.z, 1.0e-13))

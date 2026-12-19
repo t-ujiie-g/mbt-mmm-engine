@@ -8,5 +8,6 @@ import {
 
 import {
   "moonbitlang/core/json",
+  "t-ujiie-g/mbtmmm_engine/testdata",
   "t-ujiie-g/mbtmmm_engine/num",
 } for "test"

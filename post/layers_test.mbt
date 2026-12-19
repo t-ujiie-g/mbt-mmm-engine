@@ -32,7 +32,9 @@ priv struct LayersGolden {
 
 ///|
 fn pooled_cases() -> Array[(@model.ModelData, PooledDataset)] raise {
-  let golden : LayersGolden = @json.from_json(@json.parse(layers_golden))
+  let golden : LayersGolden = @json.from_json(
+    @json.parse(@testdata.layers_golden),
+  )
   let p = golden.pooled_roi
   [
     (spend_model(p.weekly_3ch.config), p.weekly_3ch),

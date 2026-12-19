@@ -139,7 +139,7 @@ pub fn Flag::name(self : Flag) -> String {
 ///|
 /// Whether the flag makes a channel's label low on its own: `LOW_FLAGS` of the
 /// reference.
-pub fn Flag::lowers_to_low(self : Flag) -> Bool {
+fn Flag::lowers_to_low(self : Flag) -> Bool {
   self
   is (PriorDominated
   | WideInterval

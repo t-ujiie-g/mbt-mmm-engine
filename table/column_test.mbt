@@ -40,7 +40,7 @@ priv struct TypedGolden {
 
 ///|
 fn typed_golden() -> TypedGolden raise {
-  @json.from_json(@json.parse(text_golden))
+  @json.from_json(@json.parse(@testdata.text_golden))
 }
 
 ///|

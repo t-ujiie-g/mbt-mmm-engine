@@ -48,7 +48,7 @@ test "build_channel_model_data reads each channel's variable, effect and frequen
     unspent=true,
     media=[[1.0, 2.0], [0.0, 5.0]],
   )
-  assert_eq(data.n_rf(), 1)
+  assert_eq(data.rf_channels.length(), 1)
   assert_eq(data.n_params(), 2 * 3 + 1 + 1 + 1)
   assert_eq(data.is_rf, [false, true])
   assert_eq(data.is_share, [false, true])

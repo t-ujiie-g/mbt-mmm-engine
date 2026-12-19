@@ -214,7 +214,7 @@ pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
 /// positive, none is so large or so small that a constant of the log density
 /// made from it is not finite, and for `Media` the prior of `ec` has at least
 /// `EC_MASS_MIN` of its mass within `[EC_LO, EC_HI]`.
-pub fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
+fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
   let positive = [
     self.roi_sd,
     self.share_a,
