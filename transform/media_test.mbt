@@ -6,7 +6,7 @@ test "adstock and its derivative match transforms.json within 1e-12" {
     let out = FixedArray::make(case_.x.length(), 0.0)
     let dalpha = FixedArray::make(case_.x.length(), 0.0)
     @transform.adstock(case_.x, case_.alpha, case_.max_lag, out)
-    assert_true(all_within(out, case_.out, 1.0e-12))
+    assert_true(@testdata.all_within(out, case_.out, 1.0e-12))
     out.fill(0.0)
     @transform.adstock_with_dalpha(
       case_.x,
@@ -15,8 +15,8 @@ test "adstock and its derivative match transforms.json within 1e-12" {
       out,
       dalpha,
     )
-    assert_true(all_within(out, case_.out, 1.0e-12))
-    assert_true(all_within(dalpha, case_.dalpha, 1.0e-12))
+    assert_true(@testdata.all_within(out, case_.out, 1.0e-12))
+    assert_true(@testdata.all_within(dalpha, case_.dalpha, 1.0e-12))
   }
 }
 
@@ -45,7 +45,11 @@ test "adstock_with_dalpha gives adstock and its slope" {
   assert_eq(out, [4.0, 2.0, 1.0, 0.0])
   // adstock is 7 alpha^t / (1 + alpha + alpha^2) for t <= 2.
   assert_true(
-    all_within(dalpha, [-32.0 / 7.0, 12.0 / 7.0, 20.0 / 7.0, 0.0], 1.0e-15),
+    @testdata.all_within(
+      dalpha,
+      [-32.0 / 7.0, 12.0 / 7.0, 20.0 / 7.0, 0.0],
+      1.0e-15,
+    ),
   )
 }
 
@@ -56,7 +60,7 @@ test "hill matches transforms.json within 1e-12" {
   for case_ in cases {
     let out = FixedArray::make(case_.a.length(), 0.0)
     @transform.hill(case_.a, case_.ec, out)
-    assert_true(all_within(out, case_.out, 1.0e-12))
+    assert_true(@testdata.all_within(out, case_.out, 1.0e-12))
   }
 }
 

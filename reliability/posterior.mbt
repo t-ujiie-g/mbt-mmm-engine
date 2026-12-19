@@ -25,12 +25,9 @@ pub fn effect_prior_variance(data : @model.ModelData) -> FixedArray[Double] {
 }
 
 ///|
-/// The flags read off the draws of channel `channel`'s effect coordinate in
-/// each chain (`log_roi`, or the logit of its share): `PriorDominated` when
-/// the contraction is below `MIN_CONTRACTION`, `WideInterval` or
-/// `ModerateInterval` from the ratio of the 95% to the 5% quantile of the
-/// ROI, or of the share, and `NotConverged` when `rhat` is above `MAX_RHAT`,
-/// `ess_bulk` below `MIN_ESS`, or either is NaN.
+/// The flags read off the draws of `channel`'s effect coordinate in each chain (`log_roi`, or the
+/// logit of its share), as MODEL.md "Reliability labels" sets them; a NaN `rhat` or `ess_bulk` is
+/// `NotConverged`.
 pub fn posterior_flags(
   chains : Array[FixedArray[Double]],
   data : @model.ModelData,

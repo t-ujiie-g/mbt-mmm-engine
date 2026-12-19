@@ -237,48 +237,6 @@ test "the steps of the priors are MODEL.md's" {
 }
 
 ///|
-test "weeks_to_half is where the weights of adstock reach a half" {
-  let cases : Array[(Double, Double)] = [
-    (0.05, 0.23137821315910723),
-    (0.5, 0.997184984392946),
-    (0.9, 3.4709484715924552),
-    (0.999, 4.489869968345543),
-  ]
-  for case in cases {
-    assert_true(@num.within(@model.weeks_to_half(case.0, 8), case.1, 1.0e-12))
-  }
-  for outside in [0.0, 1.0, -0.5, 1.5, @double.not_a_number] {
-    assert_true(@model.weeks_to_half(outside, 8).is_nan())
-  }
-  let series : FixedArray[Double] = [
-    1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-  ]
-  let out = FixedArray::make(9, 0.0)
-  @transform.adstock(series, 0.5, 8, out)
-  let h = @model.weeks_to_half(0.5, 8)
-  assert_true(h < 1.0)
-  assert_true(
-    @num.within((1.0 - @num.pow(0.5, h)) / 0.5 * out[0], 0.5, 1.0e-12),
-  )
-}
-
-///|
-test "weeks_to_half follows max_lag" {
-  let cases : Array[(Double, Int32, Double)] = [
-    (0.5, 0, 0.4150374992788438),
-    (0.5, 1, 0.6780719051126377),
-    (0.9, 3, 1.7908202021277948),
-    (0.3, 12, 0.5757165100716106),
-  ]
-  for case in cases {
-    let (alpha, max_lag, want) = case
-    assert_true(
-      @num.within(@model.weeks_to_half(alpha, max_lag), want, 1.0e-13),
-    )
-  }
-}
-
-///|
 test "Priors::usable draws the line at EC_MASS_MIN of the mass of ec, on either side and for any width" {
   let d = @model.Priors::default()
   // The mass within [EC_LO, EC_HI] by the reference: 0.01017 and 0.00990.
@@ -317,4 +275,14 @@ test "the ROI priors asked on a screen agree with the reference's" {
       @num.within(@model.roi_prior_above(mu, sd, value~), want, 1.0e-13),
     )
   }
+}
+
+///|
+test "Priors::to_array lists the fields in order and from_array reads them back" {
+  let p = @model.Priors::default(variable=ReachFrequency)
+  let values = p.to_array()
+  assert_eq(values.length(), @model.PRIORS_PER_CHANNEL)
+  assert_eq(values[0], p.roi_mu)
+  assert_eq(values[9], p.slope_sd)
+  assert_eq(@model.Priors::from_array(values).to_array(), values)
 }

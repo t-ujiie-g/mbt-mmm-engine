@@ -38,3 +38,9 @@ test "sigmoid at known points" {
   assert_eq(@num.sigmoid(-800.0), 0.0)
   assert_eq(@num.sigmoid(800.0), 1.0)
 }
+
+///|
+test "LOG_2 and LOG_SQRT_2PI are the logarithms they name, to the bit" {
+  assert_eq(@num.LOG_2, @num.log(2.0))
+  assert_eq(2.0 * @num.LOG_SQRT_2PI, @num.log(2.0 * 3.141592653589793))
+}

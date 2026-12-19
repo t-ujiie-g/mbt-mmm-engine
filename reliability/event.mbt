@@ -22,13 +22,8 @@ pub const EVENT_CHECK_WIDTH : Double = 1.25
 pub const EVENT_USUAL_CHANGE : Double = 0.05
 
 ///|
-/// What lowers the label of an evaluated event (MODEL.md "Reliability
-/// labels"): `ShortHistory`, under a year of days fitted; `NoCheckWindows`,
-/// no check window could be taken; `CheckWindowsOff`, a check window's 90%
-/// interval lies outside `1 ± EVENT_CHECK_BAND` or its multiplier is not a
-/// number; `CheckWindowsWide`, no check window's interval is as narrow as
-/// `EVENT_CHECK_WIDTH`; `KpiLikeControl`, a control of the event's model is
-/// mostly the KPI again.
+/// What lowers the label of an evaluated event (MODEL.md "Reliability labels"; `EventFlag::name`
+/// gives each one's name there).
 #derive(Eq, Debug)
 pub(all) enum EventFlag {
   ShortHistory
@@ -62,14 +57,9 @@ pub struct EventLabel {
 }
 
 ///|
-/// The label of an event evaluated on `n_times` days, from the 5% and 95%
-/// points of the multipliers of its check windows (MODEL.md "Reliability
-/// labels"): low under a year of days; at most medium without a check
-/// window; one check window outside `1 ± EVENT_CHECK_BAND`, or whose multiplier
-/// is not a number, makes it at most medium, `EVENT_CHECKS_LOW` or more low;
-/// check windows of which none is as narrow as `EVENT_CHECK_WIDTH` make it at
-/// most medium. `kpi_like`, a control of the event's model that is mostly the
-/// KPI again (`kpi_like_controls` over the days fitted), makes it low.
+/// The label of an event evaluated on `n_times` days, from the 5% and 95% points of the multipliers
+/// of its check windows and whether a control is KPI-like (`kpi_like_controls` over the days
+/// fitted), as MODEL.md "Reliability labels" sets it.
 pub fn event_label(
   n_times : Int32,
   periods_per_year : Double,

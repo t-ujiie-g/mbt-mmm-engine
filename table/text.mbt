@@ -60,10 +60,8 @@ fn normalise_unit(unit : Int32) -> Int32 {
 }
 
 ///|
-/// A cell as numbers and dates read it (FORMATS.md "Input files"): ASCII spaces, tabs and
-/// ideographic spaces (U+3000) dropped at both ends, then the full-width digits and
-/// `＋ － ． ， ％ ／`, with the minus sign U+2212, turned into their ASCII characters. Blanks
-/// inside the cell stay.
+/// A cell as numbers and dates read it (FORMATS.md "Input files", "Characters"): blanks dropped
+/// at both ends and full-width characters turned into ASCII; blanks inside the cell stay.
 pub fn normalise(text : String) -> String {
   let cell = Cell::new(text)
   let out = StringBuilder()

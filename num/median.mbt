@@ -5,7 +5,7 @@
 pub fn median(xs : FixedArray[Double]) -> Double {
   let size = xs.length()
   if size == 0 || xs.iter().any(x => x.is_nan()) {
-    return 0.0 / 0.0
+    return @double.not_a_number
   }
   let sorted = xs.copy()
   sorted.sort()

@@ -1,42 +1,7 @@
 ///|
-/// A plan a forecast cannot be made from (MODEL.md "Forecast"): a control's
-/// or a channel's planned series that does not have a value for each period
-/// of the plan, or holds one that is not finite (or, for a channel's
-/// variable or frequency, negative), or a plan for a control the model does
-/// not have; future baseline columns that are not the model's (`BaseColumns`:
-/// their number, or the periods of a column that is shorter or longer than the
-/// first); a negative number of periods; no draw to read a next move from;
-/// for the evaluation of an event, an actual KPI that is not one finite value
-/// per period of the plan, a segment that is empty or reaches outside it, an
-/// event of no days; for response curves over periods, a set of periods that
-/// is empty (`PeriodSet` with -1) or holds a period outside the data, a
-/// multiplier below 0 or not finite, and multipliers tried that are not one
-/// per channel (`MultiplierCount`).
-pub suberror PlanError {
-  Horizon(horizon~ : Int32)
-  ControlPlan(control~ : Int32)
-  MediaPlan(channel~ : Int32)
-  FrequencyPlan(channel~ : Int32)
-  BaseColumns(expected~ : Int32, got~ : Int32)
-  NoDraws
-  Replications(replications~ : Int32)
-  ActualKpi
-  Segment(first~ : Int32, days~ : Int32)
-  EventLength(length~ : Int32)
-  PeriodSet(period~ : Int32)
-  Multiplier(value~ : Double)
-  MultiplierCount(expected~ : Int32, got~ : Int32)
-}
-
-///|
-/// The baseline columns of the `horizon` periods after `n_times` (MODEL.md
-/// "Forecast"), one series of `horizon` values per column: the trend held at
-/// its last knot, the seasonality and the weekdays continued, and each control's `planned`
-/// values standardised with the mean and standard deviation of its history
-/// in `controls`, or 0 (its mean) where it has none, `planned` being shorter
-/// than `controls` included. Also returns the controls assumed at their mean.
-/// Raises on a negative `horizon`, on a plan of a control that does not have
-/// `horizon` finite values, and on more plans than controls.
+/// The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the trend
+/// at its last knot, the seasonality and weekdays continued, the `planned` controls standardised
+/// like their history or 0 (their mean). Also returns the controls assumed at their mean.
 pub fn future_base_design(
   n_times : Int32,
   config : @model.Config,

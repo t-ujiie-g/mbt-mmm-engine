@@ -1,9 +1,7 @@
 ///|
-/// The KPI over the periods of a plan (MODEL.md "Forecast"), summarised over
-/// the draws: in each period the baseline, each channel's contribution
-/// (channel by period), the expected KPI and, with a noise seed, the
-/// predicted KPI; over the plan each channel's total contribution, the
-/// uplift (all channels together) and the expected and predicted totals.
+/// The KPI over the periods of a plan (MODEL.md "Forecast"), summarised over the draws: per period
+/// (channel by period for contributions) and over the plan, the uplift being all channels together.
+/// `predicted` and its total are set with a noise seed only.
 pub struct Forecast {
   baseline : Array[Summary]
   contributions : Array[Array[Summary]]
@@ -23,10 +21,9 @@ fn usable_plan(values : FixedArray[Double], horizon : Int32) -> Bool {
 }
 
 ///|
-/// The shape of channel `channel` over the history and the plan, before it
-/// is divided by its sum over the history: its history followed by `scaled`,
-/// its planned variable over its median, and for reach and frequency its
-/// frequency followed by the planned `frequency`.
+/// The shape of channel `channel` over the history and the plan, before it is divided by its sum
+/// over the history: its history followed by `scaled`, its planned variable over its median, and
+/// for reach and frequency its frequency followed by the planned `frequency`.
 fn extended_shape(
   params : @model.Params,
   data : @model.ModelData,
@@ -51,10 +48,9 @@ fn extended_shape(
 }
 
 ///|
-/// The baseline and each channel's contribution in each period of a plan, at
-/// the parameters `params` (MODEL.md "Forecast"): `scaled` is each channel's
-/// planned variable over its median, `frequency` the planned frequency of
-/// each reach-and-frequency channel.
+/// The baseline and each channel's contribution in each period of a plan, at the parameters
+/// `params` (MODEL.md "Forecast"): `scaled` is each channel's planned variable over its median,
+/// `frequency` the planned frequency of each reach-and-frequency channel.
 fn plan_parts(
   params : @model.Params,
   data : @model.ModelData,
@@ -82,10 +78,9 @@ fn plan_parts(
 }
 
 ///|
-/// The number of periods of a plan, after checking it as `forecast` does:
-/// one series of the same length per baseline column of the model, and one
-/// non-negative finite value per period for each channel's variable and
-/// each reach-and-frequency channel's frequency.
+/// The number of periods of a plan, after checking it as `forecast` does: one series of the same
+/// length per baseline column of the model, and one non-negative finite value per period for each
+/// channel's variable and each reach-and-frequency channel's frequency.
 fn check_plan(
   data : @model.ModelData,
   future_base : Array[FixedArray[Double]],
@@ -117,15 +112,9 @@ fn check_plan(
 }
 
 ///|
-/// The KPI over the periods of a plan, from the unconstrained `draws` of a
-/// model of `data` (MODEL.md "Forecast"). `future_base` holds the baseline
-/// columns of the plan's periods, as `future_base_design` gives them; `media`
-/// each channel's planned variable in the data's units, one value per
-/// period; `frequency` the planned frequency of each reach-and-frequency
-/// channel (read for those channels only). With `noise_seed` the predicted
-/// KPI is also given. Raises on a plan that is not one non-negative finite
-/// value per period for each channel, on baseline columns that are not the
-/// model's, and on a draw that does not have `data.n_params()` values.
+/// The `Forecast` of a plan from the unconstrained `draws` of a model of `data` (MODEL.md
+/// "Forecast"): `future_base` as `future_base_design` gives it, `media` each channel's planned
+/// variable and `frequency` that of each reach-and-frequency channel, in the data's units.
 pub fn forecast(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,

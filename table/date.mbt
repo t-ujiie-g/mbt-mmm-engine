@@ -7,6 +7,19 @@ pub const MIN_YEAR : Int32 = 1900
 pub const MAX_YEAR : Int32 = 2200
 
 ///|
+/// The first day a source or a period entered on a screen may hold: 1900-01-01
+/// (`days_from_civil(MIN_YEAR, 1, 1)`).
+pub const FIRST_DAY : Int32 = -25567
+
+///|
+/// The last day a source or a period entered on a screen may hold: 2200-12-31
+/// (`days_from_civil(MAX_YEAR, 12, 31)`).
+pub const LAST_DAY : Int32 = 84370
+
+///|
+const DAYS_PER_WEEK : Int32 = 7
+
+///|
 /// What a date cell names: a day, or a month held as its first day.
 #derive(Eq, Debug)
 pub(all) enum DateKind {
@@ -15,17 +28,12 @@ pub(all) enum DateKind {
 }
 
 ///|
-/// Why a cell is not a date.
+/// Why a cell is not a date as FORMATS.md "Input files" writes one; a blank cell is refused too.
 pub suberror DateError {
-  /// The cell is blank: a date is required.
   BlankDate
-  /// The text is not a date as FORMATS.md "Input files" writes one.
   NotADate
-  /// The year is outside `MIN_YEAR` to `MAX_YEAR`.
   YearOutOfRange
-  /// The month is not 1 to 12.
   NoSuchMonth
-  /// The day is not a day of its month.
   NoSuchDay
 }
 
@@ -106,7 +114,7 @@ pub fn civil_from_days(days : Int32) -> (Int32, Int32, Int32) {
 /// The day of the week of a day number: 0 is Monday, 6 is Sunday. 1970-01-01 is a Thursday.
 pub fn weekday(days : Int32) -> Int32 {
   let shifted = days + 3
-  shifted - 7 * floor_div(shifted, 7)
+  shifted - DAYS_PER_WEEK * floor_div(shifted, DAYS_PER_WEEK)
 }
 
 ///|
@@ -175,12 +183,8 @@ fn is_midnight(cell : Cell, pos : Int32) -> Bool {
 }
 
 ///|
-/// The day or the month a cell names, with its day number (FORMATS.md "Input files";
-/// `read_date` in `table_reference.py`). After `normalise`, a day is `2026-01-05`, `2026/1/5`,
-/// `20260105` or `2026年1月5日`, optionally followed by midnight (`2026/1/5 0:00`); a month is
-/// `2026-01`, `2026/1` or `2026年1月` and gives the day number of its first day. The year has
-/// four digits; month and day one or two, except in the eight bare digits; `-` and `/` are not
-/// mixed.
+/// The day or the month a cell names, with its day number, a month's being that of its first
+/// day (FORMATS.md "Input files", "Dates"; `read_date` in `table_reference.py`).
 pub fn read_date(text : String) -> (DateKind, Int32) raise DateError {
   let cell = Cell::new(text)
   let n = cell.length

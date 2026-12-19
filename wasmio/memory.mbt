@@ -63,7 +63,7 @@ pub fn prepare_input(len : Int32) -> Int32 {
 ///|
 /// Where output starts: after the input, 8-byte aligned.
 pub fn output_addr() -> Int32 {
-  (PAGE + input_len.val + 7) / 8 * 8
+  (PAGE + input_len.val + F64_BYTES - 1) / F64_BYTES * F64_BYTES
 }
 
 ///|
@@ -75,9 +75,9 @@ pub fn input_length() -> Int32 {
 ///|
 /// The input read as f64s; a trailing part of one is left out.
 pub fn input_f64s() -> FixedArray[Double] {
-  let out = FixedArray::make(input_len.val / 8, 0.0)
+  let out = FixedArray::make(input_len.val / F64_BYTES, 0.0)
   for i in 0..<out.length() {
-    out[i] = load_f64(PAGE + i * 8)
+    out[i] = load_f64(PAGE + i * F64_BYTES)
   }
   out
 }
@@ -87,12 +87,13 @@ pub fn input_f64s() -> FixedArray[Double] {
 /// do not fit.
 pub fn write_f64s(values : FixedArray[Double]) -> Int32 {
   let n = values.length()
-  guard n <= MAX_OUTPUT_BYTES / 8 && ensure_memory(output_addr() + n * 8) else {
+  guard n <= MAX_OUTPUT_BYTES / F64_BYTES &&
+    ensure_memory(output_addr() + n * F64_BYTES) else {
     return -2
   }
   let at = output_addr()
   for i, v in values {
-    store_f64(at + i * 8, v)
+    store_f64(at + i * F64_BYTES, v)
   }
   n
 }

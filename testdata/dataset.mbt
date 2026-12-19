@@ -139,7 +139,7 @@ pub fn fixture_config(
     season_sd: @model.COEF_SD,
     season_power: 0.0,
     group_rho: 0.0,
-    first_weekday: -1,
+    first_weekday: @transform.NO_WEEKDAY,
   }
 }
 

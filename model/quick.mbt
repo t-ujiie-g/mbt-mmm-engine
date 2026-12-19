@@ -28,6 +28,11 @@ pub const QUICK_ARMIJO : Double = 1.0e-4
 pub const QUICK_CURVATURE : Double = 1.0e-10
 
 ///|
+/// It starts the `ec` of a media channel at `ec_mu`, kept this share of
+/// `[EC_LO, EC_HI]` inside its ends.
+pub const EC_START_INSET : Double = 0.01
+
+///|
 /// Why the quick estimate stopped. `Gradient` and `Improvement` mean it reached
 /// the mode; after `LineSearch` or `Iterations` the point is the best it found.
 pub(all) enum QuickStop {
@@ -46,11 +51,6 @@ pub struct QuickEstimate {
   evaluations : Int32
   stop : QuickStop
 }
-
-///|
-/// The quick estimate starts the `ec` of a media channel at `ec_mu`, kept this
-/// share of `[EC_LO, EC_HI]` inside its ends.
-pub const EC_START_INSET : Double = 0.01
 
 ///|
 /// Where the quick estimate starts: the centre of each prior on the

@@ -3,19 +3,9 @@
 pub const NEXT_MOVE_REPLICATIONS : Int32 = 30
 
 ///|
-/// The quantiles whose distance on the log scale is the width of an interval
-/// in a next move.
-const NEXT_MOVE_LOW : Double = 0.05
-
-///|
-const NEXT_MOVE_HIGH : Double = 0.95
-
-///|
-/// How much the interval of each channel's effect would narrow if a plan's
-/// periods were observed (MODEL.md "Next move"): per channel the ratio of
-/// the width of the interval after to before, on the log scale (NaN when the
-/// width before is 0); the median over the replications of the effective
-/// number of draws; and the number of draws.
+/// How much the interval of each channel's effect would narrow if a plan's periods were observed
+/// (MODEL.md "Next move"): per channel the ratio of the widths on the log scale after to before
+/// (NaN when the width before is 0), and the median effective number of draws.
 pub struct NextMove {
   ratio : FixedArray[Double]
   effective_draws : Double
@@ -57,8 +47,8 @@ fn ascending(values : FixedArray[Double]) -> FixedArray[Int32] {
 }
 
 ///|
-/// q(0.95) - q(0.05) of `log_values` under `weights`, both read in `order`,
-/// the ascending order of the values (MODEL.md "Next move").
+/// q(HIGH_QUANTILE) - q(LOW_QUANTILE) of `log_values` under `weights`, both read in `order`, the
+/// ascending order of the values (MODEL.md "Next move").
 fn weighted_log_width(
   log_values : FixedArray[Double],
   weights : FixedArray[Double],
@@ -78,16 +68,12 @@ fn weighted_log_width(
     x[s] = log_values[i]
     c[s] = run - 0.5 * w
   }
-  weighted_quantile(x, c, NEXT_MOVE_HIGH) -
-  weighted_quantile(x, c, NEXT_MOVE_LOW)
+  weighted_quantile(x, c, HIGH_QUANTILE) - weighted_quantile(x, c, LOW_QUANTILE)
 }
 
 ///|
-/// How much the interval of each channel's effect would narrow if the
-/// periods of a plan were observed, from the unconstrained `draws` of a model
-/// of `data` (MODEL.md "Next move"). The plan is given as for `forecast`;
-/// `seed` drives the KPIs simulated for it, `replications` of them. Raises on
-/// what `forecast` refuses, on no draw and on fewer than one replication.
+/// The `NextMove` of a plan given as for `forecast`, from the unconstrained `draws` of a model of
+/// `data` (MODEL.md "Next move"); `seed` drives the `replications` KPIs simulated for it.
 pub fn next_move(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,

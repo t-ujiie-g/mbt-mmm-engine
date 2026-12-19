@@ -36,7 +36,7 @@ fn group_prior(
     log_norm: FixedArray::makei(pools.length(), g => {
       let members = pools[g]
       let n = members.length().to_double()
-      let mut out = -0.5 * n * log_2pi -
+      let mut out = -n * @num.LOG_SQRT_2PI -
         0.5 *
         (
           (n - 1.0) * @num.log(1.0 - group_rho) +

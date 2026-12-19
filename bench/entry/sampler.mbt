@@ -1,15 +1,12 @@
 ///|
-/// One run of the sampler on the built model: its settings, the chain that is
-/// being advanced and the draws of every chain. A model of spend alone keeps
-/// them in the scale posterior.json summarises (`log_roi`, `alpha`, `ec`, `b`,
-/// `sigma`); a model built from a description of its channels keeps the
-/// coordinates the sampler draws, which posterior_channels.json summarises.
+/// One run of the sampler on the built model; `draws[parameter][chain][draw]`
+/// are in the scale of posterior.json for a model of spend alone, and the
+/// sampler's coordinates (posterior_channels.json) for a described model.
 priv struct SamplerRun {
   settings : @sampler.Settings
   n_draws : Int32
   mode : FixedArray[Double]
   theta : FixedArray[Double]
-  /// draws[parameter][chain][draw]
   draws : Array[Array[FixedArray[Double]]]
   divergent : FixedArray[Int32]
   gradients : FixedArray[Int32]
@@ -58,10 +55,9 @@ pub fn sampler_draws() -> Int32 {
 }
 
 ///|
-/// Prepares a run of `chains` chains of `warmup` + `draws` transitions on the
-/// built model, started from its quick estimate. `scale_from` is 0 for the
-/// draws and 1 for the draws and the gradients. Returns the number of
-/// parameters, or -1 without a model.
+/// Prepares a run of `chains` chains of `warmup` + `draws` transitions from the
+/// quick estimate; `scale_from` is 0 for the draws and 1 for the draws and the
+/// gradients. Returns the number of parameters, or -1 without a model.
 #export_name("bench_sampler_prepare")
 pub fn sampler_prepare(
   chains : Int32,

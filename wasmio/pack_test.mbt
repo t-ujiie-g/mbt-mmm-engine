@@ -109,3 +109,12 @@ test "a string, i32s and f64s that end exactly at the end are read whole" {
   assert_true(doubles.ok())
   assert_true(doubles.at_end())
 }
+
+///|
+test "a count of items of no bytes fails instead of dividing by zero" {
+  for size in [0, -1] {
+    let r = @wasmio.Reader::new(b"\x01\x00\x00\x00\x05\x00\x00\x00")
+    assert_eq(r.count(size), 0)
+    assert_false(r.ok())
+  }
+}

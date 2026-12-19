@@ -6,7 +6,7 @@ test "model data has the sizes logp_grad.json records" {
       dataset.kpi.length(),
       @testdata.weeks_per_year,
     )
-    let data = model_data(dataset, config)
+    let data = dataset.model(config)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
     assert_eq(data.n_base(), expected.base_columns.length())

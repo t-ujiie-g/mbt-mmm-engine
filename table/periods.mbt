@@ -1,4 +1,35 @@
 ///|
+/// What the rows of a date column are, and the period of the model.
+#derive(Eq, Debug)
+pub(all) enum Granularity {
+  Daily
+  Weekly
+  Monthly
+}
+
+///|
+/// The periods of a year of weeks.
+pub const WEEKS_PER_YEAR : Double = 52.17857142857143
+
+///|
+/// The periods of a year in a model of days (FORMATS.md "Data preparation").
+pub const DAYS_PER_YEAR : Double = 365.25
+
+///|
+/// The periods of a year in a model of months.
+pub const MONTHS_PER_YEAR : Double = 12.0
+
+///|
+/// The periods of a year in a model of this period (`PERIODS_PER_YEAR` in `prepare_reference.py`).
+fn Granularity::periods_per_year(self : Granularity) -> Double {
+  match self {
+    Daily => DAYS_PER_YEAR
+    Weekly => WEEKS_PER_YEAR
+    Monthly => MONTHS_PER_YEAR
+  }
+}
+
+///|
 fn week_start(day : Int32) -> Int32 {
   day - weekday(day)
 }
@@ -34,9 +65,38 @@ fn period_start(day : Int32, period : Granularity) -> Int32 {
 fn period_end(start : Int32, granularity : Granularity) -> Int32 {
   match granularity {
     Daily => start + 1
-    Weekly => start + 7
+    Weekly => start + DAYS_PER_WEEK
     Monthly => next_month(start)
   }
+}
+
+///|
+/// The period of the model: the coarsest among the sources, never finer than a week.
+fn model_period(granularities : Array[Granularity]) -> Granularity {
+  if granularities.contains(Monthly) {
+    Monthly
+  } else {
+    Weekly
+  }
+}
+
+///|
+/// The first days of the periods that lie wholly within the days `first` to `end - 1`.
+fn period_starts(
+  first : Int32,
+  end : Int32,
+  period : Granularity,
+) -> Array[Int32] {
+  let mut start = period_start(first, period)
+  if start < first {
+    start = period_end(start, period)
+  }
+  let starts = []
+  while period_end(start, period) <= end {
+    starts.push(start)
+    start = period_end(start, period)
+  }
+  starts
 }
 
 ///|
@@ -54,10 +114,9 @@ fn distinct_sorted(days : Array[Int32]) -> Array[Int32] {
 }
 
 ///|
-/// What the rows of a date column are, from what `read_date` gave for each row: months when
-/// every row is a month; weeks when there are at least two distinct dates and every step
-/// between them is a multiple of 7 days; days otherwise. A column that mixes months and days is
-/// refused (`MixedDates`). The user can override the answer.
+/// What the rows of a date column are: months when every row is a month, weeks when two or more
+/// distinct days are all whole weeks apart, days otherwise; months mixed with days are refused
+/// (`MixedDates`). The user can override the answer.
 pub fn detect_granularity(
   kinds : Array[DateKind],
   days : Array[Int32],
@@ -79,7 +138,7 @@ pub fn detect_granularity(
     return Daily
   }
   for i in 1..<distinct.length() {
-    if (distinct[i] - distinct[i - 1]) % 7 != 0 {
+    if (distinct[i] - distinct[i - 1]) % DAYS_PER_WEEK != 0 {
       return Daily
     }
   }

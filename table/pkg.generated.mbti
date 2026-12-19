@@ -36,6 +36,8 @@ pub const MIN_PERIODS : Int32 = 8
 
 pub const MIN_YEAR : Int32 = 1900
 
+pub const MONTHS_PER_YEAR : Double = 12.0
+
 pub const SEARCH : String = "search"
 
 pub const WEEKS_PER_YEAR : Double = 52.17857142857143

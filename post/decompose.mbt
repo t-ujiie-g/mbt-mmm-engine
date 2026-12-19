@@ -18,10 +18,9 @@ pub fn channel_total(
 }
 
 ///|
-/// The shape of channel `channel` over time, before it is divided by its sum
-/// (MODEL.md "Media transforms"), for its variable `x` and, for reach and
-/// frequency, its frequency `f` and `log f`, written into `out`:
-/// `hill(adstock(x))`, or `adstock(x * hill(f))` for reach and frequency.
+/// The shape of channel `channel` over time, before it is divided by its sum (MODEL.md "Media
+/// transforms"), for its variable `x` and, for reach and frequency, its frequency `f` and `log f`,
+/// written into `out`: `hill(adstock(x))`, or `adstock(x * hill(f))` for reach and frequency.
 fn shape_of(
   params : @model.Params,
   data : @model.ModelData,
@@ -124,11 +123,9 @@ fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
 }
 
 ///|
-/// The total contribution of channel `channel` if its variable in every
-/// period were multiplied by each of `multipliers` (MODEL.md "Results"): for
-/// a media channel `beta sum_t hill(m a[t], ec)`, for reach and frequency the
-/// straight line `m total`, the reach being multiplied at the frequency of
-/// the data.
+/// The total contribution of a channel if its variable in every period were multiplied by each of
+/// `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media channel, the
+/// straight line `m total` for reach and frequency (the reach multiplied at the data's frequency).
 pub fn response_curve(
   params : @model.Params,
   data : @model.ModelData,
@@ -147,11 +144,9 @@ pub fn response_curve(
 }
 
 ///|
-/// The slope of the response curve at a multiplier of 1 times `v / S`, the
-/// KPI value of the last unit of spend (MODEL.md "Results"): for a media
-/// channel `beta sum_t a[t] ec / (a[t] + ec)^2`, for reach and frequency the
-/// total, so that its marginal ROI is its ROI. NaN for a channel without
-/// spend.
+/// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
+/// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2` for a media channel, the total for
+/// reach and frequency (its marginal ROI is its ROI). NaN for a channel without spend.
 pub fn marginal_roi(
   params : @model.Params,
   data : @model.ModelData,

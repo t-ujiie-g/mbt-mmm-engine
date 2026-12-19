@@ -2,7 +2,7 @@
 test "logp_and_grad matches logp_grad.json: value within 1e-10, gradient within 1e-8" {
   for case_ in cases() {
     let (dataset, expected) = case_
-    let data = model_data(dataset, {
+    let data = dataset.model({
       n_knots: expected.config.n_knots,
       fourier_order: expected.config.fourier_order,
       period: expected.config.period,
@@ -29,10 +29,7 @@ test "logp_and_grad matches logp_grad.json: value within 1e-10, gradient within 
 ///|
 test "logp_and_grad gives the same answer when its workspace is reused" {
   let (dataset, expected) = cases()[0]
-  let data = model_data(
-    dataset,
-    @testdata.fixture_config(dataset.kpi.length(), @testdata.weeks_per_year),
-  )
+  let data = dataset.fixture_model()
   let work = @model.Workspace::new(data)
   let first = FixedArray::make(data.n_params(), 0.0)
   let again = FixedArray::make(data.n_params(), 0.0)

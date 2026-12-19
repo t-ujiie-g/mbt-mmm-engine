@@ -1,35 +1,28 @@
-// A port of the NUTS sampler of nuts-rs 0.19.0 (https://github.com/pymc-devs/nuts-rs),
-// commit f9a4e84, Copyright (c) 2022 Adrian Seyboldt, MIT License (see NOTICE), reduced to
-// what one model with a diagonal mass matrix needs. As there, the state moves in the scaled
-// space `z = x / scale` with unit kinetic energy; `scale` is the square root of the diagonal of
-// the inverse mass matrix. `Chain` in bench/reference/mmm_reference.py is the definition: the
-// order of the arithmetic and of the random numbers drawn here is the one there.
+// A port of the NUTS sampler of nuts-rs 0.19.0 (https://github.com/pymc-devs/nuts-rs), commit
+// f9a4e84, Copyright (c) 2022 Adrian Seyboldt, MIT License (see NOTICE). The order of arithmetic
+// and of random numbers is that of `Chain` in bench/reference/mmm_reference.py.
 
 ///|
 /// What the last transition of a chain did. A chain keeps one of these and
-/// overwrites it with every transition.
+/// overwrites it with every transition. `logp` and `energy` (kinetic energy
+/// minus `logp`) are those of the draw, `index` where it lies on the
+/// trajectory in steps from its start; `depth` counts the doublings and
+/// `n_steps` the gradients taken. `diverging` and `max_depth_reached` say how
+/// the trajectory ended. `accept` is the mean over its steps of
+/// `min(1, e^-d)` and `accept_sym` that of `2 min(1, e^-d) / (1 + e^-d)`, `d`
+/// being the energy error. `step` is the step size used, and `warmup` whether
+/// the transition belongs to the warm-up.
 pub struct Stats {
-  /// The log density of the draw.
   mut logp : Double
-  /// The energy of the draw: its kinetic energy minus `logp`.
   mut energy : Double
-  /// Where on the trajectory the draw lies, in steps from its start.
   mut index : Int32
-  /// The doublings of the trajectory.
   mut depth : Int32
-  /// The gradients it took.
   mut n_steps : Int32
-  /// Whether it ended in a divergent step.
   mut diverging : Bool
-  /// Whether it ended because it reached the maximum depth.
   mut max_depth_reached : Bool
-  /// The mean over its steps of `min(1, exp(-energy error))`.
   mut accept : Double
-  /// The mean over its steps of `2 min(1, e^-d) / (1 + e^-d)`.
   mut accept_sym : Double
-  /// The step size it used.
   mut step : Double
-  /// Whether it belongs to the warm-up.
   mut warmup : Bool
 }
 
@@ -75,9 +68,9 @@ pub struct Chain {
 }
 
 ///|
-/// Why a chain cannot start.
+/// Why a chain cannot start: `StartLength` when the mode does not have one
+/// number per parameter of the model.
 pub suberror StartError {
-  /// The mode does not have one number per parameter of the model.
   StartLength(expected~ : Int32, got~ : Int32)
 }
 
@@ -242,142 +235,6 @@ fn Chain::momentum(self : Chain) -> Unit {
   start.logp = self.logp
   start.kinetic = 0.5 * @num.dot(start.velocity, start.velocity)
   start.index = 0
-}
-
-///|
-/// One leapfrog step of size `step` from `start` in `direction` (1 or -1),
-/// written to `end`.
-fn Chain::leapfrog(
-  self : Chain,
-  start : State,
-  end : State,
-  direction : Int32,
-  step : Double,
-) -> Unit {
-  let eps = direction.to_double() * step
-  let half = 0.5 * eps
-  let scale = self.scale
-  for i in 0..<self.n {
-    let velocity = start.velocity[i] + half * (start.grad[i] * scale[i])
-    end.velocity[i] = velocity
-    end.x[i] = start.x[i] + eps * (velocity * scale[i])
-  }
-  end.logp = (self.density)(end.x, end.grad)
-  for i in 0..<self.n {
-    end.velocity[i] = end.velocity[i] + half * (end.grad[i] * scale[i])
-  }
-  end.kinetic = 0.5 * @num.dot(end.velocity, end.velocity)
-  end.index = start.index + direction
-}
-
-///|
-/// The U-turn criterion between two states of a trajectory, in either order.
-fn Chain::is_turning(self : Chain, a : State, b : State) -> Bool {
-  let forward = a.index < b.index
-  let start = if forward { a } else { b }
-  let end = if forward { b } else { a }
-  let mut along_start = 0.0
-  let mut along_end = 0.0
-  for i in 0..<self.n {
-    let span = (end.x[i] - start.x[i]) / self.scale[i]
-    along_start = along_start + span * start.velocity[i]
-    along_end = along_end + span * end.velocity[i]
-  }
-  along_start < 0.0 || along_end < 0.0
-}
-
-///|
-/// Makes `other` the single step beyond `tree` in `direction`. False when the
-/// step diverged.
-fn Chain::single_step(
-  self : Chain,
-  tree : Tree,
-  other : Tree,
-  direction : Int32,
-) -> Bool {
-  let start = if direction > 0 { tree.right } else { tree.left }
-  let end = other.left
-  self.leapfrog(start, end, direction, self.step)
-  let energy_error = end.energy() - self.initial_energy
-  self.n_steps += 1
-  if diverged(energy_error) {
-    return false
-  }
-  let accept = exp_capped(if 0.0 < -energy_error { 0.0 } else { -energy_error })
-  self.accept_sum = self.accept_sum + accept
-  self.accept_sym_sum = self.accept_sym_sum +
-    2.0 * accept / (1.0 + exp_capped(-energy_error))
-  other.right.copy_from(end)
-  other.draw.copy_from(end)
-  other.depth = 0
-  other.log_size = -energy_error
-  true
-}
-
-///|
-/// Doubles `trees[level]` in `direction`. Unless it returns `Extended` the
-/// trajectory ends; the new half has been merged into the tree only when the
-/// U-turn is between the two halves themselves.
-fn Chain::grow(self : Chain, level : Int32, direction : Int32) -> Status {
-  let tree = self.trees[level]
-  let other = self.trees[level + 1]
-  if !self.single_step(tree, other, direction) {
-    return Diverging
-  }
-  while other.depth < tree.depth {
-    let status = self.grow(level + 1, direction)
-    if !(status is Extended) {
-      return status
-    }
-  }
-  let mut turning = if direction > 0 {
-    self.is_turning(tree.left, other.right)
-  } else {
-    self.is_turning(other.left, tree.right)
-  }
-  if tree.depth > 0 {
-    turning = turning ||
-      self.is_turning(tree.right, other.right) ||
-      self.is_turning(tree.left, other.left)
-  }
-  self.merge(tree, other, direction)
-  if turning {
-    Turning
-  } else {
-    Extended
-  }
-}
-
-///|
-/// Takes the half `other` into `tree`. The states are exchanged, not copied:
-/// `other` is rebuilt from a single step before it is read again.
-fn Chain::merge(
-  self : Chain,
-  tree : Tree,
-  other : Tree,
-  direction : Int32,
-) -> Unit {
-  if direction > 0 {
-    let end = tree.right
-    tree.right = other.right
-    other.right = end
-  } else {
-    let end = tree.left
-    tree.left = other.left
-    other.left = end
-  }
-  let log_size = logaddexp(tree.log_size, other.log_size)
-  // The tree that holds the start prefers the new half (biased progressive sampling); inside
-  // a half the draw is chosen by weight.
-  let own = if tree.is_main { tree.log_size } else { log_size }
-  if other.log_size >= own ||
-    self.rng.uniform() < exp_capped(other.log_size - own) {
-    let draw = tree.draw
-    tree.draw = other.draw
-    other.draw = draw
-  }
-  tree.depth += 1
-  tree.log_size = log_size
 }
 
 ///|

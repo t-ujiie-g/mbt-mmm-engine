@@ -33,9 +33,8 @@ fn correlation(a : FixedArray[Double], b : FixedArray[Double]) -> Double {
 }
 
 ///|
-/// How a channel's effect moves with the other channels of its group: the
-/// lowest correlation (NaN when there is none), the channel it is with
-/// (`partner`, -1 when none), and whether it is below
+/// How a channel's effect moves with the other channels of its group: the lowest correlation (NaN
+/// when there is none), the channel it is with (`partner`, -1 when none), and whether it is below
 /// `TRADE_OFF_CORRELATION`.
 pub struct TradeOff {
   correlation : Double
@@ -44,11 +43,9 @@ pub struct TradeOff {
 }
 
 ///|
-/// For each channel, the lowest correlation of its effect draws (`effect[c]`,
-/// the draws of every chain pooled, chain after chain) with another channel
-/// of its group (`group_of[c] >= 0`; the same length as `effect`), a tie
-/// going to the first channel and a NaN correlation passed over (MODEL.md
-/// "Layers").
+/// For each channel of a group (`group_of[c] >= 0`), the lowest correlation of its effect draws,
+/// chains pooled in order, with another channel of its group: a tie goes to the first channel and
+/// a NaN correlation is passed over (MODEL.md "Layers").
 pub fn trade_offs(
   effect : Array[FixedArray[Double]],
   group_of : FixedArray[Int32],

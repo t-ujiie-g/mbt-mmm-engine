@@ -1,7 +1,9 @@
 ///|
-/// The sine of an angle in radians. The elementary functions of the engine
-/// live here and nowhere else, so that every package computes them with the
-/// same code (TOOLCHAIN.md "Elementary functions").
+/// `log(2)`, equal to `log(2.0)` on every backend.
+pub const LOG_2 : Double = 0.6931471805599453
+
+///|
+/// The sine of an angle in radians.
 pub fn sin(x : Double) -> Double {
   @math.sin(x)
 }

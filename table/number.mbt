@@ -36,22 +36,18 @@ let powers_of_ten : FixedArray[Double] = [
 ]
 
 ///|
-/// Why a cell is not a number.
+/// Why a cell is not a number as FORMATS.md "Input files" writes one. `TooSmall` is above 0 and
+/// below `MIN_NORMAL`: a written number is never read as 0.
 pub suberror NumberError {
-  /// The text is not a number as FORMATS.md "Input files" writes one.
   NotANumber
-  /// The number is too large for a double.
   TooLarge
-  /// The number is above 0 and below `MIN_NORMAL`: a written number is never read as 0.
   TooSmall
 }
 
 ///|
 /// `mantissa * 10^exponent` as a double, for 0 <= mantissa < 10^18 (`decimal_to_double` in
-/// `table_reference.py`). With a mantissa below 2^53 and an exponent within -22..22 both
-/// factors are exact doubles, so the one multiplication or division gives the nearest double.
-/// Otherwise the mantissa is rounded to a double and multiplied or divided by powers of ten in
-/// steps of at most 10^22, which can be a few units in the last place from the nearest double.
+/// `table_reference.py`): the nearest double when both factors are exact, otherwise steps of at
+/// most 10^22 that can be a few units in the last place off.
 fn decimal_to_double(
   mantissa : Int64,
   exponent : Int32,
@@ -105,12 +101,9 @@ fn is_currency_unit(unit : Int32) -> Bool {
 }
 
 ///|
-/// The number a cell holds, `None` for a blank cell (FORMATS.md "Input files"; `read_number`
-/// in `table_reference.py`). After `normalise`: a sign and a currency sign (`¥ ￥ $ € £`), each
-/// at most once in either order, blanks allowed after the currency sign; digits, alone or in
-/// groups of three after a first group of one to three, separated by `,`; `.` and digits, with
-/// at least one digit in all; an exponent; a trailing `%`, or `円` without a currency sign in
-/// front. A `%` changes nothing: `12.5%` is 12.5. A written zero keeps its sign.
+/// The number a cell holds, `None` for a blank cell (FORMATS.md "Input files", "Numbers";
+/// `read_number` in `table_reference.py`). A `%` changes nothing, and a written zero keeps its
+/// sign.
 pub fn read_number(text : String) -> Double? raise NumberError {
   let cell = Cell::new(text)
   let n = cell.length

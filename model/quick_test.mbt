@@ -35,7 +35,7 @@ fn quick_cases() -> Array[(@model.ModelData, QuickCase)] raise {
       dataset.kpi.length(),
       @testdata.weeks_per_year,
     )
-    out.push((model_data(dataset, config), expected[i]))
+    out.push((dataset.model(config), expected[i]))
   }
   out
 }

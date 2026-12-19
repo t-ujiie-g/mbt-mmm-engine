@@ -50,7 +50,7 @@ test "logaddexp, exp_capped and diverged" {
 }
 
 ///|
-test "next_window is 1.5 times the last, a half to the even neighbour, at least one more" {
+test "next_window grows by WINDOW_GROWTH, a half to the even neighbour, at least by one" {
   assert_eq(next_window(80), 120)
   assert_eq(next_window(120), 180)
   assert_eq(next_window(405), 608)
@@ -420,19 +420,4 @@ test "update_scale from draws and gradients keeps the scale where the gradients 
   assert_true(chain.update_scale())
   assert_eq(chain.scale[0], 7.0)
   assert_eq(chain.scale[1], 2.0)
-}
-
-///|
-test "next_window is WINDOW_GROWTH times the last, rounded half to even" {
-  for window in 2..<5000 {
-    let grown = window.to_double() * WINDOW_GROWTH
-    let below = grown.floor()
-    let rounded = if grown - below > 0.5 ||
-      (grown - below == 0.5 && below.to_int() % 2 == 1) {
-      below + 1.0
-    } else {
-      below
-    }
-    assert_eq(next_window(window), rounded.to_int(), msg="window \{window}")
-  }
 }

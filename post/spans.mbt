@@ -1,9 +1,7 @@
 ///|
-/// What a run says about one span of its periods (MODEL.md "Results over a
-/// span"): its first period and its number of periods, its KPI and each channel's
-/// spend in it, and summarised over the draws the baseline in it and per
-/// channel the contribution in it, the contribution of its activity, its ROI
-/// and its share of the span's KPI.
+/// What a run says about one span of its periods (MODEL.md "Results over a span"): its KPI and
+/// spend, and summarised over the draws the baseline and per channel the contribution, the
+/// contribution of its activity, its ROI and its share of the span's KPI.
 pub struct SpanResults {
   first : Int32
   periods : Int32
@@ -17,11 +15,9 @@ pub struct SpanResults {
 }
 
 ///|
-/// What the unconstrained `draws` of a model of `data` say about each of
-/// `ranges` (first period, number of periods) of its `kpi` and `spend` (one
-/// series per channel, as the data has them) (MODEL.md "Results over a
-/// span"). Raises `Segment` for a span that is empty or reaches outside the
-/// data.
+/// The `SpanResults` of each of `ranges` (first period, number of periods) of `kpi` and `spend`, as
+/// the data has them (MODEL.md "Results over a span"). Raises `Segment` for a span that is empty
+/// or reaches outside the data.
 pub fn spans(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,

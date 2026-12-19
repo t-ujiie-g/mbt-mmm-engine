@@ -1,4 +1,8 @@
 ///|
+/// The fewest draws a chain needs for either diagnostic.
+const MIN_DRAWS : Int32 = 4
+
+///|
 /// The draws of a chain, or 0 when there is no chain or the chains differ in
 /// length, which the diagnostics answer with NaN.
 fn n_draws(chains : Array[FixedArray[Double]]) -> Int32 {
@@ -115,13 +119,11 @@ fn rhat_plain(chains : Array[FixedArray[Double]]) -> Double {
 
 ///|
 /// Rank-normalised split R-hat of one parameter, the larger of the bulk and the
-/// folded (tail) value (MODEL.md "Diagnostics"). `chains` holds one array of
-/// draws per chain, all of the same length.
-///
-/// NaN when there is nothing to compare: no chain, fewer than 4 draws a chain,
-/// chains of different lengths, or every draw equal.
+/// folded (tail) value (MODEL.md "Diagnostics"), from one array of draws per
+/// chain. NaN when there is nothing to compare: no chain, fewer than
+/// `MIN_DRAWS` draws a chain, chains of different lengths, or every draw equal.
 pub fn rhat(chains : Array[FixedArray[Double]]) -> Double {
-  if n_draws(chains) < 4 {
+  if n_draws(chains) < MIN_DRAWS {
     return @double.not_a_number
   }
   let halves = split(chains)
@@ -214,14 +216,11 @@ fn ess(chains : Array[FixedArray[Double]]) -> Double {
 
 ///|
 /// Bulk effective sample size of one parameter: that of the rank-normalised
-/// split chains (MODEL.md "Diagnostics"). `chains` holds one array of draws per
-/// chain, all of the same length.
-///
-/// NaN with no chain, fewer than 4 draws a chain or chains of different
-/// lengths. It is at most `n log10(n)` for `n` draws in all, which is also what chains of equal draws
-/// give: their autocorrelation is undefined, and `rhat` is what reports them.
+/// split chains (MODEL.md "Diagnostics"), from one array of draws per chain.
+/// NaN with no chain, fewer than `MIN_DRAWS` draws a chain or chains of
+/// different lengths. At most `n log10(n)` for `n` draws, which equal draws give.
 pub fn ess_bulk(chains : Array[FixedArray[Double]]) -> Double {
-  if n_draws(chains) < 4 {
+  if n_draws(chains) < MIN_DRAWS {
     return @double.not_a_number
   }
   ess(rank_normalize(split(chains)))

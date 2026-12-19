@@ -1,28 +1,19 @@
-// Reading a column of cells as dates or as numbers (FORMATS.md "Input files"), a port of
-// `read_date_column` and `read_number_column` in bench/reference/table_reference.py.
-
 ///|
 /// The rows a column of dates or numbers reports by index; the rest are only counted.
 pub const MAX_REPORTED_ROWS : Int32 = 20
 
 ///|
-/// A column asked for that is not in the rows: an error of the caller, not of the file.
+/// A column index that is not in every row, the header included: an error of the caller, not
+/// of the file.
 #derive(Debug, Eq)
 pub(all) suberror ColumnError {
-  /// The index of the column asked for: below 0, at or beyond the cells of a row, or any index
-  /// when there are no rows at all (no header).
   NoSuchColumn(Int32)
 }
 
 ///|
-/// What `read_date_column` returns.
-///
-/// `kinds` and `days` have one entry per data row, in the order of the rows: what `read_date`
-/// gives for its cell. A row whose cell is not a date holds the placeholder (`Day`, 0) there;
-/// the column is refused when `bad_count` is above 0, so the placeholder is never used.
-/// `bad_rows` holds the indices into the rows (the header is 0, the first data row 1) of the
-/// first `MAX_REPORTED_ROWS` cells that are not dates, in increasing order, and `bad_count` the
-/// number of all of them.
+/// What `read_date_column` returns: one entry per data row, (`Day`, 0) where the cell is not a
+/// date, and the rows of the first `MAX_REPORTED_ROWS` such cells (the header is row 0) with the
+/// count of all of them. The column is refused when `bad_count` is above 0.
 #derive(Debug, Eq)
 pub struct DateColumn {
   kinds : Array[DateKind]
@@ -32,12 +23,8 @@ pub struct DateColumn {
 }
 
 ///|
-/// What `read_number_column` returns.
-///
-/// `values` has one entry per data row, in the order of the rows: what `read_number` gives for
-/// its cell, `None` for a blank cell. A row whose cell is not a number holds `None` too; the
-/// column is refused when `bad_count` is above 0. `bad_rows` and `bad_count` are as in
-/// `DateColumn`.
+/// What `read_number_column` returns: one entry per data row, `None` for a blank cell and for a
+/// cell that is not a number; `bad_rows` and `bad_count` are as in `DateColumn`.
 #derive(Debug, Eq)
 pub struct NumberColumn {
   values : Array[Double?]
@@ -63,12 +50,8 @@ fn check_column(
 }
 
 ///|
-/// The cells of column `column` of the data rows (`rows[1:]`; `rows[0]` is the header) as
-/// dates, with every cell `read_date` refuses, a blank one included, reported as a bad row
-/// (`DateColumn`). Days and months are returned as read, mixed or not: deciding the
-/// granularity of the column, and refusing one that mixes them, is done after.
-///
-/// Raises `NoSuchColumn` when `column` is outside a row: an error of the caller.
+/// The cells of a column of the data rows as dates (`read_date_column` in `table_reference.py`),
+/// days and months as read: `detect_granularity` decides and refuses a mix after.
 pub fn read_date_column(
   rows : Array[Array[String]],
   column : Int32,
@@ -95,11 +78,8 @@ pub fn read_date_column(
 }
 
 ///|
-/// The cells of column `column` of the data rows as numbers. A blank cell is `None` and is not
-/// a bad row: what a blank means depends on the role of the column (FORMATS.md "Data
-/// preparation"). Every cell `read_number` refuses is a bad row (`NumberColumn`), never a 0.
-///
-/// Raises `NoSuchColumn` when `column` is outside a row: an error of the caller.
+/// The cells of a column of the data rows as numbers (`read_number_column`). A blank is not a bad
+/// row, its role decides what it means (FORMATS.md "Data preparation"); a bad cell is never 0.
 pub fn read_number_column(
   rows : Array[Array[String]],
   column : Int32,

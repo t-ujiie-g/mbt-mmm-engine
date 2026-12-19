@@ -1,9 +1,7 @@
 ///|
-/// What the inputs say about one channel: its flags, the periods its variable
-/// is above 0, its coefficient of variation, and its strongest absolute
-/// correlation with another channel's variable and that channel (-1 when it
-/// has none, or every correlation is NaN), and the calendar share of its
-/// variable (`calendar_share`).
+/// What the inputs say about one channel: `variation` is its coefficient of variation, and
+/// `max_correlation` its strongest absolute correlation with another channel's variable,
+/// `max_correlation_with` that channel (-1 when there is none or every correlation is NaN).
 pub struct ChannelData {
   flags : Array[Flag]
   active_periods : Int32
@@ -31,11 +29,8 @@ fn periods_in_year(periods_per_year : Double) -> Int32 {
 }
 
 ///|
-/// How much of `x` repeats with the calendar, net of what noise gives
-/// (MODEL.md "Reliability labels"): period `t` falls in bin `t mod P` with
-/// `P = floor(periods_per_year)`, and the share is
-/// `1 - (SSR / (T - P)) / (SST / (T - 1))`, where `SSR` sums the squares
-/// about each bin's mean and `SST` about the mean of all, from the first
+/// How much of `x` repeats with the calendar, net of what noise gives (MODEL.md "Reliability
+/// labels"): `1 - (SSR / (T - P)) / (SST / (T - 1))` over bins `t mod P`, sums from the first
 /// period. NaN below two years of data (`T < 2P`) or for a constant series.
 pub fn calendar_share(
   x : FixedArray[Double],
@@ -67,10 +62,9 @@ pub fn calendar_share(
 }
 
 ///|
-/// The correlation of every pair of the series, as NumPy's `corrcoef`
-/// computes it: the covariance (over `n - 1`) divided by one standard
-/// deviation and then the other, clipped to [-1, 1]. NaN where a series is
-/// constant.
+/// The correlation of every pair of the series, as NumPy's `corrcoef` computes it: the covariance
+/// (over `n - 1`) divided by one standard deviation and then the other, clipped to [-1, 1]. NaN
+/// where a series is constant.
 fn correlations(
   series : Array[FixedArray[Double]],
 ) -> Array[FixedArray[Double]] {
@@ -87,26 +81,14 @@ fn correlations(
   })
   let sd = FixedArray::makei(c, i => cov[i][i].sqrt())
   Array::makei(c, i => {
-    FixedArray::makei(c, j => {
-      let r = cov[i][j] / sd[i] / sd[j]
-      if r > 1.0 {
-        1.0
-      } else if r < -1.0 {
-        -1.0
-      } else {
-        r
-      }
-    })
+    FixedArray::makei(c, j => @num.clamp(cov[i][j] / sd[i] / sd[j], -1.0, 1.0))
   })
 }
 
 ///|
-/// The flags that depend on the inputs alone (MODEL.md "Reliability labels"):
-/// `variable` holds each channel's variable as the data has it (its spend,
-/// impressions or other volume, its reach for a reach-and-frequency channel,
-/// its activity for one without spend), `n_base` the columns of the
-/// baseline, `kpi` and `periods_per_year` the calendar of `SeasonalOverlap`
-/// and `SeasonUnchecked`. A comparison with NaN raises no flag.
+/// The flags that depend on the inputs alone (MODEL.md "Reliability labels"): `variable` is each
+/// channel's variable as the data has it, `n_base` the baseline's columns, `kpi` and
+/// `periods_per_year` the calendar. A comparison with NaN raises no flag.
 pub fn data_flags(
   variable : Array[FixedArray[Double]],
   n_base : Int32,
@@ -127,59 +109,78 @@ pub fn data_flags(
   }
   let corr = correlations(variable)
   let channels = Array::makei(c, i => {
-    let x = variable[i]
-    let mut active = 0
-    for value in x {
-      if value > 0.0 {
-        active += 1
-      }
-    }
-    let m = @num.mean(x)
-    let mut squares = 0.0
-    for value in x {
-      let d = value - m
-      squares += d * d
-    }
-    let variation = (squares / x.length().to_double()).sqrt() / m
-    let mut partner = -1
-    let mut strongest = 0.0
-    for j in 0..<c {
-      let r = corr[i][j].abs()
-      if j != i && r > strongest {
-        strongest = r
-        partner = j
-      }
-    }
-    let flags : Array[Flag] = []
-    if active < MIN_ACTIVE_PERIODS {
-      flags.push(FewActivePeriods)
-    }
-    if variation < MIN_VARIATION {
-      flags.push(LowVariation)
-    }
-    if strongest > MAX_CORRELATION {
-      flags.push(Collinear)
-    }
-    let share = calendar_share(x, periods_per_year)
-    if share >= SEASON_OVERLAP && kpi_share >= SEASON_OVERLAP {
-      flags.push(SeasonalOverlap)
-    }
-    if unchecked {
-      flags.push(SeasonUnchecked)
-    }
-    {
-      flags,
-      active_periods: active,
-      variation,
-      max_correlation: strongest,
-      max_correlation_with: partner,
-      calendar_share: share,
-    }
+    channel_data(
+      variable[i],
+      i,
+      corr[i],
+      kpi_share,
+      unchecked,
+      periods_per_year,
+    )
   })
   {
     points_per_effect: ratio,
     data_level,
     kpi_calendar_share: kpi_share,
     channels,
+  }
+}
+
+///|
+/// The `ChannelData` of channel `i`, whose variable is `x` and correlations `corr`.
+fn channel_data(
+  x : FixedArray[Double],
+  i : Int32,
+  corr : FixedArray[Double],
+  kpi_share : Double,
+  unchecked : Bool,
+  periods_per_year : Double,
+) -> ChannelData {
+  let mut active = 0
+  for value in x {
+    if value > 0.0 {
+      active += 1
+    }
+  }
+  let m = @num.mean(x)
+  let mut squares = 0.0
+  for value in x {
+    let d = value - m
+    squares += d * d
+  }
+  let variation = (squares / x.length().to_double()).sqrt() / m
+  let mut partner = -1
+  let mut strongest = 0.0
+  for j in 0..<corr.length() {
+    let r = corr[j].abs()
+    if j != i && r > strongest {
+      strongest = r
+      partner = j
+    }
+  }
+  let flags : Array[Flag] = []
+  if active < MIN_ACTIVE_PERIODS {
+    flags.push(FewActivePeriods)
+  }
+  if variation < MIN_VARIATION {
+    flags.push(LowVariation)
+  }
+  if strongest > MAX_CORRELATION {
+    flags.push(Collinear)
+  }
+  let share = calendar_share(x, periods_per_year)
+  if share >= SEASON_OVERLAP && kpi_share >= SEASON_OVERLAP {
+    flags.push(SeasonalOverlap)
+  }
+  if unchecked {
+    flags.push(SeasonUnchecked)
+  }
+  {
+    flags,
+    active_periods: active,
+    variation,
+    max_correlation: strongest,
+    max_correlation_with: partner,
+    calendar_share: share,
   }
 }
