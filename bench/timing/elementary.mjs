@@ -1,30 +1,21 @@
 // exp, log, sin and cos from MoonBit's own code and from the host's Math: size, imports and the
 // time of logp_and_grad (docs/dev/TOOLCHAIN.md "Elementary functions").
 //   node bench/timing/elementary.mjs [--browsers]
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { root } from "../lib/repo.mjs";
 import { MODELLED, buildEntry, buildEntryWith, hex, loadDataset, readDataset, readGolden, run } from "../lib/harness.mjs";
 
-const HOST_ELEMENTARY = `///|
-pub fn sin(x : Double) -> Double = "Math" "sin"
+const HOST_FUNCTIONS = ["sin", "cos", "exp", "log", "log1p", "log10", "pow"];
 
-///|
-pub fn cos(x : Double) -> Double = "Math" "cos"
-
-///|
-pub fn exp(x : Double) -> Double = "Math" "exp"
-
-///|
-pub fn log(x : Double) -> Double = "Math" "log"
-
-///|
-pub fn log1p(x : Double) -> Double = "Math" "log1p"
-
-///|
-pub fn log10(x : Double) -> Double = "Math" "log10"
-
-///|
-pub fn pow(base : Double, exponent : Double) -> Double = "Math" "pow"
-`;
+// num/elementary.mbt with each function of HOST_FUNCTIONS bound to the host's Math instead.
+function hostElementary() {
+  const own = readFileSync(join(root, "num/elementary.mbt"), "utf8");
+  return own.replace(/pub fn (\w+)\(([^)]*)\) -> Double \{\n[^}]*\}/g, (whole, name, args) =>
+    HOST_FUNCTIONS.includes(name) ? `pub fn ${name}(${args}) -> Double = "Math" "${name}"` : whole,
+  );
+}
 
 async function measureLogp(wasmBytes, datasets, weeksPerYear) {
   const { instance } = await WebAssembly.instantiate(wasmBytes, { Math });
@@ -70,7 +61,7 @@ await run({
   name: "elementary",
   variants: {
     moonbit: buildEntry(),
-    host: buildEntryWith({ "num/elementary.mbt": HOST_ELEMENTARY, "num/moon.pkg": "" }),
+    host: buildEntryWith({ "num/elementary.mbt": hostElementary() }),
   },
   datasets: MODELLED.map((name) => readDataset(name, { points: golden[name].points })),
   measure: measureLogp,
