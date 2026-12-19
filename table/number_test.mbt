@@ -38,16 +38,6 @@ test "read_number reads signs, currency, separators, yen and blanks" {
 }
 
 ///|
-test "normalise trims blanks at the ends and turns full-width characters to ASCII" {
-  assert_eq(@table.normalise("　＋１２．５％　"), "+12.5%")
-  assert_eq(@table.normalise(" 2026／1／5 "), "2026/1/5")
-  assert_eq(@table.normalise("１　２"), "1　2")
-  assert_eq(@table.normalise("媒体−１"), "媒体-1")
-  assert_eq(@table.normalise("😀１"), "😀1")
-  assert_eq(@table.normalise(""), "")
-}
-
-///|
 test "read_number keeps 18 significant digits, skips leading zeros and checks every separator" {
   assert_eq(
     @table.read_number("100000000000000009"),

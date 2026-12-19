@@ -1,7 +1,3 @@
-// Splitting CSV text into cells (FORMATS.md "Input files"), a port of `read_csv` and its helpers
-// in bench/reference/table_reference.py. Positions and lengths count UTF-16 code units; every
-// character the reader tests is ASCII or U+FEFF, so a surrogate pair passes through unchanged.
-
 ///|
 /// The largest file accepted, in bytes (FORMATS.md "Input files").
 pub const MAX_FILE_BYTES : Int32 = 52428800
@@ -31,32 +27,20 @@ pub const DELIMITER_LINES : Int32 = 10
 let delimiters : FixedArray[Char] = [',', '\t', ';']
 
 ///|
-/// A CSV text that is refused whole. `row` is the line of the text, counted from 1, on which
-/// the row concerned starts (what an editor shows: empty lines and line ends inside quotes
-/// count).
+/// A CSV text that is refused whole (FORMATS.md "Input files", "Errors"). `row` is the line,
+/// counted from 1 as an editor shows it, on which the row concerned starts.
+/// `UnsupportedDelimiter` is an error of the caller, not of the file.
 #derive(Debug, Eq)
 pub(all) suberror CsvError {
-  /// The text is longer than the limit on the file size.
   TooLarge
-  /// A row begins after the limit on the number of rows.
   TooManyRows(row~ : Int32)
-  /// A row has more cells than the limit on the number of columns.
   TooManyColumns(row~ : Int32)
-  /// A field is longer than the limit on its length; an unclosed quote in a long text meets
-  /// this first.
   FieldTooLong(row~ : Int32)
-  /// The text ends inside a quoted field.
   UnclosedQuote(row~ : Int32)
-  /// A closing quote is followed by something else than a delimiter or a line end.
   AfterQuote(row~ : Int32)
-  /// A row has a cell that is not empty beyond the header.
   ExtraCells(row~ : Int32)
-  /// The rows read so far, filled to the width of the header, have more cells than the limit.
   TooManyCells(row~ : Int32)
-  /// There is no row after the header, or no header.
   NoRows
-  /// The delimiter asked for is not a comma, a tab or a semicolon: an error of the caller,
-  /// not of the file.
   UnsupportedDelimiter(Char)
 }
 
@@ -95,10 +79,9 @@ pub fn CsvError::row(self : CsvError) -> Int32 {
 }
 
 ///|
-/// What `read_csv` returns. `rows[0]` is the header and every row has as many cells as it.
-/// `skipped_lines` counts the empty lines left out, `padded_rows` the rows that were shorter
-/// than the header and were filled with blank cells, `trimmed_rows` the rows whose empty cells
-/// beyond the header were dropped.
+/// What `read_csv` returns. `rows[0]` is the header and every row has as many cells as it;
+/// the counts are of the empty lines left out, the short rows filled with blank cells and the
+/// rows whose empty cells beyond the header were dropped.
 #derive(Debug, Eq)
 pub struct CsvTable {
   delimiter : Char
@@ -141,15 +124,8 @@ fn after_bom(text : String) -> Int32 {
 }
 
 ///|
-/// The delimiter of a CSV text: a comma, a tab or a semicolon, decided from its first lines.
-///
-/// The first `DELIMITER_LINES` non-empty lines are read (all of them when there are fewer; a
-/// U+FEFF at the start is not part of the first). Here every `"` switches between inside and
-/// outside quotes, and a line ends at a line end outside quotes. In each line the occurrences
-/// of each candidate outside quotes are counted. A candidate qualifies when its count is the
-/// same in every line and above 0. The qualifying candidate with the largest count wins; a tie
-/// goes to the comma, then the tab, then the semicolon; without a qualifying candidate the
-/// delimiter is the comma.
+/// The delimiter of a CSV text, decided from its first `DELIMITER_LINES` non-empty lines as
+/// FORMATS.md "Input files" says. Here every `"` switches between inside and outside quotes.
 fn detect_delimiter(text : String) -> Char {
   let n = text.length()
   let mut pos = after_bom(text)
@@ -204,33 +180,29 @@ fn detect_delimiter(text : String) -> Char {
 }
 
 ///|
-/// The cells of a CSV text, header row first.
-///
-/// `delimiter` is a comma, a tab or a semicolon, or `None` for `detect_delimiter(text)`. A
-/// U+FEFF at the very start is dropped.
-///
-/// - A line ends with `\r\n`, `\n` or a lone `\r`. The last line needs no line end, and a line
-///   end at the end of the text adds no row. A line without any character is skipped and
-///   counted in `skipped_lines`; a line of blanks is a row.
-/// - A field that starts with `"` runs to the closing `"`; inside it `""` is one quote, and
-///   delimiters and line ends are kept as they are. After the closing quote only a delimiter,
-///   a line end or the end of the text may follow. A `"` elsewhere in a field is an ordinary
-///   character. Cells are not trimmed.
-/// - The first row is the header. A later row with fewer cells than the header is filled with
-///   blank cells and counted in `padded_rows`. One with more cells is an error, unless every
-///   cell beyond the header is empty (a delimiter at the end of the line, as spreadsheets
-///   write): those cells are dropped and the row is counted in `trimmed_rows`.
-///
-/// The limits are checked while reading, each before anything grows past it; the text is never
-/// cut short. `max_file_bytes` is compared with the number of UTF-16 code units, which is at
-/// most the number of bytes of the UTF-8 file: the host compares the size of the file with
-/// `MAX_FILE_BYTES` before it decodes it. `max_rows` counts the header. A field's length is
-/// counted in UTF-16 code units. `max_cells` bounds the rows read so far, the header included,
-/// times the number of cells of the header: short rows are filled with blank cells, so a small
-/// text of short rows under a wide header could otherwise make far more cells than it has
-/// characters.
-///
-/// Raises the `CsvError` that names the first problem met.
+/// Drops the cells of a row beyond `width` when all of them are empty, and says whether there
+/// were any; a cell that is not empty there is refused (`ExtraCells`).
+fn trim_to_width(
+  cells : Array[String],
+  width : Int32,
+  row_line : Int32,
+) -> Bool raise CsvError {
+  if cells.length() <= width {
+    return false
+  }
+  for k in width..<cells.length() {
+    if cells[k] != "" {
+      raise ExtraCells(row=row_line)
+    }
+  }
+  cells.truncate(width)
+  true
+}
+
+///|
+/// The cells of a CSV text, header row first, read as FORMATS.md "Input files" says (`read_csv`
+/// in `table_reference.py`); `delimiter` omitted is detected. Lengths count UTF-16 code units, and
+/// a U+FEFF at the very start is dropped. Raises the `CsvError` of the first problem met.
 pub fn read_csv(
   text : String,
   delimiter? : Char,
@@ -278,8 +250,7 @@ pub fn read_csv(
       let mut length = 0
       if pos < n && text[pos] == code('"') {
         pos += 1
-        // The characters from `start` up to `pos` are still to be copied into the field.
-        let mut start = pos
+        let mut uncopied = pos
         let mut closed = false
         while !closed {
           if pos >= n {
@@ -288,12 +259,12 @@ pub fn read_csv(
           let c = text[pos]
           if c == code('"') {
             if pos + 1 < n && text[pos + 1] == code('"') {
-              field.write_view(text[start:pos + 1])
+              field.write_view(text[uncopied:pos + 1])
               length += 1
               pos += 2
-              start = pos
+              uncopied = pos
             } else {
-              field.write_view(text[start:pos])
+              field.write_view(text[uncopied:pos])
               pos += 1
               closed = true
             }
@@ -336,14 +307,8 @@ pub fn read_csv(
     }
     if rows.length() > 0 {
       let width = rows[0].length()
-      if cells.length() > width {
-        for k in width..<cells.length() {
-          if cells[k] != "" {
-            raise ExtraCells(row=row_line)
-          }
-        }
+      if trim_to_width(cells, width, row_line) {
         trimmed_rows += 1
-        cells.truncate(width)
       }
       if (rows.length() + 1) * width > max_cells {
         raise TooManyCells(row=row_line)

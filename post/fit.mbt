@@ -10,10 +10,9 @@ pub suberror FitError {
 }
 
 ///|
-/// How close a fitted series is to the KPI, as fractions (MODEL.md "Model
-/// comparison"): `r2`, `mape` over the periods where the KPI is not 0, the
-/// number of periods it leaves out, and `wmape`. Each is NaN when it has
-/// nothing to divide by.
+/// How close a fitted series is to the KPI, as fractions (MODEL.md "Model comparison"): `r2`,
+/// `mape` over the periods where the KPI is not 0, the number of periods it leaves out, and
+/// `wmape`. Each is NaN when it has nothing to divide by.
 #derive(Debug)
 pub(all) struct FitMetrics {
   r2 : Double

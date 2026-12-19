@@ -398,6 +398,7 @@ test "the constants of prepare.json are the package's" {
   assert_eq((@table.MIN_PERIODS, @table.MAX_SPLIT_CHANNELS), (8, 50))
   assert_eq(@table.WEEKS_PER_YEAR, 365.25 / 7.0)
   assert_eq(@table.DAYS_PER_YEAR, 365.25)
+  assert_eq(@table.MONTHS_PER_YEAR, 12.0)
   assert_eq(@table.SEARCH, "search")
   assert_eq(@table.demand_kinds.length(), 2)
   assert_true(@table.demand_kinds.contains("brand_search"))

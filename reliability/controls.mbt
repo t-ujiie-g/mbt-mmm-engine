@@ -1,6 +1,6 @@
 ///|
-/// The correlation with the KPI from which a control is mostly the KPI again
-/// (MODEL.md "Reliability labels"). Provisional, 2026-12-16.
+/// The correlation with the KPI from which a control is mostly the KPI again. Provisional
+/// (MODEL.md "Reliability labels").
 pub const KPI_LIKE_CORRELATION : Double = 0.95
 
 ///|

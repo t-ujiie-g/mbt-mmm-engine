@@ -1,9 +1,7 @@
 ///|
-/// The response curve of one channel over a set of periods (MODEL.md
-/// "Response curves over periods"): the channel, its spend in the set `S_P`,
-/// the end of the spend seen `b_P` (infinite when its variable is 0 in every
-/// period of the set), and summarised over the draws, at each multiplier, the
-/// curve and the next unit's return.
+/// The response curve of one channel over a set of periods (MODEL.md "Response curves over
+/// periods"): its spend in the set `S_P`, the end of the spend seen `b_P` (infinite when its
+/// variable is 0 throughout the set), and per multiplier the curve and the next unit's return.
 pub struct PeriodCurve {
   channel : Int32
   spend : Double
@@ -13,11 +11,9 @@ pub struct PeriodCurve {
 }
 
 ///|
-/// New amounts tried over a set of periods (MODEL.md "Response curves over
-/// periods", "Trying amounts"): per channel with spend in the set its curve,
-/// its change against the present spend and its next unit's return at its
-/// multiplier, the total change, the changes summed draw by draw, and the
-/// present and tried spend of those channels together, summed from the first.
+/// New amounts tried over a set of periods (MODEL.md "Response curves over periods", "Trying
+/// amounts"): per channel with spend in the set its curve, change and next unit's return, the
+/// total change summed draw by draw, and the present and tried spend of those channels.
 pub struct PeriodTrial {
   channels : Array[PeriodTrialChannel]
   total : Summary
@@ -117,11 +113,9 @@ fn PeriodScratch::new(t : Int32) -> PeriodScratch {
 }
 
 ///|
-/// At one draw, channel `i`'s curve over the set and its next unit's return
-/// at each of `multipliers`, written into `curves[j]` and `marginals[j]` at
-/// `d`. At a multiplier of 1 the variable is the data's, so the full run is
-/// used again. The shape is written out here rather than through `shape_of`,
-/// which allocates, as it runs for every draw, channel and multiplier.
+/// At one draw, channel `i`'s curve and next unit's return at each of `multipliers`, written at
+/// `d`. The shape is written out here because `shape_of` allocates, and this runs for every draw,
+/// channel and multiplier.
 fn period_draw(
   params : @model.Params,
   data : @model.ModelData,
@@ -194,15 +188,9 @@ fn period_draw(
 }
 
 ///|
-/// The response curve of each channel with spend in the set `periods` of a
-/// model of `data`, over its unconstrained `draws`, at each of `multipliers`
-/// (MODEL.md "Response curves over periods"): its variable multiplied by `m`
-/// in the periods of the set and kept elsewhere, against the same with it at
-/// 0 in them. `spend` is each channel's spend as the data has it, `T` values
-/// per channel of the model. A channel
-/// without spend in the set, or without spend at all, is left out. Raises
-/// `PeriodSet` for a set that is empty (with -1) or holds a period outside the
-/// data, and `Multiplier` for a multiplier below 0 or not finite.
+/// The `PeriodCurve` of each channel with spend in the set `periods` (MODEL.md "Response curves
+/// over periods"): its variable times `m` in the set against 0 there. `spend` is each channel's
+/// spend as the data has it. Raises `PeriodSet` (-1 for an empty set) and `Multiplier`.
 pub fn period_curves(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,
@@ -240,14 +228,9 @@ pub fn period_curves(
 }
 
 ///|
-/// New amounts tried over the set `periods` of a model of `data`, over its
-/// unconstrained `draws` (MODEL.md "Response curves over periods", "Trying
-/// amounts"): `multipliers` holds one multiplier per channel of the model.
-/// Per channel with spend in the set its curve, its change against the
-/// present spend and its next unit's return at its multiplier; the total
-/// change sums the changes of the channels, in their order, draw by draw.
-/// Raises as `period_curves`, and `MultiplierCount` when `multipliers` is not
-/// one per channel.
+/// The `PeriodTrial` of `multipliers`, one per channel of the model, over the set `periods`
+/// (MODEL.md "Response curves over periods", "Trying amounts"). Raises as `period_curves`, and
+/// `MultiplierCount`.
 pub fn period_trial(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,

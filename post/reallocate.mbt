@@ -8,10 +8,9 @@ pub const REALLOCATION_RANGE : Double = 0.3
 pub const REALLOCATION_STEPS : Int32 = 1000
 
 ///|
-/// What `reallocate` cannot use (MODEL.md "Budget reallocation"): bounds
-/// that do not have one value per channel, a channel's bounds that are not
-/// `0 <= lower <= upper` and finite, a budget that is not finite or is below
-/// 0, fewer than one step.
+/// What `reallocate` cannot use (MODEL.md "Budget reallocation"): bounds that do not have one
+/// value per channel, a channel's bounds that are not `0 <= lower <= upper` and finite, a budget
+/// that is not finite or is below 0, fewer than one step.
 pub suberror ReallocationError {
   BoundsLength(expected~ : Int32, got~ : Int32)
   Bounds(channel~ : Int32)
@@ -20,11 +19,9 @@ pub suberror ReallocationError {
 }
 
 ///|
-/// The best spend for a budget and what it is expected to give (MODEL.md
-/// "Budget reallocation"): the budget used, each channel's spend before and
-/// after and the steps it took, and summarised over the draws each channel's
-/// contribution before and after, its ROI after (NaN without spend), and the
-/// total contribution of all channels before and after and their difference.
+/// The best spend for a budget and what it is expected to give (MODEL.md "Budget reallocation"):
+/// each channel's spend and contribution before and after, its ROI after (NaN without spend), and
+/// the total contribution before and after and their difference.
 pub struct Reallocation {
   budget : Double
   spend_before : FixedArray[Double]
@@ -86,27 +83,13 @@ fn Curves::values(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
 }
 
 ///|
-/// The spend of each channel with spend that gives the most KPI, on average
-/// over the unconstrained `draws` of a model of `data`, for a total `budget`
-/// (by default the present total), each channel between `lower` and `upper`
-/// times its present spend scaled to the budget (by default `1 -` and
-/// `1 + REALLOCATION_RANGE`; Meridian's bounds), found in `steps` equal steps
-/// (MODEL.md "Budget reallocation"). A budget the bounds leave out is brought
-/// to the nearer end. Raises on bounds, a
-/// budget or steps it cannot use (`ReallocationError`), and when a draw does
-/// not have `data.n_params()` values.
-pub fn reallocate(
-  draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
-  budget? : Double,
-  lower? : FixedArray[Double],
-  upper? : FixedArray[Double],
-  steps~ : Int32 = REALLOCATION_STEPS,
-) -> Reallocation raise {
-  let c = data.n_channels()
-  let n = draws.length()
-  let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
-  let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
+fn check_reallocation(
+  c : Int32,
+  lower : FixedArray[Double],
+  upper : FixedArray[Double],
+  budget : Double?,
+  steps : Int32,
+) -> Unit raise ReallocationError {
   for bound in [lower, upper] {
     guard bound.length() == c else {
       raise BoundsLength(expected=c, got=bound.length())
@@ -121,6 +104,25 @@ pub fn reallocate(
     raise Budget
   }
   guard steps >= 1 else { raise Steps(steps~) }
+}
+
+///|
+/// The spend of each channel that gives the most KPI over the unconstrained `draws` for a `budget`
+/// (the present total by default, brought within the bounds), each within `lower` to `upper` times
+/// its present spend scaled to the budget, in `steps` equal steps (MODEL.md "Budget reallocation").
+pub fn reallocate(
+  draws : Array[FixedArray[Double]],
+  data : @model.ModelData,
+  budget? : Double,
+  lower? : FixedArray[Double],
+  upper? : FixedArray[Double],
+  steps~ : Int32 = REALLOCATION_STEPS,
+) -> Reallocation raise {
+  let c = data.n_channels()
+  let n = draws.length()
+  let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
+  let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
+  check_reallocation(c, lower, upper, budget, steps)
   let params = draws.map(theta => @model.constrain(theta, data))
   let spend = data.spend_total
   let moving = Array::makei(c, i => i).filter(i => spend[i] > 0.0)

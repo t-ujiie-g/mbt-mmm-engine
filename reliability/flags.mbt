@@ -83,18 +83,9 @@ pub fn Level::name(self : Level) -> String {
 }
 
 ///|
-/// What lowers a channel's label (MODEL.md "Reliability labels"). From the
-/// inputs: `FewActivePeriods`, `LowVariation`, `Collinear`,
-/// `SeasonalOverlap`, `SeasonUnchecked`; from the preparation of the data:
-/// `ReportedOutcome`, `NoSearchVolume`, `DemandHarvesting`, `ReportedKpi`;
-/// from the posterior: `PriorDominated`, `WideInterval`, `ModerateInterval`,
-/// `NotConverged`; from the results: `SmallEffect`, `NegativeBaseline`; from
-/// the run: `DivergentTransitions`, `ManyDivergentTransitions`; from the
-/// layers, which the label does not read: `TradesOff`; from the controls:
-/// `KpiLikeControl`. The variants
-/// are in the order of the bits of the engine's flag word (FORMATS.md
-/// "Engine exports"), which the worker glue reads by position: a new flag
-/// goes at the end.
+/// What lowers a channel's label (MODEL.md "Reliability labels" says where each comes from). The
+/// order is that of the bits of the engine's flag word (FORMATS.md "Engine exports"), which the
+/// worker glue reads by position: a new flag goes at the end.
 #derive(Eq, Debug)
 pub(all) enum Flag {
   FewActivePeriods
@@ -188,10 +179,9 @@ pub fn baseline_flags(share_median : Double) -> Array[Flag] {
 }
 
 ///|
-/// The flags every channel takes from the run, from the `divergent`
-/// transitions after the warm-up of all chains out of the `draws` kept:
-/// `DivergentTransitions` from one on, and `ManyDivergentTransitions` too
-/// from `MAX_DIVERGENT_SHARE` of the draws on.
+/// The flags every channel takes from the run, from the `divergent` transitions after the warm-up
+/// of all chains out of the `draws` kept: `DivergentTransitions` from one on, and
+/// `ManyDivergentTransitions` too from `MAX_DIVERGENT_SHARE` of the draws on.
 pub fn run_flags(divergent : Int32, draws : Int32) -> Array[Flag] {
   if divergent <= 0 {
     []

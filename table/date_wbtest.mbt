@@ -24,3 +24,9 @@ test "civil_from_days gives the last day of each month" {
   }
   assert_eq(civil_from_days(days_from_civil(2024, 2, 29)), (2024, 2, 29))
 }
+
+///|
+test "FIRST_DAY and LAST_DAY are the first and last days of the years a date may have" {
+  assert_eq(FIRST_DAY, days_from_civil(MIN_YEAR, 1, 1))
+  assert_eq(LAST_DAY, days_from_civil(MAX_YEAR, 12, 31))
+}

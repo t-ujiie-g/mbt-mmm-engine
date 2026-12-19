@@ -32,10 +32,9 @@ pub fn running_median(y : FixedArray[Double], h : Int32) -> FixedArray[Double] {
 }
 
 ///|
-/// The periods of the year in which the KPI stands above its running median
-/// by more than `PEAK_RISE` robust spreads in every year (MODEL.md "Recurring
-/// peaks of the KPI"), as runs of consecutive bins in the order of their
-/// first bins. None below two years of data or when the KPI has no spread.
+/// The bins of the year in which the KPI stands above its running median by more than `PEAK_RISE`
+/// robust spreads every year (MODEL.md "Recurring peaks of the KPI"), as runs of consecutive bins
+/// in order. None below two years of data or when the KPI has no spread.
 pub fn recurring_peaks(
   kpi : FixedArray[Double],
   periods_per_year : Double,

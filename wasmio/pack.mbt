@@ -1,9 +1,13 @@
 ///|
-/// Reads the packed layout of FORMATS.md "Engine exports": little-endian
-/// numbers and strings as a `u32` byte length then UTF-8. A read past the end
-/// or a string that is not UTF-8 sets `ok` to false and gives 0 or "", so
-/// that a caller reads on and checks `ok` once. A count is checked against
-/// the bytes left before anything is made of that size.
+const I32_BYTES : Int32 = 4
+
+///|
+const F64_BYTES : Int32 = 8
+
+///|
+/// Reads the packed layout of FORMATS.md "Engine exports". A read past the end or a malformed
+/// value sets `ok` to false and gives 0 or "", so that a caller reads on and checks `ok` once; a
+/// count is checked against the bytes left before anything of that size is made.
 pub struct Reader {
   priv bytes : Bytes
   priv mut at : Int32
@@ -60,24 +64,24 @@ pub fn Reader::flag(self : Reader) -> Bool {
 
 ///|
 fn Reader::u64(self : Reader) -> UInt64 {
-  guard self.take(8) else { return 0 }
+  guard self.take(F64_BYTES) else { return 0 }
   let mut v : UInt64 = 0
-  for i in 0..<8 {
+  for i in 0..<F64_BYTES {
     v = v | (self.bytes[self.at + i].to_uint64() << (8 * i))
   }
-  self.at += 8
+  self.at += F64_BYTES
   v
 }
 
 ///|
 /// A little-endian 32-bit integer.
 pub fn Reader::i32(self : Reader) -> Int32 {
-  guard self.take(4) else { return 0 }
+  guard self.take(I32_BYTES) else { return 0 }
   let mut v = 0
-  for i in 0..<4 {
+  for i in 0..<I32_BYTES {
     v = v | (self.bytes[self.at + i].to_int() << (8 * i))
   }
-  self.at += 4
+  self.at += I32_BYTES
   v
 }
 
@@ -88,11 +92,14 @@ pub fn Reader::f64(self : Reader) -> Double {
 }
 
 ///|
-/// A count of items of `size` bytes each that follow: refused (and 0) when
-/// negative or more than the bytes left could hold.
+/// A count of items of `size` bytes each that follow: refused (and 0) when negative or more than
+/// the bytes left could hold, and always for a `size` below 1.
 pub fn Reader::count(self : Reader, size : Int32) -> Int32 {
   let n = self.i32()
-  if self.failed || n < 0 || n > (self.bytes.length() - self.at) / size {
+  if self.failed ||
+    size < 1 ||
+    n < 0 ||
+    n > (self.bytes.length() - self.at) / size {
     self.failed = true
     return 0
   }
@@ -127,13 +134,13 @@ pub fn Reader::option_string(self : Reader) -> String? {
 ///|
 /// `count` then as many `i32`.
 pub fn Reader::i32s(self : Reader) -> Array[Int32] {
-  Array::makei(self.count(4), _ => self.i32())
+  Array::makei(self.count(I32_BYTES), _ => self.i32())
 }
 
 ///|
 /// `count` then as many `f64`.
 pub fn Reader::f64s(self : Reader) -> Array[Double] {
-  Array::makei(self.count(8), _ => self.f64())
+  Array::makei(self.count(F64_BYTES), _ => self.f64())
 }
 
 ///|

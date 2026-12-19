@@ -7,11 +7,9 @@ pub const MAX_SPLIT_CHANNELS : Int32 = 50
 pub const MAX_SPLIT_VALUES : Int32 = 1000
 
 ///|
-/// The distinct values of a `split` column, in the order they first appear, each with the sum of
-/// one numeric column over its rows (a blank adds nothing), summed in the order of the file: what
-/// a screen lists to group them (`split_values` in `prepare_reference.py`). A blank value is
-/// refused, and so are more than `MAX_SPLIT_VALUES` values; arrays of different lengths are an
-/// error of the caller (`BadSource`).
+/// The distinct values of a `split` column in order of appearance, each with its total of one
+/// numeric column summed in file order, for a screen to group them (`split_values` in
+/// `prepare_reference.py`). Arrays of different lengths are an error of the caller (`BadSource`).
 pub fn split_values(
   keys : Array[String],
   values : Array[Double?],
@@ -47,10 +45,9 @@ pub fn split_values(
 }
 
 ///|
-/// The cells of a `split` column with each value `groups` names replaced by its channel, so that
-/// several campaigns make one channel (`group_keys` in `prepare_reference.py`). A value `groups`
-/// does not name stays as it is; when a value is named twice, the first pair counts. A blank
-/// channel name is refused (`BlankSplitValue`).
+/// The cells of a `split` column with each value `groups` names replaced by its channel, the
+/// first pair of a value counting, so that several campaigns make one channel (`group_keys` in
+/// `prepare_reference.py`).
 pub fn group_keys(
   keys : Array[String],
   groups : Array[(String, String)],
@@ -68,13 +65,9 @@ pub fn group_keys(
 }
 
 ///|
-/// The long rows of a `split` column as one series per value of the column (FORMATS.md
-/// "Column roles"): `keys` are its cells and `values` the cells of one numeric column. Rows of
-/// the same day and value are summed in the order of the file; a blank is zero activity; a day on
-/// which a value has no row is 0. Returns the values in the order they first appear, the days in
-/// ascending order and one series per value. A blank value is refused, and so are more than
-/// `MAX_SPLIT_CHANNELS` values. The three arrays have one entry per row; arrays of different
-/// lengths are an error of the caller (`BadSource`).
+/// The long rows of a `split` column as one series per value (FORMATS.md "Column roles"; `split_sum`
+/// in `prepare_reference.py`): the values in order of appearance, the distinct days ascending and
+/// each value's sums in file order, 0 where it has no row.
 pub fn split_sum(
   days : Array[Int32],
   keys : Array[String],

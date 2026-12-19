@@ -8,11 +8,9 @@ pub const EVENT_PACE_DAYS : Int32 = 56
 pub const EVENT_CHECKS : Int32 = 4
 
 ///|
-/// What an evaluated event gives for one segment of its plan (MODEL.md
-/// "Evaluation of an event"): its first day and number of days, the actual
-/// KPI over them, and summarised over the draws the baseline (the predicted
-/// KPI summed over them) and the uplift (actual minus baseline); and the
-/// multiplier (actual over baseline) as `event_multiplier` reads it.
+/// What an evaluated event gives for one segment of its plan (MODEL.md "Evaluation of an event"):
+/// the actual KPI over its days and, summarised over the draws, the baseline (the predicted KPI
+/// summed), the uplift (actual minus baseline) and the multiplier (actual over baseline).
 pub struct EventEffect {
   first : Int32
   days : Int32
@@ -42,11 +40,9 @@ pub fn event_pace(x : FixedArray[Double], start : Int32) -> Double {
 }
 
 ///|
-/// The first days of the check windows of the event of `length` days from day
-/// `start` (MODEL.md "Evaluation of an event"): up to `EVENT_CHECKS`, the
-/// latest first, each with at least a year of days before it (`P` the whole
-/// periods of `periods_per_year`) and clear of the `declared` periods (first
-/// day, number of days). Raises `EventLength` for an event of no days.
+/// The first days of the check windows of the event of `length` days from `start` (MODEL.md
+/// "Evaluation of an event"), up to `EVENT_CHECKS`, latest first, each with a year of days before
+/// it and clear of the `declared` (first day, number of days). Raises `EventLength` for no days.
 pub fn check_windows(
   start : Int32,
   length : Int32,
@@ -84,13 +80,9 @@ pub fn check_windows(
 }
 
 ///|
-/// The multiplier and the uplift of each segment (first day, number of days)
-/// of a plan (MODEL.md "Evaluation of an event"): per draw the predicted KPI
-/// of each period as `forecast` draws it with `noise_seed`, summed over the
-/// segment, against the `actual` KPI of those periods. The plan is given as
-/// for `forecast`. Raises on what `forecast` refuses, on an actual KPI that
-/// is not one finite value per period of the plan, and on a segment that is
-/// empty or reaches outside it.
+/// The multiplier and the uplift of each segment (first day, number of days) of a plan given as
+/// for `forecast` (MODEL.md "Evaluation of an event"): the predicted KPI of `forecast` with
+/// `noise_seed`, summed over the segment, against the `actual` KPI, one value per period.
 pub fn event_effect(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,
@@ -166,12 +158,8 @@ pub fn event_effect(
 }
 
 ///|
-/// The summary of the multiplier `actual / B` from the draws `b` of the
-/// baseline and their summary (MODEL.md "Evaluation of an event"). With the
-/// baseline's 5% point above 0, its quantiles are the actual over the
-/// baseline's, the other way round, and its mean that over the draws when
-/// every draw is above 0. With only the baseline's median above 0 and an
-/// actual above 0, its 95% point is infinite. Otherwise it is not a number.
+/// The summary of the multiplier `actual / B` from the draws `b` of the baseline and their summary,
+/// with its cases where the baseline is not above 0 (MODEL.md "Evaluation of an event").
 fn event_multiplier(
   actual : Double,
   b : FixedArray[Double],
