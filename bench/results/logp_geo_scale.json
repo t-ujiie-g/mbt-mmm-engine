@@ -1,0 +1,84 @@
+{
+ "measured": "2026-12-19",
+ "engine_commit": "506640f",
+ "machine": "Apple M2, darwin arm64",
+ "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+ "variants": {
+  "engine": {}
+ },
+ "runtimes": {
+  "node v22.23.4": {
+   "engine": {
+    "datasets": {
+     "weekly_3ch_x1": {
+      "geos": 1,
+      "periods": 156,
+      "channels": 3,
+      "n_params": 19,
+      "microseconds_per_call": {
+       "median": 8.909418000000187,
+       "min": 8.580834000000095,
+       "max": 11.966834000000063
+      }
+     },
+     "weekly_3ch_x10": {
+      "geos": 10,
+      "periods": 1560,
+      "channels": 3,
+      "n_params": 19,
+      "microseconds_per_call": {
+       "median": 96.65000000000191,
+       "min": 88.62750000000005,
+       "max": 99.0366599999993
+      }
+     },
+     "weekly_3ch_x47": {
+      "geos": 47,
+      "periods": 7332,
+      "channels": 3,
+      "n_params": 19,
+      "microseconds_per_call": {
+       "median": 459.4129090909188,
+       "min": 451.8522727272822,
+       "max": 551.9620909090836
+      }
+     },
+     "weekly_10ch_x1": {
+      "geos": 1,
+      "periods": 156,
+      "channels": 10,
+      "n_params": 40,
+      "microseconds_per_call": {
+       "median": 23.85849999999982,
+       "min": 23.567083999999795,
+       "max": 26.86216800000011
+      }
+     },
+     "weekly_10ch_x10": {
+      "geos": 10,
+      "periods": 1560,
+      "channels": 10,
+      "n_params": 40,
+      "microseconds_per_call": {
+       "median": 241.56999999999698,
+       "min": 238.82834000000003,
+       "max": 285.7441599999993
+      }
+     },
+     "weekly_10ch_x47": {
+      "geos": 47,
+      "periods": 7332,
+      "channels": 10,
+      "n_params": 40,
+      "microseconds_per_call": {
+       "median": 1128.178000000017,
+       "min": 1118.602272727251,
+       "max": 2237.9129090909164
+      }
+     }
+    },
+    "fingerprint_sha256": "9bf9d2c79fbbc137"
+   }
+  }
+ }
+}
