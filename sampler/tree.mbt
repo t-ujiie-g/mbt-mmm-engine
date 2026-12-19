@@ -1,6 +1,6 @@
 // A port of the NUTS sampler of nuts-rs 0.19.0 (https://github.com/pymc-devs/nuts-rs), commit
 // f9a4e84, Copyright (c) 2022 Adrian Seyboldt, MIT License (see NOTICE). The order of arithmetic
-// and of random numbers is that of `Chain` in bench/reference/mmm_reference.py.
+// and of random numbers is that of `Chain` in bench/reference/sampler_reference.py.
 
 ///|
 /// A point of a trajectory. `index` counts the steps from its start, negative

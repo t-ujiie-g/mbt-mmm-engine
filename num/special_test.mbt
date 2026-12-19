@@ -75,7 +75,7 @@ test "trigamma at known points and through its recurrence" {
 
 ///|
 test "trigamma of a Beta(1, 99) prior's logit is what the reference computes" {
-  // mmm_reference.trigamma(1.0) + mmm_reference.trigamma(99.0)
+  // num_reference.trigamma(1.0) + num_reference.trigamma(99.0)
   assert_true(
     @num.within(
       @num.trigamma(1.0) + @num.trigamma(99.0),
