@@ -20,8 +20,7 @@ import json
 import sys
 import time
 from multiprocessing import Pool
-
-import mmm_reference as ref
+import model_reference as model
 import prior_options as po
 import synthetic
 
@@ -71,7 +70,7 @@ def main() -> None:
     started = time.perf_counter()
     with Pool(po.WORKERS) as pool:
         fits = pool.map(run, tasks, chunksize=1)
-    paid_total_roi = {"share_mean": ref.PAID_SHARE_MEAN, "share_sd": ref.PAID_SHARE_SD}
+    paid_total_roi = {"share_mean": model.PAID_SHARE_MEAN, "share_sd": model.PAID_SHARE_SD}
     out = {
         **po.header(settings, seeds, paid_total_roi=paid_total_roi, workers=po.WORKERS),
         "fits": len(fits),

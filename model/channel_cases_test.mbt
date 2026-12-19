@@ -105,9 +105,11 @@ fn channel_model_data(
 /// Each dataset of the channels beyond spend with its entries of
 /// channels.json and quick_channels.json.
 fn channel_cases() -> Array[(@testdata.Dataset, ChannelCase, QuickCase)] raise {
-  let golden : ChannelsGolden = @json.from_json(@json.parse(channels_golden))
+  let golden : ChannelsGolden = @json.from_json(
+    @json.parse(@testdata.channels_golden),
+  )
   let quick : QuickChannelsGolden = @json.from_json(
-    @json.parse(quick_channels_golden),
+    @json.parse(@testdata.quick_channels_golden),
   )
   [
     (

@@ -1,0 +1,721 @@
+"""Reference of the package `model` (MODEL.md, from "Channels" to "Sampler"): the priors, the
+model's data, the log density and its gradient, and the quick estimate. pymc_model.py states the
+same model in PyMC as an independent check."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from num_reference import log_beta, norm_cdf, sigmoid
+from transform_reference import NO_WEEKDAY, adstock, adstock_dalpha, frequency_hill, scale_kpi, scale_media
+
+
+MAX_LAG = 8
+# The defaults of the seasonal prior and of the correlation of groups (MODEL.md "Defaults").
+SEASON_ORDER = 8
+SEASON_SD = 1.0
+SEASON_POWER = 1.0
+GROUP_RHO = 0.5
+
+# The priors (MODEL.md "Priors").
+ROI_MU, ROI_SD = 0.2, 0.9
+SHARE_A, SHARE_B = 1.0, 99.0
+PAID_SHARE_MEAN, PAID_SHARE_SD = 0.4, 0.2
+ALPHA_A, ALPHA_B = 1.0, 1.0
+EC_MU, EC_SD, EC_LO, EC_HI = 0.8, 0.8, 0.1, 10.0
+# Log of the mass of Normal(EC_MU, EC_SD) within [EC_LO, EC_HI], which the engine holds as a
+# constant for a channel under the default prior of ec.
+EC_LOG_NORM = -0.21169305030457777
+RF_EC_MU, RF_EC_SD, RF_EC_SHIFT = 0.7, 0.4, 0.1
+RF_SLOPE_MU, RF_SLOPE_SD = 0.7, 0.4
+COEF_SD = 5.0
+SIGMA_SD = 5.0
+LOG_2PI = math.log(2.0 * math.pi)
+
+# The quick estimate (MODEL.md "Sampler").
+QUICK_MEMORY = 8
+QUICK_MAX_ITERATIONS = 500
+QUICK_MAX_HALVINGS = 40
+QUICK_GRADIENT_TOLERANCE = 1e-6
+QUICK_IMPROVEMENT_TOLERANCE = 1e-12
+QUICK_ARMIJO = 1e-4
+QUICK_CURVATURE = 1e-10
+# It starts ec at ec_mu, kept this share of [EC_LO, EC_HI] inside its ends.
+EC_START_INSET = 0.01
+
+
+def default_config(n_times: int, periods_per_year: float) -> dict:
+    """Baseline settings chosen from the length of the data alone (MODEL.md "Defaults").
+
+    With P = floor(periods_per_year): one knot per whole year of data plus one; from one year of
+    data yearly seasonality of order min(SEASON_ORDER, P // 2), shrunk with order (SEASON_SD,
+    SEASON_POWER), none below that; the log ROIs of a group correlated by GROUP_RHO.
+    """
+    whole = int(math.floor(periods_per_year))
+    return {
+        "n_knots": n_times // whole + 1,
+        "fourier_order": min(SEASON_ORDER, whole // 2) if n_times >= whole else 0,
+        "period": periods_per_year,
+        "max_lag": MAX_LAG,
+        "season_sd": SEASON_SD,
+        "season_power": SEASON_POWER,
+        "group_rho": GROUP_RHO,
+        "first_weekday": NO_WEEKDAY,
+    }
+
+
+def coef_sd(config: dict, n_base: int) -> np.ndarray:
+    """The prior standard deviation of each baseline column (MODEL.md "Priors"): COEF_SD for a
+    knot or a control, `season_sd k^-season_power` for the sine and the cosine of order k. A
+    config without the two keys has their defaults, SEASON_SD and SEASON_POWER ("Defaults")."""
+    season_sd = float(config.get("season_sd", SEASON_SD))
+    season_power = float(config.get("season_power", SEASON_POWER))
+    if not (math.isfinite(season_sd) and season_sd > 0.0 and math.isfinite(season_power) and season_power >= 0.0):
+        raise ValueError("season_sd must be positive and finite, season_power not negative and finite")
+    knots, order = config["n_knots"], config["fourier_order"]
+    if n_base < knots + 2 * order:
+        raise ValueError("the base has fewer columns than the knots and the seasonality")
+    out = np.full(n_base, COEF_SD)
+    for k in range(1, order + 1):
+        out[knots + 2 * (k - 1) : knots + 2 * k] = season_sd * math.exp(-season_power * math.log(k))
+    return out
+
+
+@dataclass
+class ModelData:
+    """Scaled inputs of one model and the description of its channels (MODEL.md "Channels").
+
+    `media` (T x C) holds each channel's scaled variable: spend, another measure of delivery, or
+    the reach of a reach-and-frequency channel, whose frequency is the same column of
+    `frequency`. `is_share` marks the channels whose effect is a share of the KPI total and not
+    an ROI. The arrays of prior parameters have one value per channel; a channel reads only the
+    ones of its kind. Everything after `max_lag` has the default of a model of spend alone.
+    """
+
+    y: np.ndarray
+    media: np.ndarray
+    base: np.ndarray
+    spend_total: np.ndarray
+    y_mean: float
+    y_std: float
+    max_lag: int = MAX_LAG
+    frequency: np.ndarray | None = None
+    is_rf: np.ndarray | None = None
+    is_share: np.ndarray | None = None
+    kpi_total: float = 0.0
+    kpi_value: float = 1.0
+    roi_mu: np.ndarray | None = None
+    roi_sd: np.ndarray | None = None
+    share_a: np.ndarray | None = None
+    share_b: np.ndarray | None = None
+    alpha_a: np.ndarray | None = None
+    alpha_b: np.ndarray | None = None
+    ec_mu: np.ndarray | None = None
+    ec_sd: np.ndarray | None = None
+    slope_mu: np.ndarray | None = None
+    slope_sd: np.ndarray | None = None
+    media_median: np.ndarray | None = None
+    coef_sd: np.ndarray | None = None
+    group: np.ndarray | None = None
+    group_rho: float = 0.0
+
+    def __post_init__(self) -> None:
+        c = self.media.shape[1]
+        if self.group is None:
+            self.group = np.full(c, -1, dtype=np.int64)
+        if self.coef_sd is None:
+            self.coef_sd = np.full(self.base.shape[1], COEF_SD)
+        if self.media_median is None:
+            self.media_median = np.ones(c)
+        if self.is_rf is None:
+            self.is_rf = np.zeros(c, dtype=bool)
+        if self.is_share is None:
+            self.is_share = np.zeros(c, dtype=bool)
+        defaults = {
+            "roi_mu": ROI_MU,
+            "roi_sd": ROI_SD,
+            "share_a": SHARE_A,
+            "share_b": SHARE_B,
+            "alpha_a": ALPHA_A,
+            "alpha_b": ALPHA_B,
+            "slope_mu": RF_SLOPE_MU,
+            "slope_sd": RF_SLOPE_SD,
+        }
+        for name, value in defaults.items():
+            if getattr(self, name) is None:
+                setattr(self, name, np.full(c, value))
+        if self.ec_mu is None:
+            self.ec_mu = np.where(self.is_rf, RF_EC_MU, EC_MU)
+        if self.ec_sd is None:
+            self.ec_sd = np.where(self.is_rf, RF_EC_SD, EC_SD)
+
+    @property
+    def n_times(self) -> int:
+        return self.y.size
+
+    @property
+    def n_channels(self) -> int:
+        return self.media.shape[1]
+
+    @property
+    def n_base(self) -> int:
+        return self.base.shape[1]
+
+    @property
+    def n_rf(self) -> int:
+        return int(self.is_rf.sum())
+
+    @property
+    def n_params(self) -> int:
+        return 3 * self.n_channels + self.n_rf + self.n_base + 1
+
+    @property
+    def effect_scale(self) -> np.ndarray:
+        """What a channel's effect parameter multiplies to give its total contribution in KPI
+        units: the spend over the value of one unit of KPI for an ROI, the KPI total for a share."""
+        return np.where(self.is_share, self.kpi_total, self.spend_total / self.kpi_value)
+
+    @property
+    def ec_log_norm(self) -> np.ndarray:
+        """Log of the mass of each channel's Normal(ec_mu, ec_sd) within [EC_LO, EC_HI]."""
+        return np.array(
+            [
+                math.log(norm_cdf((EC_HI - mu) / sd) - norm_cdf((EC_LO - mu) / sd))
+                for mu, sd in zip(self.ec_mu, self.ec_sd)
+            ]
+        )
+
+
+# The least mass a Normal(ec_mu, ec_sd) may put within [EC_LO, EC_HI].
+EC_MASS_MIN = 0.01
+PRIOR_KEYS = ("roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd")
+
+
+def build_model_data(
+    kpi: np.ndarray,
+    spend: np.ndarray,
+    base: np.ndarray,
+    max_lag: int = MAX_LAG,
+    channels: list[dict] | None = None,
+    media: np.ndarray | None = None,
+    frequency: np.ndarray | None = None,
+    kpi_value: float = 1.0,
+    coef_sd: np.ndarray | None = None,
+    group: list[int] | None = None,
+    group_rho: float = 0.0,
+) -> ModelData:
+    """Scales raw inputs. `base` holds the knot, seasonality and control columns, already built,
+    and `coef_sd` the prior standard deviation of each (`coef_sd()`; COEF_SD for all by default).
+    `group` gives each channel its group (-1 for none) and `group_rho` the correlation of the log
+    ROIs within a group (MODEL.md "Priors", "Groups of media"); by default none.
+
+    Without `channels` every channel is spend with an ROI. Otherwise `channels` has one entry a
+    channel: `variable` ("media" or "reach_frequency"), `effect` ("roi" or "share") and any of
+    PRIOR_KEYS; `media` (T x C) holds the variable of each channel (the reach of a
+    reach-and-frequency channel) and defaults to the spend; `frequency` (T x C) is read in the
+    columns of the reach-and-frequency channels. `kpi_value` is the currency value of one unit
+    of a KPI that is a count.
+    """
+    kpi = np.asarray(kpi, dtype=np.float64)
+    spend = np.asarray(spend, dtype=np.float64)
+    base = np.asarray(base, dtype=np.float64)
+    media = spend if media is None else np.asarray(media, dtype=np.float64)
+    _check_inputs(kpi, spend, base, max_lag, media, kpi_value)
+    if coef_sd is not None:
+        coef_sd = np.asarray(coef_sd, dtype=np.float64)
+        if coef_sd.shape != (base.shape[1],) or not np.all(np.isfinite(coef_sd)) or bool(np.any(coef_sd <= 0.0)):
+            raise ValueError("coef_sd must hold one positive, finite width for each base column")
+    if not (math.isfinite(group_rho) and 0.0 <= group_rho < 1.0):
+        raise ValueError("group_rho must be in [0, 1)")
+    if group is not None:
+        if len(group) != spend.shape[1] or any(not isinstance(g, (int, np.integer)) or g < -1 for g in group):
+            raise ValueError("group must hold one whole number from -1 for each channel")
+        group = np.asarray(group, dtype=np.int64)
+    y, y_mean, y_std = scale_kpi(kpi)
+    scaled, medians = scale_media(media)
+    data = ModelData(
+        y=y,
+        media=scaled,
+        media_median=medians,
+        base=base,
+        spend_total=spend.sum(axis=0),
+        y_mean=y_mean,
+        y_std=y_std,
+        max_lag=max_lag,
+        kpi_total=float(kpi.sum()),
+        kpi_value=kpi_value,
+        coef_sd=coef_sd,
+        group=group,
+        group_rho=group_rho,
+    )
+    if channels is None:
+        return data
+    if len(channels) != data.n_channels:
+        raise ValueError("channels must describe every column")
+    data.is_rf = np.array([ch.get("variable", "media") == "reach_frequency" for ch in channels])
+    data.is_share = np.array([ch.get("effect", "roi") == "share" for ch in channels])
+    data.ec_mu = np.where(data.is_rf, RF_EC_MU, EC_MU)
+    data.ec_sd = np.where(data.is_rf, RF_EC_SD, EC_SD)
+    for i, ch in enumerate(channels):
+        for key in PRIOR_KEYS:
+            if key in ch:
+                getattr(data, key)[i] = float(ch[key])
+    for i in range(data.n_channels):
+        positive = [key for key in PRIOR_KEYS if key not in ("roi_mu", "ec_mu", "slope_mu")]
+        values = {key: float(getattr(data, key)[i]) for key in PRIOR_KEYS}
+        if not all(math.isfinite(v) for v in values.values()) or any(values[key] <= 0.0 for key in positive):
+            raise ValueError(f"channel {i} has a prior parameter out of range")
+        if not data.is_rf[i]:
+            mass = norm_cdf((EC_HI - values["ec_mu"]) / values["ec_sd"]) - norm_cdf((EC_LO - values["ec_mu"]) / values["ec_sd"])
+            if mass < EC_MASS_MIN:
+                raise ValueError(f"channel {i} has a prior of ec outside its range")
+        try:
+            constants = [
+                log_beta(values["share_a"], values["share_b"]),
+                log_beta(values["alpha_a"], values["alpha_b"]),
+                1.0 / (values["roi_sd"] * values["roi_sd"]),
+                1.0 / (values["ec_sd"] * values["ec_sd"]),
+                1.0 / (values["slope_sd"] * values["slope_sd"]),
+            ]
+        except (OverflowError, ZeroDivisionError):
+            constants = [math.nan]
+        if not all(math.isfinite(v) for v in constants):
+            raise ValueError(f"channel {i} has a prior parameter out of range")
+    if data.n_rf > 0:
+        if frequency is None:
+            raise ValueError("a reach-and-frequency channel needs its frequency")
+        data.frequency = np.asarray(frequency, dtype=np.float64)
+        for i in np.flatnonzero(data.is_rf):
+            f = data.frequency[:, i] if data.frequency.shape == media.shape else np.array([math.nan])
+            if f.shape != kpi.shape or not np.all(np.isfinite(f)) or bool(np.any(f < 0.0)):
+                raise ValueError(f"the frequency of channel {i} is not a series of numbers that are not negative")
+            if bool(np.any((f > 0.0) != (media[:, i] > 0.0))):
+                raise ValueError(f"the frequency of channel {i} must be 0 exactly where its reach is 0")
+    if bool(data.is_share.any()) and data.kpi_total <= 0.0:
+        raise ValueError("a share needs a KPI total above 0")
+    roi_without_spend = ~data.is_share & (data.spend_total <= 0.0)
+    if bool(roi_without_spend.any()):
+        raise ValueError("a channel without spend cannot have an ROI")
+    return data
+
+
+def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float) -> None:
+    """The inputs no model can be built from (MODEL.md "Input errors")."""
+    n = kpi.shape[0]
+    if kpi.ndim != 1 or n == 0 or not np.all(np.isfinite(kpi)):
+        raise ValueError("the KPI must be a series of finite numbers")
+    for name, series in (("spend", spend), ("media", media)):
+        if series.ndim != 2 or series.shape[0] != n or not np.all(np.isfinite(series)) or bool(np.any(series < 0.0)):
+            raise ValueError(f"{name} must hold one series a channel, as long as the KPI, of numbers that are not negative")
+    if media.shape != spend.shape:
+        raise ValueError("spend and media must hold the same channels")
+    if base.ndim != 2 or base.shape[0] != n or not np.all(np.isfinite(base)):
+        raise ValueError("the base columns must be as long as the KPI and finite")
+    if not (0 <= max_lag <= n):
+        raise ValueError("max_lag must be between 0 and the number of periods")
+    if not (math.isfinite(kpi_value) and kpi_value > 0.0):
+        raise ValueError("the value of a unit of KPI must be positive")
+
+
+def paid_total_prior(kpi_total: float, spend_total: np.ndarray) -> tuple[float, float]:
+    """The ROI prior of the channels with spend when the KPI is a count without a value per
+    unit (MODEL.md "Channels"): (roi_mu, roi_sd) of one LogNormal, in units of KPI per currency,
+    under which the channels together explain PAID_SHARE_MEAN of the KPI, give or take
+    PAID_SHARE_SD. `spend_total` holds the totals of the channels with spend."""
+    spend_total = np.asarray(spend_total, dtype=np.float64)
+    if not (math.isfinite(kpi_total) and kpi_total > 0.0 and spend_total.size > 0 and np.all(np.isfinite(spend_total)) and bool(np.all(spend_total > 0.0))):
+        raise ValueError("the prior of the paid total needs a KPI total and spend totals above 0")
+    mean = PAID_SHARE_MEAN * kpi_total / float(spend_total.sum())
+    sd = PAID_SHARE_SD * kpi_total / math.sqrt(float(np.sum(spend_total**2)))
+    sigma = math.sqrt(math.log(sd * sd / (mean * mean) + 1.0))
+    return math.log(mean) - 0.5 * sigma * sigma, sigma
+
+
+# The steps a screen offers for the priors of alpha and of the ec of a media channel (MODEL.md
+# "Priors as they are asked"): (alpha_a, alpha_b) and (ec_mu, ec_sd).
+ALPHA_QUICK_A, ALPHA_QUICK_B = 1.0, 3.0
+ALPHA_LASTING_A, ALPHA_LASTING_B = 3.0, 2.0
+EC_EARLY_MU, EC_EARLY_SD = 0.4, 0.4
+EC_LATE_MU, EC_LATE_SD = 2.0, 1.0
+
+
+def weeks_to_half(alpha: float, max_lag: int = MAX_LAG) -> float:
+    """The time, in periods from the start of the period of delivery, by which half of a
+    channel's effect has arrived under the normalised weights of `adstock`: the `h` with
+    (1 - alpha^h) / (1 - alpha^(max_lag + 1)) = 1/2."""
+    if not 0.0 < alpha < 1.0:
+        return math.nan
+    return math.log(1.0 - 0.5 * (1.0 - alpha ** (max_lag + 1))) / math.log(alpha)
+
+
+# A range given for a prior is read as the middle PRIOR_RANGE_MASS of it; RANGE_Z is the
+# standard normal quantile at (1 + PRIOR_RANGE_MASS) / 2.
+PRIOR_RANGE_MASS = 0.9
+RANGE_Z = 1.6448536269514722
+
+
+def roi_prior_from_range(low: float, high: float) -> tuple[float, float]:
+    """(roi_mu, roi_sd) of the LogNormal whose middle PRIOR_RANGE_MASS is `low` to `high`
+    (MODEL.md "Priors as they are asked")."""
+    if not (math.isfinite(low) and math.isfinite(high) and 0.0 < low < high):
+        raise ValueError("a range needs 0 < low < high")
+    sd = (math.log(high) - math.log(low)) / (2.0 * RANGE_Z)
+    if sd <= 0.0:
+        raise ValueError("a range needs 0 < low < high")
+    return 0.5 * (math.log(low) + math.log(high)), sd
+
+
+def roi_prior_range(roi_mu: float, roi_sd: float) -> tuple[float, float]:
+    """The middle PRIOR_RANGE_MASS of a LogNormal(roi_mu, roi_sd), low to high: what a screen
+    says of a prior; it inverts roi_prior_from_range. NaN unless roi_sd is positive."""
+    if not (math.isfinite(roi_mu) and math.isfinite(roi_sd) and roi_sd > 0.0):
+        return math.nan, math.nan
+    return math.exp(roi_mu - RANGE_Z * roi_sd), math.exp(roi_mu + RANGE_Z * roi_sd)
+
+
+def roi_prior_from_estimate(estimate: float, standard_error: float) -> tuple[float, float]:
+    """(roi_mu, roi_sd) of the LogNormal with mean `estimate` and standard deviation
+    `standard_error`: the result of an experiment as a prior."""
+    if not (math.isfinite(estimate) and math.isfinite(standard_error) and estimate > 0.0 and standard_error > 0.0):
+        raise ValueError("an estimate and its standard error must be positive")
+    sigma = math.sqrt(math.log1p(standard_error * standard_error / (estimate * estimate)))
+    if not (math.isfinite(sigma) and sigma > 0.0):
+        raise ValueError("an estimate and its standard error must be positive")
+    return math.log(estimate) - 0.5 * sigma * sigma, sigma
+
+
+def roi_prior_above(roi_mu: float, roi_sd: float, value: float = 1.0) -> float:
+    """The probability a LogNormal(roi_mu, roi_sd) puts above `value`: what a screen says of
+    a prior ("an ROI above 1 with probability ...")."""
+    if not (roi_sd > 0.0 and value > 0.0):
+        return math.nan
+    return norm_cdf((roi_mu - math.log(value)) / roi_sd)
+
+
+def _log_sigmoid(v: np.ndarray) -> np.ndarray:
+    return -np.logaddexp(0.0, -v)
+
+
+def unpack(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
+    """Splits the unconstrained vector of a model of `data`: log_roi, logit_alpha, ec_raw,
+    log_slope, b, log_sigma.
+
+    The blocks keep the names of a model of spend alone. `log_roi` holds the effect of every
+    channel (the logit of the share for a share channel) and `ec_raw` its half-saturation
+    coordinate (log(ec - RF_EC_SHIFT) for a reach-and-frequency channel); `log_slope` has one
+    value per reach-and-frequency channel, in channel order.
+    """
+    c, n_rf, n_base = data.n_channels, data.n_rf, data.n_base
+    theta = np.asarray(theta, dtype=np.float64)
+    if theta.size != 3 * c + n_rf + n_base + 1:
+        raise ValueError("theta has the wrong length")
+    return {
+        "log_roi": theta[:c],
+        "logit_alpha": theta[c : 2 * c],
+        "ec_raw": theta[2 * c : 3 * c],
+        "log_slope": theta[3 * c : 3 * c + n_rf],
+        "b": theta[3 * c + n_rf : 3 * c + n_rf + n_base],
+        "log_sigma": theta[3 * c + n_rf + n_base :],
+    }
+
+
+def constrain(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
+    """Unconstrained vector to the parameters of a model of `data`, its channels read as it
+    describes them: `effect` (the ROI or the share of each channel), `roi` in currency per
+    currency (NaN for a channel without spend), `share` (the share of the KPI total, of every
+    channel), `alpha`, `ec`, `slope` (1 outside reach and frequency), `b` and `sigma`.
+    """
+    n_channels = data.n_channels
+    p = unpack(theta, data)
+    with np.errstate(over="ignore"):
+        effect = np.where(data.is_share, sigmoid(p["log_roi"]), np.exp(p["log_roi"]))
+        ec = np.where(
+            data.is_rf, RF_EC_SHIFT + np.exp(p["ec_raw"]), EC_LO + (EC_HI - EC_LO) * sigmoid(p["ec_raw"])
+        )
+    slope = np.ones(n_channels)
+    slope[data.is_rf] = np.exp(p["log_slope"])
+    total = effect * data.effect_scale
+    with np.errstate(divide="ignore", invalid="ignore"):
+        roi = np.where(data.spend_total > 0.0, total * data.kpi_value / data.spend_total, np.nan)
+    return {
+        "effect": effect,
+        "roi": roi,
+        "share": total / data.kpi_total,
+        "alpha": sigmoid(p["logit_alpha"]),
+        "ec": ec,
+        "slope": slope,
+        "b": p["b"].copy(),
+        "sigma": np.exp(p["log_sigma"]),
+    }
+
+
+def unconstrain(
+    effect: np.ndarray,
+    alpha: np.ndarray,
+    ec: np.ndarray,
+    b: np.ndarray,
+    sigma: float,
+    data: ModelData,
+    slope: np.ndarray | None = None,
+) -> np.ndarray:
+    """Parameters of a model of `data` to the unconstrained vector (the inverse of constrain()).
+    `effect` is the ROI of each channel, its share for a share channel; `slope` has one value
+    per reach-and-frequency channel and may be left out when there is none."""
+    effect = np.asarray(effect, dtype=np.float64)
+    alpha = np.asarray(alpha, dtype=np.float64)
+    ec = np.asarray(ec, dtype=np.float64)
+    frac = (ec - EC_LO) / (EC_HI - EC_LO)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        effect_raw = np.where(data.is_share, np.log(effect) - np.log1p(-effect), np.log(effect))
+        ec_raw = np.where(data.is_rf, np.log(ec - RF_EC_SHIFT), np.log(frac) - np.log1p(-frac))
+    slope_raw = np.log(np.asarray(slope if slope is not None else [], dtype=np.float64))
+    return np.concatenate(
+        [
+            effect_raw,
+            np.log(alpha) - np.log1p(-alpha),
+            ec_raw,
+            slope_raw,
+            np.asarray(b, dtype=np.float64),
+            [math.log(sigma)],
+        ]
+    )
+
+
+def grouped_roi(data: ModelData) -> list[list[int]]:
+    """The channels whose log ROIs share a joint prior (MODEL.md "Groups of media"): for each group
+    with at least two channels with an ROI, those channels in order; none when group_rho is 0."""
+    if data.group_rho == 0.0:
+        return []
+    out = []
+    for g in sorted({int(g) for g in data.group if g >= 0}):
+        members = [i for i in range(data.n_channels) if data.group[i] == g and not data.is_share[i]]
+        if len(members) >= 2:
+            out.append(members)
+    return out
+
+
+def group_roi_prior(x: np.ndarray, mu: np.ndarray, sd: np.ndarray, rho: float) -> tuple[float, np.ndarray]:
+    """The joint log density of the log ROIs `x` of one group, each Normal(mu, sd) and any two
+    correlated by `rho`, and its gradient (MODEL.md "Groups of media")."""
+    n = x.size
+    z = (x - mu) / sd
+    q, s = float(z @ z), float(z.sum())
+    shrink = rho / (1.0 + (n - 1) * rho)
+    lp = -0.5 * (q - shrink * s * s) / (1.0 - rho) - float(np.sum(np.log(sd))) - 0.5 * n * LOG_2PI
+    lp -= 0.5 * ((n - 1) * math.log(1.0 - rho) + math.log(1.0 + (n - 1) * rho))
+    return lp, -(z - shrink * s) / ((1.0 - rho) * sd)
+
+
+def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray]:
+    """Log posterior density on the unconstrained scale, with all constants, and its gradient."""
+    c, t = data.n_channels, data.n_times
+    p = unpack(theta, data)
+    log_roi, logit_alpha, ec_raw, b = p["log_roi"], p["logit_alpha"], p["ec_raw"], p["b"]
+    log_slope = p["log_slope"]
+    log_sigma = float(p["log_sigma"][0])
+    share, rf = data.is_share, data.is_rf
+    with np.errstate(over="ignore"):
+        effect = np.where(share, sigmoid(log_roi), np.exp(log_roi))
+        alpha = sigmoid(logit_alpha)
+        ec_frac = sigmoid(ec_raw)
+        ec = np.where(rf, RF_EC_SHIFT + np.exp(ec_raw), EC_LO + (EC_HI - EC_LO) * ec_frac)
+    slope = np.exp(log_slope)
+    sigma = math.exp(log_sigma)
+    gain = effect * data.effect_scale / data.y_std
+
+    mean = data.base @ b
+    q = np.empty((t, c))
+    dq_dalpha = np.empty((t, c))
+    dq_dec = np.empty((t, c))
+    dq_dslope = np.empty((t, data.n_rf))
+    j = 0
+    for i in range(c):
+        x = data.media[:, i]
+        if rf[i]:
+            f = data.frequency[:, i]
+            seen = f > 0.0
+            log_ratio = np.zeros(t)
+            log_ratio[seen] = np.log(f[seen]) - math.log(ec[i])
+            g = frequency_hill(f, ec[i], slope[j])
+            curve = g * (1.0 - g)
+            h = adstock(x * g, alpha[i], data.max_lag)
+            dh_dalpha = adstock_dalpha(x * g, alpha[i], data.max_lag)
+            dh_dec = adstock(x * (-slope[j] / ec[i] * curve), alpha[i], data.max_lag)
+            dh_dslope = adstock(x * (curve * log_ratio), alpha[i], data.max_lag)
+        else:
+            a = adstock(x, alpha[i], data.max_lag)
+            da = adstock_dalpha(x, alpha[i], data.max_lag)
+            den = a + ec[i]
+            h = a / den
+            dh_dalpha = ec[i] / (den * den) * da
+            dh_dec = -a / (den * den)
+        total = h.sum()
+        q[:, i] = h / total
+        dq_dalpha[:, i] = dh_dalpha / total - h * dh_dalpha.sum() / (total * total)
+        dq_dec[:, i] = dh_dec / total - h * dh_dec.sum() / (total * total)
+        if rf[i]:
+            dq_dslope[:, j] = dh_dslope / total - h * dh_dslope.sum() / (total * total)
+            j += 1
+        mean = mean + gain[i] * q[:, i]
+
+    resid = data.y - mean
+    ss = float(resid @ resid)
+    var = sigma * sigma
+
+    log_roi_sd = np.array([math.log(v) for v in data.roi_sd])
+    log_ec_sd = np.array([math.log(v) for v in data.ec_sd])
+    share_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.share_a, data.share_b)])
+    alpha_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.alpha_a, data.alpha_b)])
+    pooled = grouped_roi(data)
+    own = np.array([not any(i in members for members in pooled) for i in range(c)])
+    lp = float(
+        np.sum(
+            np.where(
+                share,
+                data.share_a * _log_sigmoid(log_roi) + data.share_b * _log_sigmoid(-log_roi) - share_norm,
+                np.where(own, -0.5 * ((log_roi - data.roi_mu) / data.roi_sd) ** 2 - log_roi_sd - 0.5 * LOG_2PI, 0.0),
+            )
+        )
+    )
+    roi_prior_grad = -(log_roi - data.roi_mu) / data.roi_sd**2
+    for members in pooled:
+        group_lp, group_grad = group_roi_prior(log_roi[members], data.roi_mu[members], data.roi_sd[members], data.group_rho)
+        lp += group_lp
+        roi_prior_grad[members] = group_grad
+    lp += float(
+        np.sum(data.alpha_a * _log_sigmoid(logit_alpha) + data.alpha_b * _log_sigmoid(-logit_alpha) - alpha_norm)
+    )
+    lp += float(
+        np.sum(
+            np.where(
+                rf,
+                -0.5 * ((ec_raw - data.ec_mu) / data.ec_sd) ** 2 - log_ec_sd - 0.5 * LOG_2PI,
+                -0.5 * ((ec - data.ec_mu) / data.ec_sd) ** 2
+                - log_ec_sd
+                - 0.5 * LOG_2PI
+                - data.ec_log_norm
+                + math.log(EC_HI - EC_LO)
+                + _log_sigmoid(ec_raw)
+                + _log_sigmoid(-ec_raw),
+            )
+        )
+    )
+    if data.n_rf > 0:
+        slope_mu, slope_sd = data.slope_mu[rf], data.slope_sd[rf]
+        lp += float(np.sum(-0.5 * ((log_slope - slope_mu) / slope_sd) ** 2 - np.log(slope_sd) - 0.5 * LOG_2PI))
+    lp += float(np.sum(-0.5 * (b / data.coef_sd) ** 2 - np.log(data.coef_sd) - 0.5 * LOG_2PI))
+    lp += math.log(2.0) - 0.5 * var / SIGMA_SD**2 - math.log(SIGMA_SD) - 0.5 * LOG_2PI + log_sigma
+    lp += -0.5 * ss / var - t * log_sigma - 0.5 * t * LOG_2PI
+
+    r = resid / var
+    dec_draw = (EC_HI - EC_LO) * ec_frac * (1.0 - ec_frac)
+    pull = gain * (r @ q)
+    pull_ec = gain * (r @ dq_dec)
+    grad_parts = [
+        np.where(
+            share,
+            pull * (1.0 - effect) + data.share_a - (data.share_a + data.share_b) * effect,
+            pull + roi_prior_grad,
+        ),
+        gain * (r @ dq_dalpha) * alpha * (1.0 - alpha) + (data.alpha_a - (data.alpha_a + data.alpha_b) * alpha),
+        np.where(
+            rf,
+            pull_ec * (ec - RF_EC_SHIFT) - (ec_raw - data.ec_mu) / data.ec_sd**2,
+            (pull_ec - (ec - data.ec_mu) / data.ec_sd**2) * dec_draw + (1.0 - 2.0 * ec_frac),
+        ),
+    ]
+    if data.n_rf > 0:
+        grad_parts.append(gain[rf] * (r @ dq_dslope) * slope - (log_slope - slope_mu) / slope_sd**2)
+    grad_parts += [data.base.T @ r - b / data.coef_sd**2, [-t + ss / var - var / SIGMA_SD**2 + 1.0]]
+    return lp, np.concatenate(grad_parts)
+
+
+def quick_start(data: ModelData) -> np.ndarray:
+    """The centre of each prior on the unconstrained scale; for the ec of a media channel,
+    ec_mu kept inside [EC_LO, EC_HI]."""
+    ec_start = np.empty(data.n_channels)
+    for c in range(data.n_channels):
+        if data.is_rf[c]:
+            ec_start[c] = data.ec_mu[c]
+        else:
+            frac = (data.ec_mu[c] - EC_LO) / (EC_HI - EC_LO)
+            frac = min(max(frac, EC_START_INSET), 1.0 - EC_START_INSET)
+            ec_start[c] = math.log(frac) - math.log1p(-frac)
+    return np.concatenate(
+        [
+            np.where(data.is_share, np.log(data.share_a) - np.log(data.share_b), data.roi_mu),
+            np.log(data.alpha_a) - np.log(data.alpha_b),
+            ec_start,
+            data.slope_mu[data.is_rf],
+            np.zeros(data.n_base),
+            [0.0],
+        ]
+    )
+
+
+def quick_estimate(
+    data: ModelData, start: np.ndarray | None = None, max_iterations: int = QUICK_MAX_ITERATIONS
+) -> dict:
+    """The posterior mode on the unconstrained scale by L-BFGS on -logp (MODEL.md "Sampler").
+
+    `start` replaces quick_start(); the engine always starts there, the tests also elsewhere.
+    `max_iterations` stops it early, which is how its path is compared with the engine's.
+    """
+
+    def f(x: np.ndarray) -> tuple[float, np.ndarray]:
+        lp, grad = logp_and_grad(x, data)
+        return -lp, -grad
+
+    def result(stop: str) -> dict:
+        return {"theta": x, "logp": -fx, "iterations": iterations, "evaluations": evaluations, "stop": stop}
+
+    x = quick_start(data) if start is None else np.asarray(start, dtype=np.float64)
+    fx, g = f(x)
+    evaluations = 1
+    pairs: list[tuple[np.ndarray, np.ndarray]] = []
+    for iterations in range(max_iterations):
+        if float(np.max(np.abs(g))) <= QUICK_GRADIENT_TOLERANCE:
+            return result("gradient")
+        q = g.copy()
+        weights = []
+        for s, y in reversed(pairs):
+            weight = float(s @ q) / float(y @ s)
+            weights.append(weight)
+            q -= weight * y
+        if pairs:
+            s, y = pairs[-1]
+            q *= float(s @ y) / float(y @ y)
+        for (s, y), weight in zip(pairs, reversed(weights)):
+            q += s * (weight - float(y @ q) / float(y @ s))
+        d = -q
+        slope = float(g @ d)
+        if slope >= 0.0:
+            d = -g
+            slope = float(g @ d)
+            pairs = []
+        step = 1.0 if pairs else min(1.0, 1.0 / math.sqrt(float(g @ g)))
+        for _ in range(QUICK_MAX_HALVINGS):
+            x_new = x + step * d
+            f_new, g_new = f(x_new)
+            evaluations += 1
+            if math.isfinite(f_new) and f_new <= fx + QUICK_ARMIJO * step * slope:
+                break
+            step *= 0.5
+        else:
+            return result("line_search")
+        s = x_new - x
+        y = g_new - g
+        if float(s @ y) > QUICK_CURVATURE * math.sqrt(float(s @ s) * float(y @ y)):
+            pairs.append((s, y))
+            if len(pairs) > QUICK_MEMORY:
+                pairs.pop(0)
+        improvement = fx - f_new
+        x, fx, g = x_new, f_new, g_new
+        if improvement <= QUICK_IMPROVEMENT_TOLERANCE * max(1.0, abs(fx)):
+            iterations += 1
+            return result("improvement")
+    iterations = max_iterations
+    return result("iterations")

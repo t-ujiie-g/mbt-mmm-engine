@@ -1,6 +1,6 @@
-"""Which way of predicting the narrowing of an interval to use for the next move (VISION §8,
-Phase 11, step 3): bench/reference/next_move.py's importance weighting, Fisher update of the
-draws' covariance and Laplace update against the yardstick, refitting with the periods appended.
+"""Which way of predicting the narrowing of an interval to use for the next move:
+bench/reference/next_move.py's importance weighting, Fisher update of the draws' covariance and
+Laplace update against the yardstick, refitting with the periods appended.
 
 For trials of bench/reference/synthetic.py (every type and effect, seeds 0 to SEEDS - 1): a full
 run of the trial (bench/lib/fit.mjs, the engine under the default sampler); then for each plan of
@@ -29,9 +29,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bench" / "reference"))
 
-import mmm_reference as ref  # noqa: E402
+import model_reference as model  # noqa: E402
 import next_move  # noqa: E402
+import post_reference as post  # noqa: E402
 import synthetic  # noqa: E402
+import transform_reference as transform  # noqa: E402
 
 SEEDS = 2
 THIN = 4
@@ -50,19 +52,19 @@ def fit(kpi: np.ndarray, spend: np.ndarray, per_year: float, count: bool) -> np.
     return np.array(json.loads(out.stdout)["draws"])[::THIN]
 
 
-def model(kpi: np.ndarray, spend: np.ndarray, per_year: float, count: bool) -> tuple[ref.ModelData, dict]:
+def engine_model(kpi: np.ndarray, spend: np.ndarray, per_year: float, count: bool) -> tuple[model.ModelData, dict]:
     """The model the engine builds for the same data (bench/lib/fit.mjs): the baseline the
     measurement was made with, that of the synthetic datasets."""
     t = kpi.size
     config = synthetic.fixture_config(t, per_year)
-    base = [ref.knot_design(t, config["n_knots"])]
+    base = [transform.knot_design(t, config["n_knots"])]
     if config["fourier_order"] > 0:
-        base.append(ref.fourier_design(t, per_year, config["fourier_order"]))
+        base.append(transform.fourier_design(t, per_year, config["fourier_order"]))
     channels = None
     if count:
-        mu, sd = ref.paid_total_prior(float(kpi.sum()), spend.sum(axis=0))
+        mu, sd = model.paid_total_prior(float(kpi.sum()), spend.sum(axis=0))
         channels = [{"roi_mu": mu, "roi_sd": sd}] * spend.shape[1]
-    return ref.build_model_data(kpi, spend, np.column_stack(base), config["max_lag"], channels), config
+    return model.build_model_data(kpi, spend, np.column_stack(base), config["max_lag"], channels), config
 
 
 def plans(spend: np.ndarray, per_year: float) -> list[tuple[str, np.ndarray]]:
@@ -85,19 +87,19 @@ def run_trial(args: tuple[str, str, int]) -> dict:
     kpi, spend, per_year, count = trial["kpi"], trial["spend"], trial["periods_per_year"], trial["count"]
     t, c = spend.shape
     draws = fit(kpi, spend, per_year, count)
-    data, config = model(kpi, spend, per_year, count)
+    data, config = engine_model(kpi, spend, per_year, count)
     before = [next_move.log_width(r) for r in next_move.roi_draws(draws, data).T]
     rows = []
     for index, (name, plan) in enumerate(plans(spend, per_year)):
-        future_base, _ = ref.future_base_design(t, config, plan.shape[0], [], [])
+        future_base, _ = post.future_base_design(t, config, plan.shape[0], [], [])
         weighted = next_move.importance_shrink(draws, data, future_base, plan, REPLICATIONS, seed=index)
         linear = next_move.fisher_shrink(draws, data, future_base, plan, FISHER_POINTS, seed=index)
         laplace = next_move.laplace_shrink(data, future_base, plan)
         new_kpi = synthetic.continue_trial(kind, effect, seed, plan, noise_seed=1000 * seed + index)
         all_kpi, all_spend = np.concatenate([kpi, new_kpi]), np.vstack([spend, plan])
         refit = fit(all_kpi, all_spend, per_year, count)
-        refit_data, _ = model(all_kpi, all_spend, per_year, count)
-        roi = np.array([ref.decompose(theta, refit_data)[1][:t].sum(axis=0) / spend.sum(axis=0) for theta in refit])
+        refit_data, _ = engine_model(all_kpi, all_spend, per_year, count)
+        roi = np.array([post.decompose(theta, refit_data)[1][:t].sum(axis=0) / spend.sum(axis=0) for theta in refit])
         found = [next_move.log_width(roi[:, i]) / before[i] for i in range(c)]
         rows.append({"plan": name, "importance": weighted["ratio"], "ess": weighted["ess"], "fisher": linear["ratio"], "laplace": laplace["ratio"], "refit": found})
     print(f"{kind}_{effect}_{seed}", flush=True)

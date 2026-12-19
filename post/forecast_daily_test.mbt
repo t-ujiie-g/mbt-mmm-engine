@@ -52,7 +52,9 @@ priv struct DailyGolden {
 
 ///|
 test "a forecast of a model of days continues its weekdays, with and without its channel, as daily.json" {
-  let golden : DailyGolden = @json.from_json(@json.parse(daily_golden))
+  let golden : DailyGolden = @json.from_json(
+    @json.parse(@testdata.daily_golden),
+  )
   let d = golden.dataset
   let c = d.config
   let config : @model.Config = {

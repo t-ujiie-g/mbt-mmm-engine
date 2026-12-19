@@ -14,7 +14,7 @@ pub struct PosteriorFlags {
 /// The prior variance of each channel's effect coordinate: `roi_sd^2` for
 /// `log_roi`, and `trigamma(share_a) + trigamma(share_b)` for the logit of a
 /// share.
-pub fn effect_prior_variance(data : @model.ModelData) -> FixedArray[Double] {
+fn effect_prior_variance(data : @model.ModelData) -> FixedArray[Double] {
   FixedArray::makei(data.n_channels(), i => {
     if data.is_share[i] {
       @num.trigamma(data.share_a[i]) + @num.trigamma(data.share_b[i])

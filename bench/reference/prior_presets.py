@@ -28,14 +28,15 @@ from multiprocessing import Pool
 import arviz as az
 import numpy as np
 
-import mmm_reference as ref
+import model_reference as model
 import prior_options as po
 import pymc_model
+import reliability_reference as reliability
 import synthetic
 
 DEFAULT = "default"
 ALPHA_CANDIDATES = {
-    DEFAULT: {"step": "do_not_know", "alpha_a": ref.ALPHA_A, "alpha_b": ref.ALPHA_B},
+    DEFAULT: {"step": "do_not_know", "alpha_a": model.ALPHA_A, "alpha_b": model.ALPHA_B},
     "beta_1_3": {"step": "gone_quickly", "alpha_a": 1.0, "alpha_b": 3.0},
     "beta_2_6": {"step": "gone_quickly", "alpha_a": 2.0, "alpha_b": 6.0},
     "beta_3_1": {"step": "lasts_several_weeks", "alpha_a": 3.0, "alpha_b": 1.0},
@@ -43,7 +44,7 @@ ALPHA_CANDIDATES = {
     "beta_3_3": {"step": "lasts_several_weeks", "alpha_a": 3.0, "alpha_b": 3.0},
 }
 EC_CANDIDATES = {
-    DEFAULT: {"step": "default", "ec_mu": ref.EC_MU, "ec_sd": ref.EC_SD},
+    DEFAULT: {"step": "default", "ec_mu": model.EC_MU, "ec_sd": model.EC_SD},
     "tn_0.4_0.4": {"step": "saturates_early", "ec_mu": 0.4, "ec_sd": 0.4},
     "tn_0.3_0.2": {"step": "saturates_early", "ec_mu": 0.3, "ec_sd": 0.2},
     "tn_2.0_1.0": {"step": "saturates_late", "ec_mu": 2.0, "ec_sd": 1.0},
@@ -88,7 +89,7 @@ def make_specs(study: str, prior: str, dataset: dict) -> list[dict]:
     return specs
 
 
-def same_week_share(alpha: np.ndarray, max_lag: int = ref.MAX_LAG) -> np.ndarray:
+def same_week_share(alpha: np.ndarray, max_lag: int = model.MAX_LAG) -> np.ndarray:
     return (1.0 - alpha) / (1.0 - alpha ** (max_lag + 1))
 
 
@@ -96,7 +97,7 @@ def truncated_normal(rng: np.random.Generator, mu: float, sd: float, n: int) -> 
     out = np.empty(0)
     while out.size < n:
         draws = rng.normal(mu, sd, 2 * n)
-        out = np.concatenate([out, draws[(draws >= ref.EC_LO) & (draws <= ref.EC_HI)]])
+        out = np.concatenate([out, draws[(draws >= model.EC_LO) & (draws <= model.EC_HI)]])
     return out[:n]
 
 
@@ -111,7 +112,7 @@ def prior_implied(parameter: str, candidate: dict) -> dict:
         alpha = rng.beta(candidate["alpha_a"], candidate["alpha_b"], po.PRIOR_DRAWS)
         return {
             "alpha": po.describe(alpha),
-            "weeks_to_half": po.describe(np.array([ref.weeks_to_half(a) for a in alpha])),
+            "weeks_to_half": po.describe(np.array([model.weeks_to_half(a) for a in alpha])),
             "half_life_untruncated": po.describe(np.log(0.5) / np.log(alpha)),
             "same_week_share": po.describe(same_week_share(alpha)),
             "probability_half_within_delivery_week": float(np.mean(same_week_share(alpha) >= 0.5)),
@@ -121,8 +122,8 @@ def prior_implied(parameter: str, candidate: dict) -> dict:
     return {
         "ec": po.describe(ec),
         "saturation_at_median_delivery": po.describe(1.0 / (1.0 + ec)),
-        "normal_mass_below_lower_bound": norm_cdf((ref.EC_LO - mu) / sd),
-        "normal_mass_above_upper_bound": 1.0 - norm_cdf((ref.EC_HI - mu) / sd),
+        "normal_mass_below_lower_bound": norm_cdf((model.EC_LO - mu) / sd),
+        "normal_mass_above_upper_bound": 1.0 - norm_cdf((model.EC_HI - mu) / sd),
     }
 
 
@@ -207,7 +208,7 @@ def summary(fits: list[dict], default_fits: list[dict], parameter: str) -> dict:
         f"{parameter}_against_default": paired(pick(fits, parameter), pick(default_fits, parameter)),
         "roi_of_other_channels": aggregate([f["channels"][name]["roi"] for f in fits for name in others]),
         "fits_with_divergences": float(np.mean([f["divergences"] > 0 for f in fits])),
-        "fits_over_rhat_limit": float(np.mean([f["max_rhat"] > ref.MAX_RHAT for f in fits])),
+        "fits_over_rhat_limit": float(np.mean([f["max_rhat"] > reliability.MAX_RHAT for f in fits])),
         "max_rhat": float(max(f["max_rhat"] for f in fits)),
         "min_ess_bulk": float(min(f["min_ess_bulk"] for f in fits)),
         "divergences": int(sum(f["divergences"] for f in fits)),
@@ -230,7 +231,7 @@ def main() -> None:
         fits = pool.map(run, tasks, chunksize=1)
     example = synthetic.weekly_3ch(seeds[0])
     out = {
-        **po.header(settings, seeds, workers=po.WORKERS, max_lag=ref.MAX_LAG, ec_bounds=[ref.EC_LO, ref.EC_HI]),
+        **po.header(settings, seeds, workers=po.WORKERS, max_lag=model.MAX_LAG, ec_bounds=[model.EC_LO, model.EC_HI]),
         "fits": len(fits),
         "wall_minutes": round((time.perf_counter() - started) / 60.0, 1),
         "dataset": "weekly_3ch",

@@ -36,7 +36,9 @@ priv struct NextMoveGolden {
 ///|
 /// Each dataset of next_move.json with its model.
 fn next_move_cases() -> Array[(@model.ModelData, NextMoveEntry)] raise {
-  let golden : NextMoveGolden = @json.from_json(@json.parse(next_move_golden))
+  let golden : NextMoveGolden = @json.from_json(
+    @json.parse(@testdata.next_move_golden),
+  )
   let sets = golden.datasets
   [
     (spend_model(sets.weekly_3ch.config), sets.weekly_3ch),

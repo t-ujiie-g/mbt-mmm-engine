@@ -17,7 +17,9 @@ priv struct RandomGolden {
 
 ///|
 fn streams() -> Array[Stream] {
-  let golden : RandomGolden = @json.from_json(@json.parse(random_golden)) catch {
+  let golden : RandomGolden = @json.from_json(
+    @json.parse(@testdata.random_golden),
+  ) catch {
     _ => abort("random.json does not decode")
   }
   golden.streams

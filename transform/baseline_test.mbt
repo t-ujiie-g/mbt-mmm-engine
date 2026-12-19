@@ -15,7 +15,9 @@ priv struct DailyWeekdays {
 
 ///|
 test "weekday_design matches the reference" {
-  let golden : DailyWeekdays = @json.from_json(@json.parse(daily_golden))
+  let golden : DailyWeekdays = @json.from_json(
+    @json.parse(@testdata.daily_golden),
+  )
   for case in golden.weekday_design {
     let design = @transform.weekday_design(
       case.n_times,

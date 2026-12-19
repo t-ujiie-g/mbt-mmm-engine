@@ -6,17 +6,17 @@ import copy
 import datetime as dt
 import json
 import unittest
-from pathlib import Path
 
 import numpy as np
 
 import make_fixtures
-import mmm_reference as ref
+import model_reference as model
 import prepare_cases
 import prepare_reference as prep
+import reliability_reference as reliability
 import synthetic
+from reference_testing import golden
 
-GOLDEN = Path(__file__).resolve().parents[1] / "golden"
 EPOCH = dt.date(1970, 1, 1).toordinal()
 D = prep.days_from_civil
 
@@ -59,7 +59,7 @@ class Sources(unittest.TestCase):
     def test_the_constants_are_the_documents(self):
         self.assertEqual((prep.MIN_PERIODS, prep.MAX_SPLIT_CHANNELS), (8, 50))
         self.assertEqual(prep.PERIODS_PER_YEAR, {"day": 365.25, "week": 365.25 / 7.0, "month": 12.0})
-        self.assertEqual(prep.MIN_PERIODS, ref.MIN_ACTIVE_PERIODS)
+        self.assertEqual(prep.MIN_PERIODS, reliability.MIN_ACTIVE_PERIODS)
         self.assertEqual((prep.FIRST_DAY, prep.LAST_DAY), (D(1900, 1, 1), D(2200, 12, 31)))
 
     def test_the_period_is_the_coarsest_source_and_never_a_day(self):
@@ -162,16 +162,18 @@ class Sources(unittest.TestCase):
         self.assertEqual(prep.to_periods(mean, [monday, monday + 7], prep.WEEK, mean=True), [3.0, 10.0])
         self.assertEqual(prep.to_periods(mean, [monday, monday + 7], prep.WEEK), [21.0, 70.0])
 
-    def test_daily_sums_are_resample_weekly(self):
+    def test_daily_sums_are_the_sums_of_whole_weeks(self):
         dataset = synthetic.daily_2ch()
         days = [D(*map(int, d.split("-"))) for d in dataset["dates"]]
         table = np.column_stack([dataset["kpi"], dataset["spend"]])
-        starts, weekly, _ = ref.resample_weekly(dataset["dates"], table)
         ours = prep.period_starts(days[0], days[-1] + 1, prep.WEEK)
-        self.assertEqual([date(day).isoformat() for day in ours], starts)
+        first = days.index(ours[0])
+        self.assertEqual(ours, [days[first] + 7 * k for k in range(len(ours))])
+        self.assertTrue(all(date(day).weekday() == 0 for day in ours))
         for column in range(table.shape[1]):
             source = prepare_cases.source("x", "spend", prep.DAY, days, table[:, column].tolist())
-            np.testing.assert_allclose(prep.to_periods(source, ours, prep.WEEK), weekly[:, column], rtol=1e-15)
+            weekly = table[first : first + 7 * len(ours), column].reshape(-1, 7).sum(axis=1)
+            np.testing.assert_allclose(prep.to_periods(source, ours, prep.WEEK), weekly, rtol=1e-15)
 
     def test_a_period_entered_on_a_screen_is_the_share_of_days_it_covers(self):
         monday = D(2026, 2, 2)
@@ -342,11 +344,11 @@ class Tables(unittest.TestCase):
             media = np.column_stack([c["media"] for c in table["channels"]])
             frequency = np.column_stack([c["frequency"] or [0.0] * n for c in table["channels"]])
             specs = [{"variable": c["variable"], "effect": c["effect"]} for c in table["channels"]]
-            config = ref.default_config(n, table["periods_per_year"])
+            config = model.default_config(n, table["periods_per_year"])
             controls = {c["name"]: np.array(c["values"]) for c in table["controls"]}
             base, _ = synthetic.base_design({"config": config, "dates": table["starts"], "controls": controls})
-            data = ref.build_model_data(np.array(table["kpi"]), spend, base, min(config["max_lag"], n), specs, media, frequency)
-            value, grad = ref.logp_and_grad(ref.quick_start(data), data)
+            data = model.build_model_data(np.array(table["kpi"]), spend, base, min(config["max_lag"], n), specs, media, frequency)
+            value, grad = model.logp_and_grad(model.quick_start(data), data)
             self.assertTrue(np.isfinite(value) and np.all(np.isfinite(grad)), name)
 
     def test_every_refusal_has_its_kind(self):
@@ -456,7 +458,7 @@ class Tables(unittest.TestCase):
 
 class Golden(unittest.TestCase):
     def test_prepare_json_is_what_the_reference_makes(self):
-        stored = json.loads((GOLDEN / "prepare.json").read_text())
+        stored = golden("prepare.json")
         made = json.loads(json.dumps(make_fixtures.prepare_golden()))
         self.assertEqual(stored, made)
 

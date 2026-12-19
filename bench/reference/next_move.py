@@ -1,8 +1,7 @@
 """Three ways to say, before a test is run, how much the interval of each channel's ROI would narrow
 if the next periods followed a plan, for the measurement in bench/next_move.py, which compares them
-with refitting with the periods appended (PROGRESS.md "Phase 11"). The one chosen, importance
-weighting, is `next_move` in mmm_reference.py (MODEL.md "Next move"); this module keeps the three
-as they were measured.
+with refitting with the periods appended. The one chosen, importance weighting, is `next_move` in
+post_reference.py (MODEL.md "Next move"); this module keeps the three as they were measured.
 
 - importance_shrink: the pre-posterior by importance weighting of the draws (as PyMC-Marketing's
   lift-test notebook does): KPIs of the plan's periods are simulated from the draws, each draw is
@@ -25,7 +24,8 @@ import math
 
 import numpy as np
 
-import mmm_reference as ref
+import model_reference as model
+import post_reference as post
 
 LOW, HIGH = 0.05, 0.95
 
@@ -41,26 +41,26 @@ def log_width(values: np.ndarray, weights: np.ndarray | None = None) -> float:
     return float(np.interp(HIGH, mid, x) - np.interp(LOW, mid, x))
 
 
-def plan_means(draws: np.ndarray, data: ref.ModelData, future_base: np.ndarray, media: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def plan_means(draws: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The expected KPI over a plan's periods under each draw (draws x H) and each draw's noise
     standard deviation (draws), in KPI units."""
     scaled = np.asarray(media, dtype=np.float64) / data.media_median
     means, sds = [], []
     for theta in draws:
-        p = ref.constrain(theta, data)
-        baseline, contrib = ref.plan_parts(p, data, future_base, scaled, None)
+        p = model.constrain(theta, data)
+        baseline, contrib = post.plan_parts(p, data, future_base, scaled, None)
         means.append(baseline + contrib.sum(axis=1))
         sds.append(float(p["sigma"][0]) * data.y_std)
     return np.array(means), np.array(sds)
 
 
-def roi_draws(draws: np.ndarray, data: ref.ModelData) -> np.ndarray:
+def roi_draws(draws: np.ndarray, data: model.ModelData) -> np.ndarray:
     """Each channel's ROI under each draw (draws x C): the exponential of its log ROI."""
     return np.exp(np.asarray(draws)[:, : data.n_channels])
 
 
 def importance_shrink(
-    draws: np.ndarray, data: ref.ModelData, future_base: np.ndarray, media: np.ndarray, replications: int, seed: int
+    draws: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray, replications: int, seed: int
 ) -> dict:
     """The ratio of each channel's log interval width after the plan to before, averaged over
     `replications` KPIs simulated from draws picked at random; each draw is weighted by the
@@ -84,7 +84,7 @@ def importance_shrink(
 
 
 def fisher_shrink(
-    draws: np.ndarray, data: ref.ModelData, future_base: np.ndarray, media: np.ndarray, points: int, seed: int, step: float = 1e-5
+    draws: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray, points: int, seed: int, step: float = 1e-5
 ) -> dict:
     """The ratio of each channel's standard deviation of log ROI after the plan to before, from the
     covariance of the draws and the Fisher information of the plan's periods: the Jacobian of their
@@ -99,7 +99,7 @@ def fisher_shrink(
     return {"ratio": np.sqrt(np.diag(after)[:c] / np.diag(cov)[:c]).tolist()}
 
 
-def plan_fisher(theta: np.ndarray, data: ref.ModelData, future_base: np.ndarray, media: np.ndarray, step: float) -> np.ndarray:
+def plan_fisher(theta: np.ndarray, data: model.ModelData, future_base: np.ndarray, media: np.ndarray, step: float) -> np.ndarray:
     """The Fisher information of a plan's periods at `theta`: J^T J / sigma^2, J the Jacobian of
     their standardised mean by central differences."""
     jac = np.empty((future_base.shape[0], theta.size))
@@ -114,18 +114,18 @@ def plan_fisher(theta: np.ndarray, data: ref.ModelData, future_base: np.ndarray,
     return jac.T @ jac / (sigma * sigma)
 
 
-def laplace_shrink(data: ref.ModelData, future_base: np.ndarray, media: np.ndarray, step: float = 1e-5) -> dict:
+def laplace_shrink(data: model.ModelData, future_base: np.ndarray, media: np.ndarray, step: float = 1e-5) -> dict:
     """The ratio of each channel's standard deviation of log ROI after the plan to before under the
     Laplace approximation at the quick estimate: (H + F)^-1 against H^-1, H the negative Hessian of
     the log density by central differences of its gradient."""
-    mode = ref.quick_estimate(data)["theta"]
+    mode = model.quick_estimate(data)["theta"]
     n = mode.size
     hessian = np.empty((n, n))
     for i in range(n):
         up, down = mode.copy(), mode.copy()
         up[i] += step
         down[i] -= step
-        hessian[:, i] = -(ref.logp_and_grad(up, data)[1] - ref.logp_and_grad(down, data)[1]) / (2.0 * step)
+        hessian[:, i] = -(model.logp_and_grad(up, data)[1] - model.logp_and_grad(down, data)[1]) / (2.0 * step)
     hessian = 0.5 * (hessian + hessian.T)
     before = np.linalg.inv(hessian)
     after = np.linalg.inv(hessian + plan_fisher(mode, data, future_base, media, step))

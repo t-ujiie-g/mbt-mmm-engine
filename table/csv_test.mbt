@@ -25,7 +25,7 @@ fn read_error(
 
 ///|
 fn golden_section(name : String) -> Array[Json] raise {
-  guard @json.parse(text_golden) is Object(golden) &&
+  guard @json.parse(@testdata.text_golden) is Object(golden) &&
     golden.get(name) is Some(Array(cases)) else {
     fail("no section " + name + " in text.json")
   }
@@ -124,7 +124,7 @@ test "the limits are those of FORMATS.md and text.json" {
   assert_eq(@table.MAX_FIELD_LENGTH, 10_000)
   assert_eq(@table.MAX_CELLS, 10_000_000)
   assert_eq(@table.DELIMITER_LINES, 10)
-  guard @json.parse(text_golden) is Object(golden) &&
+  guard @json.parse(@testdata.text_golden) is Object(golden) &&
     golden.get("limits") is Some(Object(limits)) else {
     fail("no limits in text.json")
   }

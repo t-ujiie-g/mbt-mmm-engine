@@ -5,7 +5,7 @@ test "the model of a described dataset is what channels.json records, within 1e-
     let data = channel_model_data(dataset, expected.config)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
-    assert_eq(data.n_rf(), expected.n_rf)
+    assert_eq(data.rf_channels.length(), expected.n_rf)
     assert_eq(data.n_base(), expected.base_columns.length())
     assert_eq(data.n_params(), expected.n_params)
     assert_eq(data.kpi_value, expected.kpi_value)
@@ -215,7 +215,7 @@ test "channels described as the default give the bits of the model of spend alon
       dataset.spend.map(_ => @model.Channel::new()),
       media=dataset.spend,
     )
-    assert_eq(described.n_rf(), 0)
+    assert_eq(described.rf_channels.length(), 0)
     assert_eq(described.n_params(), plain.n_params())
     assert_eq(@model.quick_start(described), @model.quick_start(plain))
     let work = @model.Workspace::new(plain)

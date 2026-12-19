@@ -11,7 +11,59 @@ pub fn all_within(FixedArray[Double], Array[Double], Double) -> Bool
 
 pub fn channel_of(@json.Json) -> @model.Channel
 
+pub let channels_golden : String
+
+pub let controls_golden : String
+
+pub let daily_golden : String
+
+pub let decompose_golden : String
+
+pub let diagnostics_golden : String
+
+pub let event_golden : String
+
+pub let fit_golden : String
+
 pub fn fixture_config(Int32, Double) -> @model.Config
+
+pub let forecast_golden : String
+
+pub let group_prior_golden : String
+
+pub let layers_golden : String
+
+pub let logp_grad_golden : String
+
+pub let next_move_golden : String
+
+pub let peaks_golden : String
+
+pub let period_curves_golden : String
+
+pub let prepare_golden : String
+
+pub let quick_channels_golden : String
+
+pub let quick_golden : String
+
+pub let random_golden : String
+
+pub let reallocation_golden : String
+
+pub let reliability_golden : String
+
+pub let results_golden : String
+
+pub let sampler_golden : String
+
+pub let season_prior_golden : String
+
+pub let spans_golden : String
+
+pub let text_golden : String
+
+pub let transforms_golden : String
 
 pub let weekly_3ch_fixture : String
 

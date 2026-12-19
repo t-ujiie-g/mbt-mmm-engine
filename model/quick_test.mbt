@@ -26,7 +26,9 @@ priv struct QuickGolden {
 ///|
 /// The model of each dataset under its default settings, with its entry of quick.json.
 fn quick_cases() -> Array[(@model.ModelData, QuickCase)] raise {
-  let golden : QuickGolden = @json.from_json(@json.parse(quick_golden))
+  let golden : QuickGolden = @json.from_json(
+    @json.parse(@testdata.quick_golden),
+  )
   let expected = [golden.weekly_3ch, golden.weekly_low, golden.weekly_short]
   let out = []
   for i, case_ in cases() {

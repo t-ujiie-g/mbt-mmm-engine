@@ -29,7 +29,9 @@ priv struct SpansGolden {
 
 ///|
 test "spans matches spans.json within 1e-10" {
-  let golden : SpansGolden = @json.from_json(@json.parse(spans_golden))
+  let golden : SpansGolden = @json.from_json(
+    @json.parse(@testdata.spans_golden),
+  )
   for
     case_ in [
       (@testdata.weekly_3ch_fixture, golden.weekly_3ch),
@@ -74,7 +76,9 @@ test "spans matches spans.json within 1e-10" {
 
 ///|
 test "spans refuses a span that is empty or outside the data" {
-  let golden : SpansGolden = @json.from_json(@json.parse(spans_golden))
+  let golden : SpansGolden = @json.from_json(
+    @json.parse(@testdata.spans_golden),
+  )
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
   let data = dataset.model(to_config(golden.weekly_3ch.config))
   let t = data.n_times()
@@ -99,7 +103,9 @@ test "spans refuses a span that is empty or outside the data" {
 
 ///|
 test "spans reads a span of one period, and its ROI is in currency per currency for a KPI with a value" {
-  let golden : SpansGolden = @json.from_json(@json.parse(spans_golden))
+  let golden : SpansGolden = @json.from_json(
+    @json.parse(@testdata.spans_golden),
+  )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let data = { ..dataset, kpi_value: Some(4.0), }.model(to_config(entry.config))

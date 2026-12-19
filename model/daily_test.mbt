@@ -51,7 +51,9 @@ fn daily_config(c : DailyConfig) -> @model.Config {
 
 ///|
 test "a model of days with weekday columns, with and without its channel, matches daily.json" {
-  let golden : DailyGolden = @json.from_json(@json.parse(daily_golden))
+  let golden : DailyGolden = @json.from_json(
+    @json.parse(@testdata.daily_golden),
+  )
   let d = golden.dataset
   let config = daily_config(d.config)
   let t = d.kpi.length()

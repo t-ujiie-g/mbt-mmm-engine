@@ -22,7 +22,7 @@ pub struct PeakRun {
 ///|
 /// The median of `y` over the periods `t - h` to `t + h` that exist, at
 /// every `t`.
-pub fn running_median(y : FixedArray[Double], h : Int32) -> FixedArray[Double] {
+fn running_median(y : FixedArray[Double], h : Int32) -> FixedArray[Double] {
   let n = y.length()
   FixedArray::makei(n, t => {
     let first = if t - h > 0 { t - h } else { 0 }

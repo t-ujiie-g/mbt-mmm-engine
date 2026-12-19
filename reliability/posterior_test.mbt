@@ -6,25 +6,6 @@ fn mixed_model() -> @model.ModelData raise {
 }
 
 ///|
-test "effect_prior_variance: roi_sd squared, or the variance of a Beta share's logit" {
-  let data = mixed_model()
-  let got = @reliability.effect_prior_variance(data)
-  for i in 0..<data.n_channels() {
-    if data.is_share[i] {
-      assert_true(
-        @num.within(
-          got[i],
-          @num.trigamma(@model.SHARE_A) + @num.trigamma(@model.SHARE_B),
-          1.0e-15,
-        ),
-      )
-    } else {
-      assert_eq(got[i], data.roi_sd[i] * data.roi_sd[i])
-    }
-  }
-}
-
-///|
 test "posterior_flags: chains that never moved are not converged" {
   let data = mixed_model()
   let stuck = Array::makei(4, _ => FixedArray::make(100, 0.3))

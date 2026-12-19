@@ -29,7 +29,9 @@ fn level_named(name : String) -> @reliability.Level {
 
 ///|
 test "next_move_flags and next_move_label match next_move.json" {
-  let golden : NextMoveLabels = @json.from_json(@json.parse(next_move_golden))
+  let golden : NextMoveLabels = @json.from_json(
+    @json.parse(@testdata.next_move_golden),
+  )
   assert_eq(golden.ess_share, @reliability.NEXT_MOVE_ESS_SHARE)
   for case_ in golden.labels {
     let flags = @reliability.next_move_flags(

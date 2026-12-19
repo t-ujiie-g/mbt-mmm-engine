@@ -16,7 +16,9 @@ fn rows(values : Array[Array[Double]], column : Int32) -> Array[Double] {
 
 ///|
 test "decompose and response_curve match decompose.json within 1e-10" {
-  let golden : DecomposeGolden = @json.from_json(@json.parse(decompose_golden))
+  let golden : DecomposeGolden = @json.from_json(
+    @json.parse(@testdata.decompose_golden),
+  )
   let config = {
     n_knots: 4,
     fourier_order: 2,

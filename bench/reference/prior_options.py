@@ -27,11 +27,12 @@ from pathlib import Path
 
 import arviz as az
 import numpy as np
-import pymc as pm
-import pytensor
 
-import mmm_reference as ref
+import model_reference as model
+import pymc as pm
 import pymc_model
+import pytensor
+import reliability_reference as reliability
 import synthetic
 
 BENCH = Path(__file__).resolve().parent.parent
@@ -77,7 +78,7 @@ def make_dataset(question: str, level: str, seed: int) -> dict:
 def paid_total_roi_prior(dataset: dict) -> tuple[float, float]:
     """Meridian's ROI prior for a KPI without a value: the `mu` and `sigma` of one LogNormal,
     in KPI units per unit of spend, for every paid channel."""
-    return ref.paid_total_prior(float(dataset["kpi"].sum()), dataset["spend"].sum(axis=0))
+    return model.paid_total_prior(float(dataset["kpi"].sum()), dataset["spend"].sum(axis=0))
 
 
 def make_specs(question: str, option: str, dataset: dict) -> list[dict]:
@@ -202,7 +203,7 @@ def mean_of(rows: list[dict]) -> dict:
 
 
 def summary(fits: list[dict], channels: list[str]) -> dict:
-    problems = [f["divergences"] > 0 or f["max_rhat"] > ref.MAX_RHAT for f in fits]
+    problems = [f["divergences"] > 0 or f["max_rhat"] > reliability.MAX_RHAT for f in fits]
     return {
         "fits": len(fits),
         "channels": aggregate([f["channels"][name] for f in fits for name in channels]),
@@ -210,7 +211,7 @@ def summary(fits: list[dict], channels: list[str]) -> dict:
         "paid_total": aggregate([f["paid_total"] for f in fits]),
         "fits_with_problems": float(np.mean(problems)),
         "fits_with_divergences": float(np.mean([f["divergences"] > 0 for f in fits])),
-        "fits_over_rhat_limit": float(np.mean([f["max_rhat"] > ref.MAX_RHAT for f in fits])),
+        "fits_over_rhat_limit": float(np.mean([f["max_rhat"] > reliability.MAX_RHAT for f in fits])),
         "max_rhat": float(max(f["max_rhat"] for f in fits)),
         "min_ess_bulk": float(min(f["min_ess_bulk"] for f in fits)),
         "divergences": int(sum(f["divergences"] for f in fits)),
@@ -254,7 +255,7 @@ def header(settings: dict, seeds: tuple[int, ...], **more_settings) -> dict:
             "dataset_seeds": list(seeds),
             "prior_draws": PRIOR_DRAWS,
             "interval": [0.05, 0.95],
-            "rhat_limit": ref.MAX_RHAT,
+            "rhat_limit": reliability.MAX_RHAT,
             **more_settings,
         },
     }
@@ -273,7 +274,7 @@ def main() -> None:
     ]
     with Pool(WORKERS) as pool:
         fits = pool.map(run, tasks, chunksize=1)
-    paid_total_roi = {"share_mean": ref.PAID_SHARE_MEAN, "share_sd": ref.PAID_SHARE_SD}
+    paid_total_roi = {"share_mean": model.PAID_SHARE_MEAN, "share_sd": model.PAID_SHARE_SD}
     out = {**header(settings, seeds, paid_total_roi=paid_total_roi), "questions": {}}
     for question, q in QUESTIONS.items():
         mine = [f for f in fits if f["question"] == question]

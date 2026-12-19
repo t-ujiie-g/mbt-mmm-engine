@@ -221,7 +221,6 @@ pub struct ModelData {
 pub fn ModelData::n_base(Self) -> Int32
 pub fn ModelData::n_channels(Self) -> Int32
 pub fn ModelData::n_params(Self) -> Int32
-pub fn ModelData::n_rf(Self) -> Int32
 pub fn ModelData::n_times(Self) -> Int32
 
 pub(all) struct Params {
@@ -250,7 +249,6 @@ pub(all) struct Priors {
 pub fn Priors::default(variable? : Variable) -> Self
 pub fn Priors::from_array(ArrayView[Double]) -> Self
 pub fn Priors::to_array(Self) -> FixedArray[Double]
-pub fn Priors::usable(Self, variable? : Variable) -> Bool
 
 pub struct QuickEstimate {
   theta : FixedArray[Double]

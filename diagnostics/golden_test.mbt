@@ -24,7 +24,7 @@ priv struct DiagnosticsGolden {
 ///|
 fn golden_cases() -> Array[ChainsCase] raise {
   let golden : DiagnosticsGolden = @json.from_json(
-    @json.parse(diagnostics_golden),
+    @json.parse(@testdata.diagnostics_golden),
   )
   let cases = golden.cases
   [cases.independent, cases.autocorrelated, cases.one_chain_shifted, cases.ties]

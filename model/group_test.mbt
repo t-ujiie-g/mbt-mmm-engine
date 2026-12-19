@@ -22,7 +22,9 @@ fn grouped_config(
 
 ///|
 test "the prior of a group matches group_prior.json" {
-  let golden : GroupGolden = @json.from_json(@json.parse(group_prior_golden))
+  let golden : GroupGolden = @json.from_json(
+    @json.parse(@testdata.group_prior_golden),
+  )
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let data = dataset.model(
     grouped_config(dataset, 0.5),

@@ -9,7 +9,7 @@ import unittest
 
 import numpy as np
 
-import mmm_reference as ref
+import model_reference as model
 import synthetic
 
 try:
@@ -18,7 +18,7 @@ except ImportError:
     pymc_model = None
 
 
-def mixed_model() -> ref.ModelData:
+def mixed_model() -> model.ModelData:
     """weekly_3ch as impressions with its own priors, reach and frequency, and a share without spend."""
     dataset = synthetic.weekly_3ch()
     base, _ = synthetic.base_design(dataset)
@@ -36,7 +36,7 @@ def mixed_model() -> ref.ModelData:
         {"variable": "reach_frequency", "ec_mu": 0.9, "ec_sd": 0.3, "slope_mu": 0.4, "slope_sd": 0.5},
         {"effect": "share", "share_a": 2.0, "share_b": 40.0, "alpha_a": 1.5, "alpha_b": 1.0},
     ]
-    return ref.build_model_data(
+    return model.build_model_data(
         dataset["kpi"],
         spend,
         base,
@@ -48,19 +48,19 @@ def mixed_model() -> ref.ModelData:
     )
 
 
-def share_model() -> ref.ModelData:
+def share_model() -> model.ModelData:
     """weekly_3ch with every effect a share of the KPI total, under the default priors."""
     dataset = synthetic.weekly_3ch()
     base, _ = synthetic.base_design(dataset)
-    return ref.build_model_data(
+    return model.build_model_data(
         dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], channels=[{"effect": "share"}] * 3
     )
 
 
-def reach_frequency_model() -> ref.ModelData:
+def reach_frequency_model() -> model.ModelData:
     """The reach-and-frequency channel of mixed_model() alone, with an ROI and the default priors."""
     mixed = mixed_model()
-    return ref.ModelData(
+    return model.ModelData(
         y=mixed.y,
         media=mixed.media[:, 1:2],
         base=mixed.base,
@@ -75,7 +75,7 @@ def reach_frequency_model() -> ref.ModelData:
     )
 
 
-def random_theta(rng: np.random.Generator, data: ref.ModelData) -> np.ndarray:
+def random_channel_theta(rng: np.random.Generator, data: model.ModelData) -> np.ndarray:
     c = data.n_channels
     return np.concatenate(
         [
@@ -91,13 +91,13 @@ def random_theta(rng: np.random.Generator, data: ref.ModelData) -> np.ndarray:
 
 @unittest.skipIf(pymc_model is None, "pymc is not installed")
 class PymcExtendedTest(unittest.TestCase):
-    def assert_matches_pymc(self, data: ref.ModelData, seed: int) -> None:
-        model = pymc_model.build(data)
+    def assert_matches_pymc(self, data: model.ModelData, seed: int) -> None:
+        pm_model = pymc_model.build(data)
         rng = np.random.default_rng(seed)
         for _ in range(5):
-            theta = random_theta(rng, data)
-            lp, grad = ref.logp_and_grad(theta, data)
-            lp_pymc, grad_pymc = pymc_model.logp_and_grad(model, theta, data)
+            theta = random_channel_theta(rng, data)
+            lp, grad = model.logp_and_grad(theta, data)
+            lp_pymc, grad_pymc = pymc_model.logp_and_grad(pm_model, theta, data)
             self.assertAlmostEqual(lp, lp_pymc, delta=1e-9 * max(1.0, abs(lp_pymc)))
             np.testing.assert_allclose(grad, grad_pymc, rtol=1e-8, atol=1e-8)
 
@@ -121,11 +121,11 @@ class PymcExtendedTest(unittest.TestCase):
     def test_spend_alone_keeps_its_variable_names(self):
         dataset = synthetic.weekly_3ch()
         base, _ = synthetic.base_design(dataset)
-        data = ref.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"])
-        model = pymc_model.build(data)
-        self.assertEqual([v.name for v in model.free_RVs], list(pymc_model.ORDER))
+        data = model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"])
+        pm_model = pymc_model.build(data)
+        self.assertEqual([v.name for v in pm_model.free_RVs], list(pymc_model.ORDER))
         self.assertEqual(
-            [v.name for v in model.value_vars], ["log_roi", "alpha_interval__", "ec_interval__", "b", "sigma_log__"]
+            [v.name for v in pm_model.value_vars], ["log_roi", "alpha_interval__", "ec_interval__", "b", "sigma_log__"]
         )
 
 

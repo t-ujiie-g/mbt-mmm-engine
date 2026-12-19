@@ -110,7 +110,7 @@ pub fn ModelData::n_base(self : ModelData) -> Int32 {
 
 ///|
 /// The number of reach-and-frequency channels, `R`.
-pub fn ModelData::n_rf(self : ModelData) -> Int32 {
+fn ModelData::n_rf(self : ModelData) -> Int32 {
   self.rf_channels.length()
 }
 

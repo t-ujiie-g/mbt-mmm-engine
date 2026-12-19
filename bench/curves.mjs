@@ -62,7 +62,9 @@ function curves(runs) {
   const script = `
 import json, sys
 import numpy as np
-import mmm_reference as ref
+
+import model_reference as model
+import post_reference as post
 import synthetic as s
 
 MULTIPLIERS = ${JSON.stringify(MULTIPLIERS)}
@@ -72,7 +74,7 @@ rows = []
 for run in runs:
     d = s.trial(run["kind"], run["effect"], run["seed"])
     t = len(d["kpi"])
-    dataset = {"kpi": d["kpi"], "spend": d["spend"], "dates": d["dates"], "config": ref.default_config(t, d["periods_per_year"]), "controls": {}}
+    dataset = {"kpi": d["kpi"], "spend": d["spend"], "dates": d["dates"], "config": model.default_config(t, d["periods_per_year"]), "controls": {}}
     data = s.model_data(dataset)
     draws = np.array(run["draws"])
     assert draws.shape[1] == data.n_params, (draws.shape, data.n_params)
@@ -86,7 +88,7 @@ for run in runs:
         truth = s.curve_truth(d, periods, MULTIPLIERS)
         # The curves as the engine computes them (MODEL.md "Response curves over periods"): the
         # reference's own, its summary and its end of the spend seen included.
-        for c in ref.period_curves(draws, data, d["spend"], periods, MULTIPLIERS):
+        for c in post.period_curves(draws, data, d["spend"], periods, MULTIPLIERS):
             i = c["channel"]
             for k, m in enumerate(MULTIPLIERS):
                 rows.append({"name": run["name"], "kind": run["kind"], "effect": run["effect"], "channel": i, "label": run["labels"][i],

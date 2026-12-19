@@ -19,7 +19,9 @@ priv struct SeasonGolden {
 
 ///|
 test "a seasonal prior that shrinks with order matches season_prior.json" {
-  let golden : SeasonGolden = @json.from_json(@json.parse(season_prior_golden))
+  let golden : SeasonGolden = @json.from_json(
+    @json.parse(@testdata.season_prior_golden),
+  )
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
   let c = golden.config
   let data = dataset.model({

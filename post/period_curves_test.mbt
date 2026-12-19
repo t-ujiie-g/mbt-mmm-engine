@@ -59,7 +59,7 @@ priv struct PeriodCurvesGolden {
 ///|
 test "period_curves matches period_curves.json within 1e-10" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   for
     case_ in [
@@ -98,7 +98,7 @@ test "period_curves matches period_curves.json within 1e-10" {
 ///|
 test "over every period a draw's curve is its response curve and its marginal ROI, and at 0 it is 0" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
@@ -136,7 +136,7 @@ test "over every period a draw's curve is its response curve and its marginal RO
 ///|
 test "over every period the curve follows a KPI with a value per unit and a variable on air from the first period" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
@@ -194,7 +194,7 @@ test "over every period the curve follows a KPI with a value per unit and a vari
 ///|
 test "at 1 a run of periods gives the activity of the span, and a reach and frequency curve is a line" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
@@ -232,7 +232,7 @@ test "at 1 a run of periods gives the activity of the span, and a reach and freq
 ///|
 test "period_curves refuses an empty set, a period outside the data and a bad multiplier" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
   let data = dataset.model(to_config(golden.weekly_3ch.config))
@@ -258,7 +258,7 @@ test "period_curves refuses an empty set, a period outside the data and a bad mu
 ///|
 test "period_trial matches period_curves.json within 1e-10" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   for
     case_ in [
@@ -302,7 +302,7 @@ test "period_trial matches period_curves.json within 1e-10" {
 ///|
 test "a trial at the present spend changes nothing, and its total is the changes added draw by draw" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
@@ -362,7 +362,7 @@ test "a trial at the present spend changes nothing, and its total is the changes
 ///|
 test "a period twice counts once, a set without the variable never ends, and a channel without spend is left out of a trial" {
   let golden : PeriodCurvesGolden = @json.from_json(
-    @json.parse(period_curves_golden),
+    @json.parse(@testdata.period_curves_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)

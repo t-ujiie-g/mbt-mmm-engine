@@ -35,7 +35,9 @@ priv struct EventGolden {
 ///|
 /// The model of daily.json with its channel, which event.json is evaluated on.
 fn event_model() -> (@model.ModelData, FixedArray[Double]) raise {
-  let golden : DailyGolden = @json.from_json(@json.parse(daily_golden))
+  let golden : DailyGolden = @json.from_json(
+    @json.parse(@testdata.daily_golden),
+  )
   let d = golden.dataset
   let c = d.config
   let config : @model.Config = {
@@ -61,7 +63,9 @@ fn event_model() -> (@model.ModelData, FixedArray[Double]) raise {
 
 ///|
 test "event_effect matches event.json within 1e-10, and the pace is its mean before" {
-  let golden : EventGolden = @json.from_json(@json.parse(event_golden))
+  let golden : EventGolden = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
   let (data, spend) = event_model()
   assert_true(
     @num.within(@post.event_pace(spend, spend.length()), golden.pace, 1.0e-12),
@@ -93,7 +97,9 @@ test "event_effect matches event.json within 1e-10, and the pace is its mean bef
 
 ///|
 test "check_windows matches event.json and refuses an event of no days" {
-  let golden : EventGolden = @json.from_json(@json.parse(event_golden))
+  let golden : EventGolden = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
   for case in golden.check_windows {
     assert_eq(
       @post.check_windows(case.start, case.length, case.declared, 365.25),
@@ -116,7 +122,9 @@ test "event_pace over fewer days than the pace takes and over none" {
 
 ///|
 test "event_effect refuses an actual KPI or a segment that does not fit the plan" {
-  let golden : EventGolden = @json.from_json(@json.parse(event_golden))
+  let golden : EventGolden = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
   let (data, _) = event_model()
   let h = golden.future_base.length()
   let base = Array::makei(data.n_base(), j => {
@@ -189,7 +197,9 @@ test "check_windows of an event of one day, and a declared period that starts wh
 
 ///|
 test "event_effect reads a segment of one day" {
-  let golden : EventGolden = @json.from_json(@json.parse(event_golden))
+  let golden : EventGolden = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
   let (data, _) = event_model()
   let h = golden.future_base.length()
   let base = Array::makei(data.n_base(), j => {

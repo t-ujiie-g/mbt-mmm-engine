@@ -43,7 +43,7 @@ priv struct ReallocationGolden {
 ///|
 fn reallocation_cases() -> Array[(@model.ModelData, ReallocationDataset)] raise {
   let golden : ReallocationGolden = @json.from_json(
-    @json.parse(reallocation_golden),
+    @json.parse(@testdata.reallocation_golden),
   )
   [
     (spend_model(golden.weekly_3ch.config), golden.weekly_3ch),
@@ -271,7 +271,7 @@ test "reallocate brings a budget its bounds leave out to the nearer end and take
 ///|
 test "reallocate's ROI after is in currency per currency for a KPI with a value" {
   let golden : ReallocationGolden = @json.from_json(
-    @json.parse(reallocation_golden),
+    @json.parse(@testdata.reallocation_golden),
   )
   let entry = golden.weekly_mixed
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
@@ -307,7 +307,7 @@ test "reallocate raises on bounds that are not one per channel" {
 ///|
 test "reallocate refuses bounds, a budget or steps it cannot use" {
   let golden : ReallocationGolden = @json.from_json(
-    @json.parse(reallocation_golden),
+    @json.parse(@testdata.reallocation_golden),
   )
   let data = spend_model(golden.weekly_3ch.config)
   let draws = [golden.weekly_3ch.draws[0]]

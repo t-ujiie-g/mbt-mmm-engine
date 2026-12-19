@@ -37,7 +37,9 @@ priv struct LogpGolden {
 ///|
 /// Each dataset with its entry of logp_grad.json.
 fn cases() -> Array[(@testdata.Dataset, LogpCase)] raise {
-  let golden : LogpGolden = @json.from_json(@json.parse(logp_grad_golden))
+  let golden : LogpGolden = @json.from_json(
+    @json.parse(@testdata.logp_grad_golden),
+  )
   [
     (@testdata.Dataset::parse(@testdata.weekly_3ch_fixture), golden.weekly_3ch),
     (@testdata.Dataset::parse(@testdata.weekly_low_fixture), golden.weekly_low),

@@ -11,7 +11,9 @@ import math
 
 import numpy as np
 
-import mmm_reference as ref
+import model_reference as model
+import post_reference as post
+import transform_reference as transform
 
 WEEKS_PER_YEAR = 365.25 / 7.0
 
@@ -26,8 +28,8 @@ def fixture_config(n_times: int, periods_per_year: float) -> dict:
         "n_knots": n_times // whole + 1,
         "fourier_order": 2 if n_times >= 2 * whole else (1 if n_times >= whole else 0),
         "period": periods_per_year,
-        "max_lag": ref.MAX_LAG,
-        "season_sd": ref.COEF_SD,
+        "max_lag": model.MAX_LAG,
+        "season_sd": model.COEF_SD,
         "season_power": 0.0,
         "group_rho": 0.0,
     }
@@ -58,10 +60,10 @@ def weekly_3ch(
         "ec": list(ec),
         "sigma_kpi": 40.0,
     }
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     contrib = np.zeros((t, 3))
     for c in range(3):
-        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        h = transform.hill(transform.adstock(media[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         contrib[:, c] = true["roi"][c] * spend[:, c].sum() * h / h.sum()
     baseline = 1000.0 + 1.2 * week + 120.0 * season + 60.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 150.0 * promo
     kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
@@ -98,10 +100,10 @@ def weekly_low(seed: int = 20261206) -> dict:
         "ec": [0.9, 0.9, 1.2, 1.5, 0.7],
         "sigma_kpi": 50.0,
     }
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     total = np.zeros(t)
     for c in range(5):
-        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        h = transform.hill(transform.adstock(media[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         total += true["roi"][c] * spend[:, c].sum() * h / h.sum()
     kpi = np.round(900.0 + 2.0 * week + total + rng.normal(0.0, true["sigma_kpi"], t), 2)
     start = dt.date(2025, 12, 1)
@@ -171,10 +173,10 @@ def weekly_10ch(seed: int = 20261208) -> dict:
         "ec": [1.0, 0.9, 0.8, 1.2, 1.5, 1.3, 1.0, 2.0, 0.7, 1.1],
         "sigma_kpi": 60.0,
     }
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     contrib = np.zeros((t, len(names)))
     for c in range(len(names)):
-        h = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        h = transform.hill(transform.adstock(media[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         contrib[:, c] = true["roi"][c] * spend[:, c].sum() * h / h.sum()
     baseline = 2000.0 + 2.0 * week + 200.0 * season + 80.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 250.0 * promo
     kpi = np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t), 2)
@@ -249,14 +251,14 @@ def weekly_10ch_mixed(seed: int = 20261212) -> dict:
     specs[7] = {"variable": "reach_frequency"}
     specs[8] = {"variable": "reach_frequency"}
     specs[9] = {"effect": "share"}
-    scaled, _ = ref.scale_media(media)
+    scaled, _ = transform.scale_media(media)
     contrib = np.zeros((t, len(names)))
     for c, spec in enumerate(specs):
         if spec.get("variable") == "reach_frequency":
-            g = ref.frequency_hill(frequency[:, c], true["ec"][c], true["slope"][c])
-            shape = ref.adstock(scaled[:, c] * g, true["alpha"][c])
+            g = transform.frequency_hill(frequency[:, c], true["ec"][c], true["slope"][c])
+            shape = transform.adstock(scaled[:, c] * g, true["alpha"][c], model.MAX_LAG)
         else:
-            shape = ref.hill(ref.adstock(scaled[:, c], true["alpha"][c]), true["ec"][c])
+            shape = transform.hill(transform.adstock(scaled[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         total = true["organic_total"] if true["roi"][c] is None else true["roi"][c] * spend[:, c].sum()
         contrib[:, c] = _spread(shape, total)
     baseline = 2000.0 + 2.0 * week + 200.0 * season + 80.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 250.0 * promo
@@ -337,14 +339,14 @@ def weekly_mixed(seed: int = 20261210, organic_total: float = 9000.0) -> dict:
         "organic_total": organic_total,
         "sigma_kpi": 40.0,
     }
-    scaled, _ = ref.scale_media(media)
+    scaled, _ = transform.scale_media(media)
     contrib = np.zeros((t, 4))
     for c in range(4):
         if c == 2:
-            g = ref.frequency_hill(frequency, true["ec"][c], true["slope"][c])
-            shape = ref.adstock(scaled[:, c] * g, true["alpha"][c])
+            g = transform.frequency_hill(frequency, true["ec"][c], true["slope"][c])
+            shape = transform.adstock(scaled[:, c] * g, true["alpha"][c], model.MAX_LAG)
         else:
-            shape = ref.hill(ref.adstock(scaled[:, c], true["alpha"][c]), true["ec"][c])
+            shape = transform.hill(transform.adstock(scaled[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         total = true["organic_total"] if c == 3 else true["roi"][c] * spend[:, c].sum()
         contrib[:, c] = _spread(shape, total)
     baseline = 1000.0 + 1.2 * week + 120.0 * season + 60.0 * np.cos(4.0 * math.pi * week / WEEKS_PER_YEAR) + 150.0 * promo
@@ -431,15 +433,15 @@ def weekly_count(
     baseline = 220.0 + 0.2 * week + 25.0 * season
     organic_total = baseline.sum()
     kpi_total = organic_total / (1.0 - sum(true["share"]))
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     contrib = np.zeros((t, n_channels))
     for c in range(n_channels):
-        shape = ref.hill(ref.adstock(media[:, c], true["alpha"][c]), true["ec"][c])
+        shape = transform.hill(transform.adstock(media[:, c], true["alpha"][c], model.MAX_LAG), true["ec"][c])
         contrib[:, c] = _spread(shape, true["share"][c] * kpi_total)
     kpi = np.maximum(np.round(baseline + contrib.sum(axis=1) + rng.normal(0.0, true["sigma_kpi"], t)), 0.0)
     true["contribution"] = contrib.sum(axis=0).tolist()
     true["share"] = (contrib.sum(axis=0) / kpi.sum()).tolist()
-    roi_mu, roi_sd = ref.paid_total_prior(float(kpi.sum()), spend.sum(axis=0))
+    roi_mu, roi_sd = model.paid_total_prior(float(kpi.sum()), spend.sum(axis=0))
     start = dt.date(2023, 12, 4)
     return {
         "name": "weekly_count",
@@ -457,19 +459,19 @@ def weekly_count(
     }
 
 
-def model_data(dataset: dict, specs: list[dict] | None = None) -> ref.ModelData:
+def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelData:
     """The model of a dataset. `specs` replaces the dataset's own description of its channels,
     to try other effects or priors on the same data. A dataset's `group` (one per channel, -1 for
     none) and its config's `group_rho` give the prior of the groups (MODEL.md "Groups of media")."""
     base, _ = base_design(dataset)
     more = {
-        "coef_sd": ref.coef_sd(dataset["config"], base.shape[1]),
+        "coef_sd": model.coef_sd(dataset["config"], base.shape[1]),
         "group": dataset.get("group"),
-        "group_rho": dataset["config"].get("group_rho", ref.GROUP_RHO),
+        "group_rho": dataset["config"].get("group_rho", model.GROUP_RHO),
     }
     if "specs" not in dataset:
-        return ref.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], **more)
-    return ref.build_model_data(
+        return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], **more)
+    return model.build_model_data(
         dataset["kpi"],
         dataset["spend"],
         base,
@@ -486,10 +488,10 @@ def base_design(dataset: dict) -> tuple[np.ndarray, list[str]]:
     """Knot, seasonality, weekday and control columns of a dataset, in that order, with their names."""
     cfg = dataset["config"]
     t = len(dataset["dates"])
-    knots = ref.knot_design(t, cfg["n_knots"])
-    fourier = ref.fourier_design(t, cfg["period"], cfg["fourier_order"])
-    weekdays = ref.weekday_design(t, ref.first_weekday(cfg))
-    controls = [ref.standardize(v) for v in dataset["controls"].values()]
+    knots = transform.knot_design(t, cfg["n_knots"])
+    fourier = transform.fourier_design(t, cfg["period"], cfg["fourier_order"])
+    weekdays = transform.weekday_design(t, transform.first_weekday(cfg))
+    controls = [transform.standardize(v) for v in dataset["controls"].values()]
     names = [f"knot_{i}" for i in range(cfg["n_knots"])]
     for k in range(1, cfg["fourier_order"] + 1):
         names += [f"sin_{k}", f"cos_{k}"]
@@ -499,15 +501,12 @@ def base_design(dataset: dict) -> tuple[np.ndarray, list[str]]:
     return np.column_stack(cols), names
 
 
-# --- Trials of the labels (Phase 9) ----------------------------------------------------------
-#
-# Datasets of a few types, each with a large and a small effect of advertising and a few seeds,
-# to measure how often the engine's labels are wrong (bench/labels.mjs). The types are the
-# shapes of data the labels must not be fooled by, not copies of any real dataset.
+# --- Trials of the labels -------------------------------------------------------------------
+# Datasets of the shapes the labels must not be fooled by, each with a large and a small effect of
+# advertising and a few seeds (bench/labels.mjs); none copies a real dataset.
 
-# Type: periods, periods per year; the baseline's smooth yearly wave (`season`, its amplitude) and
-# its sharp peaks (`peaks`, the rise in each: three short seasons a year, such as gift seasons,
-# that the default baseline is too smooth to follow); how much the spend follows each
+# Type: periods, periods per year; the baseline's yearly wave (`season`) and sharp peaks (`peaks`:
+# three short seasons a year, too sharp for the default baseline); how much the spend follows each
 # (`spend_season`, `spend_peaks`); growth of both over the data; a KPI that is a count.
 _TRIAL_BASE = {"periods": 156, "per_year": WEEKS_PER_YEAR, "season": 0.15, "peaks": 0.6, "spend_season": 0.0, "spend_peaks": 0.0, "growth": 0.0, "count": False}
 TRIAL_KINDS = {
@@ -582,10 +581,10 @@ def _trial(kind: str, effect: str, seed: int, t: int, n: int, rng: np.random.Gen
     level = 300.0 if spec["count"] else 1000.0
     baseline = level * trend * (1.0 + spec["season"] * season) * (1.0 + spec["peaks"] * peak)
     share = TRIAL_EFFECTS[effect]
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     unit = np.zeros((t, n))
     for c in range(n):
-        shape = ref.hill(ref.adstock(media[:, c], alpha[c]), ec[c])
+        shape = transform.hill(transform.adstock(media[:, c], alpha[c], model.MAX_LAG), ec[c])
         unit[:, c] = _spread(shape, _TRIAL_ROI_WEIGHTS[c] * spend[:, c].sum())
     contrib = unit * (share / (1.0 - share) * baseline.sum() / unit.sum())
     kpi = baseline + contrib.sum(axis=1) + rng.normal(0.0, 0.04 * level, t)
@@ -614,8 +613,8 @@ def _trial(kind: str, effect: str, seed: int, t: int, n: int, rng: np.random.Gen
         # What continue_trial() needs: the medians the true effects scaled the spend with, and the
         # factor of each channel's shape in its contribution.
         "process": {
-            "medians": ref.scale_media(spend)[1].tolist(),
-            "factor": [float(contrib[:, c].sum() / ref.hill(ref.adstock(media[:, c], alpha[c]), ec[c]).sum()) for c in range(n)],
+            "medians": transform.scale_media(spend)[1].tolist(),
+            "factor": [float(contrib[:, c].sum() / transform.hill(transform.adstock(media[:, c], alpha[c], model.MAX_LAG), ec[c]).sum()) for c in range(n)],
         },
     }
 
@@ -636,8 +635,8 @@ def span_truth(trial_: dict, spans: list[tuple[int, int]]) -> list[dict]:
         for c in range(spend.shape[1]):
             held = spend[:, c].copy()
             held[first:end] = 0.0
-            shape = ref.hill(ref.adstock(spend[:, c] / medians[c], alpha[c]), ec[c])
-            shape_held = ref.hill(ref.adstock(held / medians[c], alpha[c]), ec[c])
+            shape = transform.hill(transform.adstock(spend[:, c] / medians[c], alpha[c], model.MAX_LAG), ec[c])
+            shape_held = transform.hill(transform.adstock(held / medians[c], alpha[c], model.MAX_LAG), ec[c])
             activity = factors[c] * float(shape.sum() - shape_held.sum())
             spent = float(spend[first:end, c].sum())
             rows.append({"within": float(contrib[first:end, c].sum()), "activity": activity, "roi": activity / spent if spent > 0 else None, "spend": spent})
@@ -659,7 +658,7 @@ def curve_truth(trial_: dict, periods, multipliers) -> list[list[float]]:
     for c in range(spend.shape[1]):
         def total(m: float) -> float:
             x = np.where(inside, m * spend[:, c], spend[:, c])
-            return float(ref.hill(ref.adstock(x / medians[c], alpha[c]), ec[c]).sum())
+            return float(transform.hill(transform.adstock(x / medians[c], alpha[c], model.MAX_LAG), ec[c]).sum())
 
         zero = total(0.0)
         out.append([factors[c] * (total(float(m)) - zero) for m in multipliers])
@@ -685,7 +684,7 @@ def continue_trial(kind: str, effect: str, seed: int, plan: np.ndarray, noise_se
     spend = np.vstack([base["spend"], plan])
     kpi = baseline[t:].copy()
     for c in range(3):
-        shape = ref.hill(ref.adstock(spend[:, c] / base["process"]["medians"][c], _TRIAL_ALPHA[c]), _TRIAL_EC[c])
+        shape = transform.hill(transform.adstock(spend[:, c] / base["process"]["medians"][c], _TRIAL_ALPHA[c], model.MAX_LAG), _TRIAL_EC[c])
         kpi += base["process"]["factor"][c] * shape[t:]
     kpi += np.random.default_rng(noise_seed).normal(0.0, 0.04 * level, horizon)
     return np.maximum(np.round(kpi), 0.0) if spec["count"] else np.round(kpi, 2)
@@ -723,11 +722,11 @@ def _layered(base: dict, rng: np.random.Generator) -> dict:
         w = np.clip(0.5 + _LAYER_SPLIT_SD * rng.standard_normal(t), low, high)
         spend[:, 2 * g] = np.round(group_spend[:, g] * w, 2)
         spend[:, 2 * g + 1] = np.round(group_spend[:, g] - spend[:, 2 * g], 2)
-    media, _ = ref.scale_media(spend)
+    media, _ = transform.scale_media(spend)
     unit = np.zeros((t, 2 * groups))
     for m in range(2 * groups):
         g = m // 2
-        shape = ref.hill(ref.adstock(media[:, m], base["true"]["alpha"][g]), base["true"]["ec"][g])
+        shape = transform.hill(transform.adstock(media[:, m], base["true"]["alpha"][g], model.MAX_LAG), base["true"]["ec"][g])
         earns = LAYER_ROI_RATIO if m % 2 == 0 else 1.0
         unit[:, m] = _spread(shape, _TRIAL_ROI_WEIGHTS[g] * earns * spend[:, m].sum())
     contrib = unit * (old.sum() / unit.sum())
@@ -784,19 +783,13 @@ def trials() -> list[dict]:
     return [trial(kind, effect, seed) for kind in TRIAL_KINDS for effect in TRIAL_EFFECTS for seed in range(TRIAL_SEEDS)]
 
 
-# --- Trials of the evaluation of an event (Phase 12) -----------------------------------------
-#
-# Daily datasets with one event to evaluate (a sale, a seasonal campaign) whose true uplift is
-# known: the KPI it brought over what the days would have brought without it, with advertising
-# at its pace before the event (bench/event.mjs). Each type changes one thing from `base`; none
-# copies any real dataset.
+# --- Trials of the evaluation of an event ---------------------------------------------------
+# Daily datasets with one event (a sale, a campaign) of known uplift (bench/event.mjs). Each type
+# changes one thing from `base`; none copies a real dataset.
 
-# Type: days of history before the event; the amplitude of the yearly wave; how much the
-# advertising rises during the event (1.0 doubles it); events in the history nobody declared; a
-# lasting change of the level (`shift`: its rise, from `shift_before` days before the event); an
-# undeclared event that ends `near` days before the event (0 for none); the noise of a day (`noise`:
-# None for a normal noise of _EVENT_NOISE of the level, or the standard deviation of the log of a
-# lognormal factor of mean 1, the jumps of a KPI sold in few, large orders).
+# Type: days of history; the yearly wave; the rise of advertising in the event (1.0 doubles it);
+# undeclared events; a lasting rise of the level (`shift`, from `shift_before` days before); an
+# undeclared event ending `near` days before (0: none); the noise of a day (None: normal).
 _EVENT_BASE = {"history": 730, "season": 0.2, "ad_boost": 1.0, "undeclared": 0, "shift": 0.0, "shift_before": 0, "near": 0, "noise": None}
 EVENT_KINDS = {
     "base": dict(_EVENT_BASE),
@@ -896,6 +889,7 @@ def event_trial(kind: str, lift: str, seed: int) -> dict:
     if spec["noise"] is None:
         kpi = np.round(base + ads + rng.normal(0.0, _EVENT_NOISE * _EVENT_LEVEL, t), 2)
     else:
+        # A lognormal factor of mean 1: the jumps of a KPI sold in few, large orders.
         sd = spec["noise"]
         kpi = np.round((base + ads) * rng.lognormal(-0.5 * sd * sd, sd, t), 2)
 
@@ -916,13 +910,13 @@ def event_trial(kind: str, lift: str, seed: int) -> dict:
         "declared": [{"start": e["start"], "length": e["length"]} for e in declared],
         "event": {"start": s, "length": n, "truth": truth(s)},
         "windows": [{"start": a, "length": n, "truth": truth(a)} for a in starts],
-        "checks": [{"start": a, "length": n, "truth": truth(a)} for a in ref.check_windows(s, n, [(e["start"], e["length"]) for e in declared], 365.25)],
+        "checks": [{"start": a, "length": n, "truth": truth(a)} for a in post.check_windows(s, n, [(e["start"], e["length"]) for e in declared], 365.25)],
         "true": {"events": events, "ad_share": float(ads[:s].sum() / (base + ads)[:s].sum())},
     }
 
 
 def _ad_shape(spend: np.ndarray, median: float) -> np.ndarray:
-    return ref.hill(ref.adstock(spend / median, _EVENT_ALPHA), _EVENT_EC)
+    return transform.hill(transform.adstock(spend / median, _EVENT_ALPHA, model.MAX_LAG), _EVENT_EC)
 
 
 def event_truth(smooth: np.ndarray, events: list[dict], spend: np.ndarray, median: float, factor: float, start: int, length: int) -> float:
@@ -955,12 +949,9 @@ def event_noisy_trials() -> list[dict]:
     return [event_trial(k, f, s) for k in EVENT_NOISY_KINDS for f in EVENT_LIFTS for s in range(EVENT_SEEDS)]
 
 
-# --- A control that is the KPI again (before Phase 13) ---------------------------------------
-#
-# A column exported with the KPI that moves with it (units sold beside sales, page views) and is
-# entered as a control explains the KPI itself, advertising and events included. These controls
-# are the KPI plus a normal noise sized so that their correlation with the KPI is about `r`; none
-# copies any real dataset.
+# --- A control that is the KPI again --------------------------------------------------------
+# A column that moves with the KPI (units sold beside sales) explains the KPI itself as a control:
+# the KPI plus a normal noise sized for a correlation with it of about `r`.
 
 KPI_LIKE_CORRELATIONS = (0.999, 0.99, 0.95, 0.8, 0.6)
 
@@ -992,12 +983,12 @@ def control_measures(kpi: np.ndarray, x: np.ndarray, periods_per_year: float, fi
     kpi, x = np.asarray(kpi, float), np.asarray(x, float)
     t = kpi.size
     corr = lambda a, b: float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else math.nan  # noqa: E731
-    config = ref.default_config(t, periods_per_year)
-    cols = [ref.knot_design(t, config["n_knots"])]
+    config = model.default_config(t, periods_per_year)
+    cols = [transform.knot_design(t, config["n_knots"])]
     if config["fourier_order"] > 0:
-        cols.append(ref.fourier_design(t, periods_per_year, config["fourier_order"]))
+        cols.append(transform.fourier_design(t, periods_per_year, config["fourier_order"]))
     if first_weekday >= 0:
-        cols.append(ref.weekday_design(t, first_weekday))
+        cols.append(transform.weekday_design(t, first_weekday))
     design = np.column_stack(cols)
 
     def rest(y: np.ndarray) -> np.ndarray:

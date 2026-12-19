@@ -71,7 +71,7 @@ fn split(fixture : String, config : GoldenConfig, n : Int32) -> Split raise {
 
 ///|
 fn fit_cases() -> Array[(Split, FitEntry)] raise {
-  let golden : FitGolden = @json.from_json(@json.parse(fit_golden))
+  let golden : FitGolden = @json.from_json(@json.parse(@testdata.fit_golden))
   let n = (entry : FitEntry) => {
     let t = entry.fitted.length()
     t - @post.holdout_length(t)
