@@ -1,20 +1,21 @@
-// What the scripts on the trials of bench/reference/synthetic.py share (Phase 9): the trials, a
-// trial's model as the application builds it, a run under the default sampler, the threads they
-// run on, and what a run got right for a channel.
-import { execFileSync } from "node:child_process";
+// What the measurements on the synthetic trials share: the trials, a trial's model as the
+// application builds it, a run under the default sampler, the threads they run on, and what a run
+// got right for a channel.
+import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
-import { Worker } from "node:worker_threads";
-import { root } from "./harness.mjs";
+import { Worker, parentPort, workerData } from "node:worker_threads";
+import { pythonJson } from "./python.mjs";
+import { buildPackage } from "./repo.mjs";
+import { share, sum } from "./stats.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
+import { instantiate } from "../../engine_worker/js/host.mjs";
 import { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 export const SEED = 1;
-// What a run got right for a channel. Missed: the true ROI is outside the 90% interval. Far: the
-// median is more than FAR from the true ROI, relatively. Wrong: missed or far. Right: inside the
-// interval and the median within CLOSE of the truth.
-export const FAR = 0.5;
-export const CLOSE = 0.25;
+// Wrong: missed, or the median more than FAR from the true ROI, relatively. Right: not missed,
+// and the median within CLOSE of the truth.
+const FAR = 0.5;
+const CLOSE = 0.25;
 
 export const DEFINITIONS = {
   missed: "the true ROI is outside the 90% interval",
@@ -25,42 +26,22 @@ export const DEFINITIONS = {
   right_not_high: "of the channels that are right, the share not labelled high",
 };
 
-// The trials of seeds `first` to `first + count - 1` (count defaults to TRIAL_SEEDS), with the
-// range of seeds they cover. synthetic.trial spaces the generator seeds of the effects 100 apart.
-export function readTrials(first, count) {
-  if (!(first >= 0 && first + (count ?? 5) <= 100)) throw new RangeError("trials: seeds run from 0 to 99");
-  const script = [
-    "import json, synthetic",
-    `seeds = range(${first}, ${first} + ${count ?? "synthetic.TRIAL_SEEDS"})`,
-    "out = [synthetic.trial(k, f, s) for k in synthetic.TRIAL_KINDS for f in synthetic.TRIAL_EFFECTS for s in seeds]",
-    "for d in out: d['spend'] = d['spend'].T.tolist(); d['kpi'] = d['kpi'].tolist(); d.pop('contribution')",
-    "print(json.dumps({'seeds': [seeds.start, seeds.stop - 1], 'trials': out}))",
-  ].join("\n");
-  return python(script);
-}
+// The output of a command of bench/decisions/trial_data.py.
+export const trialData = (...args) => pythonJson("decisions/trial_data.py", args);
 
-// The trials with two media per group (synthetic.layered_trial), every seed: spend per
-// medium, one array per medium.
-export function readLayeredTrials() {
-  const script = [
-    "import json, synthetic",
-    "out = synthetic.layered_trials()",
-    "for d in out: d['spend'] = d['spend'].T.tolist(); d['kpi'] = d['kpi'].tolist()",
-    "print(json.dumps(out))",
-  ].join("\n");
-  return python(script);
-}
+// The weekly trials (synthetic.trial) of seeds `first` to `first + count - 1` (count defaults to
+// TRIAL_SEEDS), with the range of seeds they cover.
+export const readTrials = (first, count = null) => trialData("weekly", "--first", first, ...(count === null ? [] : ["--count", count]));
 
-function python(script) {
-  return JSON.parse(execFileSync("python3", ["-c", script], { cwd: join(root, "bench/reference"), encoding: "utf8", maxBuffer: 1 << 28 }));
-}
+// The trials with two media per group (synthetic.layered_trial), every seed.
+export const readLayeredTrials = () => trialData("layered");
 
 // A trial's model as the application builds it: the default priors, or for a count KPI the prior
 // of the paid channels from the KPI and spend totals; `config` null for the default baseline.
 export function modelOf(e, trial, config = null) {
   let priors;
   if (trial.count) {
-    const paid = glue.paidTotalPrior(e, trial.kpi.reduce((a, b) => a + b, 0), trial.spend.map((s) => s.reduce((a, b) => a + b, 0)));
+    const paid = glue.paidTotalPrior(e, sum(trial.kpi), trial.spend.map(sum));
     priors = { ...glue.defaultPriors(e, "media"), ...paid };
   }
   const model = {
@@ -72,15 +53,32 @@ export function modelOf(e, trial, config = null) {
   return config === null ? model : { ...model, config };
 }
 
-// The full run of `model` under the default sampler (seed SEED), summarised.
-export function fullRun(e, model) {
-  glue.build(e, model);
-  const chains = [];
-  for (let c = 0; c < DEFAULT_SAMPLER.chains; c++) {
-    chains.push(glue.chain(e, { seed: SEED, chain: c, warmup: DEFAULT_SAMPLER.warmup, draws: DEFAULT_SAMPLER.draws, targetAccept: DEFAULT_SAMPLER.targetAccept }));
-  }
+// The options of chain `c` under `sampler` (its chains, warm-up and draws), the default target
+// acceptance and seed SEED.
+export const chainOptions = (sampler, c) => ({ seed: SEED, chain: c, warmup: sampler.warmup, draws: sampler.draws, targetAccept: DEFAULT_SAMPLER.targetAccept });
+
+// The chains of `model` under `sampler`, with the number of parameters of a draw.
+export function sample(e, model, sampler = DEFAULT_SAMPLER) {
+  const params = glue.build(e, model);
+  const chains = Array.from({ length: sampler.chains }, (_, c) => glue.chain(e, chainOptions(sampler, c)));
+  return { params, chains };
+}
+
+// The summary of `chains` of `model`, as the package's worker makes it.
+export function summarised(e, model, chains) {
   glue.build(e, model);
   return glue.summarise(e, chains, [...DEFAULT_MULTIPLIERS], model.kpi.length, model.channels.length);
+}
+
+// The full run of `model` under the default sampler, summarised.
+export const fullRun = (e, model) => summarised(e, model, sample(e, model).chains);
+
+// The full run of a model of named, grouped channels: the summary, with names, and its layers.
+export function fullRunWithLayers(e, model) {
+  const results = fullRun(e, model);
+  results.channels.forEach((c, i) => (c.name = model.channels[i].name));
+  results.layers = glue.layers(e, model.channels.map((c) => c.group ?? -1), model.channels.length);
+  return results;
 }
 
 // What a run got right for a channel whose true ROI is `truth`.
@@ -90,27 +88,28 @@ export function judged(truth, { q05, q50, q95 }) {
   return { missed, wrong: missed || off > FAR, right: !missed && off <= CLOSE };
 }
 
-// Runs every trial through `script` (this module's caller, as a worker that answers each trial
-// with its result), one trial at a time per thread; results in the order of the trials.
-export function runAll(script, trials, workerData, report) {
-  const done = new Array(trials.length);
+// Builds npm/ and runs every job through `script` (the caller, whose worker side calls
+// answerJobs), one job at a time per thread; results in the order of the jobs.
+export function runAll(script, jobs, report) {
+  const wasm = buildPackage();
+  const done = new Array(jobs.length);
   let next = 0;
   let finished = 0;
   return new Promise((resolve, reject) => {
-    const threads = Math.min(availableParallelism(), trials.length);
+    const threads = Math.min(availableParallelism(), jobs.length);
     for (let w = 0; w < threads; w++) {
-      const worker = new Worker(script, { workerData });
+      const worker = new Worker(script, { workerData: { wasm } });
       const give = () => {
-        if (next >= trials.length) return void worker.terminate();
+        if (next >= jobs.length) return void worker.terminate();
         const index = next++;
         worker.once("message", (result) => {
           done[index] = result;
           finished++;
-          report(`${finished}/${trials.length}`, result);
-          if (finished === trials.length) resolve(done);
+          report(`${finished}/${jobs.length}`, result);
+          if (finished === jobs.length) resolve(done);
           give();
         });
-        worker.postMessage(trials[index]);
+        worker.postMessage(jobs[index]);
       };
       worker.on("error", reject);
       give();
@@ -118,10 +117,15 @@ export function runAll(script, trials, workerData, report) {
   });
 }
 
+// The worker side of runAll: answers each job with `run(e, job)`.
+export async function answerJobs(run) {
+  const e = await instantiate(readFileSync(workerData.wasm));
+  parentPort.on("message", (job) => parentPort.postMessage(run(e, job)));
+}
+
 // The rates of a group of channel results, each with its `label`, `missed`, `wrong` and `right`.
 export function rates(rows) {
   const count = (keep) => rows.filter(keep).length;
-  const share = (part, whole) => (whole === 0 ? null : Math.round((1000 * part) / whole) / 1000);
   const high = count((c) => c.label === "high");
   const highOrMedium = count((c) => c.label !== "low");
   const right = count((c) => c.right);
@@ -137,8 +141,10 @@ export function rates(rows) {
   };
 }
 
-// The commit the engine was built from, marked when the working tree differs outside bench/results.
-export function engineCommit() {
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  return git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--", ".", ":!bench/results") ? " with uncommitted changes" : "");
+// A channel's label from its run's data level and its flags, as the reference makes it
+// (MODEL.md "Reliability labels"), with the reference's ratio below which the data level is low.
+export function labelRule() {
+  const { low_flags: lowFlags, ratio_low: ratioLow } = trialData("label-rule");
+  const label = (level, flags) => (level === "low" || flags.some((f) => lowFlags.includes(f)) ? "low" : flags.length > 0 ? "medium" : "high");
+  return { label, ratioLow };
 }

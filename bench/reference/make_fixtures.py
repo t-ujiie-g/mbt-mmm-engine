@@ -955,7 +955,7 @@ EVENT_LABELS = (
 )
 
 
-# The daily event trial bench/npm/chromium.mjs evaluates through the package, written beside the
+# The daily event trial bench/checks/chromium.mjs evaluates through the package, written beside the
 # other fixtures so that a job without NumPy can read it.
 EVENT_FIXTURE = "event_base_large_0.json"
 

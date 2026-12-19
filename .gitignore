@@ -17,9 +17,6 @@ __pycache__/
 *.pyc
 .venv/
 
-# Measurements: raw results (the summaries under bench/results/ are committed)
-bench/results/*.raw.json
-
 # Real data never enters the repository (AGENTS.md §8.4)
 bench/fixtures/private/
 *.private.csv

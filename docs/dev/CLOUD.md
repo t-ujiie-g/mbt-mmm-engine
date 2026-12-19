@@ -20,7 +20,7 @@ playwright.download.prss.microsoft.com
 
 - `cli.moonbitlang.com`：MoonBit のツールチェーン（`scripts/toolchain.env` で版と sha256 を固定）。`mooncakes.io`、`download.mooncakes.io`：MoonBit の依存。
 - Playwright の 2 つ：ブラウザでの確認を足す段階（VISION §8 の Phase 6）から要る。
-- Firefox と WebKit での確認（Phase 8 の 3 つ目）にも、この 2 つが要る。環境「mbt-mmm」には 2026-12-11 に足した。許したうえで、セッションの中で `scripts/setup.sh --all-browsers` を流し、`(cd bench && BROWSER=firefox node npm/chromium.mjs)` と `(cd bench && BROWSER=firefox node app/chromium.mjs)` を回す（COMMANDS.md "npm"、"app"）。既定の Setup script は Chromium だけを入れる。
+- Firefox と WebKit での確認（Phase 8 の 3 つ目）にも、この 2 つが要る。環境「mbt-mmm」には 2026-12-11 に足した。許したうえで、セッションの中で `scripts/setup.sh --all-browsers` を流し、`BROWSER=firefox node bench/checks/chromium.mjs` と `(cd bench && BROWSER=firefox node app/chromium.mjs)` を回す（COMMANDS.md "npm"、"app"）。既定の Setup script は Chromium だけを入れる。
 - GitHub、npm、PyPI は既定の一覧に入っている。
 
 実データを取りに行く先は足さない。クラウドのセッションに顧客のデータを置かない（AGENTS.md §8.4）。
@@ -70,7 +70,10 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)" && [ -x scripts/setu
 
 ## 3. クラウドでできないこと
 
-- **時間の計測**（サンプラーの所要時間、初回表示まで）：数字は開発機で測ったものだけを PROGRESS に載せる（VISION §2）。クラウドのセッションは、測る必要があるときは報告にそう書く。
+- **時間の計測**（サンプラーの所要時間、初回表示まで）：PROGRESS に載せる数字は、開発機で測ったものだけにする（VISION §2）。目標は利用者のブラウザでの速さで、その代わりになるのは開発機だけだから。クラウドは割り当てられる CPU がセッションごとに変わり、ほかの利用者と共有もしているので、前の数字とは比べられない。測る必要があるときは、報告にそう書く。
+  - クラウドでも、回帰チェックはしてよい。
+    - 同じセッションの中での比較：変更の前と後を同じコンテナで交互に何回か流し、比で報告する。PROGRESS には載せない。小さな差はほかの負荷に埋もれるので、判定に使わない。
+    - 機械に左右されない指標：勾配の評価回数、木の深さ、勾配 1 回あたりの `ess_bulk`、wasm のサイズ。これは記録してよい。
 - **moonbit-skills プラグイン**：クラウドでは読み込まれない。API は `moon ide doc`、生成された `.mbti`、docs.moonbitlang.com で確かめる。
 - **Agent-Skills のスキル**（`refactoring-review`、`mutation-testing`、`security-check`）：開発機の `~/.claude/skills/` にあり、クラウドには届かない（`t-ujiie-g/Agent-Skills` は非公開）。クラウドでの点検は AGENTS.md §7・§8 の一覧に沿って行う。ミューテーションテストは同梱のスクリプトが要るので、開発機で行う。
 - **ローカルの自動メモリ**：届かない。続けてほしい決まりは AGENTS.md §2 に書く。
