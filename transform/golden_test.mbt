@@ -73,20 +73,3 @@ fn rows_match(design : FixedArray[Double], rows : Array[Array[Double]]) -> Bool 
   }
   true
 }
-
-///|
-fn all_within(
-  got : FixedArray[Double],
-  expected : Array[Double],
-  tolerance : Double,
-) -> Bool {
-  if got.length() != expected.length() {
-    return false
-  }
-  for i, value in expected {
-    if !@num.within(got[i], value, tolerance) {
-      return false
-    }
-  }
-  true
-}

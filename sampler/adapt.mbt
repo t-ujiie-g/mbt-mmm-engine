@@ -1,3 +1,7 @@
+// A port of the NUTS sampler of nuts-rs 0.19.0 (https://github.com/pymc-devs/nuts-rs), commit
+// f9a4e84, Copyright (c) 2022 Adrian Seyboldt, MIT License (see NOTICE). The order of arithmetic
+// and of random numbers is that of `Chain` in bench/reference/mmm_reference.py.
+
 ///|
 /// The step size by dual averaging, as nuts-rs has it: `log_step` is the one
 /// to try next, `log_step_adapted` the average a chain samples with after its
@@ -92,15 +96,20 @@ fn RunningVariance::reset(self : RunningVariance) -> Unit {
 }
 
 ///|
-/// The window after one of `window` draws: `WINDOW_GROWTH` (3/2) times it,
-/// a half rounded to the even neighbour as the reference rounds, and at least
-/// one more.
+/// The window after one of `window` draws: `WINDOW_GROWTH` times it, a half
+/// rounded to the even neighbour as the reference rounds, and at least one
+/// more.
 fn next_window(window : Int32) -> Int32 {
-  let tripled = 3 * window
-  let half = tripled / 2
-  let grown = if tripled % 2 == 0 || half % 2 == 0 { half } else { half + 1 }
-  if grown > window + 1 {
-    grown
+  let grown = WINDOW_GROWTH * window.to_double()
+  let below = grown.floor()
+  let rounded = if grown - below > 0.5 ||
+    (grown - below == 0.5 && below.to_int() % 2 == 1) {
+    below.to_int() + 1
+  } else {
+    below.to_int()
+  }
+  if rounded > window + 1 {
+    rounded
   } else {
     window + 1
   }
@@ -118,7 +127,7 @@ fn Chain::first_step_accept(
   if diverged(energy_error) {
     0.0
   } else {
-    exp_capped(if 0.0 < -energy_error { 0.0 } else { -energy_error })
+    accept_rate(energy_error)
   }
 }
 

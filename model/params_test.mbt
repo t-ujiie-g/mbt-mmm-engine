@@ -22,10 +22,7 @@ test "constrain maps each block of theta to its own scale" {
 test "unconstrain inverts constrain" {
   for case_ in cases() {
     let (dataset, expected) = case_
-    let data = model_data(
-      dataset,
-      @testdata.fixture_config(dataset.kpi.length(), @testdata.weeks_per_year),
-    )
+    let data = dataset.fixture_model()
     for point in expected.points {
       let params = @model.constrain(point.theta, data)
       let theta = @model.unconstrain(params, data)

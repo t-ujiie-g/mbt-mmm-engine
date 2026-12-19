@@ -12,9 +12,15 @@ test "the model of a described dataset is what channels.json records, within 1e-
     assert_true(@num.within(data.kpi_total, expected.kpi_total, 1.0e-12))
     assert_true(@num.within(data.y_mean, expected.kpi_mean, 1.0e-12))
     assert_true(@num.within(data.y_std, expected.kpi_std, 1.0e-12))
-    assert_true(all_within(data.spend_total, expected.spend_total, 1.0e-12))
-    assert_true(all_within(data.effect_scale, expected.effect_scale, 1.0e-12))
-    assert_true(all_within(data.ec_log_norm, expected.ec_log_norm, 1.0e-12))
+    assert_true(
+      @testdata.all_within(data.spend_total, expected.spend_total, 1.0e-12),
+    )
+    assert_true(
+      @testdata.all_within(data.effect_scale, expected.effect_scale, 1.0e-12),
+    )
+    assert_true(
+      @testdata.all_within(data.ec_log_norm, expected.ec_log_norm, 1.0e-12),
+    )
     let mut slopes = 0
     for i, channel in expected.channels {
       assert_eq(data.is_rf[i], channel.variable == "reach_frequency")
@@ -45,7 +51,9 @@ test "the model of a described dataset is what channels.json records, within 1e-
       }
     }
     assert_eq(slopes, expected.n_rf)
-    assert_true(all_within(@model.quick_start(data), expected.start, 1.0e-12))
+    assert_true(
+      @testdata.all_within(@model.quick_start(data), expected.start, 1.0e-12),
+    )
   }
 }
 
@@ -60,7 +68,7 @@ test "logp_and_grad matches channels.json: value within 1e-10, gradient within 1
     for point in expected.points {
       let logp = @model.logp_and_grad(point.theta, data, work, grad)
       assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(all_within(grad, point.grad, 1.0e-8))
+      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
     }
   }
 }
@@ -73,12 +81,12 @@ test "constrain matches channels.json within 1e-12, with no ROI for a channel wi
     for point in expected.points {
       let params = @model.constrain(point.theta, data)
       let want = point.constrained
-      assert_true(all_within(params.effect, want.effect, 1.0e-12))
-      assert_true(all_within(params.share, want.share, 1.0e-12))
-      assert_true(all_within(params.alpha, want.alpha, 1.0e-12))
-      assert_true(all_within(params.ec, want.ec, 1.0e-12))
-      assert_true(all_within(params.slope, want.slope, 1.0e-12))
-      assert_true(all_within(params.b, want.b, 1.0e-12))
+      assert_true(@testdata.all_within(params.effect, want.effect, 1.0e-12))
+      assert_true(@testdata.all_within(params.share, want.share, 1.0e-12))
+      assert_true(@testdata.all_within(params.alpha, want.alpha, 1.0e-12))
+      assert_true(@testdata.all_within(params.ec, want.ec, 1.0e-12))
+      assert_true(@testdata.all_within(params.slope, want.slope, 1.0e-12))
+      assert_true(@testdata.all_within(params.b, want.b, 1.0e-12))
       assert_true(@num.within(params.sigma, want.sigma, 1.0e-12))
       assert_eq(params.roi.length(), want.roi.length())
       for i, roi in want.roi {
@@ -231,10 +239,7 @@ test "channels described as the default give the bits of the model of spend alon
 ///|
 test "the model of spend alone has the default priors and their constants" {
   let (dataset, _) = cases()[0]
-  let data = model_data(
-    dataset,
-    @testdata.fixture_config(dataset.kpi.length(), @testdata.weeks_per_year),
-  )
+  let data = dataset.fixture_model()
   let c = data.n_channels()
   let all = (value : Double) => FixedArray::make(c, value)
   assert_eq(data.is_rf, FixedArray::make(c, false))

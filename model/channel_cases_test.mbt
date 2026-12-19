@@ -122,16 +122,3 @@ fn channel_cases() -> Array[(@testdata.Dataset, ChannelCase, QuickCase)] raise {
     ),
   ]
 }
-
-///|
-fn all_within(
-  got : FixedArray[Double],
-  expected : Array[Double],
-  tolerance : Double,
-) -> Bool {
-  guard got.length() == expected.length() else { return false }
-  for i, value in expected {
-    guard @num.within(got[i], value, tolerance) else { return false }
-  }
-  true
-}

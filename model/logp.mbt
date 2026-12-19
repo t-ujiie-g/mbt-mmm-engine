@@ -1,14 +1,8 @@
 ///|
-let log_2pi : Double = 1.8378770664093453
-
-///|
 let log_ec_range : Double = @num.log(EC_HI - EC_LO)
 
 ///|
 let log_sigma_sd : Double = @num.log(SIGMA_SD)
-
-///|
-let log_2 : Double = @num.log(2.0)
 
 ///|
 /// The arrays `logp_and_grad` works in, allocated once per model so that a
@@ -70,7 +64,7 @@ pub fn logp_and_grad(
   let c = data.n_channels()
   let k = data.n_base()
   let t = data.n_times()
-  let first_b = 3 * c + data.n_rf()
+  let first_b = data.first_b()
   let log_sigma = theta[first_b + k]
   let sigma = @num.exp(log_sigma)
   let variance = sigma * sigma
@@ -182,7 +176,7 @@ pub fn logp_and_grad(
         grad[i] = pull
       } else {
         let z_roi = (effect_raw - roi_mu) / roi_sd
-        lp += -0.5 * z_roi * z_roi - data.log_roi_sd[i] - 0.5 * log_2pi
+        lp += -0.5 * z_roi * z_roi - data.log_roi_sd[i] - @num.LOG_SQRT_2PI
         grad[i] = pull - (effect_raw - roi_mu) / (roi_sd * roi_sd)
       }
     }
@@ -203,8 +197,8 @@ pub fn logp_and_grad(
       let slope_sd = data.slope_sd[i]
       let z_ec = (ec_raw - ec_mu) / ec_sd
       let z_slope = (log_slope - slope_mu) / slope_sd
-      lp += -0.5 * z_ec * z_ec - data.log_ec_sd[i] - 0.5 * log_2pi
-      lp += -0.5 * z_slope * z_slope - data.log_slope_sd[i] - 0.5 * log_2pi
+      lp += -0.5 * z_ec * z_ec - data.log_ec_sd[i] - @num.LOG_SQRT_2PI
+      lp += -0.5 * z_slope * z_slope - data.log_slope_sd[i] - @num.LOG_SQRT_2PI
       grad[2 * c + i] = pull_ec * (ec - RF_EC_SHIFT) -
         (ec_raw - ec_mu) / (ec_sd * ec_sd)
       grad[3 * c + j] = gain *
@@ -216,7 +210,7 @@ pub fn logp_and_grad(
       let z_ec = (ec - ec_mu) / ec_sd
       lp += -0.5 * z_ec * z_ec -
         data.log_ec_sd[i] -
-        0.5 * log_2pi -
+        @num.LOG_SQRT_2PI -
         data.ec_log_norm[i] +
         log_ec_range +
         log_sigmoid(ec_raw) +
@@ -251,16 +245,16 @@ pub fn logp_and_grad(
     let b = theta[first_b + j]
     let sd = data.coef_sd[j]
     let z = b / sd
-    lp += -0.5 * z * z - data.log_coef_sd[j] - 0.5 * log_2pi
+    lp += -0.5 * z * z - data.log_coef_sd[j] - @num.LOG_SQRT_2PI
     grad[first_b + j] = @num.dot(data.base[j], r) - b / (sd * sd)
   }
   let n = t.to_double()
-  lp += log_2 -
+  lp += @num.LOG_2 -
     0.5 * variance / (SIGMA_SD * SIGMA_SD) -
     log_sigma_sd -
-    0.5 * log_2pi +
+    @num.LOG_SQRT_2PI +
     log_sigma
-  lp += -0.5 * ss / variance - n * log_sigma - 0.5 * n * log_2pi
+  lp += -0.5 * ss / variance - n * log_sigma - n * @num.LOG_SQRT_2PI
   grad[first_b + k] = -n +
     ss / variance -
     variance / (SIGMA_SD * SIGMA_SD) +

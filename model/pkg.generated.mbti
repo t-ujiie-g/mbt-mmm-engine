@@ -124,8 +124,6 @@ pub fn roi_prior_range(Double, Double) -> (Double, Double)
 
 pub fn unconstrain(Params, ModelData) -> FixedArray[Double]
 
-pub fn weeks_to_half(Double, Int32) -> Double
-
 // Errors
 pub suberror ChannelError {
   ChannelCount(expected~ : Int32, got~ : Int32)

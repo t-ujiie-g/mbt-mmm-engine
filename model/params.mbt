@@ -1,88 +1,4 @@
 ///|
-/// The mean of `log_roi`. This and the constants below are the priors of
-/// MODEL.md "Priors"; those of a channel are its defaults (`Priors`).
-pub const ROI_MU : Double = 0.2
-
-///|
-/// The standard deviation of `log_roi`.
-pub const ROI_SD : Double = 0.9
-
-///|
-/// The first parameter of the Beta prior of a share of the KPI total.
-pub const SHARE_A : Double = 1.0
-
-///|
-/// The second parameter of the Beta prior of a share of the KPI total.
-pub const SHARE_B : Double = 99.0
-
-///|
-/// The share of the KPI the channels with spend explain together under the
-/// prior of a count KPI without a value per unit (`paid_total_prior`).
-pub const PAID_SHARE_MEAN : Double = 0.4
-
-///|
-/// The standard deviation of that share.
-pub const PAID_SHARE_SD : Double = 0.2
-
-///|
-/// The first parameter of the Beta prior of `alpha`.
-pub const ALPHA_A : Double = 1.0
-
-///|
-/// The second parameter of the Beta prior of `alpha`.
-pub const ALPHA_B : Double = 1.0
-
-///|
-/// The location of `ec` before truncation.
-pub const EC_MU : Double = 0.8
-
-///|
-/// The scale of `ec` before truncation.
-pub const EC_SD : Double = 0.8
-
-///|
-/// The mean of `log(ec - RF_EC_SHIFT)` of a reach-and-frequency channel.
-pub const RF_EC_MU : Double = 0.7
-
-///|
-/// The standard deviation of `log(ec - RF_EC_SHIFT)`.
-pub const RF_EC_SD : Double = 0.4
-
-///|
-/// The lower bound of the `ec` of a reach-and-frequency channel.
-pub const RF_EC_SHIFT : Double = 0.1
-
-///|
-/// The mean of the `log_slope` of a reach-and-frequency channel.
-pub const RF_SLOPE_MU : Double = 0.7
-
-///|
-/// The standard deviation of `log_slope`.
-pub const RF_SLOPE_SD : Double = 0.4
-
-///|
-/// The lower bound of `ec`.
-pub const EC_LO : Double = 0.1
-
-///|
-/// The upper bound of `ec`.
-pub const EC_HI : Double = 10.0
-
-///|
-/// The standard deviation of each baseline coefficient.
-pub const COEF_SD : Double = 5.0
-
-///|
-/// The scale of the half-normal prior of `sigma`.
-pub const SIGMA_SD : Double = 5.0
-
-///|
-/// `log(Phi((EC_HI - EC_MU) / EC_SD) - Phi((EC_LO - EC_MU) / EC_SD))`, the
-/// truncation constant of the prior of `ec` under its default parameters
-/// (MODEL.md "Log density and gradient").
-pub const EC_LOG_NORM : Double = -0.21169305030457777
-
-///|
 /// The parameters on their own scales, one value per channel but for `b` and
 /// `sigma`. `effect` is the parameter of each channel, its ROI or its share
 /// of the KPI total; `roi` and `share` say the same contribution both ways,
@@ -141,7 +57,7 @@ pub fn constrain(
 ) -> Params raise ParamsError {
   let c = data.n_channels()
   let n_base = data.n_base()
-  let first_b = 3 * c + data.n_rf()
+  let first_b = data.first_b()
   if theta.length() != data.n_params() {
     raise ThetaLength(expected=data.n_params(), got=theta.length())
   }
@@ -179,7 +95,7 @@ pub fn constrain(
 pub fn unconstrain(params : Params, data : ModelData) -> FixedArray[Double] {
   let c = data.n_channels()
   let n_base = data.n_base()
-  let first_b = 3 * c + data.n_rf()
+  let first_b = data.first_b()
   let theta = FixedArray::make(data.n_params(), 0.0)
   for i in 0..<c {
     theta[i] = if data.is_share[i] {

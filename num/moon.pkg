@@ -1,7 +1,10 @@
 // Numerical building blocks shared by every other package. Pure MoonBit, tested on every backend.
+// The elementary functions of the engine live here and nowhere else, so that every package
+// computes them with the same code (TOOLCHAIN.md "Elementary functions").
 
 import {
   "moonbitlang/core/math",
+  "moonbitlang/core/double",
 }
 
 import {

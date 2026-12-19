@@ -47,11 +47,3 @@ fn cases() -> Array[(@testdata.Dataset, LogpCase)] raise {
     ),
   ]
 }
-
-///|
-fn model_data(
-  dataset : @testdata.Dataset,
-  config : @model.Config,
-) -> @model.ModelData raise {
-  dataset.model(config)
-}

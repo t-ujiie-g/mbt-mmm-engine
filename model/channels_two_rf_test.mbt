@@ -92,7 +92,7 @@ test "two channels of reach and frequency have a slope each, in channel order" {
     -2.70805020110221, -0.3, 0.5, 0.5108256237659907, -1.0986122886681098, 0.4054651081081645,
     0.4, 2.186051276738094, 0.9, 0.2, 1.1, 0.0, 0.0, 0.0,
   ]
-  assert_true(all_within(@model.quick_start(data), start, 1.0e-14))
+  assert_true(@testdata.all_within(@model.quick_start(data), start, 1.0e-14))
 }
 
 ///|
@@ -123,7 +123,7 @@ test "logp_and_grad with two channels of reach and frequency matches the referen
   for p, point in expected {
     let logp = @model.logp_and_grad(two_rf_thetas[p], data, work, grad)
     assert_true(@num.within(logp, point.0, 1.0e-10))
-    assert_true(all_within(grad, point.1, 1.0e-8))
+    assert_true(@testdata.all_within(grad, point.1, 1.0e-8))
   }
 }
 
@@ -132,7 +132,7 @@ test "constrain reads the slope of each channel of reach and frequency, and unco
   let data = two_rf_model()
   let params = @model.constrain(two_rf_thetas[0], data)
   assert_true(
-    all_within(
+    @testdata.all_within(
       params.effect,
       [0.10909682119561293, 1.3498588075760032, 2.225540928492468],
       1.0e-13,
@@ -142,28 +142,28 @@ test "constrain reads the slope of each channel of reach and frequency, and unco
   assert_true(@num.within(params.roi[1], 1.3498588075760032, 1.0e-13))
   assert_true(@num.within(params.roi[2], 2.225540928492468, 1.0e-13))
   assert_true(
-    all_within(
+    @testdata.all_within(
       params.share,
       [0.10909682119561293, 0.14915566934541472, 0.09221854676073761],
       1.0e-13,
     ),
   )
   assert_true(
-    all_within(
+    @testdata.all_within(
       params.alpha,
       [0.598687660112452, 0.3318122278318339, 0.7502601055951177],
       1.0e-13,
     ),
   )
   assert_true(
-    all_within(
+    @testdata.all_within(
       params.ec,
       [1.32140275816017, 7.138400075987539, 0.7065306597126334],
       1.0e-13,
     ),
   )
   assert_true(
-    all_within(
+    @testdata.all_within(
       params.slope,
       [1.4190675485932571, 1.0, 1.8221188003905089],
       1.0e-13,

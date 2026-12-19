@@ -2,6 +2,8 @@
 // from them as the reference does. Imported by tests only ("for \"test\""), never by the engine.
 
 import {
+  "t-ujiie-g/mbtmmm_engine/num",
+  "t-ujiie-g/mbtmmm_engine/transform",
   "t-ujiie-g/mbtmmm_engine/model",
   "t-ujiie-g/mbtmmm_engine/table",
   "moonbitlang/core/json",

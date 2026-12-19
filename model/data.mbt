@@ -53,6 +53,44 @@ pub struct ModelData {
 }
 
 ///|
+/// The priors of the baseline and of the groups that the builders take
+/// besides the channels' own.
+priv struct ModelPriors {
+  coef_sd : FixedArray[Double]
+  group : FixedArray[Int32]
+  group_rho : Double
+}
+
+///|
+/// A series handed to the model: the KPI, or the spend, variable, frequency
+/// or base column with this index.
+pub(all) enum Series {
+  Kpi
+  Spend(Int32)
+  Media(Int32)
+  Frequency(Int32)
+  Base(Int32)
+}
+
+///|
+/// Inputs no model can be built from (MODEL.md "Input errors"). `Series` names
+/// the series at fault and `channel` the channel; `CoefSd` is for prior widths
+/// of the baseline that are not one positive, finite number per column.
+pub suberror DataError {
+  SeriesLength(Series)
+  NotFinite(Series)
+  Negative(Series)
+  MaxLag(Int32)
+  KpiValue
+  FrequencyWithoutReach(channel~ : Int32)
+  ShareOfNoKpi(channel~ : Int32)
+  SeasonPrior
+  CoefSd
+  GroupRho
+  Group
+}
+
+///|
 /// The number of periods, `T`.
 pub fn ModelData::n_times(self : ModelData) -> Int32 {
   self.y.length()
@@ -77,9 +115,16 @@ pub fn ModelData::n_rf(self : ModelData) -> Int32 {
 }
 
 ///|
+/// The place of the first baseline coefficient in the parameter vector,
+/// `3 C + R` (MODEL.md "Priors").
+fn ModelData::first_b(self : ModelData) -> Int32 {
+  3 * self.n_channels() + self.n_rf()
+}
+
+///|
 /// The length of the parameter vector: `3 C + R + K + 1` (MODEL.md "Priors").
 pub fn ModelData::n_params(self : ModelData) -> Int32 {
-  3 * self.n_channels() + self.n_rf() + self.n_base() + 1
+  self.first_b() + self.n_base() + 1
 }
 
 ///|
@@ -137,8 +182,7 @@ fn append_columns(
 /// width of each of its columns (`coef_sd`), `COEF_SD` for all when empty.
 /// `group` gives each channel its group (-1 for none; empty for none at all)
 /// and `group_rho` the correlation of the log ROIs within a group (MODEL.md
-/// "Groups of media"). It raises `DataError` and `@transform.ScaleError` as
-/// `build_channel_model_data` does.
+/// "Groups of media"). It raises as `build_channel_model_data` does.
 pub fn build_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -148,55 +192,17 @@ pub fn build_model_data(
   group~ : FixedArray[Int32] = [],
   group_rho~ : Double = 0.0,
 ) -> ModelData raise {
-  let channels = Array::makei(spend.length(), _ => Channel::new())
-  let prior = { coef_sd, group, group_rho, }
-  check_inputs(kpi, spend, base, max_lag, spend, 1.0, prior)
-  assemble(kpi, spend, base, max_lag, channels, spend, [], 1.0, prior)
-}
-
-///|
-/// The priors of the baseline and of the groups that the builders take
-/// besides the channels' own.
-priv struct ModelPriors {
-  coef_sd : FixedArray[Double]
-  group : FixedArray[Int32]
-  group_rho : Double
-}
-
-///|
-/// A series handed to the model: the KPI, or the spend, variable, frequency
-/// or base column with this index.
-pub(all) enum Series {
-  Kpi
-  Spend(Int32)
-  Media(Int32)
-  Frequency(Int32)
-  Base(Int32)
-}
-
-///|
-/// Inputs no model can be built from (MODEL.md "Input errors"): a series
-/// that is not as long as the KPI (or an empty KPI), holds a number that is
-/// not finite, or a negative one where none can be; a `max_lag` outside 0 to
-/// the number of periods; a value of a unit of KPI that is not positive; a
-/// frequency that is not 0 exactly where the reach is 0; a share of a KPI
-/// whose total is not positive; a seasonal prior that is not positive and
-/// finite or shrinks by a negative or infinite power (`SeasonPrior`), or prior
-/// widths of the baseline that are not one positive, finite number for each column
-/// (`CoefSd`); a `group_rho` outside [0, 1) (`GroupRho`), or groups that are not
-/// one whole number from -1 for each channel (`Group`).
-pub suberror DataError {
-  SeriesLength(Series)
-  NotFinite(Series)
-  Negative(Series)
-  MaxLag(Int32)
-  KpiValue
-  FrequencyWithoutReach(channel~ : Int32)
-  ShareOfNoKpi(channel~ : Int32)
-  SeasonPrior
-  CoefSd
-  GroupRho
-  Group
+  build_channel_model_data(
+    kpi,
+    spend,
+    base,
+    max_lag,
+    Array::makei(spend.length(), _ => Channel::new()),
+    media=spend,
+    coef_sd~,
+    group~,
+    group_rho~,
+  )
 }
 
 ///|
@@ -220,7 +226,7 @@ fn check_series(
 }
 
 ///|
-/// What both builders refuse before anything is computed.
+/// What is refused before anything is computed.
 fn check_inputs(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -278,18 +284,12 @@ fn check_inputs(
 
 ///|
 /// Scales the raw inputs of a model whose channels are described one by one
-/// (MODEL.md "Channels"). `media` holds the variable of each channel, the
-/// reach of a reach-and-frequency channel, and is the spend itself for a
-/// channel whose variable is its spend; `frequency` has one series per
-/// channel, read for the reach-and-frequency channels only, and may be empty
-/// without one; `spend` is all zeros for a channel without spend. `kpi_value`
-/// is the currency value of one unit of a KPI that is a count. `coef_sd`,
-/// `group` and `group_rho` are as in `build_model_data`.
-///
-/// It raises `DataError` for inputs no model can be built from,
-/// `ChannelError` for a description that cannot be modelled and
-/// `@transform.ScaleError` for a constant KPI or a variable that is zero in
-/// every period.
+/// (MODEL.md "Channels"). `media` holds each channel's variable (the reach of
+/// a reach-and-frequency channel, the spend of one modelled on its spend);
+/// `frequency` is read for the reach-and-frequency channels only; `kpi_value`
+/// is the currency value of one unit of a count KPI; the rest is as in
+/// `build_model_data`. It raises `DataError`, `ChannelError` (MODEL.md "Input
+/// errors") or `@transform.ScaleError`.
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -406,17 +406,17 @@ fn assemble(
       []
     }
   })
-  let prior = (read : (Priors) -> Double) => {
+  let per_channel = (read : (Priors) -> Double) => {
     FixedArray::makei(c, i => read(channels[i].priors))
   }
-  let roi_sd = prior(p => p.roi_sd)
-  let share_a = prior(p => p.share_a)
-  let share_b = prior(p => p.share_b)
-  let alpha_a = prior(p => p.alpha_a)
-  let alpha_b = prior(p => p.alpha_b)
-  let ec_mu = prior(p => p.ec_mu)
-  let ec_sd = prior(p => p.ec_sd)
-  let slope_sd = prior(p => p.slope_sd)
+  let roi_sd = per_channel(p => p.roi_sd)
+  let share_a = per_channel(p => p.share_a)
+  let share_b = per_channel(p => p.share_b)
+  let alpha_a = per_channel(p => p.alpha_a)
+  let alpha_b = per_channel(p => p.alpha_b)
+  let ec_mu = per_channel(p => p.ec_mu)
+  let ec_sd = per_channel(p => p.ec_sd)
+  let slope_sd = per_channel(p => p.slope_sd)
   let groups = group_prior(group, group_rho, is_share, roi_sd)
   let coef_sd = if coef_sd.length() == 0 {
     FixedArray::make(base.length(), COEF_SD)
@@ -437,7 +437,7 @@ fn assemble(
     is_share,
     kpi_total,
     kpi_value,
-    roi_mu: prior(p => p.roi_mu),
+    roi_mu: per_channel(p => p.roi_mu),
     roi_sd,
     share_a,
     share_b,
@@ -445,7 +445,7 @@ fn assemble(
     alpha_b,
     ec_mu,
     ec_sd,
-    slope_mu: prior(p => p.slope_mu),
+    slope_mu: per_channel(p => p.slope_mu),
     slope_sd,
     log_frequency: rf_frequency.map(f => @transform.log_frequency(f)),
     rf_channels: FixedArray::from_array(rf_list),

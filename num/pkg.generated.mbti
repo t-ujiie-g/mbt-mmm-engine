@@ -2,6 +2,10 @@
 package "t-ujiie-g/mbtmmm_engine/num"
 
 // Values
+pub const LOG_2 : Double = 0.6931471805599453
+
+pub const LOG_SQRT_2PI : Double = 0.9189385332046727
+
 pub fn clamp(Double, Double, Double) -> Double
 
 pub fn cos(Double) -> Double
