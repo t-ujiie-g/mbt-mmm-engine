@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decode, detectEncoding, EncodingError, FileTooLargeError, MAX_FILE_BYTES } from "../src/decode.ts";
+import { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES } from "../src/decode.ts";
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 // "日付" in Shift_JIS.
@@ -26,6 +26,17 @@ test("an encoding named is used, and bytes that are not text in it are refused",
   assert.deepEqual(decode(utf8("abc"), "shift_jis"), { text: "abc", encoding: "shift_jis" });
   assert.throws(() => decode(sjis, "utf-8"), EncodingError);
   assert.throws(() => decode(utf8("a"), "latin1" as never), TypeError);
+});
+
+test("ENCODINGS are the encodings decode takes, each read as named", () => {
+  const a: Record<string, Uint8Array> = {
+    "utf-8": utf8("a"),
+    "utf-16le": Uint8Array.from([0x61, 0x00]),
+    "utf-16be": Uint8Array.from([0x00, 0x61]),
+    shift_jis: utf8("a"),
+  };
+  assert.deepEqual([...ENCODINGS], Object.keys(a));
+  for (const encoding of ENCODINGS) assert.deepEqual(decode(a[encoding], encoding), { text: "a", encoding });
 });
 
 test("a file over MAX_FILE_BYTES is refused before it is decoded", () => {

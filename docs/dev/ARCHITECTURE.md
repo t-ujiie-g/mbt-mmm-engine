@@ -46,15 +46,20 @@ mbt-map's `tableops` computes with style expressions and imports `geom` and `sty
 
 `npm/` is the package `mbt-mmm`, private for now (VISION §5): no UI, ESM with its types. `npm run build` writes `dist/`: `index.js` (the API), `worker.js` (the worker, bundled with the engine glue) and `engine.wasm`.
 
-- `src/index.ts`: `Engine` (`start`, `readCsv`, `readNumbers`, `readDates`, `split`, `prepare`, `quick`, `sample`, `calendarShares`, `controlCorrelations`; on a run `reallocate`, `forecast`, `nextMoves`, `spans`, `periodCurves`, `periodTrial`, `fit`, `holdout`, `holdoutFit` and `resultFile`; on a model of days `evaluateEvent`, which runs the fits of the event and of its check windows; `close`), `modelOf` (a prepared table to a model with the defaults), `monthSpans` (the months of a table as spans), the sampler's defaults.
+- `src/index.ts`: the exports and `Engine`: `start`, `close`; files and tables `readCsv`, `readNumbers`, `readDates`, `split`, `splitValues`, `dropCsv`, `prepare`; before a run `quick`, `quickResults`, `defaultPriors`, `priorSteps`, `roiPriorFromRange`, `roiPriorFromEstimate`, `roiPriorReading`, `paidTotalPrior`, `recurringPeaks`, `calendarShares`, `controlCorrelations`, `defaultReallocation`; `sample`; on a run `reallocate`, `forecast`, `nextMoves`, `spans`, `periodCurves`, `periodTrial`, `fit`, `holdout`, `holdoutFit` and `resultFile`; on a model of days `evaluateEvent`.
+- `src/model.ts`: `modelOf` (a prepared table to a model with the defaults), `monthSpans` (the months of a table as spans), `sliceModel` (a model cut to periods), and models, plans and draws as messages take them. `src/days.ts`: day numbers as dates, months and days of the week.
+- `src/event.ts`: the evaluation of an event (MODEL.md "Evaluation of an event"): the fits of the event and of its check windows through the engine's workers, and `movedWithEvent`.
 - `src/client.ts`: one worker and its calls; `EngineError`, `CancelledError`.
 - `src/worker.ts`: the worker's message loop ("Worker messages").
-- `src/store.ts`: `Store`, projects and runs in OPFS ("On-device storage"): writes go to a worker, reads happen on the page. `src/container.ts`: the project file. `src/validate.ts`: JSON and the checks of what is read back. `src/settings.ts`: the sampler's defaults, the sampler of an event's check windows (`EVENT_CHECK_SAMPLER`) and the most chains. `src/limits.ts`: a copy of the engine's limits (`mmm_limits`) for messages. `src/version.ts`: the engine version runs record.
+- `src/store.ts`: `Store`, projects and runs in OPFS ("On-device storage"): writes go to a worker, reads happen on the page. `src/container.ts`: the project file. `src/templates.ts`: templates kept across projects.
+- `src/validate.ts`: JSON and the checks of what is read back. `src/settings.ts`: the sampler's defaults, the sampler of an event's check windows (`EVENT_CHECK_SAMPLER`), the most chains (`MAX_CHAINS`) and the most multipliers of a curve over periods (`MAX_MULTIPLIERS`). `src/limits.ts`: a copy of the engine's limits (`mmm_limits`) for messages. `src/version.ts`: the engine version runs record.
+- `src/names.ts`: the names the engine gives by position (levels, flags, roles, granularities, the fields of the priors), typed from the glue; `test/package.test.ts` checks each against the glue, the engine's codes and the unions of `src/types.ts`.
 - `src/decode.ts`: encodings, run in the worker.
 - `src/types.ts`: what the API takes and gives.
-- `engine_worker/js/`: the glue shared by the worker and the tests in Node: `host.mjs` (input and output, packed or not) and `engine.mjs` (each export's layout, read and written in one place).
 - `src/layers.ts`: an analysis in layers (MODEL.md "Layers"): the models of the media and of their groups from one model and a grouping, and the layers read from their two runs (all advertising, each medium's label held to its group's, trade-offs). A run's own layers (`mmm_layers`) come with its results.
 - `src/result.ts`: result files at the `index` and `amounts` levels, read back as untrusted (FORMATS "Result file"), and tables for a spreadsheet.
+
+The worker is bundled with the engine glue, which belongs to the engine (`engine_worker/js/`, "MoonBit packages"): `host.mjs` (input and output, packed or not) and `engine.mjs` (each export's layout, read and written in one place), typed for TypeScript by `engine.d.mts`.
 
 Every call returns a Promise; a run is also an async iterator of its progress, and can be cancelled. Nothing computes on the page's thread. JSON is written and read in TypeScript, not in the wasm.
 

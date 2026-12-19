@@ -1,22 +1,29 @@
-// The result file a client sends to its agency (FORMATS.md "Result file"), and its reading back.
-// At the `index` level every number is a ratio of the run's own summaries: multiplying every
-// amount of KPI in the results by any k leaves the file unchanged, so the recipient, who knows the
-// spend, cannot work back to the KPI. Each summary is divided by one positive constant, which
-// keeps its quantiles quantiles.
+// The result file a client sends to its agency, and its reading back (FORMATS.md "Result file"):
+// at the `index` level every number is a ratio of the run's own summaries, so the KPI cannot be
+// worked back from it.
 import type { SamplerSettings } from "./settings.ts";
 import type { Effect, Flag, Granularity, Level, Model, PreparedTable, Priors, Config, Reliability, Results, Summary, Variable } from "./types.ts";
-import { EFFECTS, GRANULARITIES, LEVELS, VARIABLES } from "./names.ts";
+import { isIsoDay, isoDay } from "./days.ts";
+import { CURRENCY_KPI_VALUE, EFFECTS, GRANULARITIES, LEVELS, VARIABLES } from "./names.ts";
 import { ENGINE_VERSION } from "./version.ts";
-import { FormatError, array, config, flags, number, object, oneOf, parseJson, priors, reliability, sampler as readSampler, string, summaries, summary, toJson } from "./validate.ts";
+import { FormatError, array, config, flags, number, object, oneOf, parseJson, priors, reliability, sampler as readSampler, string, summaries, summary, toJson, wholeNumber } from "./validate.ts";
 
+/** The `format` of a result file. */
 export const RESULT_FORMAT = "mbt-mmm-result";
+/** The `version` of the result files this package writes and reads. */
 export const RESULT_VERSION = 1;
+const MIB = 1024 * 1024;
 /** The largest result file read back. */
-export const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+export const MAX_RESULT_BYTES = 16 * MIB;
+/** The longest engine version a result file read back may name. */
+const MAX_ENGINE_VERSION = 64;
 
+/** What a result file holds: `index` keeps the KPI from being worked back, `amounts` adds amounts in currency. */
 export type ResultLevel = "index" | "amounts";
+/** The levels of a result file. */
 export const RESULT_LEVELS: readonly ResultLevel[] = ["index", "amounts"];
 
+/** A channel in a result file, at both levels: ratios of the run's summaries, and its label. */
 export interface ResultChannel {
   name: string;
   variable: Variable;
@@ -41,6 +48,7 @@ export interface ChannelAmounts {
   priors: Priors | null;
 }
 
+/** A result file (FORMATS.md "Result file"). */
 export interface ResultFile {
   format: typeof RESULT_FORMAT;
   version: typeof RESULT_VERSION;
@@ -67,7 +75,6 @@ export interface ResultSource {
 
 const sum = (values: ArrayLike<number>) => Array.from(values).reduce((a, b) => a + b, 0);
 const scaled = (s: Summary, by: number): Summary => ({ mean: s.mean * by, q05: s.q05 * by, q50: s.q50 * by, q95: s.q95 * by });
-const day = (days: number) => new Date(days * 86_400_000).toISOString().slice(0, 10);
 
 /** The result file of a run at `level`. */
 export function resultFile(source: ResultSource, level: ResultLevel): ResultFile {
@@ -88,8 +95,8 @@ export function resultFile(source: ResultSource, level: ResultLevel): ResultFile
     engine: source.engine ?? ENGINE_VERSION,
     periods: {
       granularity: table?.period ?? null,
-      first: starts.length > 0 ? day(starts[0]) : null,
-      last: starts.length > 0 ? day(starts[starts.length - 1]) : null,
+      first: starts.length > 0 ? isoDay(starts[0]) : null,
+      last: starts.length > 0 ? isoDay(starts[starts.length - 1]) : null,
       count: model.kpi.length,
     },
     settings: { sampler: { ...source.sampler, multipliers: [...source.sampler.multipliers] }, config: model.config ?? null },
@@ -107,7 +114,7 @@ export function resultFile(source: ResultSource, level: ResultLevel): ResultFile
     amounts: null,
   };
   if (level === "amounts") {
-    const value = model.kpiValue ?? 1;
+    const value = model.kpiValue ?? CURRENCY_KPI_VALUE;
     const baseline = sum(results.baseline.map((s) => s.mean));
     file.amounts = {
       kpi_value: value,
@@ -130,22 +137,19 @@ export function resultFileText(file: ResultFile): string {
   return toJson(file, 2) + "\n";
 }
 
-// Reading back: every field checked into a fresh object, the file refused whole on any failure.
-
-const finite = (v: unknown, where: string) => number(v, where);
 const increasing = (values: number[]) => values.every((v, i) => i === 0 || v > values[i - 1]);
 const maybe = (v: unknown, where: string) => number(v, where, { nan: true });
 
 const date = (v: unknown, where: string) => {
   if (v === null) return null;
-  const s = string(v, where, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new FormatError(`${where}: not a date`);
+  const s = string(v, where);
+  if (!isIsoDay(s)) throw new FormatError(`${where}: not a date`);
   return s;
 };
 
 /** Reads a result file, from another organisation: refused whole unless every field checks. */
 export function readResultFile(bytes: Uint8Array): ResultFile {
-  if (bytes.length > MAX_RESULT_BYTES) throw new FormatError("a result file over 16 MiB");
+  if (bytes.length > MAX_RESULT_BYTES) throw new FormatError(`a result file over ${MAX_RESULT_BYTES / MIB} MiB`);
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -158,9 +162,12 @@ export function readResultFile(bytes: Uint8Array): ResultFile {
   const level = oneOf(o.level, RESULT_LEVELS, "result.level");
   const periods = object(o.periods, "result.periods");
   const settings = object(o.settings, "result.settings");
-  const whole = (v: unknown, where: string, min = 0) => number(v, where, { integer: true, min });
   const run = object(o.run, "result.run");
-  const multipliers = array(o.multipliers, "result.multipliers").map((m, i) => finite(m, `result.multipliers[${i}]`));
+  const count = wholeNumber(periods.count, "result.periods.count", 1);
+  const first = date(periods.first, "result.periods.first");
+  const last = date(periods.last, "result.periods.last");
+  if (first !== null && last !== null && first > last) throw new FormatError("result.periods: the first day after the last");
+  const multipliers = array(o.multipliers, "result.multipliers").map((m, i) => number(m, `result.multipliers[${i}]`));
   if (!increasing(multipliers)) throw new FormatError("result.multipliers: not increasing");
   const M = multipliers.length;
   const channels = array(o.channels, "result.channels").map((v, i): ResultChannel => {
@@ -182,7 +189,7 @@ export function readResultFile(bytes: Uint8Array): ResultFile {
   if (level === "amounts") {
     const a = object(o.amounts, "result.amounts");
     amounts = {
-      kpi_value: finite(a.kpi_value, "result.amounts.kpi_value"),
+      kpi_value: number(a.kpi_value, "result.amounts.kpi_value"),
       baseline_share: maybe(a.baseline_share, "result.amounts.baseline_share"),
       channels: array(a.channels, "result.amounts.channels", channels.length).map((v, i) => {
         const at = `result.amounts.channels[${i}]`;
@@ -191,7 +198,7 @@ export function readResultFile(bytes: Uint8Array): ResultFile {
         if (name !== channels[i].name) throw new FormatError(`${at}.name: not the name of result.channels[${i}]`);
         return {
           name,
-          spend: finite(c.spend, `${at}.spend`),
+          spend: number(c.spend, `${at}.spend`),
           contribution: summary(c.contribution, `${at}.contribution`),
           roi: summary(c.roi, `${at}.roi`),
           marginal_roi: summary(c.marginal_roi, `${at}.marginal_roi`),
@@ -206,22 +213,22 @@ export function readResultFile(bytes: Uint8Array): ResultFile {
     format: RESULT_FORMAT,
     version: RESULT_VERSION,
     level,
-    engine: string(o.engine, "result.engine", 64),
+    engine: string(o.engine, "result.engine", MAX_ENGINE_VERSION),
     periods: {
       granularity: periods.granularity === null ? null : oneOf(periods.granularity, GRANULARITIES, "result.periods.granularity"),
-      first: date(periods.first, "result.periods.first"),
-      last: date(periods.last, "result.periods.last"),
-      count: whole(periods.count, "result.periods.count", 1),
+      first,
+      last,
+      count,
     },
     settings: {
       sampler: readSampler(settings.sampler, "result.settings.sampler"),
-      config: settings.config === null ? null : config(settings.config, "result.settings.config", whole(periods.count, "result.periods.count", 1)),
+      config: settings.config === null ? null : config(settings.config, "result.settings.config", count),
     },
     run: {
       data_level: oneOf(run.data_level, LEVELS, "result.run.data_level"),
       points_per_effect: maybe(run.points_per_effect, "result.run.points_per_effect"),
-      divergent: whole(run.divergent, "result.run.divergent"),
-      draws: whole(run.draws, "result.run.draws"),
+      divergent: wholeNumber(run.divergent, "result.run.divergent"),
+      draws: wholeNumber(run.draws, "result.run.draws"),
       flags: flags(run.flags, "result.run.flags"),
     },
     multipliers,
@@ -229,8 +236,6 @@ export function readResultFile(bytes: Uint8Array): ResultFile {
     amounts,
   };
 }
-
-// Tables for a spreadsheet.
 
 /** A cell that a spreadsheet would read as a formula starts with one of these (AGENTS.md §8.2). */
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -248,7 +253,7 @@ function cell(v: string | number | null): string {
  * that is not finite is an empty cell.
  */
 export function toCsv(rows: (string | number | null)[][]): string {
-  return "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
 /** One row per channel of a result file: what it holds about each, its label first after the name. */

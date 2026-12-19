@@ -4,7 +4,7 @@
 
 import { LIMITS } from "./limits.ts";
 
-/** The largest file read, in bytes, compared before anything is decoded (`MAX_FILE_BYTES`). */
+/** The largest file read, in bytes, compared before anything is decoded. */
 export const MAX_FILE_BYTES = LIMITS.fileBytes;
 
 /** The encodings a file is read in. */

@@ -26,6 +26,7 @@ interface Pending {
   progress?: (done: number, total: number) => void;
 }
 
+/** One worker and the calls waiting for its answers. */
 export class WorkerClient {
   #worker: Worker;
   #pending = new Map<number, Pending>();

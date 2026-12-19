@@ -3,7 +3,48 @@
 // tests. Uses nothing but the web platform.
 import { Packer, Unpacker, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
 
-export const ERRORS = {
+// Names the engine gives by position: levels, the bits of its flag words, roles, granularities and
+// the codes of the flags from the inputs (engine_worker/codes.mbt; npm/src/names.ts types them).
+export const LEVELS = ["high", "medium", "low"];
+export const FLAGS = [
+  "few_active_periods",
+  "low_variation",
+  "collinear",
+  "reported_outcome",
+  "no_search_volume",
+  "prior_dominated",
+  "wide_interval",
+  "moderate_interval",
+  "not_converged",
+  "divergent_transitions",
+  "many_divergent_transitions",
+  "seasonal_overlap",
+  "season_unchecked",
+  "small_effect",
+  "demand_harvesting",
+  "reported_kpi",
+  "negative_baseline",
+  "trades_off",
+  "kpi_like_control",
+];
+export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
+export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
+export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
+export const ROLES = ["kpi", "spend", "media", "reach", "frequency", "control"];
+export const GRANULARITIES = ["day", "week", "month"];
+// The order of the fields of a channel's priors (MODEL.md "Priors").
+export const PRIOR_KEYS = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
+
+// The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
+export const NO_WEEKDAY = -1;
+// The value of one unit of the KPI when the model does not say: a KPI in currency.
+export const CURRENCY_KPI_VALUE = 1;
+// The data rows `readCsv` returns as text when it is not told.
+export const CSV_PREVIEW_ROWS = 20;
+// The transitions of a chain between two calls of its progress.
+const CHAIN_STEP = 25;
+
+const ERRORS = {
   [-1]: "input",
   [-2]: "data",
   [-3]: "channel",
@@ -42,9 +83,6 @@ function check(e, code) {
 
 const f64s = (e, code) => readOutput(e, check(e, code));
 const bytes = (e, code) => readBytes(e, check(e, code));
-
-// The order of the fields of a channel's priors (MODEL.md "Priors").
-export const PRIOR_KEYS = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
 
 export function defaultPriors(e, variable) {
   const values = f64s(e, e.mmm_default_priors(variable === "reach_frequency" ? 1 : 0));
@@ -95,9 +133,6 @@ export function roiPriorReading(e, { roi_mu, roi_sd }, value = 1) {
   return { low, high, above };
 }
 
-// The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
-export const NO_WEEKDAY = -1;
-
 export function defaultConfig(e, nTimes, periodsPerYear) {
   const [n_knots, fourier_order, period, max_lag, season_sd, season_power, group_rho, first_weekday] = f64s(
     e,
@@ -131,14 +166,8 @@ export function calendarShare(e, series, periodsPerYear) {
   return f64s(e, e.mmm_calendar_share(periodsPerYear))[0];
 }
 
-// Builds the model of `model`: { kpi, controls: [series], channels: [{ variable, effect, spend,
-// media, frequency?, priors?, flags? }], periodsPerYear, config?, kpiValue? }; `flags` are the
-// channel's flags from the inputs (INPUT_FLAGS), which its label takes. Missing priors, config
-// and keys of the config are the defaults (MODEL.md "Defaults"). A channel's `group` (a whole
-// number from 0) puts it in a group of media, whose log ROIs `group_rho` correlates. Returns the
-// number of parameters. `config.first_weekday` (Monday 0 to Sunday 6, the day of the week of the
-// first period), or else `model.firstWeekday`, adds the weekday columns to the baseline of a model
-// of days; a model may have no channels (MODEL.md "Baseline", "No channels").
+// Builds `model` (npm's `Model` with plain arrays; FORMATS.md "Engine exports", `mmm_build`), what
+// it leaves out taking MODEL.md "Defaults". Returns the number of parameters.
 export function build(e, model) {
   const T = model.kpi.length;
   writeInput(e, model.kpi);
@@ -168,7 +197,7 @@ export function build(e, model) {
       config.season_power ?? NaN,
       config.group_rho ?? NaN,
       config.first_weekday ?? model.firstWeekday ?? NO_WEEKDAY,
-      model.kpiValue ?? 1,
+      model.kpiValue ?? CURRENCY_KPI_VALUE,
     ),
   );
 }
@@ -178,14 +207,14 @@ export function quick(e) {
 }
 
 // A seed (a whole number below 2^53) as the two halves mmm_chain_start takes.
-export function seedHalves(seed) {
+function seedHalves(seed) {
   if (!Number.isSafeInteger(seed) || seed < 0) throw new RangeError("a seed is a whole number from 0 to 2^53 - 1");
   return [Math.floor(seed / 2 ** 32) | 0, seed % 2 ** 32 | 0];
 }
 
-// Runs one chain to its end, `step` transitions at a time, calling `progress(done, total)`
-// between them. Returns its draws (draw by draw), its divergent transitions and its step size.
-export function chain(e, { seed, chain: index, warmup, draws, targetAccept }, progress = () => {}, step = 25) {
+// Runs one chain to its end, calling `progress(done, total)` every `step` transitions. Returns its
+// draws (draw by draw), its divergent transitions and its step size.
+export function chain(e, { seed, chain: index, warmup, draws, targetAccept }, progress = () => {}, step = CHAIN_STEP) {
   const [high, low] = seedHalves(seed);
   check(e, e.mmm_chain_start(high, low, index, warmup, draws, targetAccept));
   const total = warmup + draws;
@@ -196,31 +225,7 @@ export function chain(e, { seed, chain: index, warmup, draws, targetAccept }, pr
   return { draws: f64s(e, e.mmm_chain_draws()), divergent: check(e, e.mmm_chain_divergent()), step: e.mmm_chain_step() };
 }
 
-export const LEVELS = ["high", "medium", "low"];
-export const FLAGS = [
-  "few_active_periods",
-  "low_variation",
-  "collinear",
-  "reported_outcome",
-  "no_search_volume",
-  "prior_dominated",
-  "wide_interval",
-  "moderate_interval",
-  "not_converged",
-  "divergent_transitions",
-  "many_divergent_transitions",
-  "seasonal_overlap",
-  "season_unchecked",
-  "small_effect",
-  "demand_harvesting",
-  "reported_kpi",
-  "negative_baseline",
-  "trades_off",
-  "kpi_like_control",
-];
 const flagsOf = (word) => FLAGS.filter((_, bit) => word & (1 << bit));
-// The flags from the inputs, in the order of their codes in the prepared table.
-export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
 // The flag word of `flags` (names from the inputs) for mmm_push_channel.
 export function flagWord(flags) {
   let word = 0;
@@ -230,6 +235,9 @@ export function flagWord(flags) {
   }
   return word;
 }
+
+// The f64s of a summary: its mean and its 5%, 50% and 95% points.
+const SUMMARY_LENGTH = 4;
 
 // Reads a run of f64s: `take(n)` and `summaries(n)` advance through `out`.
 function cursor(out) {
@@ -308,7 +316,7 @@ export function layers(e, groupOf, C) {
 }
 
 // Reads `bytes` (UTF-8) as CSV and keeps it; returns its shape, header and first `preview` rows.
-export function readCsv(e, utf8, delimiter = null, preview = 20) {
+export function readCsv(e, utf8, delimiter = null, preview = CSV_PREVIEW_ROWS) {
   writeBytes(e, utf8);
   const [d, rows, columns, skipped_lines, padded_rows, trimmed_rows] = f64s(e, e.mmm_read_csv(delimiter === null ? 0 : delimiter.codePointAt(0)));
   const u = new Unpacker(bytes(e, e.mmm_csv_rows(0, preview + 1)));
@@ -325,6 +333,11 @@ function badCells(r) {
 export function readNumbers(e, column) {
   const r = cursor(f64s(e, e.mmm_read_numbers(column)));
   return { values: r.take(r.one()), ...badCells(r) };
+}
+
+// Forgets the kept file.
+export function dropCsv(e) {
+  e.mmm_drop_csv();
 }
 
 // Column `column` of the kept file as dates.
@@ -356,9 +369,6 @@ export function splitValues(e, column, values) {
   const names = u.list((s) => s.string());
   return { names, totals: u.f64s() };
 }
-
-export const ROLES = ["kpi", "spend", "media", "reach", "frequency", "control"];
-export const GRANULARITIES = ["day", "week", "month"];
 
 export function packSpec(spec) {
   const p = new Packer();
@@ -494,11 +504,8 @@ function planValues(K, C, { horizon, controls, media, frequency }) {
   ];
 }
 
-// The KPI over `horizon` periods after the data, from the pooled draws of a model of `K` controls
-// and `C` channels (MODEL.md "Forecast"). `controls`: per control its `horizon` planned values, or
-// null for its mean; `media`: per channel its planned variable; `frequency`: per channel its
-// planned frequency, or null for a channel without reach and frequency; `noiseSeed` (a whole
-// number below 2^53) adds the observation noise to give the predicted KPI.
+// The KPI over the periods of a plan (npm's `Plan`) after the data, from the pooled draws of a
+// model of `K` controls and `C` channels (MODEL.md "Forecast").
 export function forecast(e, K, C, { horizon, controls, media, frequency = null, noiseSeed = null }) {
   const H = horizon;
   writePlan(e, K, C, { horizon, controls, media, frequency });
@@ -525,13 +532,8 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
   return found;
 }
 
-// The flags of a next move, in the order of their bits (MODEL.md "Next move").
-const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
-
-// How much the interval of each channel's effect would narrow if the periods of `plan` were
-// observed, from the pooled draws (MODEL.md "Next move"): the plan as `forecast` takes it, and the
-// seed of the KPIs simulated for it. Per channel the ratio of the width after to before; the
-// effective draws and the draws; the flags; and the highest label they allow.
+// How much the interval of each channel's effect would narrow if the periods of a plan (as
+// `forecast` takes it, with the `seed` of the KPIs simulated) were observed (MODEL.md "Next move").
 export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }) {
   writePlan(e, K, C, { horizon, controls, media, frequency });
   const [high, low] = seedHalves(seed);
@@ -548,11 +550,9 @@ export function nextMove(e, K, C, { horizon, controls, media, frequency = null, 
   };
 }
 
-// The evaluation of an event from the pooled draws of a model of `K` controls and `C` channels
-// fitted on the days before it (MODEL.md "Evaluation of an event"): the plan of its days as
-// `forecast` takes it, the `actual` KPI of those days, the `segments` ([first, days]) to read and
-// the seed of the predicted KPI. Per segment its first day, its days, the actual KPI over them
-// and the summaries of the baseline, the multiplier and the uplift.
+// The `segments` ([first, days]) of an event read from the pooled draws of the model of the days
+// before it (MODEL.md "Evaluation of an event"): the plan of its days as `forecast` takes it, with
+// the `actual` KPI of those days and the `seed` of the predicted KPI.
 export function eventEffect(e, K, C, { horizon, controls, media, frequency = null, actual, segments, seed }) {
   if (actual.length !== horizon) throw new RangeError(`engine: the actual KPI is not ${horizon} periods long`);
   writeInput(e, [...planValues(K, C, { horizon, controls, media, frequency }), ...Array.from(actual), ...segments.flat()]);
@@ -580,10 +580,6 @@ export function checkWindows(e, start, length, declared, periodsPerYear) {
   return Array.from(f64s(e, e.mmm_check_windows(start, length, periodsPerYear)));
 }
 
-// The flags of the label of an evaluated event, in the order of their bits (MODEL.md
-// "Reliability labels").
-export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
-
 // The label of an event evaluated on `nTimes` days, from the [q05, q95] of the multiplier of each
 // of its check windows: { label, flags, off }. `kpiLike`: a control of the event's model is mostly
 // the KPI again over the days fitted (controlCorrelations).
@@ -594,9 +590,7 @@ export function eventLabel(e, nTimes, periodsPerYear, checks, kpiLike = false) {
 }
 
 // What the pooled draws of a model of `C` channels say about `spans` ([first, periods]) of its data
-// (MODEL.md "Results over a span"): per span its first period, its periods, its KPI, each
-// channel's spend in it, the baseline in it, and per channel the contribution in it, the
-// contribution of its activity, its ROI and its share.
+// (MODEL.md "Results over a span").
 export function spans(e, C, spans) {
   writeInput(e, spans.flat());
   const r = cursor(f64s(e, e.mmm_spans()));
@@ -611,10 +605,8 @@ export function spans(e, C, spans) {
   return found;
 }
 
-// The response curves of the pooled draws over the set of `periods` at `multipliers` (MODEL.md
-// "Response curves over periods"): per channel with spend in the set, its index, its spend in the
-// set, the end of the spend seen (the multiplier past which a period of the set passes the
-// largest of the data) and per multiplier the curve and the next unit's return.
+// The response curves of the pooled draws over the set of `periods` at `multipliers`, per channel
+// with spend in the set (MODEL.md "Response curves over periods").
 export function periodCurves(e, periods, multipliers) {
   writeInput(e, [...periods, ...multipliers]);
   const out = f64s(e, e.mmm_period_curves(periods.length));
@@ -629,19 +621,20 @@ export function periodCurves(e, periods, multipliers) {
   return found;
 }
 
+// The f64s `mmm_period_trial` writes per channel (index, spend, boundary, multiplier and three
+// summaries), and after the channels (the total change and the present and tried spend).
+const TRIAL_CHANNEL = 4 + 3 * SUMMARY_LENGTH;
+const TRIAL_TOTAL = SUMMARY_LENGTH + 2;
+
 // New amounts tried over the set of `periods`, `multipliers` one per channel (MODEL.md "Response
-// curves over periods", "Trying amounts"): per channel with spend in the set its index, spend in
-// the set, end of the spend seen, multiplier, curve, change and next unit's return; and the total
-// change, summed draw by draw, with the present and tried spend of those channels together.
+// curves over periods", "Trying amounts").
 export function periodTrial(e, periods, multipliers) {
   writeInput(e, [...periods, ...multipliers]);
   const out = f64s(e, e.mmm_period_trial(periods.length));
-  // The channels, then the total change (a summary) and the present and tried spend.
-  const tail = 6;
-  if (out.length < tail || (out.length - tail) % 16 !== 0) throw new Error("engine: the trial does not fit its layout");
+  if (out.length < TRIAL_TOTAL || (out.length - TRIAL_TOTAL) % TRIAL_CHANNEL !== 0) throw new Error("engine: the trial does not fit its layout");
   const r = cursor(out);
   const channels = [];
-  while (r.at() < out.length - tail) {
+  while (r.at() < out.length - TRIAL_TOTAL) {
     const [channel, spend, boundary, multiplier] = r.take(4);
     channels.push({ channel, spend, boundary, multiplier, curve: r.summary(), change: r.summary(), marginal: r.summary() });
   }

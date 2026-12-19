@@ -18,6 +18,12 @@ export const DEFAULT_MULTIPLIERS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.
 /** The most chains a run may have: each runs in a worker of its own. */
 export const MAX_CHAINS = 64;
 
+/** The most multipliers a curve or a trial over periods is asked at: twice what a screen asks (0 to 5, a tenth apart). */
+export const MAX_MULTIPLIERS = 101;
+
+/** Whether `v` is a whole number from `min` to 2^53 - 1. */
+export const isWhole = (v: number, min: number): boolean => Number.isSafeInteger(v) && v >= min;
+
 /** Every setting of a run, none left to a default. */
 export interface SamplerSettings {
   seed: number;
@@ -38,11 +44,10 @@ export function samplerSettings(options: SampleOptions): SamplerSettings {
     targetAccept: options.targetAccept ?? DEFAULT_SAMPLER.targetAccept,
     multipliers: [...(options.multipliers ?? DEFAULT_MULTIPLIERS)],
   };
-  const whole = (v: number, min: number) => Number.isSafeInteger(v) && v >= min;
-  if (!whole(settings.seed, 0)) throw new RangeError("mbt-mmm: a seed is a whole number from 0 to 2^53 - 1");
-  if (!whole(settings.chains, 1) || settings.chains > MAX_CHAINS) throw new RangeError(`mbt-mmm: from 1 to ${MAX_CHAINS} chains`);
-  if (!whole(settings.warmup, 0)) throw new RangeError("mbt-mmm: the warm-up is a whole number of transitions");
-  if (!whole(settings.draws, 1)) throw new RangeError("mbt-mmm: at least one draw, a whole number");
+  if (!isWhole(settings.seed, 0)) throw new RangeError("mbt-mmm: a seed is a whole number from 0 to 2^53 - 1");
+  if (!isWhole(settings.chains, 1) || settings.chains > MAX_CHAINS) throw new RangeError(`mbt-mmm: from 1 to ${MAX_CHAINS} chains`);
+  if (!isWhole(settings.warmup, 0)) throw new RangeError("mbt-mmm: the warm-up is a whole number of transitions");
+  if (!isWhole(settings.draws, 1)) throw new RangeError("mbt-mmm: at least one draw, a whole number");
   if (!(settings.targetAccept > 0 && settings.targetAccept < 1)) throw new RangeError("mbt-mmm: the target acceptance is between 0 and 1");
   if (!settings.multipliers.every((m, i, all) => Number.isFinite(m) && m >= 0 && (i === 0 || m > all[i - 1])))
     throw new RangeError("mbt-mmm: multipliers are finite, not negative and increasing");

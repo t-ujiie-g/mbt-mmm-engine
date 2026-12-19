@@ -1,7 +1,8 @@
 // JSON written and read by the store, and the checks of what it reads (AGENTS.md §8.2): a file
 // from storage or from an import is untrusted, is parsed with JSON.parse only, and is checked
 // field by field into a fresh object before use. A file that fails is refused whole.
-import { EFFECTS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, PRIOR_KEYS, VARIABLES } from "./names.ts";
+import { LAST_WEEKDAY } from "./days.ts";
+import { EFFECTS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, NO_WEEKDAY, PRIOR_KEYS, VARIABLES } from "./names.ts";
 import { LIMITS } from "./limits.ts";
 import { samplerSettings, type SamplerSettings } from "./settings.ts";
 import type {
@@ -55,7 +56,10 @@ export function object(v: unknown, where: string): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 
-export function string(v: unknown, where: string, max = 4096): string {
+/** The longest string read where no other limit is given, in UTF-16 code units. */
+const MAX_STRING = 4096;
+
+export function string(v: unknown, where: string, max = MAX_STRING): string {
   if (typeof v !== "string" || v.length > max) fail(where, "not a string");
   return v as string;
 }
@@ -68,6 +72,9 @@ export function number(v: unknown, where: string, options: { nan?: boolean; inte
   if (options.min !== undefined && v < options.min) fail(where, `below ${options.min}`);
   return v;
 }
+
+/** A whole number from `min`. */
+export const wholeNumber = (v: unknown, where: string, min = 0): number => number(v, where, { integer: true, min });
 
 export function array(v: unknown, where: string, length?: number): unknown[] {
   if (!Array.isArray(v)) return fail(where, "not a list");
@@ -87,19 +94,12 @@ const strings = (v: unknown, where: string) => array(v, where).map((x, i) => str
 
 const optional = <T>(v: unknown, read: (v: unknown) => T): T | undefined => (v === undefined ? undefined : read(v));
 
-// Model
-
 export function priors(v: unknown, where: string): Priors {
   const o = object(v, where);
   return Object.fromEntries(PRIOR_KEYS.map((key) => [key, number(o[key], `${where}.${key}`)])) as unknown as Priors;
 }
 
-/**
- * A model's baseline for `T` periods, refused when the engine could not build it (MODEL.md
- * "Input errors"): knots from 1 to `T`, seasonal columns (`2 fourier_order`) at most `T`, a period
- * above 0, `max_lag` from 0 to `T`, a seasonal prior that is positive and does not grow with the
- * order, a correlation of groups in [0, 1), and a day of the week of the first period from -1 to 6.
- */
+/** A model's baseline for `T` periods, refused when the engine could not build it (MODEL.md "Input errors"). */
 export function config(v: unknown, where: string, T: number): Config {
   const o = object(v, where);
   const atMost = (x: number, most: number, key: string): number => (x > most ? fail(`${where}.${key}`, `above ${most}`) : x);
@@ -122,8 +122,8 @@ export function config(v: unknown, where: string, T: number): Config {
     if (groupRho >= 1) fail(`${where}.group_rho`, "not below 1");
     out.group_rho = groupRho;
   }
-  const firstWeekday = optional(o.first_weekday, (x) => number(x, `${where}.first_weekday`, { integer: true, min: -1 }));
-  if (firstWeekday !== undefined) out.first_weekday = atMost(firstWeekday, 6, "first_weekday");
+  const firstWeekday = optional(o.first_weekday, (x) => number(x, `${where}.first_weekday`, { integer: true, min: NO_WEEKDAY }));
+  if (firstWeekday !== undefined) out.first_weekday = atMost(firstWeekday, LAST_WEEKDAY, "first_weekday");
   return out;
 }
 
@@ -165,7 +165,7 @@ export function model(v: unknown, where = "model"): Model {
   if (c !== undefined) m.config = c;
   const firstWeekday = optional(o.firstWeekday, (x) => number(x, `${where}.firstWeekday`, { integer: true, min: 0 }));
   if (firstWeekday !== undefined) {
-    if (firstWeekday > 6) fail(`${where}.firstWeekday`, "above 6");
+    if (firstWeekday > LAST_WEEKDAY) fail(`${where}.firstWeekday`, `above ${LAST_WEEKDAY}`);
     m.firstWeekday = firstWeekday;
   }
   const kpiValue = optional(o.kpiValue, (x) => number(x, `${where}.kpiValue`));
@@ -173,17 +173,14 @@ export function model(v: unknown, where = "model"): Model {
   return m;
 }
 
-// Sampler settings
-
 /** A run's sampler settings as `toJson` wrote them, held to what a run may be made with (`samplerSettings`). */
 export function sampler(v: unknown, where: string): SamplerSettings {
   const s = object(v, where);
-  const whole = (key: string, min: number) => number(s[key], `${where}.${key}`, { integer: true, min });
   const read = {
-    seed: whole("seed", 0),
-    chains: whole("chains", 1),
-    warmup: whole("warmup", 0),
-    draws: whole("draws", 1),
+    seed: wholeNumber(s.seed, `${where}.seed`),
+    chains: wholeNumber(s.chains, `${where}.chains`, 1),
+    warmup: wholeNumber(s.warmup, `${where}.warmup`),
+    draws: wholeNumber(s.draws, `${where}.draws`, 1),
     targetAccept: number(s.targetAccept, `${where}.targetAccept`),
     multipliers: array(s.multipliers, `${where}.multipliers`).map((m, i) => number(m, `${where}.multipliers[${i}]`)),
   };
@@ -193,8 +190,6 @@ export function sampler(v: unknown, where: string): SamplerSettings {
     return fail(where, (error as Error).message);
   }
 }
-
-// Prepared table
 
 function preparedChannel(v: unknown, where: string, T: number): PreparedChannel {
   const o = object(v, where);
@@ -246,8 +241,6 @@ export function preparedTable(v: unknown, where = "prepared"): PreparedTable {
     }),
   };
 }
-
-// Results
 
 export function summary(v: unknown, where: string): Summary {
   const o = object(v, where);

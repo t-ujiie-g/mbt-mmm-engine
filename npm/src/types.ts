@@ -39,6 +39,7 @@ export interface DateColumn extends BadCells {
   granularity: Granularity | null;
 }
 
+/** Long rows split by a column of names: one series per name, over the rows' days in order. */
 export interface Split {
   names: string[];
   days: number[];
@@ -51,8 +52,10 @@ export interface SplitValues {
   totals: number[];
 }
 
+/** What a source is in the model (FORMATS.md "Column roles"). */
 export type Role = "kpi" | "spend" | "media" | "reach" | "frequency" | "control";
 
+/** One numeric column with the dates of its rows, and its role. */
 export interface Source {
   name: string;
   role: Role;
@@ -62,6 +65,7 @@ export interface Source {
   values: ArrayLike<number | null>;
 }
 
+/** A channel and the sources it is made of (FORMATS.md "Channels"). */
 export interface ChannelSpec {
   name: string;
   /** The names of its spend sources, summed when there are several (FORMATS.md "Channels"). */
@@ -74,12 +78,14 @@ export interface ChannelSpec {
   outcome: boolean;
 }
 
+/** A source used as a control: `mean` to average it over a period rather than sum it. */
 export interface ControlSpec {
   source: string;
   mean: boolean;
   search_volume: boolean;
 }
 
+/** A declared period: its name and its ranges of days, each first and last day. */
 export interface Interval {
   name: string;
   ranges: [number, number][];
@@ -97,9 +103,12 @@ export interface Spec {
   daily?: boolean;
 }
 
+/** What a channel's variable is (MODEL.md "Channels"). */
 export type Variable = "media" | "reach_frequency";
+/** What a channel's prior is put on (MODEL.md "Channels"). */
 export type Effect = "roi" | "share";
 
+/** A channel of the prepared table, one value a period, with the periods its variable and its spend disagree. */
 export interface PreparedChannel {
   name: string;
   variable: Variable;
@@ -197,12 +206,8 @@ export interface PriorSteps {
 }
 
 /**
- * The baseline (MODEL.md "Baseline"). `season_sd` and `season_power` set the prior of the seasonal
- * coefficients (MODEL.md "Priors"), `group_rho` the correlation of the log ROIs of the channels of
- * a group (`ModelChannel.group`; MODEL.md "Groups of media"), `first_weekday` the day of the week of
- * the first period (Monday 0 to Sunday 6) for the weekday columns of a model of days, -1 for none. A
- * config that leaves them out takes their defaults, and a model without a config the defaults of
- * MODEL.md "Defaults" for its length.
+ * The baseline (MODEL.md "Baseline", "Defaults"); an optional key left out takes its default.
+ * `first_weekday` is Monday 0 to Sunday 6, or -1 for no weekday columns.
  */
 export interface Config {
   n_knots: number;
@@ -215,6 +220,7 @@ export interface Config {
   first_weekday?: number;
 }
 
+/** A channel of a model. */
 export interface ModelChannel {
   name: string;
   variable: Variable;
@@ -256,8 +262,10 @@ export interface Summary {
   q95: number;
 }
 
+/** The level of a reliability label (MODEL.md "Reliability labels"). */
 export type Level = "high" | "medium" | "low";
 
+/** Why a label is lowered (MODEL.md "Reliability labels"). */
 export type Flag =
   | "few_active_periods"
   | "low_variation"
@@ -374,6 +382,7 @@ export interface Chain {
   step: number;
 }
 
+/** A run of the sampler: its chains and their summary. */
 export interface Run {
   chains: Chain[];
   results: Results;
@@ -389,6 +398,7 @@ export interface ReallocationOptions {
   steps?: number;
 }
 
+/** A channel's spend before and after a reallocation, and what each gives. */
 export interface ChannelReallocation {
   name: string;
   spend_before: number;
@@ -400,6 +410,7 @@ export interface ChannelReallocation {
   roi_after: Summary;
 }
 
+/** A budget reallocation's result (MODEL.md "Budget reallocation"). */
 export interface Reallocation {
   /** The budget used. */
   budget: number;
@@ -511,6 +522,7 @@ export interface EventSegment {
   uplift: Summary;
 }
 
+/** Why the label of an evaluated event is lowered (MODEL.md "Reliability labels"). */
 export type EventFlag = "short_history" | "no_check_windows" | "check_windows_off" | "check_windows_wide" | "kpi_like_control";
 
 /** The evaluation of an event (MODEL.md "Evaluation of an event") with its label ("Reliability labels"). */
@@ -535,10 +547,8 @@ export interface EventEvaluation {
   /** The controls of the model, by index, that are mostly the KPI again over the days fitted (`kpi_like_control`). */
   kpiLikeControls: number[];
   /**
-   * Of the controls asked for with `columns`, those that moved with the event, in their order: the
-   * control by its index, its usual level (its mean over the `LIMITS.eventPaceDays` days before the
-   * event) and the event's multiplier with the control held there. A sign that the column may hold
-   * part of what the event brought, or be a cause of it; the label does not change.
+   * Of `EventOptions.columns`, the controls that moved with the event (MODEL.md "Evaluation of an
+   * event"): each with its usual level and the event's multiplier with the control held there.
    */
   movedControls: { control: number; usual: number; multiplier: Summary }[];
   /** The check windows whose 90% interval lies outside 1 ± `LIMITS.eventCheckBand` (EVENT_CHECK_BAND). */
@@ -572,6 +582,7 @@ export interface EventOptions {
   signal?: AbortSignal;
 }
 
+/** The KPI forecast over a plan's periods (MODEL.md "Forecast"). */
 export interface Forecast {
   /** Per control, whether it was assumed at its mean. */
   assumed: boolean[];
@@ -617,6 +628,7 @@ export interface FitMetrics {
   wmape: number;
 }
 
+/** How well a run fits the KPI (MODEL.md "Model comparison"). */
 export interface Fit {
   /** The mean expected KPI in each period. */
   fitted: Float64Array;

@@ -1,9 +1,5 @@
-// Runs the wasm-gc entry the workers load on weekly_3ch in Node and checks it against what the
-// engine computes without it: the quick estimate and a chain against the bench entry, which calls
-// the MoonBit API directly (identical bits); the summary, the reallocation, the forecast and the
-// fit against results.json, reliability.json, reallocation.json, forecast.json and fit.json (the
-// tolerances of the MoonBit golden tests).
-//
+// The wasm-gc entry the workers load, run in Node against what the engine computes without it
+// (docs/dev/COMMANDS.md "MoonBit").
 //   node --test engine_worker/js/entry.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

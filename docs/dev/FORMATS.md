@@ -136,7 +136,7 @@ Each summary of `index` is a summary of the run divided by one positive constant
 
 Why `index` leaves out both the ROI in currency and the share of the KPI: the agency knows the spend, so ROI times spend is the contribution in currency, and that divided by the share is the client's total sales. The check, run by the tests: multiplying every amount of KPI in a run's results by any `k` leaves the `index` file unchanged, so nothing in it can be worked back to the scale of the KPI; the tests also list every field of `index`, so that a new one cannot be added without passing this check first.
 
-An agency reads the file as it is, or its channels as CSV; nothing in a result file can rebuild the series it came from. `readResultFile` reads one back for a program (the application has no screen for it). A file is read as untrusted: at most 16 MiB, UTF-8, `JSON.parse` with `__proto__` keys refused, every field checked (format, version, level, enumerations, lengths against `multipliers` and the channels, dates as dates, channel names each once and the amounts' channels the same names in the same order, multipliers increasing), and refused whole on any failure; an `index` file that carries amounts is refused.
+An agency reads the file as it is, or its channels as CSV; nothing in a result file can rebuild the series it came from. `readResultFile` reads one back for a program (the application has no screen for it). A file is read as untrusted: at most 16 MiB, UTF-8, `JSON.parse` with `__proto__` keys refused, every field checked (format, version, level, enumerations, lengths against `multipliers` and the channels, dates as days of the calendar with the first not after the last, channel names each once and the amounts' channels the same names in the same order, multipliers increasing), and refused whole on any failure; an `index` file that carries amounts is refused.
 
 **Tables written for a spreadsheet** (`toCsv`, `channelTable`): comma-separated, CRLF line ends, a UTF-8 byte-order mark so that spreadsheets read it as UTF-8, a number that is not finite as an empty cell. Whatever the page writes as CSV carries names that came from a file: a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so that a spreadsheet does not read it as a formula; a cell with a comma, a quote or a line break, or that starts or ends with white space (the characters JavaScript's `String.trim` removes), is quoted. `text.json` holds the cases (`csv_cells`, `csv_cell` in `table_reference.py`), and `toCsv` is tested against them.
 
@@ -261,7 +261,7 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 
 | `op` | Arguments | Value |
 | --- | --- | --- |
-| `readCsv` | `bytes` of the file, `encoding?`, `delimiter?`, `preview?` | the file's encoding, delimiter, counts, header and first rows; the worker keeps its rows |
+| `readCsv` | `bytes` of the file, `encoding?`, `delimiter?`, `preview?` (the data rows returned as text, by default `CSV_PREVIEW_ROWS` = 20 of the glue) | the file's encoding, delimiter, counts, header and first rows; the worker keeps its rows |
 | `readNumbers`, `readDates` | `column` | the column of the kept file |
 | `split` | `column`, `days`, `values`, `groups?` (pairs of a value and the channel it goes to) | names, days, one series per name |
 | `splitValues` | `column`, `values` | the distinct values of the column with the total of `values` over each, for grouping them |
@@ -284,8 +284,8 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 | `reallocate` | `model`, `chains`, `options` (`budget?`, `lower?`, `upper?`, `steps?`) | the budget used; per channel its name, spend before and after, steps, contribution before and after and ROI after; the totals before and after and the uplift |
 | `forecast` | `model`, `chains`, `plan` (`horizon`, `controls`, `media`, `frequency`, `noiseSeed`) | which controls were assumed at their mean; the baseline, contributions, expected and predicted KPI per period; the channel totals, uplift, expected and predicted totals (predicted null without a seed) |
 | `eventEffect` | `model`, `chains`, `plan` (`horizon`, `controls`, `media`, `frequency`, `actual`, `segments`, `seed`) | per segment its first day, its days, the actual KPI and the summaries of the baseline, the multiplier and the uplift (`mmm_event_effect`) |
-| `periodCurves` | `model`, `chains`, `periods`, `multipliers` | per channel with spend in the set what `mmm_period_curves` writes; the package adds each channel's label from the run |
-| `periodTrial` | `model`, `chains`, `periods`, `multipliers` (one per channel) | what `mmm_period_trial` writes; the package adds each channel's label from the run |
+| `periodCurves` | `model`, `chains`, `periods`, `multipliers` (at most `MAX_MULTIPLIERS`, 101) | per channel with spend in the set what `mmm_period_curves` writes; the package adds each channel's label from the run |
+| `periodTrial` | `model`, `chains`, `periods`, `multipliers` (one per channel, at most `MAX_MULTIPLIERS`) | what `mmm_period_trial` writes; the package adds each channel's label from the run |
 | `spans` | `model`, `chains`, `spans` (each `[first, periods]`) | per span what `mmm_spans` writes; the package adds each channel's label from the run |
 | `eventPace` | `series` (lists of numbers), `start` | per series its pace before day `start` (`mmm_event_pace`) |
 | `checkWindows` | `start`, `length`, `declared`, `periodsPerYear` | the first days of the check windows (`mmm_check_windows`) |

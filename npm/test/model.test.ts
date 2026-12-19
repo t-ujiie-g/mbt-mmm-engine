@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isIsoDay, isoDay, isoMonth, weekdayOf } from "../src/days.ts";
 import { modelOf, monthSpans, movedWithEvent } from "../src/index.ts";
+import { plain, sliceModel } from "../src/model.ts";
 import type { PreparedTable } from "../src/types.ts";
 import { model as readModel } from "../src/validate.ts";
 
@@ -54,4 +56,23 @@ test("a control moved with an event from a change of its multiplier by 5%, eithe
     assert.equal(movedWithEvent(2, bad), false);
     assert.equal(movedWithEvent(bad, 2), false);
   }
+});
+
+test("a model cut to periods keeps every series of those periods, as plain arrays", () => {
+  const m = modelOf(table("week", 20636));
+  const cut = sliceModel(m, 2, 5);
+  assert.deepEqual(cut.kpi, [102, 103, 104]);
+  assert.deepEqual(cut.channels[0].spend, [5, 5, 5]);
+  assert.equal(cut.channels[0].frequency, null);
+  assert.deepEqual(sliceModel({ ...m, controls: [Float64Array.from(m.kpi)] }, 8).controls, [[108, 109]]);
+  assert.deepEqual(plain(m).kpi, Array.from(m.kpi));
+});
+
+test("days since 1970-01-01 read as dates, months and days of the week", () => {
+  assert.equal(isoDay(0), "1970-01-01");
+  assert.equal(isoDay(20635), "2026-07-01");
+  assert.equal(isoMonth(20635), "2026-07");
+  assert.deepEqual([0, 4, -1, -4].map(weekdayOf), [3, 0, 2, 6]);
+  for (const day of ["2024-02-29", "1900-01-01", "2200-12-31"]) assert.ok(isIsoDay(day), day);
+  for (const text of ["2023-02-29", "2026-13-01", "2026-00-10", "2026-1-01", "0050-01-01", "2026-01-01T00:00", ""]) assert.ok(!isIsoDay(text), text);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { channelTable, readResultFile, resultFile, resultFileText, toCsv, type ResultSource } from "../src/result.ts";
+import { channelTable, MAX_RESULT_BYTES, readResultFile, resultFile, resultFileText, toCsv, type ResultSource } from "../src/result.ts";
 import type { Model, Results, Summary } from "../src/types.ts";
 import { MAX_CHAINS } from "../src/settings.ts";
 import { FormatError, toJson } from "../src/validate.ts";
@@ -220,6 +220,9 @@ test("a result file from elsewhere that departs from the format is refused whole
     ["an unknown flag", { ...good, run: { ...good.run, flags: ["leaked"] } }],
     ["a label that is not a level", { ...good, channels: [{ ...good.channels[0], reliability: { ...good.channels[0].reliability, label: "great" } }] }],
     ["a date that is not a date", { ...good, periods: { ...good.periods, first: "<script>" } }],
+    ["a day that is not in the calendar", { ...good, periods: { ...good.periods, last: "2026-02-30" } }],
+    ["a month 13", { ...good, periods: { ...good.periods, first: "2026-13-01" } }],
+    ["a first day after the last", { ...good, periods: { ...good.periods, first: "2026-02-01", last: "2026-01-22" } }],
     ["a missing count", { ...good, periods: { ...good.periods, count: 0 } }],
     ["a channel name twice", { ...good, channels: [good.channels[0], good.channels[0], good.channels[2]] }],
     ["multipliers out of order", { ...good, multipliers: [...good.multipliers].reverse() }],
@@ -251,7 +254,10 @@ test("a result file from elsewhere that departs from the format is refused whole
   assert.doesNotThrow(() => read(amounts));
   assert.throws(() => read({ ...amounts, amounts: { ...amounts.amounts, channels: swapped } }), FormatError, "amounts in another order");
   assert.throws(() => readResultFile(Uint8Array.from([0xff, 0xfe, 0x00])), FormatError);
-  assert.throws(() => readResultFile({ length: 16 * 1024 * 1024 + 1 } as Uint8Array), FormatError);
+  assert.throws(() => readResultFile({ length: MAX_RESULT_BYTES + 1 } as Uint8Array), /over 16 MiB/);
+  // A file of one period, or with one end of its periods unknown, reads back.
+  assert.doesNotThrow(() => read({ ...good, periods: { ...good.periods, first: "2024-02-29", last: "2024-02-29" } }));
+  assert.doesNotThrow(() => read({ ...good, periods: { ...good.periods, first: null } }));
   // Nothing polluted the prototype.
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
