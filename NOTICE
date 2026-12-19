@@ -20,7 +20,8 @@ are in NOTICE-dev.md.
   David Blackman and Sebastiano Vigna, dedicated to the public domain (CC0),
   https://prng.di.unimi.it/. Written from the published algorithms.
 - num/norm_ppf.mbt: inverse normal CDF by P. J. Acklam's rational
-  approximation (coefficients as published by the author).
+  approximation (coefficients as published by the author, who allows its use
+  for any purpose with credit; see NOTICE-dev.md).
 - num/special.mbt: the logarithm of the gamma function by the Lanczos
   approximation (C. Lanczos, "A Precision Approximation of the Gamma Function",
   SIAM Journal on Numerical Analysis, Series B, 1 (1964), 86-96) with g = 7 and

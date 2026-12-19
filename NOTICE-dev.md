@@ -19,7 +19,11 @@ compare the engine with other implementations. The third-party code that is dist
   (https://github.com/arviz-devs/arviz, Apache License 2.0) and Stan
   (https://github.com/stan-dev/stan, BSD 3-Clause License) do, and compared with ArviZ.
 - `num_reference.py`, `norm_ppf`: P. J. Acklam's rational approximation of the inverse normal
-  cumulative distribution function. Confirm its terms of use before the port is distributed.
+  cumulative distribution function. The FAQ of the author's page (http://home.online.no/~pjacklam/notes/invnorm/,
+  no longer online) answers "What about copyright?" with "You can use the algorithm for whatever purpose you
+  want, but please show common courtesy and give credit where credit is due." That answer is read as quoted
+  in the header of https://github.com/liorzoue/js-normal-inverse (2026-12-19); the page itself could not be
+  fetched. The credit is given in `NOTICE` and in `num/norm_ppf.mbt`.
 
 ## Tools the goldens are made and checked with
 
