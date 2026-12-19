@@ -80,7 +80,8 @@ Invariants that prevent expensive mistakes:
 
 ## 5. Measurements
 
-- Times come from the dev machine only, measured alone, and are recorded with the machine, browser and engine version. Cloud sessions do not record times (CLOUD.md §3).
+- Times come from the dev machine only, measured alone, and are recorded with the machine, browser and engine version: the targets are about the user's browser, and only the dev machine stands in for it.
+- Cloud sessions record no times, since their CPU changes between sessions and is shared. They may check for regressions (CLOUD.md §3): the same script before and after a change, interleaved and repeated in one session, reported as a ratio and never written to PROGRESS.md; and measures that do not depend on the machine (gradient evaluations, tree depth, `ess_bulk` per gradient evaluation, wasm size), which may be recorded.
 - A sampler comparison fixes the seed, the number of chains and draws, and reports the effective sample size per second next to the wall time: a faster run with a worse `ess_bulk` is not faster.
 
 ## 6. Testing conventions
