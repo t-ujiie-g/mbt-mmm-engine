@@ -79,10 +79,9 @@ function withoutGroup(c: ModelChannel): ModelChannel {
 }
 
 /**
- * The model of the groups: one channel per group, its spend the sum of its media's in each
- * period and its variable that spend, with an ROI; a channel in no group stays as it is, after
- * the groups. Each group takes the input flags of any of its media, and the default priors: the
- * prior of a count KPI is made again for the groups' spend (`Engine.paidTotalPrior`).
+ * The model of the groups (MODEL.md "Layers"): one channel per group, its spend and variable the
+ * sum of its media's spend, after them the channels in no group. A group takes its media's input
+ * flags and the default priors: make the prior of a count KPI again (`Engine.paidTotalPrior`).
  */
 export function groupModel(model: Model, grouping: Grouping): Model {
   check(grouping, model.channels.length);

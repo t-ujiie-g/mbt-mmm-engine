@@ -1,0 +1,74 @@
+// Models from prepared tables, cut to periods, and as the worker takes them: plain arrays.
+import { isoMonth, weekdayOf } from "./days.ts";
+import type { Level, Model, Plan, PreparedTable, Run, Span } from "./types.ts";
+
+/** The months of a prepared table as spans, in order: a week falls in the month of its Monday. */
+export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
+  const out: Span[] = [];
+  table.starts.forEach((day, t) => {
+    const name = isoMonth(day);
+    const last = out.at(-1);
+    if (last !== undefined && last.name === name) last.periods++;
+    else out.push({ name, first: t, periods: 1 });
+  });
+  return out;
+}
+
+/** The model of a prepared table, every channel with the defaults of MODEL.md; a table of days with the weekday of its first day. */
+export function modelOf(table: PreparedTable, options: { kpiValue?: number } = {}): Model {
+  return {
+    kpi: table.kpi,
+    controls: table.controls.map((c) => c.values),
+    channels: table.channels.map((c) => ({
+      name: c.name,
+      variable: c.variable,
+      effect: c.effect,
+      spend: c.spend,
+      media: c.media,
+      frequency: c.frequency,
+      flags: [...c.flags],
+    })),
+    periodsPerYear: table.periods_per_year,
+    kpiValue: options.kpiValue,
+    ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
+  };
+}
+
+const slice = (values: ArrayLike<number>, from: number, to?: number) => Array.from(values).slice(from, to);
+
+/** The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain arrays. */
+export function sliceModel(model: Model, from: number, to?: number): Model {
+  return {
+    ...model,
+    kpi: slice(model.kpi, from, to),
+    controls: model.controls.map((c) => slice(c, from, to)),
+    channels: model.channels.map((c) => ({
+      ...c,
+      spend: slice(c.spend, from, to),
+      media: slice(c.media, from, to),
+      frequency: c.frequency === null ? null : slice(c.frequency, from, to),
+    })),
+  };
+}
+
+/** `model` with plain arrays, for a message. */
+export const plain = (model: Model): Model => sliceModel(model, 0);
+
+/** A plan as the worker takes it: plain arrays. */
+export function planMessage(plan: Omit<Plan, "noiseSeed">) {
+  const series = (values: ArrayLike<number> | null) => (values === null ? null : Array.from(values));
+  return {
+    horizon: plan.horizon,
+    controls: plan.controls.map(series),
+    media: plan.media.map((values) => Array.from(values)),
+    frequency: plan.frequency?.map(series) ?? null,
+  };
+}
+
+/** The draws of a run's chains, for a message; the run keeps its own. */
+export function chainsOf(run: Pick<Run, "chains">): { draws: Float64Array; divergent: number }[] {
+  return run.chains.map((c) => ({ draws: c.draws, divergent: c.divergent }));
+}
+
+/** Each channel's label in `run`. */
+export const labelsOf = (run: Pick<Run, "results">): Level[] => run.results.channels.map((c) => c.reliability.label);

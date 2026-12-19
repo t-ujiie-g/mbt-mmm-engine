@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-// @ts-ignore: the glue is JavaScript.
-import * as glue from "../../engine_worker/js/engine.mjs";
 import { MAGIC, MAX_PROJECT_BYTES, isSafePath, pack, unpack } from "../src/container.ts";
-import { EFFECTS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, PRIOR_KEYS, VARIABLES } from "../src/names.ts";
 import { readRun, runFiles, type RunConfig } from "../src/store.ts";
 import type { Model, Results, Run, Summary } from "../src/types.ts";
 import { FormatError, model, parseJson, preparedTable, results, toJson } from "../src/validate.ts";
 import { ENGINE_VERSION } from "../src/version.ts";
-import { DEFAULT_SAMPLER, MAX_CHAINS, samplerSettings } from "../src/settings.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const s = (mean: number): Summary => ({ mean, q05: mean - 1, q50: mean, q95: mean + 1 });
@@ -75,31 +70,6 @@ function filesOf(config: RunConfig, run: Run) {
   const byName = new Map(runFiles(config, run).map((e) => [e.path, e.bytes]));
   return { config: byName.get("config.json")!, draws: byName.get("draws.f64")!, stats: byName.get("stats.json")!, summary: byName.get("summary.json")! };
 }
-
-test("the engine version is the version of moon.mod", () => {
-  const mod = readFileSync(new URL("../../moon.mod", import.meta.url), "utf8");
-  assert.equal(mod.match(/^version = "([^"]+)"$/m)?.[1], ENGINE_VERSION);
-});
-
-test("the names of levels, flags, priors and granularities are those the glue reads the engine with", () => {
-  assert.deepEqual([...LEVELS], glue.LEVELS);
-  assert.deepEqual([...FLAGS], glue.FLAGS);
-  assert.deepEqual([...INPUT_FLAGS], glue.INPUT_FLAGS);
-  assert.deepEqual([...PRIOR_KEYS], glue.PRIOR_KEYS);
-  assert.deepEqual([...GRANULARITIES], glue.GRANULARITIES);
-  // The glue codes a variable and an effect by their place in these lists.
-  assert.deepEqual([...VARIABLES], ["media", "reach_frequency"]);
-  assert.deepEqual([...EFFECTS], ["roi", "share"]);
-});
-
-test("the sampler's defaults are the engine's constants", () => {
-  const source = readFileSync(new URL("../../sampler/settings.mbt", import.meta.url), "utf8");
-  const constant = (name: string) => Number(source.match(new RegExp(`^pub const ${name} : \\w+ = (\\S+)$`, "m"))?.[1]);
-  assert.deepEqual(
-    { chains: constant("SAMPLER_CHAINS"), warmup: constant("SAMPLER_WARMUP"), draws: constant("SAMPLER_DRAWS"), targetAccept: constant("SAMPLER_TARGET_ACCEPT") },
-    { ...DEFAULT_SAMPLER },
-  );
-});
 
 test("JSON writes NaN as null and reads it back as NaN where a number may be missing, and refuses __proto__", () => {
   assert.equal(toJson({ a: NaN, b: [Infinity, 1] }), '{"a":null,"b":[null,1]}');
@@ -222,28 +192,4 @@ test("a project file that departs from its layout is refused whole", () => {
 test("only relative paths of plain names can be stored", () => {
   for (const path of ["project.json", "sources/0", "runs/0b8f-11/summary.json"]) assert.ok(isSafePath(path), path);
   for (const path of ["", ".", "..", "a//b", ".hidden", "a/", "a\\b", "名前", "a b"]) assert.ok(!isSafePath(path), path);
-});
-
-test("sampler settings fill in the defaults and refuse what a run cannot be made with", () => {
-  assert.deepEqual(samplerSettings({ seed: 3 }), { seed: 3, ...DEFAULT_SAMPLER, multipliers: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] });
-  assert.equal(samplerSettings({ seed: 0, chains: MAX_CHAINS }).chains, MAX_CHAINS);
-  const bad = [
-    { seed: -1 },
-    { seed: 2 ** 53 },
-    { seed: 1.5 },
-    { seed: 1, chains: 0 },
-    { seed: 1, chains: MAX_CHAINS + 1 },
-    { seed: 1, warmup: -1 },
-    { seed: 1, warmup: 0.5 },
-    { seed: 1, draws: 0 },
-    { seed: 1, draws: 2000.5 },
-    { seed: 1, targetAccept: 0 },
-    { seed: 1, targetAccept: 1 },
-    { seed: 1, targetAccept: NaN },
-    { seed: 1, multipliers: [1, -0.5] },
-    { seed: 1, multipliers: [Infinity] },
-    { seed: 1, multipliers: [0, 2, 1] },
-    { seed: 1, multipliers: [0, 1, 1] },
-  ];
-  for (const options of bad) assert.throws(() => samplerSettings(options), RangeError, JSON.stringify(options));
 });

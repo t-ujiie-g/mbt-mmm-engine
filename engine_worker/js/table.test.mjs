@@ -1,8 +1,5 @@
-// The data preparation through the wasm-gc entry: the cases of text.json (CSV files and typed
-// columns) and prepare.json (tables, refusals and splits) run through mmm_read_csv,
-// mmm_csv_rows, mmm_read_numbers, mmm_read_dates, mmm_split and mmm_prepare, with the bounds of
-// the MoonBit tests.
-//
+// The data preparation through the wasm-gc entry: the cases of text.json and prepare.json, with
+// the bounds of the MoonBit tests (docs/dev/COMMANDS.md "MoonBit").
 //   node --test engine_worker/js/table.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

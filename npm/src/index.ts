@@ -1,17 +1,17 @@
 // mbt-mmm: marketing mix modelling in the browser, without UI. Everything numerical runs in
 // workers, one engine wasm each; nothing is sent anywhere (docs/dev/ARCHITECTURE.md).
-import { CancelledError, EngineError, WorkerClient } from "./client.ts";
+import { WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
+import { evaluateEvent } from "./event.ts";
+import { chainsOf, labelsOf, plain, planMessage } from "./model.ts";
 import type { ResultFile, ResultLevel, ResultSource } from "./result.ts";
-import { EVENT_CHECK_SAMPLER, samplerSettings } from "./settings.ts";
-import { LIMITS } from "./limits.ts";
+import { samplerSettings } from "./settings.ts";
 import type {
   Chain,
   CsvFile,
   DateColumn,
   EventEvaluation,
   EventOptions,
-  EventSegment,
   Fit,
   Forecast,
   Holdout,
@@ -66,12 +66,15 @@ export { CancelledError, EngineError } from "./client.ts";
 export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 
 export { EFFECTS, GRANULARITIES, VARIABLES } from "./names.ts";
+export { modelOf, monthSpans } from "./model.ts";
+export { movedWithEvent } from "./event.ts";
 export { groupModel, layered, mediaModel, nextMoveLabel, type Grouping, type Layered, type LayeredGroup, type LayeredMedium } from "./layers.ts";
 export { LIMITS, MAX_TEMPLATE_KEY, MAX_TEMPLATE_VALUE_BYTES, MAX_TEMPLATES, MAX_TEMPLATES_FILE_BYTES } from "./limits.ts";
 export { MAX_PROJECT_BYTES } from "./container.ts";
-export { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER, MAX_CHAINS, samplerSettings, type SamplerSettings } from "./settings.ts";
+export { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER, MAX_CHAINS, MAX_MULTIPLIERS, samplerSettings, type SamplerSettings } from "./settings.ts";
 export { ENGINE_VERSION } from "./version.ts";
 
+/** Where `Engine.start` finds the worker and the engine wasm. */
 export interface EngineOptions {
   /** Where the worker script and the engine wasm are served; by default next to this module. */
   workerUrl?: string | URL;
@@ -84,110 +87,6 @@ export interface EngineOptions {
 export interface Sampling extends AsyncIterable<Progress> {
   readonly result: Promise<Run>;
   cancel(): void;
-}
-
-/**
- * The months of a prepared table as spans, in order: each month holds the periods that start in it
- * (a week falls in the month of its Monday).
- */
-export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
-  const out: Span[] = [];
-  table.starts.forEach((day, t) => {
-    const name = new Date(day * 86400000).toISOString().slice(0, 7);
-    const last = out.at(-1);
-    if (last !== undefined && last.name === name) last.periods++;
-    else out.push({ name, first: t, periods: 1 });
-  });
-  return out;
-}
-
-/** The model of a prepared table, every channel with the defaults of MODEL.md; a table of days with the weekday of its first day. */
-export function modelOf(table: PreparedTable, options: { kpiValue?: number } = {}): Model {
-  // Days since 1970-01-01, a Thursday: Monday is 0.
-  const weekday = (day: number) => (((day + 3) % 7) + 7) % 7;
-  return {
-    kpi: table.kpi,
-    controls: table.controls.map((c) => c.values),
-    channels: table.channels.map((c) => ({
-      name: c.name,
-      variable: c.variable,
-      effect: c.effect,
-      spend: c.spend,
-      media: c.media,
-      frequency: c.frequency,
-      flags: [...c.flags],
-    })),
-    periodsPerYear: table.periods_per_year,
-    kpiValue: options.kpiValue,
-    ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekday(table.starts[0]) } : {}),
-  };
-}
-
-// A model as plain arrays, for a message.
-function plain(model: Model): object {
-  return {
-    ...model,
-    kpi: Array.from(model.kpi),
-    controls: model.controls.map((c) => Array.from(c)),
-    channels: model.channels.map((c) => ({
-      ...c,
-      spend: Array.from(c.spend),
-      media: Array.from(c.media),
-      frequency: c.frequency === null ? null : Array.from(c.frequency),
-    })),
-  };
-}
-
-// A plan as the worker takes it: plain arrays.
-function planMessage(plan: Omit<Plan, "noiseSeed">) {
-  const series = (values: ArrayLike<number> | null) => (values === null ? null : Array.from(values));
-  return {
-    horizon: plan.horizon,
-    controls: plan.controls.map(series),
-    media: plan.media.map((values) => Array.from(values)),
-    frequency: plan.frequency?.map(series) ?? null,
-  };
-}
-
-// The model of the days of `model` before day `a`, and the days from `a` on as a plan of `horizon`
-// days: the controls as they are, but the control `own.control` (the event's own declared period)
-// 0 on the first `own.days` days; each channel kept with anything before `a` at its pace (`paces`:
-// per channel its pace of media and of frequency). Returns the model, the plan, and per channel of
-// `model` its pace or null for a channel left out.
-function eventParts(model: Model, a: number, horizon: number, paces: { media: number; frequency: number | null }[], own: { control: number; days: number } | null) {
-  const slice = (values: ArrayLike<number>, from: number, to: number) => Array.from(values).slice(from, to);
-  const keep = model.channels.map((c) => slice(c.media, 0, a).some((v) => v > 0));
-  const kept = model.channels.filter((_, i) => keep[i]);
-  const keptPaces = paces.filter((_, i) => keep[i]);
-  const before: Model = {
-    ...model,
-    kpi: slice(model.kpi, 0, a),
-    controls: model.controls.map((c) => slice(c, 0, a)),
-    channels: kept.map((c) => ({ ...c, spend: slice(c.spend, 0, a), media: slice(c.media, 0, a), frequency: c.frequency === null ? null : slice(c.frequency, 0, a) })),
-  };
-  const flat = (v: number) => new Array(horizon).fill(v);
-  const plan = {
-    horizon,
-    controls: model.controls.map((c, k) => (own !== null && k === own.control ? slice(c, a, a + horizon).fill(0, 0, own.days) : slice(c, a, a + horizon))),
-    media: keptPaces.map((p) => flat(p.media)),
-    frequency: keptPaces.map((p) => (p.frequency === null ? null : flat(p.frequency))),
-  };
-  const pace = paces.map((p, i) => (keep[i] ? p.media : null));
-  return { before, plan, pace };
-}
-
-/**
- * Whether a control moved with an event, from the medians of the event's multiplier as it was and
- * with the control at its usual level (MODEL.md "Evaluation of an event").
- */
-export function movedWithEvent(multiplier: number, usual: number): boolean {
-  if (!(multiplier > 0 && usual > 0 && Number.isFinite(multiplier) && Number.isFinite(usual))) return false;
-  return Math.max(usual / multiplier, multiplier / usual) >= 1 + LIMITS.eventUsualChange;
-}
-
-// The draws of a run's chains, for a message; the run keeps its own.
-function chainsOf(run: Pick<Run, "chains">): { draws: Float64Array; divergent: number }[] {
-  return run.chains.map((c) => ({ draws: c.draws, divergent: c.divergent }));
 }
 
 /**
@@ -229,10 +128,12 @@ export class Engine {
     return this.#worker().call("readCsv", { bytes: bytes.slice(), ...options });
   }
 
+  /** Column `column` of the file read last as numbers, with its bad cells. */
   readNumbers(column: number): Promise<NumberColumn> {
     return this.#worker().call("readNumbers", { column });
   }
 
+  /** Column `column` of the file read last as dates, with its bad cells and its granularity. */
   readDates(column: number): Promise<DateColumn> {
     return this.#worker().call("readDates", { column });
   }
@@ -380,19 +281,17 @@ export class Engine {
   }
 
   /**
-   * How much of each series (one value a period: the KPI, a channel's variable) repeats with the
-   * calendar (MODEL.md "Reliability labels", `calendar_share`), as `seasonal_overlap` reads it.
-   * NaN below two years of data or for a constant series.
-   */
-  /**
-   * The correlation of each of `controls` with `kpi`, both as the model reads them, and whether the
-   * control is mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`), for the
-   * roles proposed and a diagnosis before any run. A correlation of a constant series is NaN.
+   * The correlation of each of `controls` with `kpi` as the model reads them, and whether the
+   * control is mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`).
    */
   controlCorrelations(kpi: ArrayLike<number>, controls: ArrayLike<number>[]): Promise<{ correlation: number; kpiLike: boolean }[]> {
     return this.#worker().call("controlCorrelations", { kpi: Array.from(kpi), controls: controls.map((c) => Array.from(c)) });
   }
 
+  /**
+   * How much of each series (one value a period) repeats with the calendar (MODEL.md "Reliability
+   * labels", `calendar_share`); NaN below two years of data or for a constant series.
+   */
   calendarShares(series: number[][], periodsPerYear: number): Promise<number[]> {
     return this.#worker().call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear });
   }
@@ -417,10 +316,8 @@ export class Engine {
   }
 
   /**
-   * For each of `plans`, how much the interval of each channel's effect (its ROI, or its share of
-   * the KPI) in `run` would narrow if the plan's periods were observed (MODEL.md "Next move"), the
-   * draws pooled once for them all. A channel's prediction is labelled with
-   * `nextMoveLabel(its label, the next move)`.
+   * For each of `plans`, how much the interval of each channel's effect in `run` would narrow if the
+   * plan's periods were observed (MODEL.md "Next move"). Label a channel's prediction `nextMoveLabel`.
    */
   nextMoves(model: Model, run: Pick<Run, "chains">, plans: NextMovePlan[]): Promise<NextMove[]> {
     const messages = plans.map((plan) => ({ ...planMessage(plan), seed: plan.seed }));
@@ -428,92 +325,13 @@ export class Engine {
   }
 
   /**
-   * What the event of `event.days` days from day `event.first` of a table of days brought (MODEL.md
-   * "Evaluation of an event"): a model fitted on the days before it, the predicted KPI of its days
-   * with the advertising at its pace against what happened, and the same on its check windows,
-   * which give its label ("Reliability labels"). `modelOf(table)` gives the model of the whole
-   * table. When the event's own declared period is among its controls, `options.own` names it: the
-   * baseline is then that of the days without the event, and when the period has earlier
-   * occurrences `againstEarlier` reads the event against a baseline with their effect.
-   * Each run is a full run of the sampler, so this takes a few times as long as one.
+   * What an event of a model of days brought, against a fit on the days before it, with a label
+   * from its check windows (MODEL.md "Evaluation of an event"; `EventOptions`). Each fit is a full
+   * run of the sampler, so this takes a few times as long as one run.
    */
-  async evaluateEvent(model: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
-    const T = model.kpi.length;
-    const after = options.after ?? 0;
-    const whole = (v: number, min: number) => Number.isSafeInteger(v) && v >= min;
-    if (model.periodsPerYear !== LIMITS.daysPerYear) throw new RangeError("mbt-mmm: an event is evaluated on a model of days");
-    if (!whole(event.first, LIMITS.minPeriods) || !whole(event.days, 1) || !whole(after, 0) || event.first + event.days + after > T) {
-      throw new RangeError(`mbt-mmm: an event of whole days within the data, after at least ${LIMITS.minPeriods} days`);
-    }
-    const declared = options.declared ?? [];
-    const own = options.own ?? null;
-    if (own !== null && !(Number.isSafeInteger(own) && own >= 0 && own < model.controls.length)) {
-      throw new RangeError("mbt-mmm: the event's own period is one of the model's controls");
-    }
-    const columns = options.columns ?? [];
-    if (!columns.every((k) => Number.isSafeInteger(k) && k >= 0 && k < model.controls.length && k !== own)) {
-      throw new RangeError("mbt-mmm: the columns are controls of the model other than the event's own period");
-    }
-    const segments = after > 0 ? [[0, event.days], [event.days, after]] : [[0, event.days]];
-    // One window: its model fitted on the days before it, sampled, and its segments read.
-    // With `clear`, the event's own period is 0 on its days in the plan; `earlier` then reads the
-    // event's days again with the period as declared, when it has days before the event, and
-    // `moved` with each of `columns` at its usual level.
-    const evaluate = async (a: number, horizon: number, parts: number[][], sampler: EventOptions["sampler"], clear: boolean) => {
-      const series = model.channels.flatMap((c) => [Array.from(c.media), c.frequency === null ? [] : Array.from(c.frequency)]);
-      const found: number[] = await this.#worker().call("eventPace", { series, start: a });
-      const paces = model.channels.map((c, i) => ({ media: found[2 * i], frequency: c.frequency === null ? null : found[2 * i + 1] }));
-      const { before, plan, pace } = eventParts(model, a, horizon, paces, clear && own !== null ? { control: own, days: event.days } : null);
-      const run = await this.sample(before, { ...sampler, seed: options.seed, signal: options.signal }).result;
-      const actual = Array.from(model.kpi).slice(a, a + horizon);
-      const read = (controls: number[][], segments: number[][]): Promise<EventSegment[]> =>
-        this.#worker().call("eventEffect", {
-          model: plain(before),
-          chains: chainsOf(run),
-          plan: { ...planMessage({ ...plan, controls }), actual, segments, seed: options.seed },
-        });
-      const segments = await read(plan.controls, parts);
-      const declaredAs = clear && own !== null ? Array.from(model.controls[own]) : [];
-      const recurs = declaredAs.slice(0, a).some((v) => v !== 0) && declaredAs.slice(a, a + event.days).some((v) => v !== 0);
-      const earlier = recurs ? (await read(eventParts(model, a, horizon, paces, null).plan.controls, [[0, event.days]]))[0] : null;
-      const moved: EventEvaluation["movedControls"] = [];
-      if (clear && columns.length > 0) {
-        const levels: number[] = await this.#worker().call("eventPace", { series: columns.map((k) => Array.from(model.controls[k])), start: a });
-        for (const [j, control] of columns.entries()) {
-          const usual = levels[j];
-          const held = plan.controls.map((c, k) => (k === control ? new Array(horizon).fill(usual) : c));
-          const { multiplier } = (await read(held, [[0, event.days]]))[0];
-          if (movedWithEvent(segments[0].multiplier.q50, multiplier.q50)) moved.push({ control, usual, multiplier });
-        }
-      }
-      return { found: segments, pace, earlier, moved, kpiLike: run.results.run.kpi_like_controls };
-    };
-    const main = await evaluate(event.first, event.days + after, segments, options.sampler, true);
-    const starts: number[] = await this.#worker().call("checkWindows", { start: event.first, length: event.days, declared, periodsPerYear: LIMITS.daysPerYear });
-    const checks = [];
-    for (const first of starts) {
-      const { found } = await evaluate(first, event.days, [[0, event.days]], options.checkSampler ?? EVENT_CHECK_SAMPLER, false);
-      checks.push({ first, days: event.days, multiplier: found[0].multiplier });
-    }
-    const label: { label: EventEvaluation["label"]; flags: EventEvaluation["flags"]; off: number } = await this.#worker().call("eventLabel", {
-      nTimes: event.first,
-      periodsPerYear: LIMITS.daysPerYear,
-      checks: checks.map((c) => [c.multiplier.q05, c.multiplier.q95]),
-      kpiLike: main.kpiLike.length > 0,
-    });
-    return {
-      daysFitted: event.first,
-      pace: main.pace,
-      event: main.found[0],
-      after: after > 0 ? main.found[1] : null,
-      againstEarlier: main.earlier,
-      checks,
-      label: label.label,
-      flags: label.flags,
-      kpiLikeControls: [...main.kpiLike],
-      movedControls: main.moved,
-      checksOff: label.off,
-    };
+  evaluateEvent(model: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
+    const engine = { call: <T>(op: string, args: object) => this.#worker().call<T>(op, args), sample: (m: Model, o: SampleOptions) => this.sample(m, o).result };
+    return evaluateEvent(engine, model, event, options);
   }
 
   /**
@@ -526,15 +344,14 @@ export class Engine {
       chains: chainsOf(run),
       spans: spans.map((s) => [s.first, s.periods]),
     });
-    const labels = run.results.channels.map((c) => c.reliability.label);
+    const labels = labelsOf(run);
     return found.map((f, j) => ({ span: spans[j], kpi: f.kpi, spend: f.spend, baseline: f.baseline, channels: f.channels.map((c, i) => ({ ...c, label: labels[i] })) }));
   }
 
   /**
-   * The response curve of each channel with spend in `periods` (a set of periods of `model`, any,
-   * from 0), over the draws of `run`, at each of `multipliers` (MODEL.md "Response curves over
-   * periods"): its spend in the set times each multiplier, the rest as it was. Each channel carries
-   * its label in the run. Changing two sets at once is one call with both, never two curves added.
+   * The response curve of each channel with spend in the set `periods` of `model` (any, from 0) at
+   * each of `multipliers`, with its label in `run` (MODEL.md "Response curves over periods"). Two
+   * sets changed at once are one call with both, never two curves added.
    */
   async periodCurves(model: Model, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
     const found: Omit<PeriodCurve, "label">[] = await this.#worker().call("periodCurves", {
@@ -543,15 +360,14 @@ export class Engine {
       periods: [...periods],
       multipliers: [...multipliers],
     });
-    const labels = run.results.channels.map((c) => c.reliability.label);
+    const labels = labelsOf(run);
     return found.map((c) => ({ ...c, label: labels[c.channel] }));
   }
 
   /**
-   * New amounts tried over `periods` of `model` with the draws of `run` (MODEL.md "Response curves
-   * over periods", "Trying amounts"): `multipliers` one per channel, the new amount over the present
-   * one in the set. Each channel's change against its present amount and the total change, added
-   * draw by draw, each channel with its label in the run.
+   * New amounts tried over the set `periods` of `model`, `multipliers` one per channel (the new
+   * amount over the present one), with each channel's label in `run` (MODEL.md "Response curves
+   * over periods", "Trying amounts").
    */
   async periodTrial(model: Model, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
     const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#worker().call("periodTrial", {
@@ -560,7 +376,7 @@ export class Engine {
       periods: [...periods],
       multipliers: [...multipliers],
     });
-    const labels = run.results.channels.map((c) => c.reliability.label);
+    const labels = labelsOf(run);
     return { ...found, channels: found.channels.map((c) => ({ ...c, label: labels[c.channel] })) };
   }
 
