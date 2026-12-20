@@ -147,7 +147,11 @@ class Geo(unittest.TestCase):
         g, t, ks = data.n_geos, data.n_times, data.n_shared
         xc = data.controls.reshape(g, t, -1)
         mean = (data.base @ p["b"][:ks])[None, :] + p["tau"][:, None] + np.einsum("gtk,gk->gt", xc, p["gamma"])
-        mean += geo.contributions(theta, data).sum(axis=2) / data.population[:, None] / data.y_std
+        contrib = geo.contributions(theta, data).sum(axis=2)
+        fitted = geo.baseline(theta, data) + contrib
+        np.testing.assert_allclose(geo.baseline(theta, data), (mean * data.y_std + data.y_mean) * data.population[:, None], rtol=1e-13)
+        mean += contrib / data.population[:, None] / data.y_std
+        np.testing.assert_allclose(fitted, (mean * data.y_std + data.y_mean) * data.population[:, None], rtol=1e-12)
         resid = data.y.reshape(g, t) - mean
         lp, _ = geo.logp_and_grad(theta, data)
         # Only the likelihood depends on the mean: moving one observation moves it as Normal's would.

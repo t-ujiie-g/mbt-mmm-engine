@@ -440,6 +440,18 @@ def contributions(theta: np.ndarray, data: GeoData) -> np.ndarray:
     return out
 
 
+def baseline(theta: np.ndarray, data: GeoData) -> np.ndarray:
+    """Each geo's baseline in each period in KPI units, G x T: `((B bs)[t] + tau[g] + sum_k
+    xc[g,t,k] gamma[g,k]) sd + ybar`, times `pop[g]` (MODEL.md "Results of a geo model")."""
+    p = constrain(theta, data)
+    g, t = data.n_geos, data.n_times
+    xc = data.controls.reshape(g, t, data.n_controls)
+    mean = (data.base @ p["b"][: data.n_shared])[None, :] + p["tau"][:, None]
+    for k in range(data.n_controls):
+        mean = mean + xc[:, :, k] * p["gamma"][:, k][:, None]
+    return (mean * data.y_std + data.y_mean) * data.population[:, None]
+
+
 def quick_start(data: model.ModelData) -> np.ndarray:
     """model.quick_start(), with the hierarchy's blocks at 0: `z`, `tau`, `dev`, and `log_eta`
     and `log_xi` (eta = xi = 1); every `log_sigma` at 0 (MODEL.md "Quick estimate and sampler")."""
@@ -450,7 +462,10 @@ def quick_start(data: model.ModelData) -> np.ndarray:
     return np.concatenate([national[:-1], np.zeros(rest)])
 
 
-def quick_estimate(data: model.ModelData, start: np.ndarray | None = None) -> dict:
-    """The posterior mode by the L-BFGS of model.quick_estimate(), from quick_start()."""
+def quick_estimate(
+    data: model.ModelData, start: np.ndarray | None = None, max_iterations: int = model.QUICK_MAX_ITERATIONS
+) -> dict:
+    """The posterior mode by the L-BFGS of model.quick_estimate(), from quick_start();
+    `max_iterations` stops it early, as there."""
     x = quick_start(data) if start is None else np.asarray(start, dtype=np.float64)
-    return model.maximize(lambda theta: logp_and_grad(theta, data), x)
+    return model.maximize(lambda theta: logp_and_grad(theta, data), x, max_iterations)
