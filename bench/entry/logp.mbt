@@ -26,12 +26,13 @@ let kinds : Array[(Bool, Bool)] = []
 let priors : Array[Array[Double]] = []
 
 ///|
-/// The built model and what `bench_logp` works on. `described` says that the
-/// model was built from a description of its channels (MODEL.md "Channels").
+/// The built model and what `bench_logp` works on. `raw` says that the
+/// sampler's draws are kept as it draws them: for a model built from a
+/// description of its channels (MODEL.md "Channels") or of geos.
 priv struct Prepared {
-  data : @model.ModelData
-  described : Bool
-  work : @model.Workspace
+  model : @model.Model
+  raw : Bool
+  density : (FixedArray[Double], FixedArray[Double]) -> Double
   theta : FixedArray[Double]
   grad : FixedArray[Double]
 }
@@ -65,6 +66,7 @@ pub fn reset() -> Unit {
   frequency.clear()
   kinds.clear()
   priors.clear()
+  forget_geo()
   prepared.val = None
 }
 
@@ -125,12 +127,12 @@ fn columns(series : Array[Array[Double]]) -> Array[FixedArray[Double]] {
 }
 
 ///|
-fn prepare(data : @model.ModelData, described : Bool) -> Int32 {
-  let n = data.n_params()
+fn prepare(model : @model.Model, raw : Bool) -> Int32 {
+  let n = model.n_params()
   prepared.val = Some({
-    data,
-    described,
-    work: @model.Workspace::new(data),
+    model,
+    raw,
+    density: model.density(),
     theta: FixedArray::make(n, 0.0),
     grad: FixedArray::make(n, 0.0),
   })
@@ -180,24 +182,23 @@ pub fn build(periods_per_year : Double) -> Int32 {
   } catch {
     _ => return -1
   }
-  prepare(data, false)
+  prepare(National(data), false)
 }
 
 ///|
-/// Builds the model of the pushed dataset and description of its channels
-/// (each with spend, variable and frequency series, zeros where it has none).
-/// Returns the number of parameters, or -1 when they cannot be modelled.
-#export_name("bench_build_channels")
-pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
-  guard periods_per_year >= 1.0 &&
-    priors.length() == kinds.length() &&
+/// The described channels, or `None` unless each has
+/// `@model.PRIORS_PER_CHANNEL` prior parameters.
+fn described_channels() -> Array[@model.Channel]? {
+  guard priors.length() == kinds.length() &&
     priors.all(values => values.length() == @model.PRIORS_PER_CHANNEL) else {
-    return -1
+    return None
   }
-  let channels = kinds.mapi((i, kind) => {
-    let p = priors[i]
-    // The order of the keys `loadDataset` pushes (bench/lib/harness.mjs).
-    @model.Channel::{
+  Some(
+    kinds.mapi((
+      i,
+      kind,
+      // The order of the keys `loadDataset` pushes (bench/lib/harness.mjs).
+    ) => {
       variable: if kind.0 {
         ReachFrequency
       } else {
@@ -208,9 +209,20 @@ pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
       } else {
         Roi
       },
-      priors: @model.Priors::from_array(p),
-    }
-  })
+      priors: @model.Priors::from_array(priors[i]),
+    }),
+  )
+}
+
+///|
+/// Builds the model of the pushed dataset and description of its channels
+/// (each with spend, variable and frequency series, zeros where it has none).
+/// Returns the number of parameters, or -1 when they cannot be modelled.
+#export_name("bench_build_channels")
+pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
+  guard periods_per_year >= 1.0 && described_channels() is Some(channels) else {
+    return -1
+  }
   let config = fixture_config(kpi.length(), periods_per_year)
   let data = try {
     let base = @model.base_design(kpi.length(), config, columns(controls))
@@ -227,7 +239,7 @@ pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
   } catch {
     _ => return -1
   }
-  prepare(data, true)
+  prepare(National(data), true)
 }
 
 ///|
@@ -241,14 +253,14 @@ pub fn set_theta(index : Int32, value : Double) -> Unit {
 }
 
 ///|
-/// Calls `logp_and_grad` `times` times at the current theta and returns the
-/// log density; the gradient is read with `bench_grad`.
+/// Calls the model's log density `times` times at the current theta and
+/// returns it; the gradient is read with `bench_grad`.
 #export_name("bench_logp")
 pub fn logp(times : Int32) -> Double {
   guard prepared.val is Some(p) else { return @double.not_a_number }
   let mut value = 0.0
   for _ in 0..<times {
-    value = @model.logp_and_grad(p.theta, p.data, p.work, p.grad)
+    value = (p.density)(p.theta, p.grad)
   }
   value
 }

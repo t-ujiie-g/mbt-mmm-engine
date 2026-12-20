@@ -1016,6 +1016,14 @@ def geo_skewed(seed: int = 20261220) -> dict:
     return _geo_dataset("geo_skewed", seed, pops, ["search", "social", "tv", "video"])
 
 
+def geo_47(seed: int = 20261221) -> dict:
+    """47 geos x 104 weeks, as many as Japan's prefectures, with a skew of population like theirs
+    (the largest geo 17%, 17 times the smallest), for timing only: the channels and controls of
+    geo_skewed. The populations are invented."""
+    pops = np.round(13000.0 / np.arange(1.0, 48.0) + 500.0, -1)
+    return _geo_dataset("geo_47", seed, pops, ["search", "social", "tv", "video"])
+
+
 def _geo_dataset(name: str, seed: int, pops: np.ndarray, names: list[str]) -> dict:
     rng = np.random.default_rng(seed)
     n_geos, t = pops.size, GEO_WEEKS

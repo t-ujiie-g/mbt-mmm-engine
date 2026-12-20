@@ -1,7 +1,9 @@
 ///|
 /// One run of the sampler on the built model; `draws[parameter][chain][draw]`
 /// are in the scale of posterior.json for a model of spend alone, and the
-/// sampler's coordinates (posterior_channels.json) for a described model.
+/// sampler's coordinates (`unconstrained` of posterior_channels.json and
+/// posterior_geo.json) for a described or geo model. `depths` sums the tree
+/// depths of the draws after the warm-up, and `deepest` is their largest.
 priv struct SamplerRun {
   settings : @sampler.Settings
   n_draws : Int32
@@ -12,6 +14,8 @@ priv struct SamplerRun {
   gradients : FixedArray[Int32]
   warmup_gradients : FixedArray[Int32]
   steps : FixedArray[Double]
+  depths : FixedArray[Int32]
+  deepest : FixedArray[Int32]
   mut chain : @sampler.Chain?
   mut chain_index : Int32
   mut done : Int32
@@ -67,7 +71,7 @@ pub fn sampler_prepare(
   scale_from : Int32,
 ) -> Int32 {
   guard prepared.val is Some(p) else { return -1 }
-  let n = p.data.n_params()
+  let n = p.model.n_params()
   sampler_run.val = Some({
     settings: {
       ..@sampler.Settings::default(),
@@ -80,7 +84,7 @@ pub fn sampler_prepare(
       },
     },
     n_draws: draws,
-    mode: @model.quick_estimate(p.data).theta,
+    mode: p.model.quick_estimate().theta,
     theta: FixedArray::make(n, 0.0),
     draws: Array::makei(n, _ => {
       Array::makei(chains, _ => FixedArray::make(draws, 0.0))
@@ -89,6 +93,8 @@ pub fn sampler_prepare(
     gradients: FixedArray::make(chains, 0),
     warmup_gradients: FixedArray::make(chains, 0),
     steps: FixedArray::make(chains, 0.0),
+    depths: FixedArray::make(chains, 0),
+    deepest: FixedArray::make(chains, 0),
     chain: None,
     chain_index: 0,
     done: 0,
@@ -105,7 +111,7 @@ pub fn sampler_start(seed : Double, chain : Int32) -> Unit {
   guard sampler_run.val is Some(run) else { return }
   run.chain = Some(
     @sampler.Chain::new(
-      p.data,
+      p.model,
       run.mode,
       seed.to_uint64(),
       chain,
@@ -119,6 +125,8 @@ pub fn sampler_start(seed : Double, chain : Int32) -> Unit {
   run.divergent[chain] = 0
   run.gradients[chain] = 0
   run.warmup_gradients[chain] = 0
+  run.depths[chain] = 0
+  run.deepest[chain] = 0
 }
 
 ///|
@@ -129,9 +137,7 @@ pub fn sampler_advance(transitions : Int32) -> Int32 {
   guard prepared.val is Some(p) else { return -1 }
   guard sampler_run.val is Some(run) else { return -1 }
   guard run.chain is Some(chain) else { return -1 }
-  let c = p.data.n_channels()
-  let k = p.data.n_base()
-  let n = p.data.n_params()
+  let n = p.model.n_params()
   let index = run.chain_index
   let total = run.settings.warmup + run.n_draws
   for _ in 0..<transitions {
@@ -148,15 +154,21 @@ pub fn sampler_advance(transitions : Int32) -> Int32 {
       if stats.diverging {
         run.divergent[index] += 1
       }
+      run.depths[index] += stats.depth
+      if stats.depth > run.deepest[index] {
+        run.deepest[index] = stats.depth
+      }
       chain.write_position(run.theta)
-      if p.described {
+      guard p.model is National(data) && !p.raw else {
         for i in 0..<n {
           run.draws[i][index][d] = run.theta[i]
         }
         run.done += 1
         continue
       }
-      let params = @model.constrain(run.theta, p.data) catch { _ => break }
+      let c = data.n_channels()
+      let k = data.n_base()
+      let params = @model.constrain(run.theta, data) catch { _ => break }
       for i in 0..<c {
         run.draws[i][index][d] = run.theta[i]
         run.draws[c + i][index][d] = params.alpha[i]
@@ -187,6 +199,22 @@ pub fn sampler_gradients(chain : Int32) -> Int32 {
 pub fn sampler_warmup_gradients(chain : Int32) -> Int32 {
   guard sampler_run.val is Some(run) else { return -1 }
   run.warmup_gradients[chain]
+}
+
+///|
+/// The sum of the tree depths of chain `chain` after its warm-up.
+#export_name("bench_sampler_depths")
+pub fn sampler_depths(chain : Int32) -> Int32 {
+  guard sampler_run.val is Some(run) else { return -1 }
+  run.depths[chain]
+}
+
+///|
+/// The largest tree depth of chain `chain` after its warm-up.
+#export_name("bench_sampler_deepest")
+pub fn sampler_deepest(chain : Int32) -> Int32 {
+  guard sampler_run.val is Some(run) else { return -1 }
+  run.deepest[chain]
 }
 
 ///|

@@ -70,7 +70,7 @@ pub struct Chain {
   // private fields
 }
 pub fn Chain::n_params(Self) -> Int32
-pub fn Chain::new(@model.ModelData, FixedArray[Double], UInt64, Int32, settings? : Settings) -> Self raise StartError
+pub fn Chain::new(@model.Model, FixedArray[Double], UInt64, Int32, settings? : Settings) -> Self raise StartError
 pub fn Chain::stats(Self) -> Stats
 pub fn Chain::step(Self) -> Double
 pub fn Chain::transition(Self) -> Unit

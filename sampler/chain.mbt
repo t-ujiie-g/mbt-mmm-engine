@@ -65,28 +65,23 @@ pub suberror StartError {
 }
 
 ///|
-/// The chain `chain` (from 0) of a run with `seed`, started from the posterior
-/// mode `mode` moved by `SAMPLER_START_JITTER` at most in each coordinate
-/// (MODEL.md "Sampler", "Start"). Raises unless `mode` has one value a parameter.
+/// The chain `chain` (from 0) of a run with `seed` on `model`, national or of
+/// geos, started from the posterior mode `mode` moved by `SAMPLER_START_JITTER`
+/// at most in each coordinate (MODEL.md "Sampler", "Start"). Raises unless
+/// `mode` has one value a parameter.
 pub fn Chain::new(
-  data : @model.ModelData,
+  model : @model.Model,
   mode : FixedArray[Double],
   seed : UInt64,
   chain : Int32,
   settings~ : Settings = Settings::default(),
 ) -> Chain raise StartError {
-  if mode.length() != data.n_params() {
-    raise StartLength(expected=data.n_params(), got=mode.length())
+  if mode.length() != model.n_params() {
+    raise StartLength(expected=model.n_params(), got=mode.length())
   }
-  let workspace = @model.Workspace::new(data)
   let rng = @num.Rng::new(seed, chain~)
   let start = chain_start(mode, rng)
-  Chain::with_density(
-    (x, grad) => @model.logp_and_grad(x, data, workspace, grad),
-    rng,
-    start,
-    settings,
-  )
+  Chain::with_density(model.density(), rng, start, settings)
 }
 
 ///|

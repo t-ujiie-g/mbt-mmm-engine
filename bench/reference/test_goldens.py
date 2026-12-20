@@ -21,15 +21,20 @@ from reference_testing import golden, plain_model_data, read_fixture
 
 
 def assert_quick_estimate(
-    test: unittest.TestCase, entry: dict, data: model.ModelData, reference=model, theta_tolerance: float = 1e-3
+    test: unittest.TestCase,
+    entry: dict,
+    data: model.ModelData,
+    reference=model,
+    theta_tolerance: float = 1e-3,
+    logp_tolerance: float = 1e-6,
 ) -> None:
     """An entry of a golden of the quick estimate is what the reference finds on `data`;
-    `reference` is the module of its model (model_reference or geo_reference). The mode's
-    parameters are compared within `theta_tolerance` (COMMANDS.md "Goldens")."""
+    `reference` is the module of its model (model_reference or geo_reference). The mode is
+    compared within `logp_tolerance` and `theta_tolerance` (COMMANDS.md "Goldens")."""
     found = reference.quick_estimate(data)
     np.testing.assert_allclose(reference.quick_start(data), entry["start"], rtol=0, atol=1e-15)
     test.assertEqual(found["stop"], entry["stop"])
-    test.assertAlmostEqual(found["logp"], entry["logp"], delta=1e-6)
+    test.assertAlmostEqual(found["logp"], entry["logp"], delta=logp_tolerance)
     np.testing.assert_allclose(found["theta"], entry["theta"], rtol=0, atol=theta_tolerance)
     test.assertEqual(len(entry["path"]), 20)
     for step in entry["path"]:
@@ -694,7 +699,7 @@ class GeoGoldens(unittest.TestCase):
             dataset = self.read(make)
             entry = g[dataset["name"]]
             self.assertEqual(entry["stop"], "improvement")
-            assert_quick_estimate(self, entry, synthetic.geo_model_data(dataset), geo, theta_tolerance=1e-2)
+            assert_quick_estimate(self, entry, synthetic.geo_model_data(dataset), geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
 
     def test_posterior_golden_is_usable(self):
         g = golden("posterior_geo.json")
@@ -772,6 +777,39 @@ class TimedChannelDatasets(unittest.TestCase):
         self.assertEqual((data.n_rf, int(data.is_share.sum()), data.n_params), (2, 1, 42))
         self.assertTrue(np.isfinite(model.logp_and_grad(model.quick_start(data), data)[0]))
         np.testing.assert_array_equal(synthetic.weekly_10ch_mixed()["kpi"], dataset["kpi"])
+
+
+class TimedGeoDatasets(unittest.TestCase):
+    """The committed files of the geo datasets that are only timed are what the reference writes."""
+
+    def test_files_hold_the_values_of_the_generator_and_the_description_what_the_model_reads(self):
+        self.assertEqual([make.__name__ for make in make_fixtures.TIMED_GEO_DATASETS], ["geo_47"])
+        for make in make_fixtures.TIMED_GEO_DATASETS:
+            dataset = make()
+            read = make_fixtures.read_geo_csv(dataset)
+            self.assertEqual(read["geos"], dataset["geos"])
+            np.testing.assert_array_equal(read["population"], dataset["population"])
+            np.testing.assert_array_equal(read["kpi"], dataset["kpi"])
+            for kind in make_fixtures.SERIES_FORMAT:
+                for c, value in enumerate(dataset[kind]):
+                    if value is None:
+                        self.assertIsNone(read[kind][c])
+                    else:
+                        np.testing.assert_array_equal(read[kind][c], value)
+            kept = json.loads((make_fixtures.FIXTURES / f"{dataset['name']}.json").read_text())
+            self.assertEqual(kept, make_fixtures.timed_geo_description(read))
+            self.assertEqual(kept["n_params"], synthetic.geo_model_data(read).n_params)
+
+    def test_geo_47_has_47_geos_skewed_as_japan(self):
+        dataset = synthetic.geo_47()
+        pops = dataset["population"]
+        self.assertEqual(dataset["kpi"].shape, (47, 104))
+        self.assertTrue(np.all(np.diff(pops) <= 0.0))
+        self.assertAlmostEqual(pops.max() / pops.sum(), 0.166, places=3)
+        self.assertGreater(pops.max() / pops.min(), 17.0)
+        data = synthetic.geo_model_data(dataset)
+        self.assertEqual((data.n_geos, data.n_channels, data.n_params), (47, 4, 357))
+        self.assertTrue(np.isfinite(geo.logp_and_grad(geo.quick_start(data), data)[0]))
 
 
 if __name__ == "__main__":

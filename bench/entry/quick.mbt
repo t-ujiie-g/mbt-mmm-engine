@@ -7,9 +7,9 @@ let quick : Ref[@model.QuickEstimate?] = Ref(None)
 #export_name("bench_quick")
 pub fn run_quick(times : Int32) -> Double {
   guard prepared.val is Some(p) else { return @double.not_a_number }
-  let mut found = @model.quick_estimate(p.data)
+  let mut found = p.model.quick_estimate()
   for _ in 1..<times {
-    found = @model.quick_estimate(p.data)
+    found = p.model.quick_estimate()
   }
   quick.val = Some(found)
   found.logp
