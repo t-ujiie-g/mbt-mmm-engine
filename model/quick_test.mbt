@@ -117,7 +117,7 @@ test "quick_estimate follows the path of quick.json: evaluations equal, logp wit
 ///|
 test "the settings of the quick estimate are MODEL.md's" {
   assert_eq(@model.QUICK_MEMORY, 8)
-  assert_eq(@model.QUICK_MAX_ITERATIONS, 500)
+  assert_eq(@model.QUICK_MAX_ITERATIONS, 2000)
   assert_eq(@model.QUICK_MAX_HALVINGS, 40)
   assert_eq(@model.QUICK_GRADIENT_TOLERANCE, 1.0e-6)
   assert_eq(@model.QUICK_IMPROVEMENT_TOLERANCE, 1.0e-12)

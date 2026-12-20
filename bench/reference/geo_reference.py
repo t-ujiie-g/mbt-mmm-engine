@@ -344,7 +344,7 @@ def _shape_pull(data: GeoData, r: np.ndarray, h: np.ndarray, dh: np.ndarray, w: 
     a1 = sum_in_order(w * (r * dh).sum(axis=1))
     a0 = sum_in_order(w * (r * h).sum(axis=1))
     d_big_d = sum_in_order(data.population * w * dh.sum(axis=1))
-    return a1 / big_d - a0 * d_big_d / (big_d * big_d)
+    return model.ieee_divide(a1, big_d) - model.ieee_divide(a0 * d_big_d, big_d * big_d)
 
 
 def logp_and_grad(theta: np.ndarray, data: model.ModelData) -> tuple[float, np.ndarray]:

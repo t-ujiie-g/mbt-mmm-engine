@@ -104,6 +104,22 @@ pub fn Dataset::head(Self, Int32) -> Self
 pub fn Dataset::model(Self, @model.Config, channels? : Array[@model.Channel], group? : FixedArray[Int32]) -> @model.ModelData raise
 pub fn Dataset::parse(String) -> Self raise
 
+pub(all) struct GeoDataset {
+  name : String
+  geos : Array[String]
+  population : FixedArray[Double]
+  kpi : Array[FixedArray[Double]]
+  specs : Array[@json.Json]
+  kpi_value : Double
+  spend : Array[@model.GeoSeries]
+  media : Array[@model.GeoSeries]
+  frequency : Array[@model.GeoSeries?]
+  controls : Array[@model.GeoSeries]
+}
+pub fn GeoDataset::channels(Self) -> Array[@model.Channel]
+pub fn GeoDataset::model(Self, channels? : Array[@model.Channel], sigma_per_geo? : Bool) -> @model.Model raise
+pub fn GeoDataset::parse(String) -> Self raise
+
 // Type aliases
 
 // Traits

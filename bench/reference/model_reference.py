@@ -37,7 +37,7 @@ LOG_2PI = math.log(2.0 * math.pi)
 
 # The quick estimate (MODEL.md "Sampler").
 QUICK_MEMORY = 8
-QUICK_MAX_ITERATIONS = 500
+QUICK_MAX_ITERATIONS = 2000
 QUICK_MAX_HALVINGS = 40
 QUICK_GRADIENT_TOLERANCE = 1e-6
 QUICK_IMPROVEMENT_TOLERANCE = 1e-12
@@ -389,6 +389,23 @@ def roi_prior_above(roi_mu: float, roi_sd: float, value: float = 1.0) -> float:
     return norm_cdf((roi_mu - math.log(value)) / roi_sd)
 
 
+def ieee_exp(v: float) -> float:
+    """`math.exp`, infinite where it overflows instead of raising: the engine's arithmetic."""
+    try:
+        return math.exp(v)
+    except OverflowError:
+        return math.inf
+
+
+def ieee_divide(a: float, b: float) -> float:
+    """`a / b` as IEEE arithmetic gives it, infinite or NaN where `b` is 0 and Python raises: the
+    engine's, so that a point where `sigma` underflows has a log density that is not finite."""
+    if b != 0.0:
+        return a / b
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return float(np.float64(a) / np.float64(b))
+
+
 def _log_sigmoid(v: np.ndarray) -> np.ndarray:
     return -np.logaddexp(0.0, -v)
 
@@ -542,7 +559,7 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
     p = unpack(theta, data)
     v = parameter_values(p, data)
     alpha, ec, slope, gain = v["alpha"], v["ec"], v["slope"], v["gain"]
-    sigma = math.exp(float(p["log_sigma"][0]))
+    sigma = ieee_exp(float(p["log_sigma"][0]))
 
     mean = data.base @ p["b"]
     q = np.empty((t, c))
@@ -631,11 +648,11 @@ def assemble(
     sigma_grad = []
     for log_sigma, ss_i, n in zip(p["log_sigma"], ss, n_obs):
         log_sigma = float(log_sigma)
-        sigma = math.exp(log_sigma)
+        sigma = ieee_exp(log_sigma)
         var = sigma * sigma
         lp += math.log(2.0) - 0.5 * var / SIGMA_SD**2 - math.log(SIGMA_SD) - 0.5 * LOG_2PI + log_sigma
-        lp += -0.5 * ss_i / var - n * log_sigma - 0.5 * n * LOG_2PI
-        sigma_grad.append(-n + ss_i / var - var / SIGMA_SD**2 + 1.0)
+        lp += -0.5 * ieee_divide(ss_i, var) - n * log_sigma - 0.5 * n * LOG_2PI
+        sigma_grad.append(-n + ieee_divide(ss_i, var) - var / SIGMA_SD**2 + 1.0)
 
     dec_draw = (EC_HI - EC_LO) * ec_frac * (1.0 - ec_frac)
     pull, pull_ec = pulls["effect"], pulls["ec"]

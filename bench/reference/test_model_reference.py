@@ -142,6 +142,20 @@ class Model(unittest.TestCase):
                 self.assertAlmostEqual(other["logp"], found["logp"], delta=1e-6)
                 np.testing.assert_allclose(other["theta"], found["theta"], rtol=0, atol=1e-3)
 
+    def test_a_sigma_out_of_range_gives_a_density_that_is_not_finite(self):
+        # As the engine's arithmetic: no Python error where sigma underflows to 0 or overflows,
+        # and the quick estimate refuses every step from such a start (MODEL.md "Sampler").
+        data = plain_model_data(synthetic.weekly_3ch())
+        for log_sigma in (-800.0, 800.0):
+            theta = model.quick_start(data)
+            theta[-1] = log_sigma
+            with np.errstate(all="ignore"):
+                lp, _ = model.logp_and_grad(theta, data)
+                found = model.quick_estimate(data, theta)
+            self.assertFalse(math.isfinite(lp))
+            self.assertEqual(found["stop"], "line_search")
+            self.assertEqual(found["iterations"], 0)
+
     def test_quick_start_is_the_centre_of_the_priors(self):
         data = plain_model_data(synthetic.weekly_3ch())
         p = model.constrain(model.quick_start(data), data)

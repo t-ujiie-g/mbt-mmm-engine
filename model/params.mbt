@@ -53,12 +53,20 @@ pub fn constrain(
   theta : FixedArray[Double],
   data : ModelData,
 ) -> Params raise ParamsError {
-  let c = data.n_channels()
-  let n_base = data.n_base()
-  let first_b = data.first_b()
   if theta.length() != data.n_params() {
     raise ThetaLength(expected=data.n_params(), got=theta.length())
   }
+  channel_params(theta, data)
+}
+
+///|
+/// `constrain` of a vector whose first `3 C + R + K + 1` coordinates are those
+/// of the model `data`, read without checking its length: a geo model's vector
+/// starts so.
+fn channel_params(theta : FixedArray[Double], data : ModelData) -> Params {
+  let c = data.n_channels()
+  let n_base = data.n_base()
+  let first_b = data.first_b()
   let effect = FixedArray::makei(c, i => channel_effect(data, i, theta[i]))
   let total = FixedArray::makei(c, i => effect[i] * data.effect_scale[i])
   {

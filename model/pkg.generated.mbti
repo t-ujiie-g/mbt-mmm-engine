@@ -42,7 +42,11 @@ pub const EC_SD : Double = 0.8
 
 pub const EC_START_INSET : Double = 0.01
 
+pub const ETA_SD : Double = 1.0
+
 pub const GROUP_RHO : Double = 0.5
+
+pub const MAX_GEOS : Int32 = 50
 
 pub const MAX_LAG : Int32 = 8
 
@@ -64,7 +68,7 @@ pub const QUICK_IMPROVEMENT_TOLERANCE : Double = 1.0e-12
 
 pub const QUICK_MAX_HALVINGS : Int32 = 40
 
-pub const QUICK_MAX_ITERATIONS : Int32 = 500
+pub const QUICK_MAX_ITERATIONS : Int32 = 2000
 
 pub const QUICK_MEMORY : Int32 = 8
 
@@ -96,9 +100,15 @@ pub const SHARE_B : Double = 99.0
 
 pub const SIGMA_SD : Double = 5.0
 
+pub const TAU_SD : Double = 5.0
+
+pub const XI_SD : Double = 5.0
+
 pub fn base_design(Int32, Config, Array[FixedArray[Double]]) -> Array[FixedArray[Double]] raise @transform.BaselineError
 
 pub fn build_channel_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
+
+pub fn build_geo_model(Array[FixedArray[Double]], FixedArray[Double], Array[GeoSeries], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[GeoSeries], frequency? : Array[GeoSeries?], controls? : Array[GeoSeries], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double, sigma_per_geo? : Bool) -> Model raise
 
 pub fn build_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
 
@@ -107,6 +117,20 @@ pub fn coef_sd(Config, Int32) -> FixedArray[Double] raise DataError
 pub fn constrain(FixedArray[Double], ModelData) -> Params raise ParamsError
 
 pub fn default_config(Int32, Double) -> Config
+
+pub fn geo_baseline(FixedArray[Double], GeoData) -> FixedArray[Double] raise ParamsError
+
+pub fn geo_constrain(FixedArray[Double], GeoData) -> GeoParams raise ParamsError
+
+pub fn geo_contributions(FixedArray[Double], GeoData) -> Array[FixedArray[Double]] raise ParamsError
+
+pub fn geo_logp_and_grad(FixedArray[Double], GeoData, GeoWorkspace, FixedArray[Double]) -> Double
+
+pub fn geo_quick_estimate(GeoData, max_iterations? : Int32) -> QuickEstimate
+
+pub fn geo_quick_start(GeoData) -> FixedArray[Double]
+
+pub fn geo_unconstrain(GeoParams, GeoData) -> FixedArray[Double]
 
 pub fn logp_and_grad(FixedArray[Double], ModelData, Workspace, FixedArray[Double]) -> Double
 
@@ -148,6 +172,12 @@ pub suberror DataError {
   Group
 }
 
+pub suberror GeoError {
+  GeoCount(Int32)
+  Population
+  MixedChannel(channel~ : Int32)
+}
+
 pub suberror ParamsError {
   ThetaLength(expected~ : Int32, got~ : Int32)
 }
@@ -175,6 +205,62 @@ pub(all) enum Effect {
   Roi
   Share
 }
+
+pub struct GeoData {
+  model : ModelData
+  population : FixedArray[Double]
+  total_population : Double
+  national : FixedArray[Bool]
+  baseline_geo : Int32
+  n_shared : Int32
+  sigma_per_geo : Bool
+  y : Array[FixedArray[Double]]
+  media : Array[Array[FixedArray[Double]]]
+  frequency : Array[Array[FixedArray[Double]]]
+  log_frequency : Array[Array[FixedArray[Double]]]
+  controls : Array[Array[FixedArray[Double]]]
+}
+pub fn GeoData::n_base(Self) -> Int32
+pub fn GeoData::n_channels(Self) -> Int32
+pub fn GeoData::n_controls(Self) -> Int32
+pub fn GeoData::n_geos(Self) -> Int32
+pub fn GeoData::n_params(Self) -> Int32
+pub fn GeoData::n_sigma(Self) -> Int32
+pub fn GeoData::n_times(Self) -> Int32
+
+pub(all) struct GeoParams {
+  effect : FixedArray[Double]
+  roi : FixedArray[Double]
+  share : FixedArray[Double]
+  alpha : FixedArray[Double]
+  ec : FixedArray[Double]
+  slope : FixedArray[Double]
+  b : FixedArray[Double]
+  sigma : FixedArray[Double]
+  eta : FixedArray[Double]
+  z : FixedArray[Double]
+  tau : FixedArray[Double]
+  xi : FixedArray[Double]
+  dev : FixedArray[Double]
+  gamma : FixedArray[Double]
+}
+
+pub(all) enum GeoSeries {
+  PerGeo(Array[FixedArray[Double]])
+  Nationwide(FixedArray[Double])
+}
+
+type GeoWorkspace
+pub fn GeoWorkspace::new(GeoData) -> Self
+
+pub(all) enum Model {
+  National(ModelData)
+  Geo(GeoData)
+}
+pub fn Model::density(Self) -> (FixedArray[Double], FixedArray[Double]) -> Double
+pub fn Model::n_params(Self) -> Int32
+pub fn Model::quick_estimate(Self, max_iterations? : Int32) -> QuickEstimate
+pub fn Model::quick_start(Self) -> FixedArray[Double]
 
 pub struct ModelData {
   y : FixedArray[Double]
