@@ -4,7 +4,7 @@ reference" lists every option and what each output depends on).
     python3 make_fixtures.py              # datasets and the deterministic goldens
     python3 make_fixtures.py --posterior  # also samples the PyMC model (needs pymc, a few minutes)
     python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
-    python3 make_fixtures.py --geo        # only the datasets of GEO_DATASETS (--posterior: their PyMC posterior)
+    python3 make_fixtures.py --geo        # only the datasets and goldens of GEO_DATASETS (--posterior: their PyMC posterior)
     python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
 """
 
@@ -102,6 +102,10 @@ EMBEDDED = [
     "spans.json",
     "controls.json",
     "period_curves.json",
+    "geo.json",
+    "quick_geo.json",
+    "geo_small",
+    "geo_skewed",
 ]
 DATASETS = (
     synthetic.weekly_3ch,
@@ -330,6 +334,30 @@ def dataset_json(dataset: dict) -> str:
     return json.dumps(value, indent=1)
 
 
+def geo_dataset_json(dataset: dict) -> str:
+    """A geo dataset read back from its files, as JSON for the MoonBit tests: the KPI and every
+    series per geo as G rows of T, a national series as one row of T, a series a channel does not
+    have as null."""
+    rows = lambda x: None if x is None else np.asarray(x).tolist()  # noqa: E731
+    value = {
+        "name": dataset["name"],
+        "dates": dataset["dates"],
+        "geos": dataset["geos"],
+        "population": dataset["population"].tolist(),
+        "kpi": dataset["kpi"].tolist(),
+        "channels": list(dataset["channels"]),
+        "columns": GEO_COLUMNS[dataset["name"]],
+        "specs": dataset["specs"],
+        "kpi_value": dataset["kpi_value"],
+        "spend": [rows(x) for x in dataset["spend"]],
+        "media": [rows(x) for x in dataset["media"]],
+        "frequency": [rows(x) for x in dataset["frequency"]],
+        "control_names": list(dataset["controls"]),
+        "controls": [v.tolist() for v in dataset["controls"].values()],
+    }
+    return json.dumps(value, indent=1)
+
+
 # A MoonBit string constant of more lines than this draws the warning that its segment is too long.
 MAX_EMBEDDED_LINES = 10000
 
@@ -360,11 +388,19 @@ def embedded() -> dict[Path, str]:
     datasets."""
     files = {}
     datasets = {make.__name__: make for make in (*DATASETS, *CHANNEL_DATASETS)}
+    geo_datasets = {make.__name__: make for make in GEO_DATASETS}
     for name in EMBEDDED:
         if name in datasets:
             origin = f"bench/fixtures/synthetic/{name}.csv"
             text = dataset_json(read_csv(FIXTURES / f"{name}.csv", datasets[name]()))
             doc = f"The dataset of {origin}, read back and written as JSON."
+            files[ROOT / "testdata" / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
+        elif name in geo_datasets:
+            origin = f"bench/fixtures/synthetic/{name}*.csv"
+            text = geo_dataset_json(read_geo_csv(geo_datasets[name]()))
+            if text.count("\n") > MAX_EMBEDDED_LINES:
+                text = folded_json(json.loads(text)) + "\n"
+            doc = f"The geo dataset of the three files {origin}, read back and written as JSON."
             files[ROOT / "testdata" / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
         else:
             stem = Path(name).stem
@@ -511,20 +547,19 @@ def constrained_json(theta: np.ndarray, data: model.ModelData) -> dict:
     return out
 
 
-def channel_descriptions(dataset: dict, data: model.ModelData) -> list[dict]:
+def channel_descriptions(dataset: dict, data: model.ModelData, columns: list[dict] | None = None) -> list[dict]:
     """Each channel of a dataset as the model reads it: its variable, its effect, the columns of
-    its series in the file and its prior parameters."""
+    its series in the file (CHANNEL_COLUMNS unless given) and its prior parameters."""
+    columns = CHANNEL_COLUMNS[dataset["name"]] if columns is None else columns
     return [
         {
             "name": name,
             "variable": spec.get("variable", "media"),
             "effect": spec.get("effect", "roi"),
-            "columns": columns,
+            "columns": named,
             "priors": {key: float(getattr(data, key)[c]) for key in model.PRIOR_KEYS},
         }
-        for c, (name, spec, columns) in enumerate(
-            zip(dataset["channels"], dataset["specs"], CHANNEL_COLUMNS[dataset["name"]])
-        )
+        for c, (name, spec, named) in enumerate(zip(dataset["channels"], dataset["specs"], columns))
     ]
 
 
@@ -1586,7 +1621,7 @@ def geo_posterior_golden(dataset: dict) -> dict:
         "tree_depth": {"mean": float(depth.mean()), "max": int(depth.max())},
         "gradient_evaluations": {"mean": float(steps.mean()), "max": int(steps.max())},
         "true": dataset["true"],
-        "parameter_order": "effect[C], logit_alpha[C], ec_raw[C], log_slope[R], b[K], log_sigma, log_eta[C], z[G*C], tau[G-1], log_xi[Kc], dev[G*Kc]",
+        "parameter_order": GEO_PARAMETER_ORDER,
         "coordinates": geo_coordinate_names(dataset, data),
         "unconstrained": each(theta),
         "effect": each(of("effect")),
@@ -1604,9 +1639,123 @@ def geo_posterior_golden(dataset: dict) -> dict:
     return golden
 
 
+GEO_PARAMETER_ORDER = (
+    "effect[C], logit_alpha[C], ec_raw[C], log_slope[R], b[K], log_sigma, log_eta[C], z[G*C], tau[G-1], log_xi[Kc], dev[G*Kc]"
+)
+
+
+def geo_theta_near_start(rng: np.random.Generator, data: geo.GeoData) -> np.ndarray:
+    """theta_near_start() for a geo model: the national blocks moved as there, then `log_eta`,
+    `z`, `tau`, `log_xi` and `dev` by normal numbers of the widths given here."""
+    c, g, kc = data.n_channels, data.n_geos, data.n_controls
+    widths = [
+        np.full(c, 0.5),
+        np.full(c, 1.0),
+        np.where(data.is_rf, 0.4, 1.0),
+        np.full(data.n_rf, 0.4),
+        np.full(data.n_base, 0.5),
+        np.full(data.n_sigma, 0.3),
+        np.full(c, 0.5),
+        np.full(g * c, 1.0),
+        np.full(g - 1, 0.5),
+        np.full(kc, 0.5),
+        np.full(g * kc, 1.0),
+    ]
+    return geo.quick_start(data) + np.concatenate(widths) * rng.normal(0.0, 1.0, data.n_params)
+
+
+def geo_constrained_json(theta: np.ndarray, data: geo.GeoData) -> dict:
+    """geo.constrain() as JSON; the ROI of a channel without spend is null."""
+    p = geo.constrain(theta, data)
+    out = {name: values.tolist() for name, values in p.items()}
+    out["roi"] = [None if np.isnan(v) else float(v) for v in p["roi"]]
+    return out
+
+
+def geo_golden(dataset: dict) -> dict:
+    """channels_golden() for a dataset of GEO_DATASETS: how the geo model reads the dataset, the
+    log density and gradient at points around the start of the quick estimate with the
+    parameters there, and each geo's baseline and contributions at the first point."""
+    data = synthetic.geo_model_data(dataset)
+    shared = synthetic.base_design({**dataset, "controls": {}})[1]
+    rng = np.random.default_rng(POINT_SEED)
+    points = []
+    for _ in range(N_POINTS):
+        theta = geo_theta_near_start(rng, data)
+        lp, grad = geo.logp_and_grad(theta, data)
+        points.append(
+            {"theta": theta.tolist(), "logp": lp, "grad": grad.tolist(), "constrained": geo_constrained_json(theta, data)}
+        )
+    theta = np.array(points[0]["theta"])
+    contrib = geo.contributions(theta, data)
+    golden = {
+        "dataset": dataset["name"],
+        "config": dataset["config"],
+        "geos": dataset["geos"],
+        "population": dataset["population"].tolist(),
+        "total_population": geo.sum_in_order(dataset["population"]),
+        "baseline_geo": data.baseline_geo,
+        "base_columns": shared,
+        "control_names": list(dataset["controls"]),
+        "control_national": [bool(np.asarray(v).ndim == 1) for v in dataset["controls"].values()],
+        "n_geos": data.n_geos,
+        "n_times": data.n_times,
+        "n_channels": data.n_channels,
+        "n_rf": data.n_rf,
+        "n_shared": data.n_shared,
+        "n_controls": data.n_controls,
+        "n_sigma": data.n_sigma,
+        "n_params": data.n_params,
+        "parameter_order": GEO_PARAMETER_ORDER,
+        "coordinates": geo_coordinate_names(dataset, data),
+        "channels": [
+            {**ch, "national": bool(data.national[c])}
+            for c, ch in enumerate(channel_descriptions(dataset, data, GEO_COLUMNS[dataset["name"]]))
+        ],
+        "kpi_value": data.kpi_value,
+        "kpi_total": data.kpi_total,
+        "kpi_mean": data.y_mean,
+        "kpi_std": data.y_std,
+        "spend_total": data.spend_total.tolist(),
+        "media_medians": data.media_median.tolist(),
+        "effect_scale": data.effect_scale.tolist(),
+        "ec_log_norm": data.ec_log_norm.tolist(),
+        "coef_sd": data.coef_sd.tolist(),
+        "start": geo.quick_start(data).tolist(),
+        "points": points,
+        "decomposition": {
+            "point": 0,
+            "baseline": geo.baseline(theta, data).tolist(),
+            "contributions": contrib.tolist(),
+            "contribution_totals": contrib.sum(axis=(0, 1)).tolist(),
+        },
+    }
+    assert all_finite(golden), "a non-finite value in the geo golden"
+    return golden
+
+
+def quick_geo_golden(dataset: dict) -> dict:
+    """quick_golden() for a geo model."""
+    data = synthetic.geo_model_data(dataset)
+    found = geo.quick_estimate(data)
+    path = [geo.quick_estimate(data, max_iterations=k) for k in range(1, QUICK_PATH + 1)]
+    return {
+        "dataset": dataset["name"],
+        "start": geo.quick_start(data).tolist(),
+        "path": [{"iterations": p["iterations"], "logp": p["logp"], "evaluations": p["evaluations"]} for p in path],
+        "theta": found["theta"].tolist(),
+        "logp": found["logp"],
+        "iterations": found["iterations"],
+        "evaluations": found["evaluations"],
+        "stop": found["stop"],
+    }
+
+
 def write_geo(posterior: bool) -> None:
-    """The fixtures of GEO_DATASETS and, with PyMC, posterior_geo.json."""
+    """The fixtures and goldens of GEO_DATASETS; with PyMC, posterior_geo.json."""
     datasets = [write_geo_exactly(make()) for make in GEO_DATASETS]
+    dump("geo.json", {d["name"]: geo_golden(d) for d in datasets})
+    dump("quick_geo.json", {d["name"]: quick_geo_golden(d) for d in datasets})
     if posterior:
         dump("posterior_geo.json", {d["name"]: geo_posterior_golden(d) for d in datasets})
 
@@ -2049,6 +2198,7 @@ def main() -> None:
         return
     if "--geo" in sys.argv:
         write_geo("--posterior" in sys.argv)
+        write_embedded()
         return
     write_channels("--posterior" in sys.argv)
     if "--channels" in sys.argv:

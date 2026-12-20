@@ -9,6 +9,7 @@ import unittest
 import numpy as np
 
 import diagnostics_reference as diagnostics
+import geo_reference as geo
 import make_fixtures
 import model_reference as model
 import num_reference as num
@@ -19,16 +20,17 @@ import transform_reference as transform
 from reference_testing import golden, plain_model_data, read_fixture
 
 
-def assert_quick_estimate(test: unittest.TestCase, entry: dict, data: model.ModelData) -> None:
-    """An entry of a golden of the quick estimate is what the reference finds on `data`."""
-    found = model.quick_estimate(data)
-    np.testing.assert_allclose(model.quick_start(data), entry["start"], rtol=0, atol=1e-15)
+def assert_quick_estimate(test: unittest.TestCase, entry: dict, data: model.ModelData, reference=model) -> None:
+    """An entry of a golden of the quick estimate is what the reference finds on `data`;
+    `reference` is the module of its model (model_reference or geo_reference)."""
+    found = reference.quick_estimate(data)
+    np.testing.assert_allclose(reference.quick_start(data), entry["start"], rtol=0, atol=1e-15)
     test.assertEqual(found["stop"], entry["stop"])
     test.assertAlmostEqual(found["logp"], entry["logp"], delta=1e-6)
     np.testing.assert_allclose(found["theta"], entry["theta"], rtol=0, atol=1e-3)
     test.assertEqual(len(entry["path"]), 20)
     for step in entry["path"]:
-        early = model.quick_estimate(data, max_iterations=step["iterations"])
+        early = reference.quick_estimate(data, max_iterations=step["iterations"])
         test.assertEqual(early["stop"], "iterations")
         test.assertEqual(early["evaluations"], step["evaluations"])
         test.assertAlmostEqual(early["logp"], step["logp"], delta=1e-9 * abs(step["logp"]))
@@ -555,6 +557,152 @@ class ChannelGoldens(unittest.TestCase):
             self.assertEqual(len(entry["unconstrained"]), data.n_params)
             self.assertEqual([r is None for r in entry["roi"]], (data.spend_total <= 0.0).tolist())
             self.assertEqual([s is None for s in entry["slope"]], (~data.is_rf).tolist())
+            self.assertEqual(entry["divergences"], 0)
+            for stat in entry["unconstrained"]:
+                self.assertLess(stat["rhat"], 1.01)
+                self.assertGreater(stat["ess_bulk"], 1000.0)
+
+
+class GeoGoldens(unittest.TestCase):
+    """geo.json and quick_geo.json, for the datasets of several geos, with the conditions of
+    ChannelGoldens."""
+
+    DATASETS = make_fixtures.GEO_DATASETS
+
+    @staticmethod
+    def read(make) -> dict:
+        return make_fixtures.read_geo_csv(make())
+
+    def test_embedded_dataset_has_every_series(self):
+        for make in self.DATASETS:
+            read = self.read(make)
+            value = json.loads(make_fixtures.geo_dataset_json(read))
+            self.assertEqual(value["geos"], read["geos"])
+            self.assertEqual(value["columns"], make_fixtures.GEO_COLUMNS[read["name"]])
+            np.testing.assert_array_equal(value["population"], read["population"])
+            np.testing.assert_array_equal(value["kpi"], read["kpi"])
+            for key in ("spend", "media", "frequency"):
+                for got, want in zip(value[key], read[key]):
+                    self.assertEqual(got is None, want is None)
+                    if want is not None:
+                        np.testing.assert_array_equal(got, want)
+            for got, want in zip(value["controls"], read["controls"].values()):
+                np.testing.assert_array_equal(got, want)
+
+    def test_model_description(self):
+        g = golden("geo.json")
+        self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            entry = g[dataset["name"]]
+            data = synthetic.geo_model_data(dataset)
+            self.assertEqual(entry["config"], dataset["config"])
+            self.assertEqual(entry["geos"], dataset["geos"])
+            self.assertEqual(entry["population"], dataset["population"].tolist())
+            self.assertEqual(entry["base_columns"], synthetic.base_design({**dataset, "controls": {}})[1])
+            self.assertEqual(entry["control_names"], list(dataset["controls"]))
+            self.assertEqual(entry["control_national"], [v.ndim == 1 for v in dataset["controls"].values()])
+            for key in ("baseline_geo", "n_geos", "n_times", "n_channels", "n_rf", "n_shared", "n_controls", "n_sigma", "n_params"):
+                self.assertEqual(entry[key], getattr(data, key), key)
+            self.assertEqual(entry["coordinates"], make_fixtures.geo_coordinate_names(dataset, data))
+            self.assertEqual(len(entry["coordinates"]), data.n_params)
+            channels = entry["channels"]
+            self.assertEqual([ch["name"] for ch in channels], dataset["channels"])
+            self.assertEqual([ch["national"] for ch in channels], data.national.tolist())
+            self.assertEqual([ch["variable"] == "reach_frequency" for ch in channels], data.is_rf.tolist())
+            self.assertEqual([ch["effect"] == "share" for ch in channels], data.is_share.tolist())
+            self.assertEqual([ch["columns"] for ch in channels], make_fixtures.GEO_COLUMNS[dataset["name"]])
+            for key in model.PRIOR_KEYS:
+                self.assertEqual([ch["priors"][key] for ch in channels], getattr(data, key).tolist())
+            self.assertEqual(entry["kpi_value"], data.kpi_value)
+            np.testing.assert_allclose(entry["total_population"], geo.sum_in_order(data.population), rtol=1e-13)
+            for key, want in (
+                ("media_medians", data.media_median),
+                ("spend_total", data.spend_total),
+                ("effect_scale", data.effect_scale),
+                ("coef_sd", data.coef_sd),
+            ):
+                np.testing.assert_allclose(entry[key], want, rtol=1e-13, err_msg=key)
+            np.testing.assert_allclose(data.ec_log_norm, entry["ec_log_norm"], rtol=1e-12)
+            np.testing.assert_allclose(
+                [data.kpi_total, data.y_mean, data.y_std],
+                [entry["kpi_total"], entry["kpi_mean"], entry["kpi_std"]],
+                rtol=1e-13,
+            )
+            np.testing.assert_allclose(geo.quick_start(data), entry["start"], rtol=0, atol=1e-15)
+
+    def test_logp_and_gradient(self):
+        g = golden("geo.json")
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            entry = g[dataset["name"]]
+            data = synthetic.geo_model_data(dataset)
+            rng = np.random.default_rng(make_fixtures.POINT_SEED)
+            self.assertEqual(len(entry["points"]), make_fixtures.N_POINTS)
+            for point in entry["points"]:
+                theta = np.array(point["theta"])
+                np.testing.assert_allclose(make_fixtures.geo_theta_near_start(rng, data), theta, rtol=0, atol=1e-13)
+                lp, grad = geo.logp_and_grad(theta, data)
+                self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
+                np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+
+    def test_constrained_values(self):
+        g = golden("geo.json")
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            entry = g[dataset["name"]]
+            data = synthetic.geo_model_data(dataset)
+            for point in entry["points"]:
+                kept = point["constrained"]
+                p = geo.constrain(np.array(point["theta"]), data)
+                self.assertEqual(sorted(kept), sorted(p))
+                self.assertEqual([v is None for v in kept["roi"]], (data.spend_total <= 0.0).tolist())
+                self.assertEqual(kept["tau"][data.baseline_geo], 0.0)
+                for name, values in p.items():
+                    want = np.array(kept[name], dtype=np.float64).reshape(values.shape)
+                    np.testing.assert_allclose(values, want, rtol=1e-12, atol=1e-300, err_msg=name)
+                back = geo.unconstrain(
+                    kept["effect"], kept["alpha"], kept["ec"], kept["b"], kept["sigma"], kept["eta"], kept["z"],
+                    kept["tau"], kept["xi"], kept["dev"], data, np.array(kept["slope"])[data.is_rf],
+                )
+                np.testing.assert_allclose(back, point["theta"], rtol=1e-9, atol=1e-9)
+
+    def test_decomposition(self):
+        g = golden("geo.json")
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            entry = g[dataset["name"]]
+            data = synthetic.geo_model_data(dataset)
+            kept = entry["decomposition"]
+            point = entry["points"][kept["point"]]
+            theta = np.array(point["theta"])
+            contrib = geo.contributions(theta, data)
+            np.testing.assert_allclose(geo.baseline(theta, data), kept["baseline"], rtol=1e-11)
+            np.testing.assert_allclose(contrib, kept["contributions"], rtol=1e-11, atol=1e-11)
+            np.testing.assert_allclose(contrib.sum(axis=(0, 1)), kept["contribution_totals"], rtol=1e-11)
+            np.testing.assert_allclose(
+                kept["contribution_totals"], np.array(point["constrained"]["effect"]) * entry["effect_scale"], rtol=1e-11
+            )
+
+    def test_quick_estimate(self):
+        g = golden("quick_geo.json")
+        self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            assert_quick_estimate(self, g[dataset["name"]], synthetic.geo_model_data(dataset), geo)
+
+    def test_posterior_golden_is_usable(self):
+        g = golden("posterior_geo.json")
+        described = golden("geo.json")
+        self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
+        for make in self.DATASETS:
+            dataset = make()
+            entry = g[dataset["name"]]
+            data = synthetic.geo_model_data(dataset)
+            self.assertEqual(entry["sampler"], {**make_fixtures.SAMPLER, "seed": make_fixtures.POSTERIOR_SEED})
+            self.assertEqual(entry["parameter_order"], make_fixtures.GEO_PARAMETER_ORDER)
+            self.assertEqual(entry["coordinates"], described[dataset["name"]]["coordinates"])
+            self.assertEqual(len(entry["unconstrained"]), data.n_params)
             self.assertEqual(entry["divergences"], 0)
             for stat in entry["unconstrained"]:
                 self.assertLess(stat["rhat"], 1.01)

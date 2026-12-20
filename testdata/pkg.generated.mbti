@@ -29,6 +29,12 @@ pub fn fixture_config(Int32, Double) -> @model.Config
 
 pub let forecast_golden : String
 
+pub let geo_golden : String
+
+pub let geo_skewed_fixture : String
+
+pub let geo_small_fixture : String
+
 pub let group_prior_golden : String
 
 pub let layers_golden : String
@@ -44,6 +50,8 @@ pub let period_curves_golden : String
 pub let prepare_golden : String
 
 pub let quick_channels_golden : String
+
+pub let quick_geo_golden : String
 
 pub let quick_golden : String
 
