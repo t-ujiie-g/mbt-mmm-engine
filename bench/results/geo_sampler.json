@@ -1,0 +1,68 @@
+{
+ "settings": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 1000,
+  "target_accept": 0.99,
+  "max_depth": 10,
+  "seed": 20261205
+ },
+ "python": "3.13.18",
+ "numpy": "2.5.3",
+ "results": {
+  "geo_small": {
+   "n_params": 53,
+   "warmup_gradients": 2021502,
+   "gradients": 2031456,
+   "gradients_per_transition": 507.864,
+   "mean_depth": 8.8665,
+   "max_depth": 10,
+   "divergent_warmup": 11,
+   "divergent": 0,
+   "max_depth_reached": 0,
+   "max_rhat": 1.0084019292526079,
+   "max_rhat_at": "log_xi[holiday]",
+   "min_ess_bulk": 934.258937120798,
+   "min_ess_bulk_at": "log_xi[holiday]",
+   "min_ess_per_1000_gradients": 0.4598962207996619,
+   "truth_in_90": {
+    "roi": {
+     "held": 2,
+     "of": 3
+    },
+    "alpha": {
+     "held": 2,
+     "of": 3
+    },
+    "ec": {
+     "held": 3,
+     "of": 3
+    },
+    "slope": {
+     "held": 0,
+     "of": 0
+    },
+    "eta": {
+     "held": 3,
+     "of": 3
+    },
+    "z": {
+     "held": 14,
+     "of": 15
+    },
+    "tau": {
+     "held": 4,
+     "of": 4
+    },
+    "gamma": {
+     "held": 10,
+     "of": 10
+    },
+    "sigma": {
+     "held": 1,
+     "of": 1
+    }
+   }
+  }
+ }
+}

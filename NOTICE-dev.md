@@ -13,6 +13,12 @@ compare the engine with other implementations. The third-party code that is dist
   and defaults were checked against Meridian's source at commit `03e356b` (version 2.2.2),
   which was read and not executed (MODEL.md "Differences from Meridian"). No code of Meridian
   is copied.
+- `geo_reference.py`, the geo model: written for this project after Meridian's geo hierarchy
+  (same repository, license and commit): the scaling per capita, the log-normal hierarchy of
+  the media effects with non-centred deviations, the intercepts per geo with a baseline geo, the
+  hierarchy of the control coefficients and the defaults of their priors (MODEL.md "Geography").
+  No code of Meridian is copied. The geo datasets of `bench/fixtures/synthetic/` (`geo_small`,
+  `geo_skewed`) are drawn by `synthetic.py` from seeded generators; their populations are invented.
 - `diagnostics_reference.py`, `rhat` and `ess_bulk`: the algorithms of Vehtari, Gelman, Simpson,
   Carpenter and Buerkner, "Rank-normalization, folding, and localization: An improved R-hat for
   assessing convergence of MCMC" (Bayesian Analysis, 2021), written to compute as ArviZ
@@ -29,7 +35,7 @@ compare the engine with other implementations. The third-party code that is dist
 
 Installed from PyPI (`bench/reference/requirements.txt`), not vendored: NumPy (BSD 3-Clause),
 SciPy (BSD 3-Clause), PyMC (Apache License 2.0), PyTensor (BSD 3-Clause), ArviZ (Apache License 2.0).
-`bench/golden/posterior.json`, `bench/golden/posterior_channels.json` and the draws in
+`bench/golden/posterior.json`, `bench/golden/posterior_channels.json`, `bench/golden/posterior_geo.json` and the draws in
 `bench/golden/reliability.json` are output of PyMC's NUTS sampler on the synthetic datasets.
 
 ## Ported code in the reference

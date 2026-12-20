@@ -4,6 +4,7 @@ reference" lists every option and what each output depends on).
     python3 make_fixtures.py              # datasets and the deterministic goldens
     python3 make_fixtures.py --posterior  # also samples the PyMC model (needs pymc, a few minutes)
     python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
+    python3 make_fixtures.py --geo        # only the datasets of GEO_DATASETS (--posterior: their PyMC posterior)
     python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
 """
 
@@ -20,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 import diagnostics_reference as diagnostics
+import geo_reference as geo
 import model_reference as model
 import num_reference as num
 import post_reference as post
@@ -138,6 +140,20 @@ CHANNEL_COLUMNS = {
         {"media": "posts"},
     ],
 }
+# The datasets of several geos (MODEL.md "Geography"), each in three files as FORMATS.md
+# "Geography" reads them: `<name>.csv`, long, with a `geo` column (the KPI and what is per geo);
+# `<name>_national.csv`, the national channels and controls; `<name>_population.csv`.
+GEO_DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
+GEO_COLUMNS = {
+    "geo_small": [{"spend": "search"}, {"spend": "social"}, {"spend": "tv"}],
+    "geo_skewed": [
+        {"spend": "search"},
+        {"spend": "social"},
+        {"spend": "tv"},
+        {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
+    ],
+}
+GEO_CONTROL_FORMAT = {"temperature": "{:.1f}", "holiday": "{:.0f}"}
 # How a series is printed: money and frequencies with 2 decimals, a delivery as a whole number.
 # The generators round to the same, so the file holds their values exactly.
 SERIES_FORMAT = {"spend": "{:.2f}", "media": "{:.0f}", "frequency": "{:.2f}"}
@@ -189,6 +205,97 @@ def read_csv(path: Path, dataset: dict) -> dict:
             read["media"][:, c] = read["spend"][:, c]
     out.update(read)
     return out
+
+
+def geo_files(name: str) -> dict[str, Path]:
+    return {kind: FIXTURES / f"{name}{suffix}.csv" for kind, suffix in (("geo", ""), ("national", "_national"), ("population", "_population"))}
+
+
+def geo_series(dataset: dict) -> list[tuple[str, str, int]]:
+    """The channel columns of a geo dataset's files, in order: (column, series, channel)."""
+    return [
+        (columns[series], series, c)
+        for c, columns in enumerate(GEO_COLUMNS[dataset["name"]])
+        for series in SERIES_FORMAT
+        if series in columns
+    ]
+
+
+def write_geo_csv(dataset: dict) -> None:
+    """The three files of a geo dataset; the long file has a row per date and geo, geo by geo
+    within a date."""
+    paths = geo_files(dataset["name"])
+    series = geo_series(dataset)
+    is_national = lambda kind, c: np.asarray(dataset[kind][c]).ndim == 1  # noqa: E731
+    local = [(col, kind, c) for col, kind, c in series if not is_national(kind, c)]
+    national = [(col, kind, c) for col, kind, c in series if is_national(kind, c)]
+    local_controls = [k for k, v in dataset["controls"].items() if v.ndim == 2]
+    national_controls = [k for k, v in dataset["controls"].items() if v.ndim == 1]
+    with paths["geo"].open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["date", "geo", "kpi", *(col for col, _, _ in local), *local_controls])
+        for t, date in enumerate(dataset["dates"]):
+            for g, geo_name in enumerate(dataset["geos"]):
+                row = [date, geo_name, f"{dataset['kpi'][g, t]:.2f}"]
+                row += [SERIES_FORMAT[kind].format(dataset[kind][c][g, t]) for _, kind, c in local]
+                row += [GEO_CONTROL_FORMAT[k].format(dataset["controls"][k][g, t]) for k in local_controls]
+                writer.writerow(row)
+    with paths["national"].open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["date", *(col for col, _, _ in national), *national_controls])
+        for t, date in enumerate(dataset["dates"]):
+            row = [date, *(SERIES_FORMAT[kind].format(dataset[kind][c][t]) for _, kind, c in national)]
+            row += [GEO_CONTROL_FORMAT[k].format(dataset["controls"][k][t]) for k in national_controls]
+            writer.writerow(row)
+    with paths["population"].open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["geo", "population"])
+        for geo_name, pop in zip(dataset["geos"], dataset["population"]):
+            writer.writerow([geo_name, f"{pop:.0f}"])
+
+
+def read_geo_csv(dataset: dict) -> dict:
+    """A geo dataset as the engine will see it: every number parsed back from its files. The
+    generator's dataset says which series are per geo and which channel is reach and frequency."""
+    paths = geo_files(dataset["name"])
+    with paths["geo"].open() as f:
+        rows = list(csv.DictReader(f))
+    with paths["national"].open() as f:
+        national = list(csv.DictReader(f))
+    with paths["population"].open() as f:
+        population = {r["geo"]: float(r["population"]) for r in csv.DictReader(f)}
+    geos = list(dict.fromkeys(r["geo"] for r in rows))
+    dates = list(dict.fromkeys(r["date"] for r in rows))
+    at = {(r["date"], r["geo"]): r for r in rows}
+    per_geo = lambda column: np.array([[float(at[(d, g)][column]) for d in dates] for g in geos])  # noqa: E731
+    by_date = lambda column: np.array([float(r[column]) for r in national])  # noqa: E731
+    out = dict(dataset)
+    out.update({"dates": dates, "geos": geos, "population": np.array([population[g] for g in geos]), "kpi": per_geo("kpi")})
+    for kind in SERIES_FORMAT:
+        out[kind] = [None] * len(dataset["channels"])
+    for column, kind, c in geo_series(dataset):
+        out[kind][c] = by_date(column) if np.asarray(dataset[kind][c]).ndim == 1 else per_geo(column)
+    for c, columns in enumerate(GEO_COLUMNS[dataset["name"]]):
+        if "media" not in columns:
+            out["media"][c] = out["spend"][c]
+    out["controls"] = {k: by_date(k) if v.ndim == 1 else per_geo(k) for k, v in dataset["controls"].items()}
+    return out
+
+
+def write_geo_exactly(dataset: dict) -> dict:
+    """Writes a geo dataset and returns it read back, having checked that the files hold every
+    value of the generator to the last bit."""
+    write_geo_csv(dataset)
+    read = read_geo_csv(dataset)
+    assert read["dates"] == dataset["dates"] and read["geos"] == dataset["geos"]
+    assert np.array_equal(read["population"], dataset["population"]) and np.array_equal(read["kpi"], dataset["kpi"])
+    for kind in SERIES_FORMAT:
+        for c, value in enumerate(dataset[kind]):
+            same = value is None if read[kind][c] is None else np.array_equal(read[kind][c], value)
+            assert same, f"{dataset['name']}: {kind} of channel {c} changes in the files"
+    for name, values in dataset["controls"].items():
+        assert np.array_equal(read["controls"][name], values), f"{dataset['name']}: {name} changes in the files"
+    return read
 
 
 def write_exactly(dataset: dict) -> dict:
@@ -1297,10 +1404,12 @@ def posterior_golden(dataset: dict) -> tuple[dict, np.ndarray]:
     return golden, np.round(log_roi[:, ::THIN, :], 6)
 
 
-def unconstrained_draws(posterior, data: model.ModelData) -> np.ndarray:
+def unconstrained_draws(posterior, data: model.ModelData, sigma: np.ndarray | None = None) -> np.ndarray:
     """PyMC's draws as the reference's unconstrained vector (chains x draws x n_params), in
-    the order of model.unpack(): what the engine's sampler draws."""
-    chains, draws = posterior["sigma"].values.shape
+    the order of model.unpack(): what the engine's sampler draws. `sigma` (chains x draws)
+    replaces PyMC's for a model with more than one."""
+    sigma = posterior["sigma"].values if sigma is None else sigma
+    chains, draws = sigma.shape
     c = data.n_channels
     effect = np.empty((chains, draws, c))
     ec_raw = np.empty((chains, draws, c))
@@ -1318,7 +1427,7 @@ def unconstrained_draws(posterior, data: model.ModelData) -> np.ndarray:
         log_slope = np.log(posterior["slope"].values)
     else:
         log_slope = np.empty((chains, draws, 0))
-    log_sigma = np.log(posterior["sigma"].values)[:, :, None]
+    log_sigma = np.log(sigma)[:, :, None]
     return np.concatenate(
         [effect, np.log(alpha) - np.log1p(-alpha), ec_raw, log_slope, posterior["b"].values, log_sigma], axis=2
     )
@@ -1394,6 +1503,112 @@ def channels_posterior_golden(dataset: dict) -> dict:
     }
     assert all_finite(golden), "a non-finite value in the posterior of the channels"
     return golden
+
+
+def geo_coordinate_names(dataset: dict, data: geo.GeoData) -> list[str]:
+    """A name for every coordinate of a geo model's unconstrained vector, in its order."""
+    channels, geos, controls = dataset["channels"], dataset["geos"], list(dataset["controls"])
+    shared = synthetic.base_design({**dataset, "controls": {}})[1]
+    names = coordinate_names(data, channels, shared + controls)[:-1]
+    names += [f"log_sigma[{g}]" for g in geos] if data.sigma_per_geo else ["log_sigma"]
+    names += [f"log_eta[{c}]" for c in channels]
+    names += [f"z[{g},{c}]" for g in geos for c in channels]
+    names += [f"tau[{g}]" for i, g in enumerate(geos) if i != data.baseline_geo]
+    names += [f"log_xi[{k}]" for k in controls]
+    names += [f"dev[{g},{k}]" for g in geos for k in controls]
+    return names
+
+
+def geo_unconstrained_draws(posterior, data: geo.GeoData) -> np.ndarray:
+    """PyMC's draws of the geo model as geo_reference's unconstrained vector (chains x draws x
+    n_params): what the engine's sampler will draw."""
+    chains, draws = posterior["eta"].values.shape[:2]
+    national = unconstrained_draws(posterior, data, posterior["sigma"].values[:, :, 0])[:, :, :-1]
+    parts = [national, np.log(posterior["sigma"].values), np.log(posterior["eta"].values)]
+    parts.append(posterior["z"].values.reshape(chains, draws, -1))
+    parts.append(posterior["tau"].values)
+    if data.n_controls > 0:
+        parts += [np.log(posterior["xi"].values), posterior["dev"].values.reshape(chains, draws, -1)]
+    return np.concatenate(parts, axis=2)
+
+
+def geo_posterior_golden(dataset: dict) -> dict:
+    """Samples the PyMC geo model of a dataset of GEO_DATASETS with the settings and statistics of
+    posterior_golden(): `unconstrained` summarises every coordinate the engine samples, in its
+    order; then what a result shows per channel, the hierarchy's parameters and how the sampler
+    went (tree depth, gradient evaluations per transition, divergent transitions)."""
+    import arviz as az
+    import pymc
+    import pytensor
+
+    import pymc_model
+
+    data = synthetic.geo_model_data(dataset)
+    idata = pymc_model.sample(pymc_model.build_geo(data), POSTERIOR_SEED, **SAMPLER)
+    theta = geo_unconstrained_draws(idata.posterior, data)
+
+    def stats(chains: np.ndarray) -> dict:
+        flat = chains.reshape(-1)
+        q05, q50, q95 = np.quantile(flat, [0.05, 0.5, 0.95])
+        return {
+            "mean": float(flat.mean()),
+            "sd": float(flat.std(ddof=1)),
+            "q05": float(q05),
+            "q50": float(q50),
+            "q95": float(q95),
+            "mcse_mean": float(az.mcse(chains)),
+            "ess_bulk": float(az.ess(chains)),
+            "rhat": float(az.rhat(chains)),
+        }
+
+    def each(values: np.ndarray) -> list[dict]:
+        return [stats(values[:, :, i]) for i in range(values.shape[2])]
+
+    constrained = [geo.constrain(row, data) for row in theta.reshape(-1, data.n_params)]
+
+    def of(name: str) -> np.ndarray:
+        return np.array([np.asarray(p[name]).reshape(-1) for p in constrained]).reshape(theta.shape[0], theta.shape[1], -1)
+
+    roi, slope = of("roi"), of("slope")
+    depth = idata.sample_stats["tree_depth"].values
+    steps = idata.sample_stats["n_steps"].values
+    golden = {
+        "dataset": dataset["name"],
+        "config": dataset["config"],
+        "geos": dataset["geos"],
+        "population": dataset["population"].tolist(),
+        "channels": dataset["channels"],
+        "specs": dataset["specs"],
+        "national": data.national.tolist(),
+        "sampler": {**SAMPLER, "seed": POSTERIOR_SEED},
+        "versions": {"pymc": pymc.__version__, "pytensor": pytensor.__version__, "numpy": np.__version__},
+        "divergences": int(idata.sample_stats["diverging"].values.sum()),
+        "tree_depth": {"mean": float(depth.mean()), "max": int(depth.max())},
+        "gradient_evaluations": {"mean": float(steps.mean()), "max": int(steps.max())},
+        "true": dataset["true"],
+        "parameter_order": "effect[C], logit_alpha[C], ec_raw[C], log_slope[R], b[K], log_sigma, log_eta[C], z[G*C], tau[G-1], log_xi[Kc], dev[G*Kc]",
+        "coordinates": geo_coordinate_names(dataset, data),
+        "unconstrained": each(theta),
+        "effect": each(of("effect")),
+        "roi": [stats(roi[:, :, i]) if data.spend_total[i] > 0.0 else None for i in range(data.n_channels)],
+        "contribution_share_of_kpi": each(of("share")),
+        "alpha": each(of("alpha")),
+        "ec": each(of("ec")),
+        "slope": [stats(slope[:, :, i]) if data.is_rf[i] else None for i in range(data.n_channels)],
+        "sigma": each(of("sigma")),
+        "eta": each(of("eta")),
+        "tau": each(np.delete(of("tau"), data.baseline_geo, axis=2)),
+        "gamma": each(of("gamma")),
+    }
+    assert all_finite(golden), "a non-finite value in the posterior of a geo model"
+    return golden
+
+
+def write_geo(posterior: bool) -> None:
+    """The fixtures of GEO_DATASETS and, with PyMC, posterior_geo.json."""
+    datasets = [write_geo_exactly(make()) for make in GEO_DATASETS]
+    if posterior:
+        dump("posterior_geo.json", {d["name"]: geo_posterior_golden(d) for d in datasets})
 
 
 # The cases of text.json. Invented, like every fixture: no cell comes from a real file.
@@ -1832,10 +2047,14 @@ def main() -> None:
     if "--timed" in sys.argv:
         write_timed()
         return
+    if "--geo" in sys.argv:
+        write_geo("--posterior" in sys.argv)
+        return
     write_channels("--posterior" in sys.argv)
     if "--channels" in sys.argv:
         write_embedded()
         return
+    write_geo("--posterior" in sys.argv)
     datasets = []
     for make in DATASETS:
         dataset = make()
