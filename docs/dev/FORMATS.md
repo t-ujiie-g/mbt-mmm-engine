@@ -80,7 +80,7 @@ The refusals are `PrepareError` with one of the kinds above, or `no_kpi` (not ex
 
 ## Geography
 
-**Planned, step 2-7** (not implemented yet): the input of a geo model (MODEL.md "Geography"). Until then a file with a geo column is read as any other file, and the column can only be a `split` or `ignore`.
+**Planned, step 2-7** (not implemented yet): the input of a geo model (MODEL.md "Geography"). Until then a file with a geo column is read as any other file, and the column can only be a `split` or `ignore`. The engine already takes a geo model's prepared series ("Engine exports", `mmm_set_geo_kpi`; the glue's `buildGeo`).
 
 - **The `geo` role.** One optional column per file whose values name geographic areas (都道府県, a broadcast area, a sales region). A file with one is long: one row per date and geo, and its other columns are read per geo, as a `split` column's values give one series each. A file may have both a `split` and a `geo` column; then a series is a pair of a value and a geo. Rows of one date, geo (and value) are summed, as `split` sums them.
 - **The geos of the project** are those of the `kpi` source, in the order they first appear in it; a model of two or more geos is a geo model. A geo that another source names and the KPI does not is refused (`unknown_geo`), and so is a blank geo (`blank_geo`). Every geo must cover the same periods: the kept periods ("Data preparation" 3) are computed per geo, and geos whose kept periods differ are refused (`geo_periods_differ`, naming the geos and the periods), as Meridian refuses them. Nothing is filled in or dropped silently.
@@ -131,7 +131,7 @@ An agency reads the file as it is, or its channels as CSV; nothing in a result f
 
 ## Engine exports
 
-What `engine_worker` exports to the worker glue (`engine_worker/js/host.mjs`). The wasm imports nothing and exports its memory as `memory`. Every number crosses as an f64 in linear memory: the host asks `mmm_input(bytes)` for room and writes the input there, little-endian; an export that writes reads it from `mmm_output()` and returns how many f64s it wrote. Input is at most 256 MiB and output at most 512 MiB (`wasmio`). One instance holds one dataset, its model and one chain.
+What `engine_worker` exports to the worker glue (`engine_worker/js/host.mjs`). The wasm imports nothing and exports its memory as `memory`. Every number crosses as an f64 in linear memory: the host asks `mmm_input(bytes)` for room and writes the input there, little-endian; an export that writes reads it from `mmm_output()` and returns how many f64s it wrote. Input is at most 256 MiB and output at most 512 MiB (`wasmio`). One instance holds one dataset, its model and one chain. A model of geos is sampled by the same chain exports; the exports after a run (from `mmm_pool_chain` on) take a national model only until the national aggregates of a geo model (step 2-6), and answer `ERROR_INPUT` for a geo model.
 
 Numbers alone cross as f64s. What holds text (the rows of a file, the sources and the prepared table, the detail of an error) crosses **packed**: little-endian, a `u8`, an `i32` or an `f64` as such, a flag as a `u8` 0 or 1, a string as its UTF-8 byte length (`i32`) then its bytes, an optional string as a flag then the string when the flag is 1, a list as its length (`i32`) then its items. Such an export returns the number of bytes. The engine checks every length against the bytes that follow before it makes anything of that size, and refuses input that is cut short, runs past its end or is not UTF-8 (`ERROR_INPUT`). A blank value in a list of `f64` is NaN.
 
@@ -174,9 +174,13 @@ A negative return is an error code. After `ERROR_CSV` and `ERROR_PREPARE`, `mmm_
 | `mmm_push_control()` | a control, `T` | the number of controls |
 | `mmm_push_channel(reach_frequency, share, flags)` | 10 priors, then spend, variable and frequency, `T` each (zeros where a channel has none) | the number of channels; `flags` is the flag word (below) of the channel's flags from the inputs, which its label then takes |
 | `mmm_set_groups()` | the group of each channel pushed, a whole number from 0 below 2^31 - 1, or -1 for none; empty for none at all | the number given; `mmm_build` reads them (MODEL.md "Groups of media"), and a channel pushed later forgets them |
-| `mmm_build(n_knots, fourier_order, period, max_lag, season_sd, season_power, group_rho, first_weekday, kpi_value)` | | the number of parameters `P`; forgets the runs of the previous model. NaN for `season_sd`, `season_power` or `group_rho` is a config without that key: its default (MODEL.md "Defaults"). `first_weekday` from 0 to 6 adds the weekday columns, -1 none (MODEL.md "Baseline"). A model may have no channel pushed (MODEL.md "No channels") |
-| `mmm_quick()` | | `P`: the quick estimate, unconstrained |
-| `mmm_chain_start(seed_high, seed_low, chain, warmup, draws, target_accept)` | | 0; the chain starts from the quick estimate with the seed `seed_high * 2^32 + seed_low` (each half read as unsigned) |
+| `mmm_set_geo_kpi(n_geos)` | the KPI of each geo, `n_geos` rows of `T` geo by geo | `T`; starts a new dataset of geos (MODEL.md "Geography"), forgetting the national one. `ERROR_INPUT` for fewer than 2 geos (one geo is the national model: `mmm_set_kpi`), more than `MAX_GEOS` or an input that is not `n_geos` rows |
+| `mmm_set_population()` | the population of each geo, `G` | `G` |
+| `mmm_push_geo_control(national)` | a control, `T` read by every geo when `national` is 1, else `G` rows of `T` | the number of controls |
+| `mmm_push_geo_channel(reach_frequency, share, flags, national)` | as `mmm_push_channel`, the spend, variable and frequency each `T` when `national` is 1, else `G` rows of `T` | the number of channels; `mmm_set_groups` reads the groups of these channels |
+| `mmm_build(n_knots, fourier_order, period, max_lag, season_sd, season_power, group_rho, first_weekday, kpi_value)` | | the number of parameters `P`; builds the geo model of a dataset of geos (one `sigma`; its population is needed: `ERROR_INPUT` without it, `ERROR_DATA` for one not positive), else the national model; forgets the runs of the previous model. NaN for `season_sd`, `season_power` or `group_rho` is a config without that key: its default (MODEL.md "Defaults"). `first_weekday` from 0 to 6 adds the weekday columns, -1 none (MODEL.md "Baseline"). A model may have no channel pushed (MODEL.md "No channels") |
+| `mmm_quick()` | | `P`: the quick estimate, unconstrained, of the national or geo model |
+| `mmm_chain_start(seed_high, seed_low, chain, warmup, draws, target_accept)` | | 0; the chain, of the national or geo model, starts from the quick estimate with the seed `seed_high * 2^32 + seed_low` (each half read as unsigned) |
 | `mmm_chain_advance(transitions)` | | the transitions that remain; the host calls it in small steps to report progress and to stop |
 | `mmm_chain_divergent()`, `mmm_chain_step()` | | the divergent transitions after the warm-up; the step size |
 | `mmm_chain_draws()` | | `draws * P`: the finished chain's draws, draw by draw |
@@ -284,6 +288,8 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 | `holdout` | `model` | the number of periods held out and the model of the periods before them, with the baseline of the whole; null when those periods cannot make a model (`data`, `channel`, `scale` or `knots`) |
 | `holdoutFit` | `model`, `holdout` (`length`, `model`), `chains` of the holdout's run | the mean expected KPI of the periods held out, forecast from their actual media, frequency and controls, and its metrics against the actual KPI |
 | `resultFile` | `source` (`model`, `results`, `sampler`, `engine?`, `table?`), `level` | the result file ("Result file") |
+
+The glue builds and samples a geo model (`buildGeo`, then `quick` and `chain`, "Engine exports"); the package's messages take one from step 2-7.
 
 The plans take the draws of a run with its model and pool them in the worker each time: a run an application read back from its storage needs nothing else.
 
