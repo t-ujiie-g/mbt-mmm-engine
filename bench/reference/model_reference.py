@@ -205,16 +205,7 @@ def build_model_data(
     base = np.asarray(base, dtype=np.float64)
     media = spend if media is None else np.asarray(media, dtype=np.float64)
     _check_inputs(kpi, spend, base, max_lag, media, kpi_value)
-    if coef_sd is not None:
-        coef_sd = np.asarray(coef_sd, dtype=np.float64)
-        if coef_sd.shape != (base.shape[1],) or not np.all(np.isfinite(coef_sd)) or bool(np.any(coef_sd <= 0.0)):
-            raise ValueError("coef_sd must hold one positive, finite width for each base column")
-    if not (math.isfinite(group_rho) and 0.0 <= group_rho < 1.0):
-        raise ValueError("group_rho must be in [0, 1)")
-    if group is not None:
-        if len(group) != spend.shape[1] or any(not isinstance(g, (int, np.integer)) or g < -1 for g in group):
-            raise ValueError("group must hold one whole number from -1 for each channel")
-        group = np.asarray(group, dtype=np.int64)
+    coef_sd, group = check_settings(coef_sd, base.shape[1], group, spend.shape[1], group_rho)
     y, y_mean, y_std = scale_kpi(kpi)
     scaled, medians = scale_media(media)
     data = ModelData(
@@ -232,6 +223,13 @@ def build_model_data(
         group=group,
         group_rho=group_rho,
     )
+    return describe_channels(data, channels, media, frequency)
+
+
+def describe_channels(data: ModelData, channels: list[dict] | None, media: np.ndarray, frequency: np.ndarray | None) -> ModelData:
+    """Sets each channel's variable, effect and priors on `data` from `channels` and checks them
+    (MODEL.md "Channels", "Priors"). `media` holds the variables before scaling, one row per
+    observation, and `frequency` the frequencies in the same rows."""
     if channels is None:
         return data
     if len(channels) != data.n_channels:
@@ -271,7 +269,7 @@ def build_model_data(
         data.frequency = np.asarray(frequency, dtype=np.float64)
         for i in np.flatnonzero(data.is_rf):
             f = data.frequency[:, i] if data.frequency.shape == media.shape else np.array([math.nan])
-            if f.shape != kpi.shape or not np.all(np.isfinite(f)) or bool(np.any(f < 0.0)):
+            if f.shape != media.shape[:1] or not np.all(np.isfinite(f)) or bool(np.any(f < 0.0)):
                 raise ValueError(f"the frequency of channel {i} is not a series of numbers that are not negative")
             if bool(np.any((f > 0.0) != (media[:, i] > 0.0))):
                 raise ValueError(f"the frequency of channel {i} must be 0 exactly where its reach is 0")
@@ -281,6 +279,23 @@ def build_model_data(
     if bool(roi_without_spend.any()):
         raise ValueError("a channel without spend cannot have an ROI")
     return data
+
+
+def check_settings(
+    coef_sd: np.ndarray | None, n_base: int, group: list[int] | None, n_channels: int, group_rho: float
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """`coef_sd` and `group` as arrays, having checked them and `group_rho` ("Priors")."""
+    if coef_sd is not None:
+        coef_sd = np.asarray(coef_sd, dtype=np.float64)
+        if coef_sd.shape != (n_base,) or not np.all(np.isfinite(coef_sd)) or bool(np.any(coef_sd <= 0.0)):
+            raise ValueError("coef_sd must hold one positive, finite width for each base column")
+    if not (math.isfinite(group_rho) and 0.0 <= group_rho < 1.0):
+        raise ValueError("group_rho must be in [0, 1)")
+    if group is not None:
+        if len(group) != n_channels or any(not isinstance(g, (int, np.integer)) or g < -1 for g in group):
+            raise ValueError("group must hold one whole number from -1 for each channel")
+        group = np.asarray(group, dtype=np.int64)
+    return coef_sd, group
 
 
 def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float) -> None:
@@ -480,64 +495,99 @@ def group_roi_prior(x: np.ndarray, mu: np.ndarray, sd: np.ndarray, rho: float) -
     return lp, -(z - shrink * s) / ((1.0 - rho) * sd)
 
 
+def parameter_values(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.ndarray]:
+    """The channels' parameters at the unconstrained blocks `p` of unpack(), and `gain`, each
+    channel's total contribution on the scale of the scaled KPI."""
+    share, rf = data.is_share, data.is_rf
+    with np.errstate(over="ignore"):
+        effect = np.where(share, sigmoid(p["log_roi"]), np.exp(p["log_roi"]))
+        alpha = sigmoid(p["logit_alpha"])
+        ec_frac = sigmoid(p["ec_raw"])
+        ec = np.where(rf, RF_EC_SHIFT + np.exp(p["ec_raw"]), EC_LO + (EC_HI - EC_LO) * ec_frac)
+    return {
+        "effect": effect,
+        "alpha": alpha,
+        "ec_frac": ec_frac,
+        "ec": ec,
+        "slope": np.exp(p["log_slope"]),
+        "gain": effect * data.effect_scale / data.y_std,
+    }
+
+
+def channel_shape(
+    x: np.ndarray, frequency: np.ndarray | None, alpha: float, ec: float, slope: float, max_lag: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+    """A channel's shape `h` on its scaled series `x` (MODEL.md "Media transforms") and its
+    derivatives by alpha, ec and, for reach and frequency (a `frequency` given), the slope."""
+    if frequency is None:
+        a = adstock(x, alpha, max_lag)
+        da = adstock_dalpha(x, alpha, max_lag)
+        den = a + ec
+        return a / den, ec / (den * den) * da, -a / (den * den), None
+    seen = frequency > 0.0
+    log_ratio = np.zeros(x.size)
+    log_ratio[seen] = np.log(frequency[seen]) - math.log(ec)
+    g = frequency_hill(frequency, ec, slope)
+    curve = g * (1.0 - g)
+    h = adstock(x * g, alpha, max_lag)
+    dh_dalpha = adstock_dalpha(x * g, alpha, max_lag)
+    dh_dec = adstock(x * (-slope / ec * curve), alpha, max_lag)
+    dh_dslope = adstock(x * (curve * log_ratio), alpha, max_lag)
+    return h, dh_dalpha, dh_dec, dh_dslope
+
+
 def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray]:
     """Log posterior density on the unconstrained scale, with all constants, and its gradient."""
     c, t = data.n_channels, data.n_times
     p = unpack(theta, data)
-    log_roi, logit_alpha, ec_raw, b = p["log_roi"], p["logit_alpha"], p["ec_raw"], p["b"]
-    log_slope = p["log_slope"]
-    log_sigma = float(p["log_sigma"][0])
-    share, rf = data.is_share, data.is_rf
-    with np.errstate(over="ignore"):
-        effect = np.where(share, sigmoid(log_roi), np.exp(log_roi))
-        alpha = sigmoid(logit_alpha)
-        ec_frac = sigmoid(ec_raw)
-        ec = np.where(rf, RF_EC_SHIFT + np.exp(ec_raw), EC_LO + (EC_HI - EC_LO) * ec_frac)
-    slope = np.exp(log_slope)
-    sigma = math.exp(log_sigma)
-    gain = effect * data.effect_scale / data.y_std
+    v = parameter_values(p, data)
+    alpha, ec, slope, gain = v["alpha"], v["ec"], v["slope"], v["gain"]
+    sigma = math.exp(float(p["log_sigma"][0]))
 
-    mean = data.base @ b
+    mean = data.base @ p["b"]
     q = np.empty((t, c))
     dq_dalpha = np.empty((t, c))
     dq_dec = np.empty((t, c))
     dq_dslope = np.empty((t, data.n_rf))
     j = 0
     for i in range(c):
-        x = data.media[:, i]
-        if rf[i]:
-            f = data.frequency[:, i]
-            seen = f > 0.0
-            log_ratio = np.zeros(t)
-            log_ratio[seen] = np.log(f[seen]) - math.log(ec[i])
-            g = frequency_hill(f, ec[i], slope[j])
-            curve = g * (1.0 - g)
-            h = adstock(x * g, alpha[i], data.max_lag)
-            dh_dalpha = adstock_dalpha(x * g, alpha[i], data.max_lag)
-            dh_dec = adstock(x * (-slope[j] / ec[i] * curve), alpha[i], data.max_lag)
-            dh_dslope = adstock(x * (curve * log_ratio), alpha[i], data.max_lag)
-        else:
-            a = adstock(x, alpha[i], data.max_lag)
-            da = adstock_dalpha(x, alpha[i], data.max_lag)
-            den = a + ec[i]
-            h = a / den
-            dh_dalpha = ec[i] / (den * den) * da
-            dh_dec = -a / (den * den)
+        f = data.frequency[:, i] if data.is_rf[i] else None
+        h, dh_dalpha, dh_dec, dh_dslope = channel_shape(data.media[:, i], f, alpha[i], ec[i], slope[j] if data.is_rf[i] else 1.0, data.max_lag)
         total = h.sum()
         q[:, i] = h / total
         dq_dalpha[:, i] = dh_dalpha / total - h * dh_dalpha.sum() / (total * total)
         dq_dec[:, i] = dh_dec / total - h * dh_dec.sum() / (total * total)
-        if rf[i]:
+        if data.is_rf[i]:
             dq_dslope[:, j] = dh_dslope / total - h * dh_dslope.sum() / (total * total)
             j += 1
         mean = mean + gain[i] * q[:, i]
 
     resid = data.y - mean
     ss = float(resid @ resid)
-    var = sigma * sigma
+    r = resid / (sigma * sigma)
+    pulls = {
+        "effect": gain * (r @ q),
+        "alpha": gain * (r @ dq_dalpha),
+        "ec": gain * (r @ dq_dec),
+        "slope": gain[data.is_rf] * (r @ dq_dslope),
+        "base": data.base.T @ r,
+    }
+    return assemble(p, v, data, pulls, [ss], [t])
 
-    log_roi_sd = np.array([math.log(v) for v in data.roi_sd])
-    log_ec_sd = np.array([math.log(v) for v in data.ec_sd])
+
+def assemble(
+    p: dict[str, np.ndarray], v: dict[str, np.ndarray], data: ModelData, pulls: dict[str, np.ndarray], ss: list[float], n_obs: list[int]
+) -> tuple[float, np.ndarray]:
+    """The log density and gradient of the blocks of unpack() given the likelihood's pull on each
+    (MODEL.md "Log density and gradient": `pull` is `gain (r . q)`, and so for alpha, ec, the slope
+    and `base^T r`); `ss[i]` and `n_obs[i]` are the residual sum of squares and the count of the
+    observations of `sigma[i]`. A geo model forms the pulls its own way (MODEL.md "Geography")."""
+    c = data.n_channels
+    log_roi, logit_alpha, ec_raw, b, log_slope = p["log_roi"], p["logit_alpha"], p["ec_raw"], p["b"], p["log_slope"]
+    effect, alpha, ec_frac, ec, slope = v["effect"], v["alpha"], v["ec_frac"], v["ec"], v["slope"]
+    share, rf = data.is_share, data.is_rf
+    log_roi_sd = np.array([math.log(s) for s in data.roi_sd])
+    log_ec_sd = np.array([math.log(s) for s in data.ec_sd])
     share_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.share_a, data.share_b)])
     alpha_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.alpha_a, data.alpha_b)])
     pooled = grouped_roi(data)
@@ -578,20 +628,24 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
         slope_mu, slope_sd = data.slope_mu[rf], data.slope_sd[rf]
         lp += float(np.sum(-0.5 * ((log_slope - slope_mu) / slope_sd) ** 2 - np.log(slope_sd) - 0.5 * LOG_2PI))
     lp += float(np.sum(-0.5 * (b / data.coef_sd) ** 2 - np.log(data.coef_sd) - 0.5 * LOG_2PI))
-    lp += math.log(2.0) - 0.5 * var / SIGMA_SD**2 - math.log(SIGMA_SD) - 0.5 * LOG_2PI + log_sigma
-    lp += -0.5 * ss / var - t * log_sigma - 0.5 * t * LOG_2PI
+    sigma_grad = []
+    for log_sigma, ss_i, n in zip(p["log_sigma"], ss, n_obs):
+        log_sigma = float(log_sigma)
+        sigma = math.exp(log_sigma)
+        var = sigma * sigma
+        lp += math.log(2.0) - 0.5 * var / SIGMA_SD**2 - math.log(SIGMA_SD) - 0.5 * LOG_2PI + log_sigma
+        lp += -0.5 * ss_i / var - n * log_sigma - 0.5 * n * LOG_2PI
+        sigma_grad.append(-n + ss_i / var - var / SIGMA_SD**2 + 1.0)
 
-    r = resid / var
     dec_draw = (EC_HI - EC_LO) * ec_frac * (1.0 - ec_frac)
-    pull = gain * (r @ q)
-    pull_ec = gain * (r @ dq_dec)
+    pull, pull_ec = pulls["effect"], pulls["ec"]
     grad_parts = [
         np.where(
             share,
             pull * (1.0 - effect) + data.share_a - (data.share_a + data.share_b) * effect,
             pull + roi_prior_grad,
         ),
-        gain * (r @ dq_dalpha) * alpha * (1.0 - alpha) + (data.alpha_a - (data.alpha_a + data.alpha_b) * alpha),
+        pulls["alpha"] * alpha * (1.0 - alpha) + (data.alpha_a - (data.alpha_a + data.alpha_b) * alpha),
         np.where(
             rf,
             pull_ec * (ec - RF_EC_SHIFT) - (ec_raw - data.ec_mu) / data.ec_sd**2,
@@ -599,8 +653,8 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
         ),
     ]
     if data.n_rf > 0:
-        grad_parts.append(gain[rf] * (r @ dq_dslope) * slope - (log_slope - slope_mu) / slope_sd**2)
-    grad_parts += [data.base.T @ r - b / data.coef_sd**2, [-t + ss / var - var / SIGMA_SD**2 + 1.0]]
+        grad_parts.append(pulls["slope"] * slope - (log_slope - slope_mu) / slope_sd**2)
+    grad_parts += [pulls["base"] - b / data.coef_sd**2, sigma_grad]
     return lp, np.concatenate(grad_parts)
 
 
@@ -633,15 +687,21 @@ def quick_estimate(
     """The posterior mode on the unconstrained scale by L-BFGS on -logp (MODEL.md "Sampler"). `start`
     replaces quick_start(), for the tests; `max_iterations` stops it early, which is how its path is
     compared with the engine's."""
+    x = quick_start(data) if start is None else np.asarray(start, dtype=np.float64)
+    return maximize(lambda theta: logp_and_grad(theta, data), x, max_iterations)
+
+
+def maximize(density, x: np.ndarray, max_iterations: int = QUICK_MAX_ITERATIONS) -> dict:
+    """The L-BFGS of quick_estimate() from `x` on any `density` returning (logp, gradient): a geo
+    model's quick estimate runs the same method on its own density."""
 
     def f(x: np.ndarray) -> tuple[float, np.ndarray]:
-        lp, grad = logp_and_grad(x, data)
+        lp, grad = density(x)
         return -lp, -grad
 
     def result(stop: str) -> dict:
         return {"theta": x, "logp": -fx, "iterations": iterations, "evaluations": evaluations, "stop": stop}
 
-    x = quick_start(data) if start is None else np.asarray(start, dtype=np.float64)
     fx, g = f(x)
     evaluations = 1
     pairs: list[tuple[np.ndarray, np.ndarray]] = []
