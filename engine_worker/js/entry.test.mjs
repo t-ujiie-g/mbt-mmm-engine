@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, loadDataset, readDataset, readDescribed, readGolden, root } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, loadDataset, readDataset, readDescribed, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
 import { LIMITS } from "../../npm/src/limits.ts";
 import * as glue from "./engine.mjs";
 import { call, instantiate, readOutput, writeInput } from "./host.mjs";
@@ -1147,4 +1147,108 @@ test("the correlations of the controls with the KPI are controls.json within 1e-
   // The KPI alone: no control, nothing written.
   writeInput(engine, [1, 2, 3]);
   assert.equal(engine.mmm_control_correlations(3), 0);
+});
+
+// geo_small as buildGeo takes it: the dataset of its files with the baseline of its goldens.
+function geoSmall() {
+  const description = readGolden("geo.json").geo_small;
+  const d = readGeoDataset("geo_small", description);
+  return {
+    d,
+    model: {
+      kpi: d.kpi,
+      population: d.population,
+      controls: d.controls,
+      channels: d.channels.map((c, i) => ({ ...c, spend: d.spend[i], media: d.media[i], frequency: d.frequency[i] })),
+      periodsPerYear: WEEKS_PER_YEAR,
+      config: fixtureConfig(d.kpi[0].length, WEEKS_PER_YEAR),
+      kpiValue: d.kpi_value,
+    },
+  };
+}
+
+test("a geo model built through the glue is that of the engine called directly: quick estimate and chain bit for bit", () => {
+  const { d, model } = geoSmall();
+  const n = glue.buildGeo(engine, model);
+  assert.equal(n, readGolden("geo.json").geo_small.n_params);
+  assert.equal(loadDataset(benchEngine, d, WEEKS_PER_YEAR), n);
+  const mode = glue.quick(engine);
+  benchEngine.bench_quick(1);
+  assert.equal(mode.length, n);
+  for (let i = 0; i < n; i++) assert.equal(mode[i], benchEngine.bench_quick_theta(i), `coordinate ${i}`);
+  // And the reference's mode within the bound of the MoonBit test.
+  readGolden("quick_geo.json").geo_small.theta.forEach((v, i) => assert.ok(Math.abs(mode[i] - v) <= 1e-2, `coordinate ${i}`));
+  const [seed, chain, warmup, draws, accept] = [20261205, 1, 20, 8, 0.99];
+  const got = glue.chain(engine, { seed, chain, warmup, draws, targetAccept: accept });
+  assert.equal(got.draws.length, draws * n);
+  benchEngine.bench_sampler_prepare(chain + 1, warmup, draws, accept, 0);
+  benchEngine.bench_sampler_start(seed, chain);
+  assert.equal(benchEngine.bench_sampler_advance(warmup + draws), 0);
+  for (let k = 0; k < draws; k++) {
+    for (let i = 0; i < n; i++) assert.equal(got.draws[k * n + i], benchEngine.bench_sampler_draw(i, chain, k));
+  }
+  assert.equal(got.divergent, benchEngine.bench_sampler_divergent(chain));
+  assert.equal(got.step, benchEngine.bench_sampler_step(chain));
+  // The results of a geo model are not those of the national exports (step 2-6).
+  writeInput(engine, got.draws);
+  assert.equal(engine.mmm_pool_chain(0), ERROR_INPUT);
+  assert.equal(engine.mmm_fit(), ERROR_INPUT);
+});
+
+test("a geo dataset's inputs are checked against its geos and periods, and its data errors have their codes", () => {
+  const { model } = geoSmall();
+  const G = model.kpi.length;
+  const T = model.kpi[0].length;
+  const kpi = model.kpi.flatMap((row) => row);
+  const priors = call(engine, "mmm_default_priors", [], 0);
+  const c = FIXTURE;
+  const buildPushed = () =>
+    engine.mmm_build(c.n_knots, c.fourier_order, c.period, c.max_lag, c.season_sd, c.season_power, c.group_rho, -1, 1);
+  // One geo is the national model; more than MAX_GEOS, or rows that do not divide the input, are refused.
+  writeInput(engine, kpi.slice(0, T));
+  assert.equal(engine.mmm_set_geo_kpi(1), ERROR_INPUT);
+  writeInput(engine, kpi);
+  assert.equal(engine.mmm_set_geo_kpi(51), ERROR_INPUT);
+  writeInput(engine, kpi.slice(1));
+  assert.equal(engine.mmm_set_geo_kpi(G), ERROR_INPUT);
+  // Nothing is taken before a geo KPI.
+  writeInput(engine, model.population);
+  assert.equal(engine.mmm_set_population(), ERROR_INPUT);
+  writeInput(engine, kpi);
+  assert.equal(engine.mmm_set_geo_kpi(G), T);
+  writeInput(engine, model.population.slice(1));
+  assert.equal(engine.mmm_set_population(), ERROR_INPUT);
+  // A control or channel of the length of the other kind, or a national flag not 0 or 1.
+  writeInput(engine, kpi);
+  assert.equal(engine.mmm_push_geo_control(1), ERROR_INPUT);
+  writeInput(engine, kpi.slice(0, T));
+  assert.equal(engine.mmm_push_geo_control(0), ERROR_INPUT);
+  assert.equal(engine.mmm_push_geo_control(2), ERROR_INPUT);
+  const spend = model.channels[0].spend.flatMap((row) => Array.from(row));
+  writeInput(engine, [...priors, ...spend, ...spend, ...spend.map(() => 0)]);
+  assert.equal(engine.mmm_push_geo_channel(0, 0, 0, 1), ERROR_INPUT);
+  writeInput(engine, [...priors, ...spend, ...spend, ...spend.map(() => 0)]);
+  assert.equal(engine.mmm_push_geo_channel(2, 0, 0, 0), ERROR_INPUT);
+  writeInput(engine, [...priors, ...spend, ...spend, ...spend.map(() => 0)]);
+  assert.equal(engine.mmm_push_geo_channel(0, 0, 0, 0), 1);
+  // A national channel is not pushed into a geo dataset, nor a geo channel into a national one.
+  writeInput(engine, [...priors, ...spend.slice(0, T), ...spend.slice(0, T), ...spend.slice(0, T).map(() => 0)]);
+  assert.equal(engine.mmm_push_channel(0, 0, 0), ERROR_INPUT);
+  // No population yet, then one that is not positive.
+  assert.equal(buildPushed(), ERROR_INPUT);
+  writeInput(engine, [...model.population.slice(1), -1]);
+  assert.equal(engine.mmm_set_population(), G);
+  assert.equal(buildPushed(), ERROR_DATA);
+  writeInput(engine, model.population);
+  assert.equal(engine.mmm_set_population(), G);
+  assert.ok(buildPushed() > 0);
+  // The glue refuses a channel whose series are not all national or all per geo, or rows of another length.
+  const mixed = { ...model, channels: [{ ...model.channels[0], media: model.channels[2].spend }] };
+  assert.throws(() => glue.buildGeo(engine, mixed), RangeError);
+  const short = { ...model, controls: [model.controls[0].map((row) => row.slice(1))] };
+  assert.throws(() => glue.buildGeo(engine, short), RangeError);
+  // A national KPI starts a new dataset and forgets the geo one.
+  writeInput(engine, dataset.kpi);
+  assert.equal(engine.mmm_set_kpi(), dataset.kpi.length);
+  assert.equal(engine.mmm_quick(), ERROR_INPUT);
 });

@@ -178,10 +178,59 @@ export function build(e, model) {
   }
   const zeros = new Float64Array(T);
   for (const c of model.channels) {
-    const priors = c.priors ?? defaultPriors(e, c.variable);
-    writeInput(e, [...PRIOR_KEYS.map((key) => priors[key]), ...c.spend, ...c.media, ...(c.frequency ?? zeros)]);
-    check(e, e.mmm_push_channel(c.variable === "reach_frequency" ? 1 : 0, c.effect === "share" ? 1 : 0, flagWord(c.flags ?? [])));
+    writeInput(e, [...priorsOf(e, c), ...c.spend, ...c.media, ...(c.frequency ?? zeros)]);
+    check(e, e.mmm_push_channel(...channelCodes(c)));
   }
+  return buildPushed(e, model, T);
+}
+
+// A geo series (MODEL.md "Geography"): one series of T values that every geo reads, or one per
+// geo, in the order of the KPI's geos.
+const isNational = (series) => typeof series[0] === "number";
+
+// The values of geo series `series`, geo by geo, each row checked to have `T` values.
+function geoValues(series, G, T) {
+  const rows = isNational(series) ? [series] : series;
+  if (rows.length !== (isNational(series) ? 1 : G) || rows.some((row) => row.length !== T)) {
+    throw new RangeError(`engine: a geo series has ${G} rows of ${T} values, or one row of ${T}`);
+  }
+  return rows.flatMap((row) => Array.from(row));
+}
+
+// Builds a geo model of two or more geos as `build` builds a national one (FORMATS.md "Engine
+// exports", `mmm_set_geo_kpi`): the KPI per geo, the populations, each control and channel a geo
+// series. Returns the number of parameters.
+export function buildGeo(e, model) {
+  const G = model.kpi.length;
+  const T = model.kpi[0]?.length ?? 0;
+  writeInput(e, geoValues(model.kpi, G, T));
+  check(e, e.mmm_set_geo_kpi(G));
+  writeInput(e, model.population);
+  check(e, e.mmm_set_population());
+  for (const series of model.controls) {
+    writeInput(e, geoValues(series, G, T));
+    check(e, e.mmm_push_geo_control(isNational(series) ? 1 : 0));
+  }
+  for (const c of model.channels) {
+    const national = isNational(c.spend);
+    const frequency = c.frequency ?? (national ? new Float64Array(T) : Array.from({ length: G }, () => new Float64Array(T)));
+    const series = [c.spend, c.media, frequency];
+    if (series.some((s) => isNational(s) !== national)) throw new RangeError("engine: a channel's series are all national or all per geo");
+    writeInput(e, [...priorsOf(e, c), ...series.flatMap((s) => geoValues(s, G, T))]);
+    check(e, e.mmm_push_geo_channel(...channelCodes(c), national ? 1 : 0));
+  }
+  return buildPushed(e, model, T);
+}
+
+const priorsOf = (e, c) => {
+  const priors = c.priors ?? defaultPriors(e, c.variable);
+  return PRIOR_KEYS.map((key) => priors[key]);
+};
+
+const channelCodes = (c) => [c.variable === "reach_frequency" ? 1 : 0, c.effect === "share" ? 1 : 0, flagWord(c.flags ?? [])];
+
+// Sets the groups of the pushed channels and builds the model with its config.
+function buildPushed(e, model, T) {
   const config = model.config ?? defaultConfig(e, T, model.periodsPerYear);
   const grouped = model.channels.some((c) => c.group !== undefined);
   writeInput(e, grouped ? model.channels.map((c) => c.group ?? -1) : []);

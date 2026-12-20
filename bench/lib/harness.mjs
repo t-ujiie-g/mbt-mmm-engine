@@ -66,7 +66,8 @@ export function readDataset(name, extra = {}, nControls = controlsInGolden(name)
 }
 
 // The description of a timing-only dataset whose channels are more than spend with an ROI, which
-// make_fixtures.py --timed writes beside its CSV with the keys of an entry of channels.json.
+// make_fixtures.py --timed writes beside its CSV with the keys of an entry of channels.json (with
+// --geo, for a geo dataset, those of an entry of geo.json).
 export function readDescription(name) {
   return JSON.parse(readFileSync(join(root, "bench/fixtures/synthetic", `${name}.json`), "utf8"));
 }
@@ -106,6 +107,48 @@ export function readDescribed(name, description, extra = {}) {
   };
 }
 
+// A dataset of several geos (MODEL.md "Geography") from its three files, with `description` an
+// entry of geo.json or what readDescription() returns for a timed geo dataset. Every series is
+// `G` rows of `T` (geo by geo, in the order of the population file), or one row for the country;
+// a channel without a column for its variable has its spend as its variable.
+export function readGeoDataset(name, description, extra = {}) {
+  const read = (suffix) => {
+    const lines = readFileSync(join(root, "bench/fixtures/synthetic", `${name}${suffix}.csv`), "utf8").trim().split("\n");
+    return { header: lines[0].split(","), rows: lines.slice(1).map((line) => line.split(",")) };
+  };
+  const local = read("");
+  const national = read("_national");
+  const geos = read("_population").rows.map((row) => row[0]);
+  const population = read("_population").rows.map((row) => Number(row[1]));
+  const dates = national.rows.map((row) => row[0]);
+  const at = new Map(local.rows.map((row) => [`${row[0]},${row[1]}`, row]));
+  const column = (title) => {
+    const i = national.header.indexOf(title);
+    if (i >= 0) return national.rows.map((row) => Number(row[i]));
+    const j = local.header.indexOf(title);
+    if (j < 0) throw new Error(`${name} has no column ${title}`);
+    return geos.map((geo) => dates.map((date) => Number(at.get(`${date},${geo}`)[j])));
+  };
+  const zerosLike = (series) => (typeof series[0] === "number" ? series.map(() => 0) : series.map((row) => row.map(() => 0)));
+  const channels = description.channels.map(({ columns }) => {
+    const spend = column(columns.spend);
+    return { spend, media: "media" in columns ? column(columns.media) : spend, frequency: "frequency" in columns ? column(columns.frequency) : zerosLike(spend) };
+  });
+  return {
+    name,
+    geos,
+    population,
+    kpi: column("kpi"),
+    spend: channels.map((c) => c.spend),
+    media: channels.map((c) => c.media),
+    frequency: channels.map((c) => c.frequency),
+    controls: description.control_names.map(column),
+    channels: description.channels.map(({ variable, effect, priors }) => ({ variable, effect, priors })),
+    kpi_value: description.kpi_value,
+    ...extra,
+  };
+}
+
 // The baseline the synthetic datasets carry (synthetic.fixture_config): their goldens are of this
 // model whatever the defaults are, with the flat seasonal prior and independent groups.
 export function fixtureConfig(nTimes, periodsPerYear) {
@@ -122,22 +165,39 @@ export function fixtureConfig(nTimes, periodsPerYear) {
 }
 
 // Runs in the page too, so it uses nothing of Node: feeds a dataset to the entry and builds its
-// model, from the description of its channels when it has one.
+// model, from the description of its channels when it has one, of geos when it has them.
 export function loadDataset(e, dataset, weeksPerYear) {
   e.bench_reset();
+  // The order of the fields of the engine's Priors, as build_channels reads them
+  // (bench/entry/logp.mbt).
+  const priors = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
+  const describe = () =>
+    dataset.channels.forEach((channel, c) => {
+      e.bench_push_channel(channel.variable === "reach_frequency" ? 1 : 0, channel.effect === "share" ? 1 : 0);
+      priors.forEach((key) => e.bench_push_prior(c, channel.priors[key]));
+    });
+  if (dataset.geos) {
+    // A geo series is one row of numbers for the country (geo -1) or a row per geo.
+    const pushGeo = (push, series, index) => {
+      if (typeof series[0] === "number") series.forEach((v) => push(index, -1, v));
+      else series.forEach((row, g) => row.forEach((v) => push(index, g, v)));
+    };
+    dataset.kpi.forEach((row, g) => row.forEach((v) => e.bench_geo_push_kpi(g, v)));
+    dataset.population.forEach((v) => e.bench_geo_push_population(v));
+    dataset.spend.forEach((series, c) => pushGeo(e.bench_geo_push_spend, series, c));
+    dataset.media.forEach((series, c) => pushGeo(e.bench_geo_push_media, series, c));
+    dataset.frequency.forEach((series, c) => pushGeo(e.bench_geo_push_frequency, series, c));
+    dataset.controls.forEach((series, k) => pushGeo(e.bench_geo_push_control, series, k));
+    describe();
+    return e.bench_build_geo(weeksPerYear, dataset.kpi_value);
+  }
   dataset.kpi.forEach((v) => e.bench_push_kpi(v));
   dataset.spend.forEach((series, c) => series.forEach((v) => e.bench_push_spend(c, v)));
   dataset.controls.forEach((series, j) => series.forEach((v) => e.bench_push_control(j, v)));
   if (!dataset.channels) return e.bench_build(weeksPerYear);
   dataset.media.forEach((series, c) => series.forEach((v) => e.bench_push_media(c, v)));
   dataset.frequency.forEach((series, c) => series.forEach((v) => e.bench_push_frequency(c, v)));
-  // The order of the fields of the engine's Priors, as build_channels reads them
-  // (bench/entry/logp.mbt).
-  const priors = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
-  dataset.channels.forEach((channel, c) => {
-    e.bench_push_channel(channel.variable === "reach_frequency" ? 1 : 0, channel.effect === "share" ? 1 : 0);
-    priors.forEach((key) => e.bench_push_prior(c, channel.priors[key]));
-  });
+  describe();
   return e.bench_build_channels(weeksPerYear, dataset.kpi_value);
 }
 

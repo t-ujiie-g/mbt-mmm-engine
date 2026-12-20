@@ -45,6 +45,20 @@ export interface ModelValues {
   firstWeekday?: number;
 }
 
+// A series of a geo model: one of `T` values that every geo reads (national), or one per geo.
+export type GeoSeries = Series | Series[];
+
+export interface GeoModelValues {
+  kpi: Series[];
+  population: Series;
+  controls: GeoSeries[];
+  channels: { variable: string; effect: string; spend: GeoSeries; media: GeoSeries; frequency: GeoSeries | null; group?: number }[];
+  periodsPerYear: number;
+  config?: Config;
+  kpiValue?: number;
+  firstWeekday?: number;
+}
+
 export const LEVELS: readonly string[];
 export const FLAGS: readonly string[];
 export const INPUT_FLAGS: readonly string[];
@@ -74,6 +88,7 @@ export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number):
 export function controlCorrelations(e: Exports, kpi: number[], controls: number[][]): unknown;
 export function calendarShare(e: Exports, series: Series, periodsPerYear: number): number;
 export function build(e: Exports, model: ModelValues): number;
+export function buildGeo(e: Exports, model: GeoModelValues): number;
 export function quick(e: Exports): Float64Array;
 export function chain(
   e: Exports,

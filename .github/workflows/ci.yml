@@ -12,7 +12,8 @@ permissions:
 jobs:
   moon:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The comparison with PyMC on geo_small lengthens the job.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +36,7 @@ jobs:
       - name: moon test (js)
         run: moon test --target js
       # The statistical comparison with PyMC runs on the build the product ships (COMMANDS.md).
-      - name: The sampler against posterior.json and posterior_channels.json (wasm-gc)
+      - name: The sampler against posterior.json, posterior_channels.json and posterior_geo.json (geo_small) on wasm-gc
         run: node bench/checks/posterior.mjs
       - name: The wasm-gc entry in Node (engine_worker/js)
         run: node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs

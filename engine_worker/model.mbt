@@ -31,9 +31,10 @@ let inputs : Inputs = {
 }
 
 ///|
-/// Forgets the dataset, its model and every run on it.
+/// Forgets the dataset, national or of geos, its model and every run on it.
 #export_name("mmm_reset")
 pub fn reset() -> Unit {
+  forget_geo_inputs()
   inputs.kpi = []
   inputs.controls.clear()
   inputs.spend.clear()
@@ -79,7 +80,18 @@ pub fn set_groups() -> Int32 {
 fn forget_model() -> Unit {
   inputs.config = None
   inputs.data = None
+  geo_inputs.data = None
   forget_runs()
+}
+
+///|
+/// The built model, national or of geos.
+fn built_model() -> @model.Model? {
+  match (inputs.data, geo_inputs.data) {
+    (Some(data), _) => Some(National(data))
+    (None, Some(data)) => Some(Geo(data))
+    (None, None) => None
+  }
 }
 
 ///|
@@ -110,8 +122,7 @@ pub fn push_channel(
   let t = inputs.kpi.length()
   guard t > 0 &&
     values.length() == @model.PRIORS_PER_CHANNEL + 3 * t &&
-    reach_frequency is (0 | 1) &&
-    share is (0 | 1) &&
+    channel_of(reach_frequency, share, values) is Some(channel) &&
     input_flags_of(flags) is Some(channel_flags) else {
     return ERROR_INPUT
   }
@@ -121,7 +132,24 @@ pub fn push_channel(
   let at = (k : Int32) => {
     FixedArray::makei(t, s => values[@model.PRIORS_PER_CHANNEL + k * t + s])
   }
-  inputs.channels.push({
+  inputs.channels.push(channel)
+  inputs.spend.push(at(0))
+  inputs.media.push(at(1))
+  inputs.frequency.push(at(2))
+  inputs.channels.length()
+}
+
+///|
+/// The channel whose priors start `values`: of reach and frequency when
+/// `reach_frequency` is 1, with a share for an effect when `share` is 1; `None`
+/// when either is not 0 or 1.
+fn channel_of(
+  reach_frequency : Int32,
+  share : Int32,
+  values : FixedArray[Double],
+) -> @model.Channel? {
+  guard reach_frequency is (0 | 1) && share is (0 | 1) else { return None }
+  Some({
     variable: if reach_frequency == 1 {
       ReachFrequency
     } else {
@@ -134,14 +162,33 @@ pub fn push_channel(
     },
     priors: @model.Priors::from_array(values),
   })
-  inputs.spend.push(at(0))
-  inputs.media.push(at(1))
-  inputs.frequency.push(at(2))
-  inputs.channels.length()
 }
 
 ///|
-/// Builds the model of the pushed dataset (MODEL.md "Baseline", "Priors"); NaN
+/// The code of an error of building a model (FORMATS.md "Engine exports").
+fn build_error_code(error : Error) -> Int32 {
+  match error {
+    @model.SeriesLength(_)
+    | @model.NotFinite(_)
+    | @model.Negative(_)
+    | @model.MaxLag(_)
+    | @model.KpiValue
+    | @model.FrequencyWithoutReach(..)
+    | @model.ShareOfNoKpi(..)
+    | @model.Population => ERROR_DATA
+    @model.ChannelCount(..)
+    | @model.MissingFrequency(..)
+    | @model.RoiWithoutSpend(..)
+    | @model.PriorOutOfRange(..)
+    | @model.MixedChannel(..) => ERROR_CHANNEL
+    @transform.ConstantKpi | @transform.NoSpend => ERROR_SCALE
+    _ => ERROR_INPUT
+  }
+}
+
+///|
+/// Builds the model of the pushed dataset, national or of geos (MODEL.md
+/// "Baseline", "Priors", "Geography"); NaN
 /// for `season_sd`, `season_power` or `group_rho` takes its default. Returns
 /// the number of parameters, or a negative `ERROR_*` (FORMATS.md "Engine exports").
 #export_name("mmm_build")
@@ -156,7 +203,8 @@ pub fn build(
   first_weekday : Int32,
   kpi_value : Double,
 ) -> Int32 {
-  let t = inputs.kpi.length()
+  let geo = geo_inputs.kpi.length() > 0
+  let t = if geo { geo_inputs.kpi[0].length() } else { inputs.kpi.length() }
   guard t > 0 && n_knots >= 1 && fourier_order >= 0 && period > 0.0 else {
     return ERROR_INPUT
   }
@@ -183,6 +231,9 @@ pub fn build(
     },
     first_weekday,
   }
+  if geo {
+    return build_geo(config, kpi_value)
+  }
   let base = @model.base_design(t, config, inputs.controls) catch {
     _ => return ERROR_KNOTS
   }
@@ -203,19 +254,7 @@ pub fn build(
     group~,
     group_rho=config.group_rho,
   ) catch {
-    @model.SeriesLength(_)
-    | @model.NotFinite(_)
-    | @model.Negative(_)
-    | @model.MaxLag(_)
-    | @model.KpiValue
-    | @model.FrequencyWithoutReach(..)
-    | @model.ShareOfNoKpi(..) => return ERROR_DATA
-    @model.ChannelCount(..)
-    | @model.MissingFrequency(..)
-    | @model.RoiWithoutSpend(..)
-    | @model.PriorOutOfRange(..) => return ERROR_CHANNEL
-    @transform.ConstantKpi | @transform.NoSpend => return ERROR_SCALE
-    _ => return ERROR_INPUT
+    error => return build_error_code(error)
   }
   inputs.config = Some(config)
   inputs.data = Some(data)

@@ -92,7 +92,7 @@ test "a chain follows the traces of sampler.json: counts and flags identical, nu
       other => fail("no scale estimate " + other)
     }
     let chain = @sampler.Chain::new(
-      data,
+      National(data),
       trace.mode,
       golden.settings.seed.to_uint64(),
       golden.settings.chain,
@@ -146,7 +146,13 @@ test "the same seed and chain give the same draws; another chain or seed does no
   let mode = @model.quick_estimate(data).theta
   let settings = { ..@sampler.Settings::default(), warmup: 20, }
   let run = (seed : UInt64, chain_index : Int32) => {
-    let chain = @sampler.Chain::new(data, mode, seed, chain_index, settings~)
+    let chain = @sampler.Chain::new(
+      National(data),
+      mode,
+      seed,
+      chain_index,
+      settings~,
+    )
     let x = FixedArray::make(chain.n_params(), 0.0)
     let out = []
     for _ in 0..<30 {
@@ -171,7 +177,7 @@ test "Chain::new refuses a mode of the wrong length" {
   let data = model_data("weekly_short")
   let short = FixedArray::make(data.n_params() - 1, 0.0)
   let refused = try {
-    let _ = @sampler.Chain::new(data, short, 1, 0)
+    let _ = @sampler.Chain::new(National(data), short, 1, 0)
     false
   } catch {
     StartLength(expected~, got~) =>
@@ -196,7 +202,7 @@ test "a chain on a dataset: warm-up flags, finite draws and the step size it rep
   let data = model_data("weekly_short")
   let mode = @model.quick_estimate(data).theta
   let settings = { ..@sampler.Settings::default(), warmup: 40, }
-  let chain = @sampler.Chain::new(data, mode, 20261205, 2, settings~)
+  let chain = @sampler.Chain::new(National(data), mode, 20261205, 2, settings~)
   let x = FixedArray::make(chain.n_params(), 0.0)
   let grad = FixedArray::make(chain.n_params(), 0.0)
   let work = @model.Workspace::new(data)
@@ -215,4 +221,33 @@ test "a chain on a dataset: warm-up flags, finite draws and the step size it rep
     assert_eq(@model.logp_and_grad(x, data, work, grad), stats.logp)
     assert_true(stats.energy >= -stats.logp)
   }
+}
+
+///|
+test "a chain on a geo model: draws on its parameters, the log density of each draw" {
+  let model = @testdata.GeoDataset::parse(@testdata.geo_small_fixture).model()
+  guard model is Geo(data) else { fail("geo_small is a model of several geos") }
+  let mode = model.quick_estimate().theta
+  let settings = { ..@sampler.Settings::default(), warmup: 10, }
+  let chain = @sampler.Chain::new(model, mode, 20261205, 1, settings~)
+  let n = chain.n_params()
+  assert_eq(n, data.n_params())
+  let x = FixedArray::make(n, 0.0)
+  let grad = FixedArray::make(n, 0.0)
+  let work = @model.GeoWorkspace::new(data)
+  for i in 0..<15 {
+    chain.transition()
+    let stats = chain.stats()
+    assert_eq(stats.warmup, i < 10)
+    assert_true(stats.depth <= @sampler.SAMPLER_MAX_DEPTH)
+    chain.write_position(x)
+    assert_eq(@model.geo_logp_and_grad(x, data, work, grad), stats.logp)
+  }
+  let refused = try {
+    let _ = @sampler.Chain::new(model, FixedArray::make(n + 1, 0.0), 1, 0)
+    false
+  } catch {
+    StartLength(expected~, got~) => expected == n && got == n + 1
+  }
+  assert_true(refused)
 }

@@ -4,7 +4,7 @@ reference" lists every option and what each output depends on).
     python3 make_fixtures.py              # datasets and the deterministic goldens
     python3 make_fixtures.py --posterior  # also samples the PyMC model (needs pymc, a few minutes)
     python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
-    python3 make_fixtures.py --geo        # only the datasets and goldens of GEO_DATASETS (--posterior: their PyMC posterior)
+    python3 make_fixtures.py --geo        # only the geo datasets and the goldens of GEO_DATASETS (--posterior: their PyMC posterior)
     python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
 """
 
@@ -148,14 +148,19 @@ CHANNEL_COLUMNS = {
 # "Geography" reads them: `<name>.csv`, long, with a `geo` column (the KPI and what is per geo);
 # `<name>_national.csv`, the national channels and controls; `<name>_population.csv`.
 GEO_DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
+# Geo datasets that are only timed. No golden holds them: the description of their channels is a
+# file beside their CSVs (timed_geo_description()).
+TIMED_GEO_DATASETS = (synthetic.geo_47,)
+_GEO_FOUR_CHANNELS = [
+    {"spend": "search"},
+    {"spend": "social"},
+    {"spend": "tv"},
+    {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
+]
 GEO_COLUMNS = {
     "geo_small": [{"spend": "search"}, {"spend": "social"}, {"spend": "tv"}],
-    "geo_skewed": [
-        {"spend": "search"},
-        {"spend": "social"},
-        {"spend": "tv"},
-        {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
-    ],
+    "geo_skewed": _GEO_FOUR_CHANNELS,
+    "geo_47": _GEO_FOUR_CHANNELS,
 }
 GEO_CONTROL_FORMAT = {"temperature": "{:.1f}", "holiday": "{:.0f}"}
 # How a series is printed: money and frequencies with 2 decimals, a delivery as a whole number.
@@ -1751,8 +1756,37 @@ def quick_geo_golden(dataset: dict) -> dict:
     }
 
 
+def timed_geo_description(dataset: dict) -> dict:
+    """What a measurement needs to build the model of a dataset of TIMED_GEO_DATASETS, with the
+    keys of an entry of geo.json."""
+    data = synthetic.geo_model_data(dataset)
+    return {
+        "dataset": dataset["name"],
+        "config": dataset["config"],
+        "geos": dataset["geos"],
+        "population": dataset["population"].tolist(),
+        "base_columns": synthetic.base_design({**dataset, "controls": {}})[1],
+        "control_names": list(dataset["controls"]),
+        "control_national": [bool(np.asarray(v).ndim == 1) for v in dataset["controls"].values()],
+        "n_geos": data.n_geos,
+        "n_times": data.n_times,
+        "n_channels": data.n_channels,
+        "n_params": data.n_params,
+        "channels": [
+            {**ch, "national": bool(data.national[c])}
+            for c, ch in enumerate(channel_descriptions(dataset, data, GEO_COLUMNS[dataset["name"]]))
+        ],
+        "kpi_value": data.kpi_value,
+    }
+
+
 def write_geo(posterior: bool) -> None:
-    """The fixtures and goldens of GEO_DATASETS; with PyMC, posterior_geo.json."""
+    """The fixtures and goldens of GEO_DATASETS; with PyMC, posterior_geo.json. Also the fixtures
+    of TIMED_GEO_DATASETS, each with the description of its channels."""
+    for make in TIMED_GEO_DATASETS:
+        dataset = write_geo_exactly(make())
+        path = FIXTURES / f"{dataset['name']}.json"
+        path.write_text(json.dumps(timed_geo_description(dataset), indent=1) + "\n")
     datasets = [write_geo_exactly(make()) for make in GEO_DATASETS]
     dump("geo.json", {d["name"]: geo_golden(d) for d in datasets})
     dump("quick_geo.json", {d["name"]: quick_geo_golden(d) for d in datasets})

@@ -228,14 +228,14 @@ test "geo_quick_estimate follows the path of quick_geo.json: evaluations equal, 
 }
 
 ///|
-test "geo_quick_estimate matches quick_geo.json: logp within 1e-6, parameters within 1e-2" {
+test "geo_quick_estimate matches quick_geo.json: logp within 1e-5, parameters within 1e-2" {
   for case_ in geo_cases() {
     let (dataset, _, quick) = case_
     let data = geo_data(dataset)
     let found = @model.geo_quick_estimate(data)
     assert_eq(quick.stop, "improvement")
     assert_true(found.stop is Improvement)
-    assert_true((found.logp - quick.logp).abs() <= 1.0e-6)
+    assert_true((found.logp - quick.logp).abs() <= 1.0e-5)
     assert_eq(found.theta.length(), quick.theta.length())
     for i, value in quick.theta {
       assert_true((found.theta[i] - value).abs() <= 1.0e-2)

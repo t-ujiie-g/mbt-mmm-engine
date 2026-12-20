@@ -1,0 +1,306 @@
+{
+ "measured": "2026-12-20",
+ "engine_commit": "2f09ff8",
+ "settings": "engine defaults",
+ "seed": 20261205,
+ "bounds": {
+  "meanError": 0.2,
+  "sdRatio": [
+   0.85,
+   1.15
+  ],
+  "quantileError": 0.3,
+  "maxRhat": 1.01,
+  "minEss": 400
+ },
+ "datasets": {
+  "weekly_3ch": {
+   "n_params": 19,
+   "seed": 20261205,
+   "gradients": 3280245,
+   "gradients_chains": [
+    918357,
+    805352,
+    800060,
+    756476
+   ],
+   "warmup_gradients": 1124805,
+   "divergent": 0,
+   "mean_tree_depth": 7.8855,
+   "mean_tree_depth_chains": [
+    8.016,
+    7.862,
+    7.9255,
+    7.7385
+   ],
+   "max_tree_depth": 9,
+   "gradients_per_draw": 269.43,
+   "ess_per_gradient": 0.0004583544144391199,
+   "step_sizes": [
+    0.013166785617903066,
+    0.014766136707118297,
+    0.013431224107128777,
+    0.017110248235657155
+   ],
+   "max_rhat": 1.0029065543038653,
+   "min_ess_bulk": 1503.5147761918508,
+   "mean_error_sd": 0.052369300979977426,
+   "sd_ratio": [
+    0.9712746052455896,
+    1.0353896149582884
+   ],
+   "quantile_error_sd": 0.10869081370163367,
+   "worst_coordinates": {
+    "rhat": 10,
+    "ess_bulk": 12,
+    "mean": 10,
+    "sd_low": 3,
+    "sd_high": 16,
+    "quantile": 10
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "3359cc8d09071dbc"
+  },
+  "weekly_low": {
+   "n_params": 20,
+   "seed": 20261205,
+   "gradients": 2532297,
+   "gradients_chains": [
+    585581,
+    639928,
+    663634,
+    643154
+   ],
+   "warmup_gradients": 941865,
+   "divergent": 0,
+   "mean_tree_depth": 7.32125,
+   "mean_tree_depth_chains": [
+    7.233,
+    7.3675,
+    7.341,
+    7.3435
+   ],
+   "max_tree_depth": 8,
+   "gradients_per_draw": 198.804,
+   "ess_per_gradient": 0.0009930858633720083,
+   "step_sizes": [
+    0.021372886308072412,
+    0.01955157073764033,
+    0.019076732378796986,
+    0.02183362128072537
+   ],
+   "max_rhat": 1.002175093743101,
+   "min_ess_bulk": 2514.7883525593465,
+   "mean_error_sd": 0.04479990858086557,
+   "sd_ratio": [
+    0.9540769127489286,
+    1.0208122122890786
+   ],
+   "quantile_error_sd": 0.1719627723756896,
+   "worst_coordinates": {
+    "rhat": 10,
+    "ess_bulk": 15,
+    "mean": 4,
+    "sd_low": 4,
+    "sd_high": 6,
+    "quantile": 4
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "23d09738d342d8f1"
+  },
+  "weekly_short": {
+   "n_params": 17,
+   "seed": 20261205,
+   "gradients": 1809428,
+   "gradients_chains": [
+    434084,
+    451486,
+    486080,
+    437778
+   ],
+   "warmup_gradients": 710636,
+   "divergent": 0,
+   "mean_tree_depth": 6.96175,
+   "mean_tree_depth_chains": [
+    6.9535,
+    6.943,
+    6.9845,
+    6.966
+   ],
+   "max_tree_depth": 8,
+   "gradients_per_draw": 137.349,
+   "ess_per_gradient": 0.001564385288100316,
+   "step_sizes": [
+    0.024947743903995873,
+    0.027662328687440643,
+    0.023020156271246567,
+    0.028127182951432635
+   ],
+   "max_rhat": 1.0027864889934528,
+   "min_ess_bulk": 2830.6425430767786,
+   "mean_error_sd": 0.0573640074518924,
+   "sd_ratio": [
+    0.9659871181543407,
+    1.0174662134784715
+   ],
+   "quantile_error_sd": 0.09143906934472985,
+   "worst_coordinates": {
+    "rhat": 15,
+    "ess_bulk": 15,
+    "mean": 0,
+    "sd_low": 15,
+    "sd_high": 11,
+    "quantile": 15
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "8647b9199ac18bfa"
+  },
+  "weekly_mixed": {
+   "n_params": 23,
+   "seed": 20261205,
+   "gradients": 2516364,
+   "gradients_chains": [
+    666826,
+    540900,
+    593360,
+    715278
+   ],
+   "warmup_gradients": 920348,
+   "divergent": 0,
+   "mean_tree_depth": 7.29575,
+   "mean_tree_depth_chains": [
+    7.4525,
+    7.0365,
+    7.1385,
+    7.5555
+   ],
+   "max_tree_depth": 9,
+   "gradients_per_draw": 199.502,
+   "ess_per_gradient": 0.0006175397985444832,
+   "step_sizes": [
+    0.02014811853630854,
+    0.024022743864123158,
+    0.025704626801648065,
+    0.020824610706601875
+   ],
+   "max_rhat": 1.003745328474558,
+   "min_ess_bulk": 1553.95491762459,
+   "mean_error_sd": 0.03419550470797859,
+   "sd_ratio": [
+    0.951005865678501,
+    1.0509581554965144
+   ],
+   "quantile_error_sd": 0.123182607453012,
+   "worst_coordinates": {
+    "rhat": 15,
+    "ess_bulk": 15,
+    "mean": 3,
+    "sd_low": 3,
+    "sd_high": 11,
+    "quantile": 5
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "a1dbe44e6b7a6b08"
+  },
+  "weekly_count": {
+   "n_params": 18,
+   "seed": 20261205,
+   "gradients": 2496368,
+   "gradients_chains": [
+    553842,
+    650232,
+    658264,
+    634030
+   ],
+   "warmup_gradients": 865416,
+   "divergent": 0,
+   "mean_tree_depth": 7.336875,
+   "mean_tree_depth_chains": [
+    7.1095,
+    7.372,
+    7.4515,
+    7.4145
+   ],
+   "max_tree_depth": 8,
+   "gradients_per_draw": 203.869,
+   "ess_per_gradient": 0.0006008473011405264,
+   "step_sizes": [
+    0.026415998518121885,
+    0.020533112521347947,
+    0.022179746573632534,
+    0.019441054106678474
+   ],
+   "max_rhat": 1.0035274837555408,
+   "min_ess_bulk": 1499.9359754535735,
+   "mean_error_sd": 0.04052513699968556,
+   "sd_ratio": [
+    0.9640640298971456,
+    1.0378252674620436
+   ],
+   "quantile_error_sd": 0.06974170758188876,
+   "worst_coordinates": {
+    "rhat": 9,
+    "ess_bulk": 10,
+    "mean": 8,
+    "sd_low": 4,
+    "sd_high": 3,
+    "quantile": 9
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "d365d2a91f07f4a0"
+  },
+  "geo_small": {
+   "n_params": 53,
+   "seed": 20261205,
+   "gradients": 5985172,
+   "gradients_chains": [
+    1477390,
+    1475186,
+    1525652,
+    1506944
+   ],
+   "warmup_gradients": 2004010,
+   "divergent": 0,
+   "mean_tree_depth": 8.819125,
+   "mean_tree_depth_chains": [
+    8.7785,
+    8.796,
+    8.846,
+    8.856
+   ],
+   "max_tree_depth": 10,
+   "gradients_per_draw": 497.64525,
+   "ess_per_gradient": 0.0003639556370774353,
+   "step_sizes": [
+    0.010989127198616633,
+    0.01104741895862908,
+    0.00980948513937866,
+    0.010375149143603931
+   ],
+   "max_rhat": 1.002396157594263,
+   "min_ess_bulk": 2178.3370882780277,
+   "mean_error_sd": 0.033937868372190635,
+   "sd_ratio": [
+    0.9185046585878537,
+    1.055961538120671
+   ],
+   "quantile_error_sd": 0.10948855881223946,
+   "worst_coordinates": {
+    "rhat": 17,
+    "ess_bulk": 42,
+    "mean": 52,
+    "sd_low": 19,
+    "sd_high": 17,
+    "quantile": 36
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "b61678d9b2f5990a"
+  }
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "measured": "2026-12-20",
+ "engine_commit": "30c2f78",
+ "settings": "engine defaults",
+ "seed": 20261205,
+ "bounds": {
+  "meanError": 0.2,
+  "sdRatio": [
+   0.85,
+   1.15
+  ],
+  "quantileError": 0.3,
+  "maxRhat": 1.01,
+  "minEss": 400
+ },
+ "datasets": {
+  "geo_skewed": {
+   "n_params": 98,
+   "seed": 20261205,
+   "gradients": 7764465,
+   "gradients_chains": [
+    2042606,
+    1717206,
+    1701947,
+    2302706
+   ],
+   "warmup_gradients": 2557745,
+   "divergent": 0,
+   "mean_tree_depth": 9.1275,
+   "mean_tree_depth_chains": [
+    9.1705,
+    9.018,
+    9.0055,
+    9.316
+   ],
+   "max_tree_depth": 10,
+   "gradients_per_draw": 650.84,
+   "ess_per_gradient": 0.0002002972083569006,
+   "step_sizes": [
+    0.006183526827968646,
+    0.008184892916751488,
+    0.008166456890206602,
+    0.006304924984480746
+   ],
+   "max_rhat": 1.0024119746512623,
+   "min_ess_bulk": 1555.2006638848623,
+   "mean_error_sd": 0.04419051636694227,
+   "sd_ratio": [
+    0.9137532122938834,
+    1.0584006061898226
+   ],
+   "quantile_error_sd": 0.17168291507900835,
+   "worst_coordinates": {
+    "rhat": 67,
+    "ess_bulk": 13,
+    "mean": 10,
+    "sd_low": 10,
+    "sd_high": 74,
+    "quantile": 1
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "14c60a651e69e59a"
+  }
+ }
+}

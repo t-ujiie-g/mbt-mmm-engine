@@ -30,13 +30,13 @@ fn forget_runs() -> Unit {
 }
 
 ///|
-/// Finds the quick estimate of the built model (MODEL.md "Quick estimate")
-/// and writes it, one f64 per parameter. Returns their number, or a negative
-/// `ERROR_*` without a model.
+/// Finds the quick estimate of the built model, national or of geos (MODEL.md
+/// "Quick estimate"), and writes it, one f64 per parameter. Returns their
+/// number, or a negative `ERROR_*` without a model.
 #export_name("mmm_quick")
 pub fn quick() -> Int32 {
-  guard inputs.data is Some(data) else { return ERROR_INPUT }
-  let found = @model.quick_estimate(data).theta
+  guard built_model() is Some(model) else { return ERROR_INPUT }
+  let found = model.quick_estimate().theta
   mode.val = Some(found)
   written(found)
 }
@@ -53,7 +53,7 @@ pub fn chain_start(
   draws : Int32,
   target_accept : Double,
 ) -> Int32 {
-  guard inputs.data is Some(data) &&
+  guard built_model() is Some(model) &&
     chain >= 0 &&
     warmup >= 0 &&
     draws >= 1 &&
@@ -64,17 +64,17 @@ pub fn chain_start(
   let start = match mode.val {
     Some(theta) => theta
     None => {
-      let theta = @model.quick_estimate(data).theta
+      let theta = model.quick_estimate().theta
       mode.val = Some(theta)
       theta
     }
   }
   let seed = seed_of(seed_high, seed_low)
   let settings = { ..@sampler.Settings::default(), warmup, target_accept, }
-  let sampler = @sampler.Chain::new(data, start, seed, chain, settings~) catch {
+  let sampler = @sampler.Chain::new(model, start, seed, chain, settings~) catch {
     _ => return ERROR_INPUT
   }
-  let n = data.n_params()
+  let n = model.n_params()
   // The draws must fit the output that `mmm_chain_draws` writes them to.
   guard draws.to_int64() * n.to_int64() <=
     (@wasmio.MAX_OUTPUT_BYTES / 8).to_int64() else {

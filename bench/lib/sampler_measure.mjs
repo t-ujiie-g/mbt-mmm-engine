@@ -1,7 +1,7 @@
-// What timing/sampler.mjs and checks/posterior.mjs share: the settings of a run and the function
-// that runs them on the bench entry. The function also runs in a page, so it uses nothing but
-// loadDataset and the web platform.
-import { loadDataset, readDataset, readDescribed, readGolden } from "./harness.mjs";
+// What timing/sampler.mjs, timing/sampler_geo.mjs and checks/posterior.mjs share: the settings of
+// a run and the function that runs them on the bench entry. The function also runs in a page, so
+// it uses nothing but loadDataset and the web platform.
+import { loadDataset, readDataset, readDescribed, readGeoDataset, readGolden } from "./harness.mjs";
 
 export const CHAINS = 4;
 export const DRAWS = 1000;
@@ -34,6 +34,16 @@ export function readDescribedModelled(name, settings, seeds) {
   return readDescribed(name, readGolden("channels.json")[name], { posterior, settings, seeds });
 }
 
+// The geo datasets of posterior_geo.json (MODEL.md "Geography").
+export const GEO_MODELLED = ["geo_small", "geo_skewed"];
+
+// A geo dataset with what PyMC found for each coordinate the sampler draws (`unconstrained` in
+// posterior_geo.json), which is what the entry stores for it.
+export function readGeoModelled(name, settings, seeds) {
+  const posterior = readGolden("posterior_geo.json")[name].unconstrained.map(({ mean, sd, q05, q95 }) => ({ mean, sd, q05, q95 }));
+  return readGeoDataset(name, readGolden("geo.json")[name], { posterior, settings, seeds });
+}
+
 // The bounds of the comparison with PyMC (COMMANDS.md "Goldens") are defined in the function,
 // which is all of this file a page receives; it returns them as `bounds`.
 export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
@@ -64,9 +74,13 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
         const chains = e.bench_sampler_chains();
         const draws = e.bench_sampler_draws();
         const ms = [];
+        const chainGradients = [];
+        const chainDepths = [];
         let gradients = 0;
         let warmupGradients = 0;
         let divergent = 0;
+        let depths = 0;
+        let deepest = 0;
         const steps = [];
         for (let chain = 0; chain < chains; chain++) {
           let spent = 0;
@@ -90,9 +104,13 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
             });
           }
           ms.push(spent);
+          chainGradients.push(e.bench_sampler_gradients(chain));
+          chainDepths.push(e.bench_sampler_depths(chain) / draws);
           gradients += e.bench_sampler_gradients(chain);
           warmupGradients += e.bench_sampler_warmup_gradients(chain);
           divergent += e.bench_sampler_divergent(chain);
+          depths += e.bench_sampler_depths(chain);
+          deepest = Math.max(deepest, e.bench_sampler_deepest(chain));
           steps.push(e.bench_sampler_step(chain));
         }
         let maxRhat = 0;
@@ -101,6 +119,8 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
         let quantileError = 0;
         let sdLow = Infinity;
         let sdHigh = 0;
+        // The coordinate of each largest distance, rhat and smallest ess_bulk.
+        const worst = {};
         let checksum = 0xcbf29ce484222325n;
         for (let p = 0; p < n; p++) {
           const values = [];
@@ -115,18 +135,26 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
           const mean = values.reduce((a, b) => a + b, 0) / values.length;
           const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / values.length);
           values.sort((a, b) => a - b);
-          maxRhat = Math.max(maxRhat, e.bench_sampler_rhat(p));
-          minEss = Math.min(minEss, e.bench_sampler_ess(p));
+          // Math.max and Math.min keep a NaN, which then fails the bounds.
+          const rhat = e.bench_sampler_rhat(p);
+          const ess = e.bench_sampler_ess(p);
+          if (!(rhat <= maxRhat)) worst.rhat = p;
+          if (!(ess >= minEss)) worst.ess_bulk = p;
+          maxRhat = Math.max(maxRhat, rhat);
+          minEss = Math.min(minEss, ess);
           if (!dataset.posterior) continue;
           const want = dataset.posterior[p];
-          meanError = Math.max(meanError, Math.abs(mean - want.mean) / want.sd);
-          sdLow = Math.min(sdLow, sd / want.sd);
-          sdHigh = Math.max(sdHigh, sd / want.sd);
-          quantileError = Math.max(
-            quantileError,
-            Math.abs(quantile(values, 0.05) - want.q05) / want.sd,
-            Math.abs(quantile(values, 0.95) - want.q95) / want.sd,
-          );
+          const off = Math.abs(mean - want.mean) / want.sd;
+          const ratio = sd / want.sd;
+          const quantileOff = Math.max(Math.abs(quantile(values, 0.05) - want.q05), Math.abs(quantile(values, 0.95) - want.q95)) / want.sd;
+          if (!(off <= meanError)) worst.mean = p;
+          if (!(ratio >= sdLow)) worst.sd_low = p;
+          if (!(ratio <= sdHigh)) worst.sd_high = p;
+          if (!(quantileOff <= quantileError)) worst.quantile = p;
+          meanError = Math.max(meanError, off);
+          sdLow = Math.min(sdLow, ratio);
+          sdHigh = Math.max(sdHigh, ratio);
+          quantileError = Math.max(quantileError, quantileOff);
         }
         const converged = maxRhat < BOUNDS.maxRhat && minEss > BOUNDS.minEss;
         const msSlowest = Math.max(...ms);
@@ -139,8 +167,14 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
           ms_slowest: msSlowest,
           ms_total: msTotal,
           gradients,
+          gradients_chains: chainGradients,
           warmup_gradients: warmupGradients,
           divergent,
+          mean_tree_depth: depths / (chains * draws),
+          mean_tree_depth_chains: chainDepths,
+          max_tree_depth: deepest,
+          gradients_per_draw: (gradients - warmupGradients) / (chains * draws),
+          ess_per_gradient: minEss / gradients,
           step_sizes: steps,
           max_rhat: maxRhat,
           min_ess_bulk: minEss,
@@ -149,6 +183,7 @@ export async function measureSampler(wasmBytes, datasets, weeksPerYear) {
           mean_error_sd: dataset.posterior ? meanError : null,
           sd_ratio: dataset.posterior ? [sdLow, sdHigh] : null,
           quantile_error_sd: dataset.posterior ? quantileError : null,
+          worst_coordinates: worst,
           within_bounds: dataset.posterior
             ? meanError <= BOUNDS.meanError &&
               sdLow >= BOUNDS.sdRatio[0] &&
