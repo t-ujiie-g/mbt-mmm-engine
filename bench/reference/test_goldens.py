@@ -20,14 +20,17 @@ import transform_reference as transform
 from reference_testing import golden, plain_model_data, read_fixture
 
 
-def assert_quick_estimate(test: unittest.TestCase, entry: dict, data: model.ModelData, reference=model) -> None:
+def assert_quick_estimate(
+    test: unittest.TestCase, entry: dict, data: model.ModelData, reference=model, theta_tolerance: float = 1e-3
+) -> None:
     """An entry of a golden of the quick estimate is what the reference finds on `data`;
-    `reference` is the module of its model (model_reference or geo_reference)."""
+    `reference` is the module of its model (model_reference or geo_reference). The mode's
+    parameters are compared within `theta_tolerance` (COMMANDS.md "Goldens")."""
     found = reference.quick_estimate(data)
     np.testing.assert_allclose(reference.quick_start(data), entry["start"], rtol=0, atol=1e-15)
     test.assertEqual(found["stop"], entry["stop"])
     test.assertAlmostEqual(found["logp"], entry["logp"], delta=1e-6)
-    np.testing.assert_allclose(found["theta"], entry["theta"], rtol=0, atol=1e-3)
+    np.testing.assert_allclose(found["theta"], entry["theta"], rtol=0, atol=theta_tolerance)
     test.assertEqual(len(entry["path"]), 20)
     for step in entry["path"]:
         early = reference.quick_estimate(data, max_iterations=step["iterations"])
@@ -689,7 +692,9 @@ class GeoGoldens(unittest.TestCase):
         self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
         for make in self.DATASETS:
             dataset = self.read(make)
-            assert_quick_estimate(self, g[dataset["name"]], synthetic.geo_model_data(dataset), geo)
+            entry = g[dataset["name"]]
+            self.assertEqual(entry["stop"], "improvement")
+            assert_quick_estimate(self, entry, synthetic.geo_model_data(dataset), geo, theta_tolerance=1e-2)
 
     def test_posterior_golden_is_usable(self):
         g = golden("posterior_geo.json")

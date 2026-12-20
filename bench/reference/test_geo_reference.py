@@ -216,6 +216,20 @@ class Geo(unittest.TestCase):
         np.testing.assert_array_equal(start[: national.size - 1], national[:-1])
         np.testing.assert_array_equal(start[national.size - 1 :], 0.0)
 
+    def test_far_points_give_a_density_that_is_not_finite(self):
+        # Where sigma underflows or overflows, and from far starts that reach such points.
+        data = synthetic.geo_model_data(synthetic.geo_small())
+        at_sigma = 3 * data.n_channels + data.n_rf + data.n_base
+        with np.errstate(all="ignore"):
+            for log_sigma in (-800.0, 800.0):
+                theta = geo.quick_start(data)
+                theta[at_sigma] = log_sigma
+                self.assertFalse(math.isfinite(geo.logp_and_grad(theta, data)[0]))
+            for seed in range(6):
+                far = geo.quick_start(data) + np.random.default_rng(seed).normal(0.0, 5.0, data.n_params)
+                found = geo.quick_estimate(data, far, max_iterations=50)
+                self.assertIn(found["stop"], ("line_search", "iterations"))
+
     def test_input_errors(self):
         dataset = synthetic.geo_small()
         base = synthetic.geo_shared_design(dataset)
