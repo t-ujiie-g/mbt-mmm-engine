@@ -193,83 +193,6 @@ pub fn build_model_data(
 }
 
 ///|
-fn check_series(
-  series : FixedArray[Double],
-  which : Series,
-  n_times : Int32,
-  negative~ : Bool,
-) -> Unit raise DataError {
-  if series.length() != n_times {
-    raise SeriesLength(which)
-  }
-  for x in series {
-    if !x.is_finite() {
-      raise NotFinite(which)
-    }
-    if !negative && x < 0.0 {
-      raise Negative(which)
-    }
-  }
-}
-
-///|
-/// What is refused before anything is computed.
-fn check_inputs(
-  kpi : FixedArray[Double],
-  spend : Array[FixedArray[Double]],
-  base : Array[FixedArray[Double]],
-  max_lag : Int32,
-  media : Array[FixedArray[Double]],
-  kpi_value : Double,
-  prior : ModelPriors,
-) -> Unit raise DataError {
-  let { coef_sd, group, group_rho, } = prior
-  let n = kpi.length()
-  if n == 0 {
-    raise SeriesLength(Kpi)
-  }
-  check_series(kpi, Kpi, n, negative=true)
-  for i, series in spend {
-    check_series(series, Spend(i), n, negative=false)
-  }
-  for i, series in media {
-    check_series(series, Media(i), n, negative=false)
-  }
-  for k, column in base {
-    check_series(column, Base(k), n, negative=true)
-  }
-  if max_lag < 0 || max_lag > n {
-    raise MaxLag(max_lag)
-  }
-  if !(kpi_value.is_finite() && kpi_value > 0.0) {
-    raise KpiValue
-  }
-  if coef_sd.length() > 0 {
-    if coef_sd.length() != base.length() {
-      raise CoefSd
-    }
-    for sd in coef_sd {
-      if !(sd.is_finite() && sd > 0.0) {
-        raise CoefSd
-      }
-    }
-  }
-  if !(group_rho >= 0.0 && group_rho < 1.0) {
-    raise GroupRho
-  }
-  if group.length() > 0 {
-    if group.length() != spend.length() {
-      raise Group
-    }
-    for g in group {
-      if g < -1 {
-        raise Group
-      }
-    }
-  }
-}
-
-///|
 /// Scales a model whose channels are described one by one (MODEL.md
 /// "Channels"): `media` is each one's variable, `kpi_value` the value of a unit
 /// of a count KPI. Raises the errors of MODEL.md "Input errors".
@@ -295,33 +218,11 @@ pub fn build_channel_model_data(
     raise ChannelCount(expected=c, got=spend.length())
   }
   check_inputs(kpi, spend, base, max_lag, media, kpi_value, prior)
-  for i, channel in channels {
-    if channel.variable is ReachFrequency {
-      if i >= frequency.length() {
-        raise MissingFrequency(channel=i)
-      }
-      check_series(frequency[i], Frequency(i), kpi.length(), negative=false)
-      for t, f in frequency[i] {
-        if (f > 0.0) != (media[i][t] > 0.0) {
-          raise FrequencyWithoutReach(channel=i)
-        }
-      }
-    }
-    if !channel.priors.usable(variable=channel.variable) {
-      raise PriorOutOfRange(channel=i)
-    }
-  }
+  check_channels(channels, media, frequency)
   let data = assemble(
     kpi, spend, base, max_lag, channels, media, frequency, kpi_value, prior,
   )
-  for i in 0..<c {
-    if !data.is_share[i] && data.spend_total[i] <= 0.0 {
-      raise RoiWithoutSpend(channel=i)
-    }
-    if data.is_share[i] && data.kpi_total <= 0.0 {
-      raise ShareOfNoKpi(channel=i)
-    }
-  }
+  check_effects(data)
   data
 }
 
@@ -341,6 +242,19 @@ fn ec_log_norm(ec_mu : Double, ec_sd : Double) -> Double {
 }
 
 ///|
+/// The KPI and the channels' variables scaled (MODEL.md "Inputs and scaling",
+/// or "Geography" "Scaling"), with the totals the effects read.
+priv struct Scaled {
+  y : FixedArray[Double]
+  y_mean : Double
+  y_std : Double
+  media : Array[FixedArray[Double]]
+  media_median : FixedArray[Double]
+  spend_total : FixedArray[Double]
+  kpi_total : Double
+}
+
+///|
 /// The model data of inputs whose description has been checked: scales them
 /// and computes what the log density reads at every call.
 fn assemble(
@@ -354,7 +268,6 @@ fn assemble(
   kpi_value : Double,
   prior : ModelPriors,
 ) -> ModelData raise {
-  let { coef_sd, group, group_rho, } = prior
   let (y, y_mean, y_std) = @transform.scale_kpi(kpi)
   if !y_std.is_finite() {
     raise NotFinite(Kpi)
@@ -370,6 +283,49 @@ fn assemble(
     spend_total[i] = @num.sum(spend[i])
   }
   let kpi_total = @num.sum(kpi)
+  describe(
+    {
+      y,
+      y_mean,
+      y_std,
+      media: scaled_media,
+      media_median,
+      spend_total,
+      kpi_total,
+    },
+    base,
+    max_lag,
+    channels,
+    frequency,
+    kpi_value,
+    prior,
+  )
+}
+
+///|
+/// The model data of scaled inputs: each channel's description and priors and
+/// the constants the log density reads at every call. `frequency` is read for
+/// the reach-and-frequency channels only, each as long as its reach.
+fn describe(
+  scaled : Scaled,
+  base : Array[FixedArray[Double]],
+  max_lag : Int32,
+  channels : Array[Channel],
+  frequency : Array[FixedArray[Double]],
+  kpi_value : Double,
+  prior : ModelPriors,
+) -> ModelData {
+  let { coef_sd, group, group_rho, } = prior
+  let {
+    y,
+    y_mean,
+    y_std,
+    media: scaled_media,
+    media_median,
+    spend_total,
+    kpi_total,
+  } = scaled
+  let c = channels.length()
   let is_rf = FixedArray::makei(c, i => channels[i].variable is ReachFrequency)
   let is_share = FixedArray::makei(c, i => channels[i].effect is Share)
   let rf_list = []

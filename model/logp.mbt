@@ -5,6 +5,30 @@ let log_ec_range : Double = @num.log(EC_HI - EC_LO)
 let log_sigma_sd : Double = @num.log(SIGMA_SD)
 
 ///|
+/// The likelihood's pull on each coordinate of the channels and of `b`, which
+/// `prior_terms` turns into the gradient: `gain (r . q)` for the effect and so
+/// for `alpha`, `ec` and the slope, `base^T r` for `b`.
+priv struct Pulls {
+  effect : FixedArray[Double]
+  alpha : FixedArray[Double]
+  ec : FixedArray[Double]
+  slope : FixedArray[Double]
+  base : FixedArray[Double]
+}
+
+///|
+fn Pulls::new(data : ModelData) -> Pulls {
+  let c = data.n_channels()
+  {
+    effect: FixedArray::make(c, 0.0),
+    alpha: FixedArray::make(c, 0.0),
+    ec: FixedArray::make(c, 0.0),
+    slope: FixedArray::make(data.n_rf(), 0.0),
+    base: FixedArray::make(data.n_base(), 0.0),
+  }
+}
+
+///|
 /// The arrays `logp_and_grad` works in, allocated once per model so that a
 /// call allocates nothing: one series per channel (`dq_dslope` per
 /// reach-and-frequency channel), and `a`, `da`, `ds` as scratch.
@@ -18,6 +42,7 @@ struct Workspace {
   dq_dalpha : Array[FixedArray[Double]]
   dq_dec : Array[FixedArray[Double]]
   dq_dslope : Array[FixedArray[Double]]
+  pulls : Pulls
 }
 
 ///|
@@ -36,6 +61,7 @@ pub fn Workspace::new(data : ModelData) -> Workspace {
     dq_dalpha: per_channel(),
     dq_dec: per_channel(),
     dq_dslope: Array::makei(data.n_rf(), _ => series()),
+    pulls: Pulls::new(data),
   }
 }
 
@@ -46,6 +72,52 @@ fn log_sigmoid(v : Double) -> Double {
     v - @num.log1p(@num.exp(v))
   } else {
     -@num.log1p(@num.exp(-v))
+  }
+}
+
+///|
+/// The shape `h` of a channel on its scaled series `x` (MODEL.md "Media
+/// transforms") into `h`, with its derivatives by `alpha`, `ec` and, for reach
+/// and frequency (`frequency` not empty), the slope; `a`, `da`, `ds` are scratch.
+fn shape(
+  x : FixedArray[Double],
+  frequency : FixedArray[Double],
+  log_frequency : FixedArray[Double],
+  alpha : Double,
+  ec : Double,
+  slope : Double,
+  max_lag : Int32,
+  a : FixedArray[Double],
+  da : FixedArray[Double],
+  ds : FixedArray[Double],
+  h : FixedArray[Double],
+  dh_alpha : FixedArray[Double],
+  dh_ec : FixedArray[Double],
+  dh_slope : FixedArray[Double],
+) -> Unit {
+  let t = x.length()
+  if frequency.length() > 0 {
+    let log_ec = @num.log(ec)
+    let dg_dec = -slope / ec
+    @transform.frequency_hill(frequency, log_frequency, ec, slope, ds)
+    for s in 0..<t {
+      let g = ds[s]
+      let curve = g * (1.0 - g)
+      a[s] = x[s] * g
+      da[s] = x[s] * (dg_dec * curve)
+      ds[s] = x[s] * (curve * (log_frequency[s] - log_ec))
+    }
+    @transform.adstock_with_dalpha(a, alpha, max_lag, h, dh_alpha)
+    @transform.adstock(da, alpha, max_lag, dh_ec)
+    @transform.adstock(ds, alpha, max_lag, dh_slope)
+  } else {
+    @transform.adstock_with_dalpha(x, alpha, max_lag, a, da)
+    for s in 0..<t {
+      let den = a[s] + ec
+      h[s] = a[s] / den
+      dh_alpha[s] = ec / (den * den) * da[s]
+      dh_ec[s] = -a[s] / (den * den)
+    }
   }
 }
 
@@ -81,58 +153,45 @@ pub fn logp_and_grad(
     let gain = channel_effect(data, i, theta[i]) *
       data.effect_scale[i] /
       data.y_std
-    let a = work.a
-    let da = work.da
     let q = work.q[i]
     let dq_dalpha = work.dq_dalpha[i]
     let dq_dec = work.dq_dec[i]
+    let j = data.slope_index[i]
+    let rf = data.is_rf[i]
+    let slope = if rf { @num.exp(theta[3 * c + j]) } else { 1.0 }
+    let dq_dslope = if rf { work.dq_dslope[j] } else { work.ds }
+    shape(
+      data.media[i],
+      data.frequency[i],
+      data.log_frequency[i],
+      alpha,
+      ec,
+      slope,
+      data.max_lag,
+      work.a,
+      work.da,
+      work.ds,
+      q,
+      dq_dalpha,
+      dq_dec,
+      dq_dslope,
+    )
     let mut total = 0.0
     let mut total_dalpha = 0.0
     let mut total_dec = 0.0
-    if data.is_rf[i] {
-      let j = data.slope_index[i]
-      let slope = @num.exp(theta[3 * c + j])
-      let reach = data.media[i]
-      let log_f = data.log_frequency[i]
-      let log_ec = @num.log(ec)
-      let dg_dec = -slope / ec
-      let ds = work.ds
-      let dq_dslope = work.dq_dslope[j]
-      @transform.frequency_hill(data.frequency[i], log_f, ec, slope, ds)
-      for s in 0..<t {
-        let g = ds[s]
-        let curve = g * (1.0 - g)
-        a[s] = reach[s] * g
-        da[s] = reach[s] * (dg_dec * curve)
-        ds[s] = reach[s] * (curve * (log_f[s] - log_ec))
-      }
-      @transform.adstock_with_dalpha(a, alpha, data.max_lag, q, dq_dalpha)
-      @transform.adstock(da, alpha, data.max_lag, dq_dec)
-      @transform.adstock(ds, alpha, data.max_lag, dq_dslope)
+    for s in 0..<t {
+      total += q[s]
+      total_dalpha += dq_dalpha[s]
+      total_dec += dq_dec[s]
+    }
+    if rf {
       let mut total_dslope = 0.0
       for s in 0..<t {
-        total += q[s]
-        total_dalpha += dq_dalpha[s]
-        total_dec += dq_dec[s]
         total_dslope += dq_dslope[s]
       }
       for s in 0..<t {
         dq_dslope[s] = dq_dslope[s] / total -
           q[s] * total_dslope / (total * total)
-      }
-    } else {
-      @transform.adstock_with_dalpha(data.media[i], alpha, data.max_lag, a, da)
-      for s in 0..<t {
-        let den = a[s] + ec
-        let h = a[s] / den
-        let dh_dalpha = ec / (den * den) * da[s]
-        let dh_dec = -a[s] / (den * den)
-        q[s] = h
-        dq_dalpha[s] = dh_dalpha
-        dq_dec[s] = dh_dec
-        total += h
-        total_dalpha += dh_dalpha
-        total_dec += dh_dec
       }
     }
     for s in 0..<t {
@@ -150,6 +209,50 @@ pub fn logp_and_grad(
     ss += resid * resid
     r[s] = resid / variance
   }
+  let pulls = work.pulls
+  for i in 0..<c {
+    let gain = channel_effect(data, i, theta[i]) *
+      data.effect_scale[i] /
+      data.y_std
+    pulls.effect[i] = gain * @num.dot(r, work.q[i])
+    pulls.alpha[i] = gain * @num.dot(r, work.dq_dalpha[i])
+    pulls.ec[i] = gain * @num.dot(r, work.dq_dec[i])
+    if data.is_rf[i] {
+      let j = data.slope_index[i]
+      pulls.slope[j] = gain * @num.dot(r, work.dq_dslope[j])
+    }
+  }
+  for j in 0..<k {
+    pulls.base[j] = @num.dot(data.base[j], r)
+  }
+  let mut lp = prior_terms(theta, data, pulls, grad)
+  let n = t.to_double()
+  lp += @num.LOG_2 -
+    0.5 * variance / (SIGMA_SD * SIGMA_SD) -
+    log_sigma_sd -
+    @num.LOG_SQRT_2PI +
+    log_sigma
+  lp += -0.5 * ss / variance - n * log_sigma - n * @num.LOG_SQRT_2PI
+  grad[first_b + k] = -n +
+    ss / variance -
+    variance / (SIGMA_SD * SIGMA_SD) +
+    1.0
+  lp
+}
+
+///|
+/// The log density of the priors of the channels, of the groups and of `b`,
+/// with their gradient into `grad`, given the likelihood's pull on each
+/// (MODEL.md "Log density and gradient"; a geo model's pulls in "Geography").
+fn prior_terms(
+  theta : FixedArray[Double],
+  data : ModelData,
+  pulls : Pulls,
+  grad : FixedArray[Double],
+) -> Double {
+  let c = data.n_channels()
+  let k = data.n_base()
+  let first_b = data.first_b()
   let mut lp = 0.0
   for i in 0..<c {
     let effect_raw = theta[i]
@@ -158,8 +261,7 @@ pub fn logp_and_grad(
     let effect = channel_effect(data, i, effect_raw)
     let alpha = @num.sigmoid(logit_alpha)
     let ec = channel_ec(data, i, ec_raw)
-    let gain = effect * data.effect_scale[i] / data.y_std
-    let pull = gain * @num.dot(r, work.q[i])
+    let pull = pulls.effect[i]
     if data.is_share[i] {
       let share_a = data.share_a[i]
       let share_b = data.share_b[i]
@@ -183,11 +285,11 @@ pub fn logp_and_grad(
     lp += alpha_a * log_sigmoid(logit_alpha) +
       alpha_b * log_sigmoid(-logit_alpha) -
       data.alpha_log_beta[i]
-    grad[c + i] = gain * @num.dot(r, work.dq_dalpha[i]) * alpha * (1.0 - alpha) +
+    grad[c + i] = pulls.alpha[i] * alpha * (1.0 - alpha) +
       (alpha_a - (alpha_a + alpha_b) * alpha)
     let ec_mu = data.ec_mu[i]
     let ec_sd = data.ec_sd[i]
-    let pull_ec = gain * @num.dot(r, work.dq_dec[i])
+    let pull_ec = pulls.ec[i]
     if data.is_rf[i] {
       let j = data.slope_index[i]
       let log_slope = theta[3 * c + j]
@@ -199,9 +301,7 @@ pub fn logp_and_grad(
       lp += -0.5 * z_slope * z_slope - data.log_slope_sd[i] - @num.LOG_SQRT_2PI
       grad[2 * c + i] = pull_ec * (ec - RF_EC_SHIFT) -
         (ec_raw - ec_mu) / (ec_sd * ec_sd)
-      grad[3 * c + j] = gain *
-        @num.dot(r, work.dq_dslope[j]) *
-        @num.exp(log_slope) -
+      grad[3 * c + j] = pulls.slope[j] * @num.exp(log_slope) -
         (log_slope - slope_mu) / (slope_sd * slope_sd)
     } else {
       let ec_frac = @num.sigmoid(ec_raw)
@@ -244,18 +344,7 @@ pub fn logp_and_grad(
     let sd = data.coef_sd[j]
     let z = b / sd
     lp += -0.5 * z * z - data.log_coef_sd[j] - @num.LOG_SQRT_2PI
-    grad[first_b + j] = @num.dot(data.base[j], r) - b / (sd * sd)
+    grad[first_b + j] = pulls.base[j] - b / (sd * sd)
   }
-  let n = t.to_double()
-  lp += @num.LOG_2 -
-    0.5 * variance / (SIGMA_SD * SIGMA_SD) -
-    log_sigma_sd -
-    @num.LOG_SQRT_2PI +
-    log_sigma
-  lp += -0.5 * ss / variance - n * log_sigma - n * @num.LOG_SQRT_2PI
-  grad[first_b + k] = -n +
-    ss / variance -
-    variance / (SIGMA_SD * SIGMA_SD) +
-    1.0
   lp
 }

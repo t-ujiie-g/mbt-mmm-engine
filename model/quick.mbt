@@ -5,7 +5,7 @@ pub const QUICK_MEMORY : Int32 = 8
 
 ///|
 /// The most iterations it takes.
-pub const QUICK_MAX_ITERATIONS : Int32 = 500
+pub const QUICK_MAX_ITERATIONS : Int32 = 2000
 
 ///|
 /// The most halvings of one step.
@@ -96,21 +96,6 @@ fn max_abs(xs : FixedArray[Double]) -> Double {
 }
 
 ///|
-/// `-logp` at `x`, with its gradient written into `g`.
-fn objective(
-  x : FixedArray[Double],
-  data : ModelData,
-  work : Workspace,
-  g : FixedArray[Double],
-) -> Double {
-  let logp = logp_and_grad(x, data, work, g)
-  for i in 0..<g.length() {
-    g[i] = -g[i]
-  }
-  -logp
-}
-
-///|
 /// The L-BFGS direction `-H g` written into `d`, from the pairs `(s, y)` held
 /// oldest first. `weights` is scratch of one value per pair.
 fn descent_direction(
@@ -161,11 +146,31 @@ pub fn quick_estimate(
   data : ModelData,
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
 ) -> QuickEstimate {
-  let n = data.n_params()
   let work = Workspace::new(data)
-  let mut x = quick_start(data)
+  maximize(quick_start(data), max_iterations, (x, g) => {
+    logp_and_grad(x, data, work, g)
+  })
+}
+
+///|
+/// The L-BFGS of `quick_estimate` from `start` on any `density` that returns
+/// the log density at `x` and writes its gradient into `g`.
+fn maximize(
+  start : FixedArray[Double],
+  max_iterations : Int32,
+  density : (FixedArray[Double], FixedArray[Double]) -> Double,
+) -> QuickEstimate {
+  let n = start.length()
+  let objective = (x : FixedArray[Double], g : FixedArray[Double]) => {
+    let logp = density(x, g)
+    for i in 0..<g.length() {
+      g[i] = -g[i]
+    }
+    -logp
+  }
+  let mut x = start
   let mut g = FixedArray::make(n, 0.0)
-  let mut fx = objective(x, data, work, g)
+  let mut fx = objective(x, g)
   let mut x_new = FixedArray::make(n, 0.0)
   let mut g_new = FixedArray::make(n, 0.0)
   let d = FixedArray::make(n, 0.0)
@@ -203,7 +208,7 @@ pub fn quick_estimate(
       for i in 0..<n {
         x_new[i] = x[i] + step * d[i]
       }
-      f_new = objective(x_new, data, work, g_new)
+      f_new = objective(x_new, g_new)
       evaluations += 1
       let finite = f_new.is_finite()
       if finite && f_new <= fx + QUICK_ARMIJO * step * slope {
@@ -253,4 +258,32 @@ pub fn quick_estimate(
     evaluations,
     stop: Iterations,
   }
+}
+
+///|
+/// Where the quick estimate of a geo model starts: `quick_start` of its
+/// channels and baseline, then every `log_sigma` and the hierarchy's blocks at
+/// 0 (MODEL.md "Geography", "Quick estimate and sampler").
+pub fn geo_quick_start(data : GeoData) -> FixedArray[Double] {
+  let national = quick_start(data.model)
+  FixedArray::makei(data.n_params(), at => {
+    if at < data.first_sigma() {
+      national[at]
+    } else {
+      0.0
+    }
+  })
+}
+
+///|
+/// The posterior mode of a geo model on the unconstrained scale, by the L-BFGS
+/// of `quick_estimate` from `geo_quick_start`.
+pub fn geo_quick_estimate(
+  data : GeoData,
+  max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
+) -> QuickEstimate {
+  let work = GeoWorkspace::new(data)
+  maximize(geo_quick_start(data), max_iterations, (x, g) => {
+    geo_logp_and_grad(x, data, work, g)
+  })
 }

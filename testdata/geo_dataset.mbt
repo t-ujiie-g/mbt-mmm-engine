@@ -1,0 +1,116 @@
+///|
+/// A synthetic dataset of several geos as its fixture holds it: the KPI per
+/// geo, each channel's series per geo or national (its frequency `None`
+/// outside reach and frequency), the controls per geo or national.
+pub(all) struct GeoDataset {
+  name : String
+  geos : Array[String]
+  population : FixedArray[Double]
+  kpi : Array[FixedArray[Double]]
+  specs : Array[Json]
+  kpi_value : Double
+  spend : Array[@model.GeoSeries]
+  media : Array[@model.GeoSeries]
+  frequency : Array[@model.GeoSeries?]
+  controls : Array[@model.GeoSeries]
+}
+
+///|
+/// A series of a geo fixture: `G` rows of `T`, or one row for the country.
+fn geo_series(json : Json) -> @model.GeoSeries raise {
+  match json {
+    Array([Array(_), ..] as rows) => {
+      let out : Array[FixedArray[Double]] = []
+      for row in rows {
+        out.push(@json.from_json(row))
+      }
+      PerGeo(out)
+    }
+    _ => Nationwide(@json.from_json(json))
+  }
+}
+
+///|
+/// The series of a key of a geo fixture, one per channel or control; null is
+/// a series the channel does not have.
+fn geo_series_list(
+  fixture : Json,
+  key : String,
+) -> Array[@model.GeoSeries?] raise {
+  guard fixture is Object(entries) && entries.get(key) is Some(Array(items)) else {
+    fail("the geo fixture has no \{key}")
+  }
+  let out = []
+  for item in items {
+    out.push(if item is Null { None } else { Some(geo_series(item)) })
+  }
+  out
+}
+
+///|
+/// The geo dataset of a fixture's text, such as `geo_small_fixture`.
+pub fn GeoDataset::parse(text : String) -> GeoDataset raise {
+  let fixture = @json.parse(text)
+  guard fixture
+    is {
+      "name": String(name),
+      "geos": geos,
+      "population": population,
+      "kpi": kpi,
+      "specs": Array(specs),
+      "kpi_value": Number(kpi_value, ..),
+      ..
+    } else {
+    fail("not a geo fixture")
+  }
+  let present = (key : String) => {
+    geo_series_list(fixture, key).map(series => series.unwrap())
+  }
+  {
+    name,
+    geos: @json.from_json(geos),
+    population: @json.from_json(population),
+    kpi: @json.from_json(kpi),
+    specs,
+    kpi_value,
+    spend: present("spend"),
+    media: present("media"),
+    frequency: geo_series_list(fixture, "frequency"),
+    controls: present("controls"),
+  }
+}
+
+///|
+/// The channels the geo dataset describes.
+pub fn GeoDataset::channels(self : GeoDataset) -> Array[@model.Channel] {
+  self.specs.map(channel_of)
+}
+
+///|
+/// The model of the geo dataset as the reference builds it
+/// (`synthetic.geo_model_data`): the baseline of `fixture_config`, its own
+/// channels unless `channels` replaces them, one `sigma` unless asked per geo.
+pub fn GeoDataset::model(
+  self : GeoDataset,
+  channels? : Array[@model.Channel],
+  sigma_per_geo~ : Bool = false,
+) -> @model.Model raise {
+  let n_times = self.kpi[0].length()
+  let config = fixture_config(n_times, weeks_per_year)
+  let base = @model.base_design(n_times, config, [])
+  @model.build_geo_model(
+    self.kpi,
+    self.population,
+    self.spend,
+    base,
+    config.max_lag,
+    channels.unwrap_or(self.channels()),
+    media=self.media,
+    frequency=self.frequency,
+    controls=self.controls,
+    kpi_value=self.kpi_value,
+    coef_sd=@model.coef_sd(config, base.length() + self.controls.length()),
+    group_rho=config.group_rho,
+    sigma_per_geo~,
+  )
+}
