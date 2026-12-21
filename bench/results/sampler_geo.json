@@ -1,0 +1,303 @@
+{
+ "measured": "2026-12-21",
+ "engine_commit": "49fda54",
+ "machine": "Apple M2, darwin arm64",
+ "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+ "variants": {
+  "engine": {}
+ },
+ "runtimes": {
+  "node v22.23.4": {
+   "engine": {
+    "datasets": {
+     "geo_small": {
+      "n_params": 53,
+      "settings": {
+       "defaults": {
+        "name": "defaults",
+        "defaults": true,
+        "summary": {
+         "runs": 1,
+         "within_bounds": 0,
+         "converged": 1,
+         "without_divergence": 1,
+         "divergent_total": 0,
+         "max_rhat": {
+          "median": 1.002396157594263,
+          "max": 1.002396157594263
+         },
+         "min_ess_bulk": {
+          "median": 2178.3370882780277,
+          "min": 2178.3370882780277
+         },
+         "gradients": {
+          "median": 5985172,
+          "max": 5985172
+         },
+         "ms_slowest": {
+          "median": 36062.96545799998,
+          "max": 36062.96545799998
+         },
+         "ms_total": {
+          "median": 142471.77349500003,
+          "max": 142471.77349500003
+         },
+         "ess_per_second_slowest": {
+          "median": 60.40371501935927,
+          "min": 60.40371501935927
+         },
+         "mean_error_sd_max": null,
+         "quantile_error_sd_max": null,
+         "sd_ratio": null
+        },
+        "runs": [
+         {
+          "seed": 20261205,
+          "ms_chains": [
+           35716.535753000004,
+           34957.99282900001,
+           36062.96545799998,
+           35734.279455000054
+          ],
+          "ms_slowest": 36062.96545799998,
+          "ms_total": 142471.77349500003,
+          "gradients": 5985172,
+          "gradients_chains": [
+           1477390,
+           1475186,
+           1525652,
+           1506944
+          ],
+          "warmup_gradients": 2004010,
+          "divergent": 0,
+          "mean_tree_depth": 8.819125,
+          "mean_tree_depth_chains": [
+           8.7785,
+           8.796,
+           8.846,
+           8.856
+          ],
+          "max_tree_depth": 10,
+          "gradients_per_draw": 497.64525,
+          "ess_per_gradient": 0.0003639556370774353,
+          "step_sizes": [
+           0.010989127198616633,
+           0.01104741895862908,
+           0.00980948513937866,
+           0.010375149143603931
+          ],
+          "max_rhat": 1.002396157594263,
+          "min_ess_bulk": 2178.3370882780277,
+          "ess_per_second_slowest": 60.40371501935927,
+          "ess_per_second_total": 15.289604634243394,
+          "mean_error_sd": null,
+          "sd_ratio": null,
+          "quantile_error_sd": null,
+          "worst_coordinates": {
+           "rhat": 17,
+           "ess_bulk": 42
+          },
+          "within_bounds": null,
+          "converged": true,
+          "draws_checksum": "b61678d9b2f5990a"
+         }
+        ]
+       }
+      }
+     },
+     "geo_skewed": {
+      "n_params": 98,
+      "settings": {
+       "defaults": {
+        "name": "defaults",
+        "defaults": true,
+        "summary": {
+         "runs": 1,
+         "within_bounds": 0,
+         "converged": 1,
+         "without_divergence": 1,
+         "divergent_total": 0,
+         "max_rhat": {
+          "median": 1.0024119746512623,
+          "max": 1.0024119746512623
+         },
+         "min_ess_bulk": {
+          "median": 1555.2006638848623,
+          "min": 1555.2006638848623
+         },
+         "gradients": {
+          "median": 7764465,
+          "max": 7764465
+         },
+         "ms_slowest": {
+          "median": 182256.38354200043,
+          "max": 182256.38354200043
+         },
+         "ms_total": {
+          "median": 616593.4338300009,
+          "max": 616593.4338300009
+         },
+         "ess_per_second_slowest": {
+          "median": 8.533038095351381,
+          "min": 8.533038095351381
+         },
+         "mean_error_sd_max": null,
+         "quantile_error_sd_max": null,
+         "sd_ratio": null
+        },
+        "runs": [
+         {
+          "seed": 20261205,
+          "ms_chains": [
+           162907.05504200005,
+           136787.44770700013,
+           134642.54753900022,
+           182256.38354200043
+          ],
+          "ms_slowest": 182256.38354200043,
+          "ms_total": 616593.4338300009,
+          "gradients": 7764465,
+          "gradients_chains": [
+           2042606,
+           1717206,
+           1701947,
+           2302706
+          ],
+          "warmup_gradients": 2557745,
+          "divergent": 0,
+          "mean_tree_depth": 9.1275,
+          "mean_tree_depth_chains": [
+           9.1705,
+           9.018,
+           9.0055,
+           9.316
+          ],
+          "max_tree_depth": 10,
+          "gradients_per_draw": 650.84,
+          "ess_per_gradient": 0.0002002972083569006,
+          "step_sizes": [
+           0.006183526827968646,
+           0.008184892916751488,
+           0.008166456890206602,
+           0.006304924984480746
+          ],
+          "max_rhat": 1.0024119746512623,
+          "min_ess_bulk": 1555.2006638848623,
+          "ess_per_second_slowest": 8.533038095351381,
+          "ess_per_second_total": 2.5222465543050885,
+          "mean_error_sd": null,
+          "sd_ratio": null,
+          "quantile_error_sd": null,
+          "worst_coordinates": {
+           "rhat": 67,
+           "ess_bulk": 13
+          },
+          "within_bounds": null,
+          "converged": true,
+          "draws_checksum": "14c60a651e69e59a"
+         }
+        ]
+       }
+      }
+     },
+     "geo_47": {
+      "n_params": 357,
+      "settings": {
+       "defaults": {
+        "name": "defaults",
+        "defaults": true,
+        "summary": {
+         "runs": 1,
+         "within_bounds": 0,
+         "converged": 0,
+         "without_divergence": 1,
+         "divergent_total": 0,
+         "max_rhat": {
+          "median": 1.0161860851696132,
+          "max": 1.0161860851696132
+         },
+         "min_ess_bulk": {
+          "median": 267.4480190322308,
+          "min": 267.4480190322308
+         },
+         "gradients": {
+          "median": 9033817,
+          "max": 9033817
+         },
+         "ms_slowest": {
+          "median": 973461.7150439997,
+          "max": 973461.7150439997
+         },
+         "ms_total": {
+          "median": 3238591.05234,
+          "max": 3238591.05234
+         },
+         "ess_per_second_slowest": {
+          "median": 0.27473912419877994,
+          "min": 0.27473912419877994
+         },
+         "mean_error_sd_max": null,
+         "quantile_error_sd_max": null,
+         "sd_ratio": null
+        },
+        "runs": [
+         {
+          "seed": 20261205,
+          "ms_chains": [
+           824722.359502,
+           580948.6361260009,
+           973461.7150439997,
+           859458.3416679995
+          ],
+          "ms_slowest": 973461.7150439997,
+          "ms_total": 3238591.05234,
+          "gradients": 9033817,
+          "gradients_chains": [
+           2299796,
+           1620324,
+           2718292,
+           2395405
+          ],
+          "warmup_gradients": 2823577,
+          "divergent": 0,
+          "mean_tree_depth": 9.45175,
+          "mean_tree_depth_chains": [
+           9.504,
+           9.0075,
+           9.8555,
+           9.44
+          ],
+          "max_tree_depth": 10,
+          "gradients_per_draw": 776.28,
+          "ess_per_gradient": 0.000029605206639920953,
+          "step_sizes": [
+           0.005143691725463924,
+           0.007012062862600091,
+           0.004792778843894471,
+           0.0058868969121639424
+          ],
+          "max_rhat": 1.0161860851696132,
+          "min_ess_bulk": 267.4480190322308,
+          "ess_per_second_slowest": 0.27473912419877994,
+          "ess_per_second_total": 0.08258159635159551,
+          "mean_error_sd": null,
+          "sd_ratio": null,
+          "quantile_error_sd": null,
+          "worst_coordinates": {
+           "rhat": 14,
+           "ess_bulk": 6
+          },
+          "within_bounds": null,
+          "converged": false,
+          "draws_checksum": "5efc3a9f748ada3f"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "fingerprint_sha256": "fec2d717b692e2c0"
+   }
+  }
+ }
+}
