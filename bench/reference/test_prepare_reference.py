@@ -456,10 +456,202 @@ class Tables(unittest.TestCase):
             self.assertEqual(spec, before)
 
 
+def rows_of(source: dict) -> dict:
+    """The cells of a source by day and geo, rows of one day and geo in a list."""
+    rows: dict = {}
+    for day, geo, value in zip(source["days"], source["geos"], source["values"]):
+        rows.setdefault((day, geo), []).append(value)
+    return rows
+
+
+class Geography(unittest.TestCase):
+    """prepare_geo against FORMATS.md "Geography", with NumPy sums written apart from it."""
+
+    def test_the_series_of_a_geo_model_are_the_rows_of_each_geo_in_layout_order(self):
+        spec = prepare_cases.regions()
+        made = prep.prepare_geo(spec)
+        table = made["table"]
+        geos, starts = made["geos"], table["starts"]
+        self.assertEqual(geos, prepare_cases.REGIONS)
+        self.assertEqual(made["population"], [2600.0, 1500.0, 700.0])
+        self.assertEqual(made["ignored_population"], ["全国"])
+
+        def by_geo(name: str) -> np.ndarray:
+            rows = rows_of(prepare_cases.named(spec, name))
+            return np.array([sum(v or 0.0 for v in rows.get((day, geo), [])) for geo in geos for day in starts])
+
+        self.assertEqual(table["kpi"], by_geo("sales").tolist())
+        search, video, tv = table["channels"]
+        self.assertEqual(search["spend"], by_geo("search_spend").tolist())
+        self.assertEqual(search["spend"][-10:], [0.0] * 10)
+        self.assertEqual((video["media"], video["frequency"]), (by_geo("video_reach").tolist(), by_geo("video_frequency").tolist()))
+        self.assertEqual(table["controls"][0]["values"], by_geo("price").tolist())
+        # A national channel keeps one value a period and says so; its weeks from Sunday are spread.
+        self.assertEqual(len(tv["spend"]), len(starts))
+        self.assertEqual(made["national_only"], [2])
+        self.assertEqual(table["spread"], ["tv_spend"])
+        self.assertEqual([len(c["values"]) for c in table["controls"]], [30, 10, 10])
+        self.assertEqual(table["left_out"], ["radio"])
+        # Reports read the sum over the geos: week 2 has reach and no spend in any of them.
+        self.assertEqual(video["delivery_without_spend"], [starts[2]])
+
+    def test_prefectures_are_put_in_areas(self):
+        spec = prepare_cases.prefectures_to_areas()
+        made = prep.prepare_geo(spec)
+        table, starts = made["table"], made["table"]["starts"]
+        kansai, kanto = ["大阪", "京都", "兵庫"], ["東京", "千葉"]
+        self.assertEqual(made["geos"], ["近畿", "関東"])
+        # 奈良 is not in the sales, but it is in the area.
+        self.assertEqual(made["population"], [8800.0 + 1300.0 + 2500.0 + 5400.0, 14000.0 + 6300.0])
+        self.assertEqual(made["ignored_population"], ["沖縄"])
+
+        def summed(name: str, days_per_row: int) -> list[float]:
+            rows = rows_of(prepare_cases.named(spec, name))
+            return [
+                sum(v or 0.0 for geo in area for day in range(start, start + 7, days_per_row) for v in rows.get((day, geo), []))
+                for area in (kansai, kanto)
+                for start in starts
+            ]
+
+        np.testing.assert_allclose(table["kpi"], summed("sales", 1), rtol=1e-13)
+        media = np.add(summed("search_first", 7), summed("search_second", 7))
+        np.testing.assert_allclose(table["channels"][0]["media"], media, rtol=1e-13)
+        temperature, flyers, index = (c["values"] for c in table["controls"])
+        np.testing.assert_allclose(flyers, summed("flyers", 7), rtol=1e-13)
+        people = {"大阪": 8800.0, "京都": 2500.0, "兵庫": 5400.0, "東京": 14000.0, "千葉": 6300.0}
+        rows = rows_of(prepare_cases.named(spec, "temperature"))
+        want = [np.average([rows[(day, geo)][0] for geo in area], weights=[people[geo] for geo in area]) for area in (kansai, kanto) for day in starts]
+        np.testing.assert_allclose(temperature, want, rtol=1e-13)
+        # Given by area already: each value as in the file.
+        self.assertEqual(index, [rows_of(prepare_cases.named(spec, "index"))[(day, area)][0] for area in ("近畿", "関東") for day in starts])
+
+    def test_the_country_is_the_sum_of_the_geo_model(self):
+        spec = prepare_cases.regions()
+        spec["channels"] = [c for c in spec["channels"] if c["name"] != "video"]
+        geo = prep.prepare_geo(spec)
+        made = prep.prepare_geo({**spec, "country": True})
+        self.assertEqual((made["geos"], made["population"]), ([], []))
+        table = made["table"]
+        rows = lambda values: np.reshape(values, (3, -1))  # noqa: E731
+        np.testing.assert_allclose(table["kpi"], rows(geo["table"]["kpi"]).sum(axis=0), rtol=1e-13)
+        np.testing.assert_allclose(table["channels"][0]["spend"], rows(geo["table"]["channels"][0]["spend"]).sum(axis=0), rtol=1e-13)
+        price = np.average(rows(geo["table"]["controls"][0]["values"]), axis=0, weights=geo["population"])
+        np.testing.assert_allclose(table["controls"][0]["values"], price, rtol=1e-13)
+        self.assertEqual(table["channels"][1]["spend"], geo["table"]["channels"][1]["spend"])
+        for key in ("starts", "left_out", "dropped_days", "spread", "overlap_days"):
+            self.assertEqual(table[key], geo["table"][key], key)
+        self.assertEqual([c["flags"] for c in table["channels"]], [c["flags"] for c in geo["table"]["channels"]])
+        # Only a channel of a geo model is national_only.
+        self.assertEqual((geo["national_only"], made["national_only"]), ([1], []))
+
+    def test_a_project_without_a_geo_column_is_the_national_one(self):
+        self.assertEqual(prep.prepare_geo(prepare_cases.without_geos())["table"], prep.prepare(prepare_cases.weekly_sources()))
+        spec = {**prepare_cases.without_geos(), "country": True}
+        self.assertEqual(prep.prepare_geo(spec)["table"], prep.prepare(prepare_cases.weekly_sources()))
+
+    def test_a_geo_column_of_one_geo_is_the_national_table(self):
+        spec = prepare_cases.without_geos()
+        for source in spec["sources"]:
+            source["geos"] = ["東京"] * len(source["days"])
+        made = prep.prepare_geo(spec)
+        self.assertEqual((made["geos"], made["table"]), ([], prep.prepare(prepare_cases.weekly_sources())))
+
+    def test_every_refusal_has_its_kind(self):
+        cases = prepare_cases.geo_errors()
+        for name, (kind, spec) in cases.items():
+            with self.assertRaises(prep.PrepareError, msg=name) as raised:
+                prep.prepare_geo(spec)
+            self.assertEqual(raised.exception.kind, kind, name)
+        self.assertEqual(set(prep.GEO_KINDS) - {kind for kind, _ in cases.values()}, set())
+
+    def test_a_refusal_names_its_geos_and_days(self):
+        def refusal(name: str) -> tuple:
+            with self.assertRaises(prep.PrepareError) as raised:
+                prep.prepare_geo(prepare_cases.geo_errors()[name][1])
+            return raised.exception.source, raised.exception.days, raised.exception.geos
+
+        monday = D(2026, 3, 2)
+        self.assertEqual(refusal("a region that starts later"), ("", [monday], ["北"]))
+        self.assertEqual(refusal("a region whose price ends earlier"), ("", [monday + 63], ["南"]))
+        self.assertEqual(refusal("a geo the sales do not have"), ("search_spend", [], ["西"]))
+        self.assertEqual(refusal("a week missing in the sales of a region"), ("sales", [monday + 21], ["北"]))
+        self.assertEqual(refusal("a prefecture without sales on a day"), ("sales", [D(2026, 6, 10)], ["京都"]))
+
+    def test_the_most_geos_make_a_table_and_one_more_does_not(self):
+        monday = D(2026, 3, 2)
+
+        def spec(n: int) -> dict:
+            geos = [f"g{i}" for i in range(n)]
+            sales = prepare_cases.geo_source("sales", "kpi", prep.WEEK, [monday + 7 * i for i in range(8)], geos, lambda i, g: float(i + g))
+            people = prepare_cases.population(geos, [1.0] * n)
+            return {"sources": [sales], "channels": [], "controls": [], "intervals": [], "kpi_outcome": False, "population": people, "groups": [], "country": False}
+
+        self.assertEqual(len(prep.prepare_geo(spec(prep.MAX_GEOS))["geos"]), prep.MAX_GEOS)
+        with self.assertRaises(prep.PrepareError) as raised:
+            prep.prepare_geo(spec(prep.MAX_GEOS + 1))
+        self.assertEqual(raised.exception.kind, "too_many_geos")
+        # The limit is on the geos after the mapping, and on those of the model: not on the country.
+        self.assertEqual(len(prep.prepare_geo({**spec(prep.MAX_GEOS + 1), "groups": [["g0", "g1"]]})["geos"]), prep.MAX_GEOS)
+        self.assertEqual(prep.prepare_geo({**spec(prep.MAX_GEOS + 1), "country": True})["geos"], [])
+
+    def test_split_geos_keeps_the_sums_of_split_sum(self):
+        case = prepare_cases.geo_splits()[0]
+        names, geos, parts = prep.split_geos(case["days"], case["keys"], case["geos"], case["values"])
+        national, days, series = prep.split_sum(case["days"], case["keys"], case["values"])
+        self.assertEqual((names, geos), (national, ["東京", "大阪"]))
+        for part, want in zip(parts, series):
+            # Every date of the file is there, as in split_sum, and each date and geo is there once.
+            self.assertEqual(sorted(set(part["days"])), days)
+            self.assertEqual(len(set(zip(part["days"], part["geos"]))), len(part["days"]))
+            self.assertEqual([sum(v or 0.0 for d, v in zip(part["days"], part["values"]) if d == day) for day in days], want)
+
+    def test_geo_small_from_its_files_is_the_dataset_of_the_model_tests(self):
+        dataset = make_fixtures.read_geo_csv(synthetic.geo_small())
+        days = [dt.date.fromisoformat(d).toordinal() - EPOCH for d in dataset["dates"]]
+        at = [(t, g) for t in range(len(days)) for g in range(5)]
+
+        def column(name: str, role: str, values: np.ndarray) -> dict:
+            if values.ndim == 1:
+                return prepare_cases.source(name, role, prep.WEEK, days, values.tolist())
+            cells = [float(values[g, t]) for t, g in at]
+            return {**prepare_cases.source(name, role, prep.WEEK, [days[t] for t, _ in at], cells), "geos": [dataset["geos"][g] for _, g in at]}
+
+        spec = {
+            "sources": [column("kpi", "kpi", dataset["kpi"])]
+            + [column(name, "spend", spend) for name, spend in zip(dataset["channels"], dataset["spend"])]
+            + [column(name, "control", values) for name, values in dataset["controls"].items()],
+            "channels": [prepare_cases.channel(name, spend=name) for name in dataset["channels"]],
+            "controls": [prepare_cases.control("temperature", mean=True), prepare_cases.control("holiday")],
+            "intervals": [],
+            "kpi_outcome": False,
+            "population": prepare_cases.population(dataset["geos"], dataset["population"].tolist()),
+            "groups": [],
+            "country": False,
+        }
+        made = prep.prepare_geo(spec)
+        self.assertEqual((made["geos"], made["population"]), (dataset["geos"], dataset["population"].tolist()))
+        table = made["table"]
+        self.assertEqual(table["kpi"], dataset["kpi"].ravel().tolist())
+        self.assertEqual([c["spend"] for c in table["channels"]], [np.ravel(x).tolist() for x in dataset["spend"]])
+        self.assertEqual([c["values"] for c in table["controls"]], [np.ravel(x).tolist() for x in dataset["controls"].values()])
+
+    def test_preparing_changes_nothing_it_was_given(self):
+        for make in prepare_cases.GEO_TABLES.values():
+            spec = make()
+            before = copy.deepcopy(spec)
+            prep.prepare_geo(spec)
+            self.assertEqual(spec, before)
+
+
 class Golden(unittest.TestCase):
     def test_prepare_json_is_what_the_reference_makes(self):
         stored = golden("prepare.json")
         made = json.loads(json.dumps(make_fixtures.prepare_golden()))
+        self.assertEqual(stored, made)
+
+    def test_prepare_geo_json_is_what_the_reference_makes(self):
+        stored = golden("prepare_geo.json")
+        made = json.loads(json.dumps(make_fixtures.prepare_geo_golden()))
         self.assertEqual(stored, made)
 
 

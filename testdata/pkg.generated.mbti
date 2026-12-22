@@ -49,6 +49,8 @@ pub let peaks_golden : String
 
 pub let period_curves_golden : String
 
+pub let prepare_geo_golden : String
+
 pub let prepare_golden : String
 
 pub let quick_channels_golden : String
