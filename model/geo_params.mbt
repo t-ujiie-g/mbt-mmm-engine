@@ -27,9 +27,7 @@ pub fn geo_constrain(
   theta : FixedArray[Double],
   data : GeoData,
 ) -> GeoParams raise ParamsError {
-  if theta.length() != data.n_params() {
-    raise ThetaLength(expected=data.n_params(), got=theta.length())
-  }
+  check_length(theta, data.n_params())
   let channels = channel_params(theta, data.model)
   let n_geos = data.n_geos()
   let c = data.n_channels()

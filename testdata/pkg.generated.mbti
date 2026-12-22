@@ -21,6 +21,8 @@ pub let decompose_golden : String
 
 pub let diagnostics_golden : String
 
+pub fn each_row(@model.GeoSeries, (FixedArray[Double]) -> FixedArray[Double]) -> @model.GeoSeries
+
 pub let event_golden : String
 
 pub let fit_golden : String

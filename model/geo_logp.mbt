@@ -30,7 +30,6 @@ struct GeoWorkspace {
   pull_geo : FixedArray[Double]
   u : FixedArray[Double]
   ss : FixedArray[Double]
-  none : FixedArray[Double]
   pulls : Pulls
 }
 
@@ -68,7 +67,6 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
     pull_geo: FixedArray::make(n_geos, 0.0),
     u: FixedArray::make(n_geos * data.n_controls(), 0.0),
     ss: FixedArray::make(data.n_sigma(), 0.0),
-    none: [],
     pulls: Pulls::new(data.model),
   }
 }
@@ -176,16 +174,8 @@ pub fn geo_logp_and_grad(
       let h = work.h[i][p]
       shape(
         data.media[i][p],
-        if rf {
-          data.frequency[i][p]
-        } else {
-          work.none
-        },
-        if rf {
-          data.log_frequency[i][p]
-        } else {
-          work.none
-        },
+        data.frequency[i][p],
+        data.log_frequency[i][p],
         alpha,
         ec,
         slope,

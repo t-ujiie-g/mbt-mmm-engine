@@ -58,7 +58,7 @@ test "a model of one geo is the national model: the same bits, whatever its popu
     guard model is National(data) else { fail("one geo is national") }
     assert_eq(data.n_params(), national.n_params())
     assert_eq(model.n_params(), national.n_params())
-    assert_eq(model.quick_start(), @model.quick_start(national))
+    assert_eq(start_of(model), start_of(National(national)))
     let density = model.density()
     let work = @model.Workspace::new(national)
     let grad = FixedArray::make(national.n_params(), 0.0)
@@ -113,13 +113,8 @@ test "Model dispatches the quick estimate and the density to its kind" {
   let model = geo.model()
   guard model is Geo(data) else { fail("several geos") }
   assert_eq(model.n_params(), data.n_params())
-  assert_eq(model.quick_start(), @model.geo_quick_start(data))
-  let early = model.quick_estimate(max_iterations=5)
-  assert_eq(
-    early.theta,
-    @model.geo_quick_estimate(data, max_iterations=5).theta,
-  )
-  let theta = model.quick_start()
+  assert_eq(model.quick_estimate(max_iterations=5).iterations, 5)
+  let theta = start_of(model)
   let grad = FixedArray::make(data.n_params(), 0.0)
   let grad0 = FixedArray::make(data.n_params(), 0.0)
   let logp = model.density()(theta, grad)
@@ -132,7 +127,7 @@ test "Model dispatches the quick estimate and the density to its kind" {
 /// A point around the start of the quick estimate: each coordinate moved by a
 /// number in [-0.5, 0.5) from a linear congruential sequence started at `seed`.
 fn near_start(data : @model.GeoData, seed : Int64) -> FixedArray[Double] {
-  let start = @model.geo_quick_start(data)
+  let start = start_of(Geo(data))
   let mut state = seed
   FixedArray::makei(start.length(), i => {
     state = state * 6364136223846793005L + 1442695040888963407L
@@ -289,7 +284,7 @@ test "geo_constrain inverts geo_unconstrain and gives each geo its control coeff
   let params = @model.geo_constrain(theta, data)
   assert_eq(params.sigma.length(), data.n_geos())
   assert_eq(params.tau[data.baseline_geo], 0.0)
-  let kc = data.n_controls()
+  let kc = data.controls.length()
   for at, gamma in params.gamma {
     let k = at % kc
     let want = params.b[data.n_shared + k] + params.xi[k] * params.dev[at]
@@ -313,7 +308,7 @@ test "the baseline geo is the first most populous and its intercept is 0" {
   let tau = @model.geo_constrain(theta, data).tau
   assert_eq(tau[1], 0.0)
   let first_tau = data.n_params() -
-    data.n_controls() * (data.n_geos() + 1) -
+    data.controls.length() * (data.n_geos() + 1) -
     (data.n_geos() - 1)
   assert_eq(tau[0], theta[first_tau])
   for g in 2..<data.n_geos() {
@@ -326,9 +321,12 @@ test "the sizes of a geo model count a sigma per geo when asked" {
   let dataset = @testdata.GeoDataset::parse(@testdata.geo_skewed_fixture)
   let one = geo_data(dataset)
   let per_geo = geo_data(dataset, sigma_per_geo=true)
-  let (g, c, kc) = (one.n_geos(), one.n_channels(), one.n_controls())
-  assert_eq(one.n_sigma(), 1)
-  assert_eq(per_geo.n_sigma(), g)
+  let (g, c, kc) = (one.n_geos(), one.n_channels(), one.controls.length())
+  let sigmas = (data : @model.GeoData) => {
+    @model.geo_constrain(start_of(Geo(data)), data).sigma.length()
+  }
+  assert_eq(sigmas(one), 1)
+  assert_eq(sigmas(per_geo), g)
   assert_eq(
     one.n_params(),
     3 * c + 1 + one.n_base() + 1 + c + g * c + (g - 1) + kc + g * kc,
@@ -344,7 +342,7 @@ test "a point where sigma underflows or overflows has a log density that is not 
   let grad = FixedArray::make(data.n_params(), 0.0)
   let at_sigma = 3 * data.n_channels() + data.n_base()
   for log_sigma in [-800.0, 800.0] {
-    let theta = @model.geo_quick_start(data)
+    let theta = start_of(Geo(data))
     theta[at_sigma] = log_sigma
     assert_false(@model.geo_logp_and_grad(theta, data, work, grad).is_finite())
   }

@@ -43,10 +43,16 @@ fn quick_cases() -> Array[(@model.ModelData, QuickCase)] raise {
 }
 
 ///|
+/// Where the quick estimate of `model` starts.
+fn start_of(model : @model.Model) -> FixedArray[Double] {
+  model.quick_estimate(max_iterations=0).theta
+}
+
+///|
 test "quick_start is the centre of the priors and matches quick.json" {
   for case_ in quick_cases() {
     let (data, expected) = case_
-    let start = @model.quick_start(data)
+    let start = start_of(National(data))
     assert_eq(start.length(), expected.start.length())
     for i, value in expected.start {
       assert_true((start[i] - value).abs() <= 1.0e-15)

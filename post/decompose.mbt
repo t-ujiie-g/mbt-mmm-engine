@@ -14,10 +14,9 @@ pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
 }
 
 ///|
-/// The shape of channel `channel` for the variable `x` and, for reach and frequency, the frequency
-/// `f` and `log f` of each of its series, into `out`: the weighted sum over the series of
-/// `hill(adstock(x))` or `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo
-/// model") in the last `out.length()` periods of `x`.
+/// The shape of channel `channel` into `out`, in the last `out.length()` periods of its series `x`:
+/// the weighted sum over them of `hill(adstock(x))` or, for reach and frequency only, which read `f`
+/// and `log_f`, `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo model").
 fn Draw::shape_of(
   self : Draw,
   channel : Int32,
@@ -66,18 +65,8 @@ fn Draw::shape_with(
   x : Array[FixedArray[Double]],
   out : FixedArray[Double],
 ) -> Unit {
-  let source = self.source
-  if source.scales.is_rf[channel] {
-    self.shape_of(
-      channel,
-      x,
-      source.frequency[channel],
-      source.log_frequency[channel],
-      out,
-    )
-  } else {
-    self.shape_of(channel, x, [], [], out)
-  }
+  let { frequency, log_frequency, .. } = self.source
+  self.shape_of(channel, x, frequency[channel], log_frequency[channel], out)
 }
 
 ///|
@@ -189,8 +178,8 @@ fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
 
 ///|
 /// The total contribution of a channel if its variable in every period (and geo), those before the
-/// KPI included, were multiplied by each of `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media
-/// channel, the straight line `m total` for reach and frequency.
+/// KPI included, were multiplied by each `m` of `multipliers` (MODEL.md "Results"):
+/// `beta sum_t hill(m a[t], ec)` for a media channel, `m total` for reach and frequency.
 pub fn Draw::response_curve(
   self : Draw,
   channel : Int32,

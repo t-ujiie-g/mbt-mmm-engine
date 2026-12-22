@@ -116,7 +116,7 @@ test "the holdout, refitted on the earlier periods and forecast from the actual 
     assert_eq(h, want.holdout.length)
     let n = t - h
     let config = to_config(want.config)
-    let (base, assumed) = @post.future_base_design(
+    let (base, assumed) = future_base_design(
       n,
       config,
       h,

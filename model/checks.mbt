@@ -21,17 +21,51 @@ fn check_series(
 }
 
 ///|
-/// What is refused before anything is computed.
-fn check_inputs(
-  kpi : FixedArray[Double],
-  spend : Array[FixedArray[Double]],
+/// One entry of `channels` and one series of spend per variable in `media`.
+fn check_channel_counts(
+  channels : Array[Channel],
+  media~ : Int32,
+  spend~ : Int32,
+) -> Unit raise ChannelError {
+  if channels.length() != media {
+    raise ChannelCount(expected=media, got=channels.length())
+  }
+  if spend != media {
+    raise ChannelCount(expected=media, got=spend)
+  }
+}
+
+///|
+/// The baseline columns, each finite and as long as the periods.
+fn check_base(
   base : Array[FixedArray[Double]],
-  max_lag : Int32,
-  media : Array[FixedArray[Double]],
-  history : Int32,
-  kpi_value : Double,
-  prior : ModelPriors,
+  n_times : Int32,
 ) -> Unit raise DataError {
+  for k, column in base {
+    check_series(column, Base(k), n_times, negative=true)
+  }
+}
+
+///|
+/// One positive, finite population per geo.
+fn check_population(
+  population : FixedArray[Double],
+  n_geos : Int32,
+) -> Unit raise GeoError {
+  if population.length() != n_geos {
+    raise Population
+  }
+  for pop in population {
+    if !(pop.is_finite() && pop > 0.0) {
+      raise Population
+    }
+  }
+}
+
+///|
+/// What a national model refuses before anything is computed.
+fn check_inputs(inputs : ModelInputs, settings : Settings) -> Unit raise {
+  let { kpi, spend, media, frequency, history, base, } = inputs
   let n = kpi.length()
   if n == 0 {
     raise SeriesLength(Kpi)
@@ -43,27 +77,26 @@ fn check_inputs(
   for i, series in media {
     check_series(series, Media(i), history + n, negative=false)
   }
-  for k, column in base {
-    check_series(column, Base(k), n, negative=true)
-  }
-  if max_lag < 0 || max_lag > n {
+  check_base(base, n)
+  check_settings(settings, n_times=n, n_base=base.length())
+  check_channels(settings.channels, media, frequency)
+}
+
+///|
+/// The settings and the priors of the baseline and of the groups, for
+/// `n_times` periods and `n_base` baseline columns.
+fn check_settings(
+  settings : Settings,
+  n_times~ : Int32,
+  n_base~ : Int32,
+) -> Unit raise DataError {
+  let { channels, max_lag, kpi_value, coef_sd, group, group_rho, } = settings
+  if max_lag < 0 || max_lag > n_times {
     raise MaxLag(max_lag)
   }
   if !(kpi_value.is_finite() && kpi_value > 0.0) {
     raise KpiValue
   }
-  check_prior(prior, base.length(), spend.length())
-}
-
-///|
-/// The priors of the baseline and of the groups, for `n_base` baseline columns
-/// and `n_channels` channels.
-fn check_prior(
-  prior : ModelPriors,
-  n_base : Int32,
-  n_channels : Int32,
-) -> Unit raise DataError {
-  let { coef_sd, group, group_rho, } = prior
   if coef_sd.length() > 0 {
     if coef_sd.length() != n_base {
       raise CoefSd
@@ -78,7 +111,7 @@ fn check_prior(
     raise GroupRho
   }
   if group.length() > 0 {
-    if group.length() != n_channels {
+    if group.length() != channels.length() {
       raise Group
     }
     for g in group {
@@ -121,10 +154,13 @@ fn check_channels(
 }
 
 ///|
-/// What the effects of the channels need of the totals: spend for an ROI, a
-/// KPI total above 0 for a share.
+/// What the effects of the channels need of the totals: a finite spend, above 0
+/// for an ROI, and a KPI total above 0 for a share.
 fn check_effects(data : ModelData) -> Unit raise {
   for i in 0..<data.n_channels() {
+    if !data.spend_total[i].is_finite() {
+      raise NotFinite(Spend(i))
+    }
     if !data.is_share[i] && data.spend_total[i] <= 0.0 {
       raise RoiWithoutSpend(channel=i)
     }

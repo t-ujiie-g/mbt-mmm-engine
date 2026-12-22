@@ -197,6 +197,10 @@ test "both builders refuse a series of the wrong length, a number that is not fi
     is Some(@model.NotFinite(Kpi)),
   )
   assert_true(
+    described_refusal([[1.0, 2.0], [1.7e308, 1.7e308]], good)
+    is Some(@model.NotFinite(Spend(1))),
+  )
+  assert_true(
     simple_refusal(kpi, [[1.0, 2.0], [3.0]], base)
     is Some(@model.SeriesLength(Spend(1))),
   )

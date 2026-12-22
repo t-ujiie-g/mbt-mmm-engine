@@ -47,9 +47,24 @@ pub struct ModelData {
 }
 
 ///|
-/// The priors of the baseline and of the groups that the builders take
-/// besides the channels' own.
-priv struct ModelPriors {
+/// The series of `build_channel_model_data`; `media` and `frequency` start
+/// `history` periods before the KPI.
+priv struct ModelInputs {
+  kpi : FixedArray[Double]
+  spend : Array[FixedArray[Double]]
+  media : Array[FixedArray[Double]]
+  frequency : Array[FixedArray[Double]]
+  history : Int32
+  base : Array[FixedArray[Double]]
+}
+
+///|
+/// What the builders take besides the series: the description of the channels,
+/// the settings, and the priors of the baseline and of the groups.
+priv struct Settings {
+  channels : Array[Channel]
+  max_lag : Int32
+  kpi_value : Double
   coef_sd : FixedArray[Double]
   group : FixedArray[Int32]
   group_rho : Double
@@ -212,22 +227,19 @@ pub fn build_channel_model_data(
   group~ : FixedArray[Int32] = [],
   group_rho~ : Double = 0.0,
 ) -> ModelData raise {
-  let prior = { coef_sd, group, group_rho, }
-  let c = media.length()
-  if channels.length() != c {
-    raise ChannelCount(expected=c, got=channels.length())
-  }
-  if spend.length() != c {
-    raise ChannelCount(expected=c, got=spend.length())
-  }
+  check_channel_counts(channels, media=media.length(), spend=spend.length())
   let used = used_history(history, max_lag)
-  let media = media.map(x => without_first(x, history - used))
-  let frequency = frequency.map(x => without_first(x, history - used))
-  check_inputs(kpi, spend, base, max_lag, media, used, kpi_value, prior)
-  check_channels(channels, media, frequency)
-  let data = assemble(
-    kpi, spend, base, max_lag, channels, media, frequency, used, kpi_value, prior,
-  )
+  let inputs : ModelInputs = {
+    kpi,
+    spend,
+    media: media.map(x => without_first(x, history - used)),
+    frequency: frequency.map(x => without_first(x, history - used)),
+    history: used,
+    base,
+  }
+  let settings = { channels, max_lag, kpi_value, coef_sd, group, group_rho, }
+  check_inputs(inputs, settings)
+  let data = assemble(inputs, settings)
   check_effects(data)
   data
 }
@@ -298,53 +310,42 @@ priv struct Scaled {
 }
 
 ///|
-/// The model data of inputs whose description has been checked: scales them
-/// and computes what the log density reads at every call.
-fn assemble(
+/// `@transform.scale_kpi`, refusing a KPI so large that its spread is not
+/// finite.
+fn scaled_kpi(
   kpi : FixedArray[Double],
-  spend : Array[FixedArray[Double]],
-  base : Array[FixedArray[Double]],
-  max_lag : Int32,
-  channels : Array[Channel],
-  media : Array[FixedArray[Double]],
-  frequency : Array[FixedArray[Double]],
-  history : Int32,
-  kpi_value : Double,
-  prior : ModelPriors,
-) -> ModelData raise {
+) -> (FixedArray[Double], Double, Double) raise {
   let (y, y_mean, y_std) = @transform.scale_kpi(kpi)
   if !y_std.is_finite() {
     raise NotFinite(Kpi)
   }
-  let c = channels.length()
-  let scaled_media = []
-  let media_median = FixedArray::make(c, 0.0)
-  let spend_total = FixedArray::make(c, 0.0)
-  for i, series in media {
+  (y, y_mean, y_std)
+}
+
+///|
+/// The model data of inputs that have been checked: scales them and computes
+/// what the log density reads at every call.
+fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
+  let { kpi, spend, history, .. } = inputs
+  let (y, y_mean, y_std) = scaled_kpi(kpi)
+  let media = []
+  let media_median = FixedArray::make(inputs.media.length(), 0.0)
+  for i, series in inputs.media {
     let (scaled, median) = @transform.scale_media(series, history~)
-    scaled_media.push(scaled)
+    media.push(scaled)
     media_median[i] = median
-    spend_total[i] = @num.sum(spend[i])
   }
-  let kpi_total = @num.sum(kpi)
-  describe(
-    {
-      y,
-      y_mean,
-      y_std,
-      media: scaled_media,
-      media_median,
-      history,
-      spend_total,
-      kpi_total,
-    },
-    base,
-    max_lag,
-    channels,
-    frequency,
-    kpi_value,
-    prior,
-  )
+  let scaled : Scaled = {
+    y,
+    y_mean,
+    y_std,
+    media,
+    media_median,
+    history,
+    spend_total: FixedArray::makei(spend.length(), i => @num.sum(spend[i])),
+    kpi_total: @num.sum(kpi),
+  }
+  describe(scaled, inputs.base, inputs.frequency, settings)
 }
 
 ///|
@@ -354,13 +355,10 @@ fn assemble(
 fn describe(
   scaled : Scaled,
   base : Array[FixedArray[Double]],
-  max_lag : Int32,
-  channels : Array[Channel],
   frequency : Array[FixedArray[Double]],
-  kpi_value : Double,
-  prior : ModelPriors,
+  settings : Settings,
 ) -> ModelData {
-  let { coef_sd, group, group_rho, } = prior
+  let { channels, max_lag, kpi_value, coef_sd, group, group_rho, } = settings
   let {
     y,
     y_mean,

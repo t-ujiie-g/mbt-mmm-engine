@@ -77,10 +77,9 @@ fn log_sigmoid(v : Double) -> Double {
 }
 
 ///|
-/// The shape `h` of a channel on its scaled series `x` (MODEL.md "Media
-/// transforms") into `h`, with its derivatives by `alpha`, `ec` and, for reach
-/// and frequency (`frequency` not empty), the slope; `a`, `da`, `ds` are scratch
-/// as long as `x`, which may start before the periods of `h`.
+/// The shape of a channel on its scaled series `x` (MODEL.md "Media transforms")
+/// into `h`, with its derivatives by `alpha`, `ec` and, when `frequency` is not
+/// empty, the slope; `a`, `da`, `ds` are scratch as long as `x`.
 fn shape(
   x : FixedArray[Double],
   frequency : FixedArray[Double],

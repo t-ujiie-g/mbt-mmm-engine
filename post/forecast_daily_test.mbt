@@ -81,7 +81,7 @@ test "a forecast of a model of days continues its weekdays, with and without its
       coef_sd=@model.coef_sd(config, base.length()),
     )
     let horizon = want.future_base.length()
-    let (future, assumed) = @post.future_base_design(t, config, horizon, [], [])
+    let (future, assumed) = future_base_design(t, config, horizon, [], [])
     assert_eq(assumed, want.assumed)
     assert_eq(future.length(), data.n_base())
     for j, column in future {

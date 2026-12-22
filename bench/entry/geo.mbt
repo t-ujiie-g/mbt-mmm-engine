@@ -110,10 +110,9 @@ fn geo_series(series : GeoRows) -> @model.GeoSeries {
 }
 
 ///|
-/// Builds the geo model of the pushed geo dataset and the description of its
-/// channels with the baseline of the synthetic datasets, as
-/// `GeoDataset::model` of testdata does. Returns the number of parameters, or
-/// -1 when they cannot be modelled.
+/// Builds the geo model of the pushed geo dataset as `GeoDataset::model` of
+/// testdata does. Returns the number of parameters, or -1 when it cannot be
+/// modelled.
 #export_name("bench_build_geo")
 pub fn build_geo(periods_per_year : Double, kpi_value : Double) -> Int32 {
   guard periods_per_year >= 1.0 &&
