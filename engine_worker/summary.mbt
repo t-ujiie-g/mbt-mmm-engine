@@ -101,6 +101,7 @@ pub fn summarise() -> Int32 {
   out.push(kpi_like.length().to_double())
   kpi_like.each(k => out.push(k.to_double()))
   put(out, results.baseline_share)
+  out.push(b.scales().history.to_double())
   for i in 0..<c {
     let chains = pooled.map(chain => {
       FixedArray::makei(chain.length(), d => chain[d][i])

@@ -336,6 +336,7 @@ function readSummary(out, multipliers, T = dataset.kpi.length, C = dataset.spend
   const run = { data_level: out[k++], points_per_effect: out[k++], divergent: out[k++], draws: out[k++], flags: out[k++] };
   run.kpi_like_controls = Array.from({ length: out[k++] }, () => out[k++]);
   const baseline_share = summary();
+  run.media_history = out[k++];
   const reliability = Array.from({ length: C }, () => ({
     label: out[k++],
     flags: out[k++],
@@ -372,6 +373,7 @@ test("the summary of the draws of results.json is results.json within 1e-10", ()
     channel.response_curve.forEach((s, m) => check(s, golden.response_curves, (v) => v[i][m]));
   });
   assert.equal(got.run.draws, golden.draws.length);
+  assert.equal(got.run.media_history, 0);
   assert.equal(engine.mmm_quick(), n);
 });
 
@@ -1430,4 +1432,117 @@ test("a geo dataset's inputs are checked against its geos and periods, and its d
   writeInput(engine, dataset.kpi);
   assert.equal(engine.mmm_set_kpi(), dataset.kpi.length);
   assert.equal(engine.mmm_quick(), ERROR_INPUT);
+});
+
+// A dataset of history.json as the glue takes it: its first weeks lose their KPI and their media
+// comes before it, and the first control of geos is per capita.
+function withHistory(name) {
+  const golden = readGolden("history.json")[name];
+  const n = golden.weeks_before;
+  const geo = golden.per_capita.length > 0;
+  const d = geo ? readGeoDataset(name, readGolden(name === "geo_small" ? "geo.json" : "geo_results.json")[name]) : describedOf(name).d;
+  const rows = (series, f) => (typeof series[0] === "number" ? f(series) : series.map(f));
+  const kept = (series) => rows(series, (row) => Array.from(row).slice(n));
+  const before = (series) => rows(series, (row) => Array.from(row).slice(0, n));
+  return {
+    golden,
+    model: {
+      kpi: kept(d.kpi),
+      ...(geo ? { population: d.population, controlsPerCapita: golden.per_capita } : {}),
+      controls: d.controls.map(kept),
+      channels: d.channels.map((c, i) => ({
+        ...c,
+        spend: kept(d.spend[i]),
+        media: kept(d.media[i]),
+        frequency: kept(d.frequency[i]),
+        mediaHistory: before(d.media[i]),
+        frequencyHistory: before(d.frequency[i]),
+      })),
+      periodsPerYear: WEEKS_PER_YEAR,
+      config: { ...fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), ...golden.config },
+      kpiValue: d.kpi_value,
+    },
+  };
+}
+
+const buildAny = (model) => (model.population ? glue.buildGeo(engine, model) : glue.build(engine, model));
+
+test("models with media before the KPI are those of history.json: the quick estimate, the results within 1e-10 and the inputs' flags", () => {
+  for (const name of ["weekly_3ch", "weekly_mixed", "geo_small"]) {
+    const { golden, model } = withHistory(name);
+    buildAny(model);
+    glue.quick(engine).forEach((v, i) => assert.ok(Math.abs(v - golden.quick.theta[i]) <= (model.population ? 1e-2 : 1e-3), `${name} ${i}`));
+    const T = nationalSeries(model.kpi).length;
+    const C = model.channels.length;
+    const found = glue.summarise(engine, [{ draws: golden.draws.flat(), divergent: 0 }], golden.multipliers, T, C);
+    assert.equal(found.run.media_history, golden.history);
+    const same = (got, want, at) => assert.ok(closeSummary(got, want, at, 1e-10), name);
+    const want = golden.results;
+    found.contributions.forEach((series, i) => series.forEach((s, t) => same(s, want.contributions, (v) => v[t][i])));
+    found.channels.forEach((c, i) => {
+      for (const key of ["contribution", "roi", "share", "marginal_roi"]) same(c[key], want[key], (v) => v[i]);
+      c.response_curve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k]));
+      // The flags from the inputs read the periods of the KPI only.
+      if (golden.data_flags) assert.equal(c.reliability.active_periods, golden.data_flags.channels[i].active_periods);
+      else assert.equal(c.reliability.active_periods, model.channels[i].media.filter((v) => v > 0).length);
+    });
+  }
+});
+
+test("a channel with less media before the KPI than another has zeros in front of it", () => {
+  const { model } = withHistory("weekly_mixed");
+  const quickWith = (histories) => {
+    glue.build(engine, { ...model, channels: model.channels.map((c, i) => ({ ...c, ...histories(c, i) })) });
+    return glue.quick(engine);
+  };
+  const last = (series) => series.slice(-2);
+  const short = quickWith((c, i) => (i === 0 ? { mediaHistory: last(c.mediaHistory), frequencyHistory: last(c.frequencyHistory) } : {}));
+  const filled = (series) => series.map((v, t) => (t < series.length - 2 ? 0 : v));
+  assert.deepEqual(short, quickWith((c, i) => (i === 0 ? { mediaHistory: filled(c.mediaHistory), frequencyHistory: filled(c.frequencyHistory) } : {})));
+  const none = quickWith(() => ({ mediaHistory: undefined, frequencyHistory: undefined }));
+  assert.notDeepEqual(short, none);
+  assert.deepEqual(quickWith((c) => ({ mediaHistory: c.mediaHistory.map(() => 0), frequencyHistory: null })), none);
+});
+
+test("media before the KPI of another length than a channel's before it, or of other rows, is refused", () => {
+  const priors = call(engine, "mmm_default_priors", [], 0);
+  const push = (history, length = history) => {
+    const media = [...new Array(length).fill(1), ...dataset.spend[0]];
+    writeInput(engine, [...priors, ...dataset.spend[0], ...media, ...media.map(() => 0)]);
+    return engine.mmm_push_channel(0, 0, 0, history);
+  };
+  writeInput(engine, dataset.kpi);
+  engine.mmm_set_kpi();
+  assert.equal(push(-1, 0), ERROR_INPUT);
+  assert.equal(push(2, 3), ERROR_INPUT);
+  assert.equal(push(2), 1);
+  assert.equal(push(3), ERROR_INPUT);
+  assert.equal(push(2), 2);
+  // A new dataset takes its own.
+  writeInput(engine, dataset.kpi);
+  engine.mmm_set_kpi();
+  assert.equal(push(3), 1);
+  const { model } = withHistory("geo_small");
+  const rows = { ...model, channels: model.channels.map((c, i) => (i === 0 ? { ...c, mediaHistory: c.mediaHistory.slice(1) } : c)) };
+  assert.throws(() => glue.buildGeo(engine, rows), RangeError);
+});
+
+test("a control is per capita only with a series per geo", () => {
+  const { model } = withHistory("geo_small");
+  const refused = (controlsPerCapita) => {
+    assert.throws(() => glue.buildGeo(engine, { ...model, controlsPerCapita }), (e) => e.code === "national_per_capita");
+  };
+  refused([false, true]);
+  refused([true, true]);
+  const quickWith = (controlsPerCapita) => {
+    glue.buildGeo(engine, { ...model, controlsPerCapita });
+    return glue.quick(engine);
+  };
+  assert.deepEqual(quickWith(undefined), quickWith([false, false]));
+  assert.notDeepEqual(quickWith([true]), quickWith([false]));
+  const kpi = model.kpi.flat();
+  writeInput(engine, kpi);
+  engine.mmm_set_geo_kpi(model.kpi.length);
+  writeInput(engine, kpi);
+  assert.equal(engine.mmm_push_geo_control(0, 2), ERROR_INPUT);
 });

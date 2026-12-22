@@ -231,7 +231,10 @@ function assertTable(name, got, want) {
       assert.deepEqual(ch[key], w[key], `${name} ${w.name} ${key}`);
     }
     assert.ok(closeSeries(ch.spend, w.spend) && closeSeries(ch.media, w.media), `${name} ${w.name}`);
-    assert.ok(w.frequency === null ? ch.frequency === null : closeSeries(ch.frequency, w.frequency));
+    assert.ok(closeSeries(ch.media_history, w.media_history), `${name} ${w.name} media_history`);
+    for (const key of ["frequency", "frequency_history"]) {
+      assert.ok(w[key] === null ? ch[key] === null : closeSeries(ch[key], w[key]), `${name} ${w.name} ${key}`);
+    }
   });
   assert.deepEqual(got.controls.map((c) => c.name), want.controls.map((c) => c.name));
   got.controls.forEach((ctl, j) => assert.ok(closeSeries(ctl.values, want.controls[j].values), `${name} ${ctl.name}`));
@@ -394,9 +397,20 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       assert.deepEqual(table.kpi.map((row) => row.length), new Array(G).fill(T));
       // A national channel is one series, any other a row per geo.
       for (const c of table.channels) assert.equal(c.spend.length, c.flags.includes("national_only") ? T : G, c.name);
+      // So is its media before the KPI, as long in every geo and for every channel.
+      const before = (c) => (c.flags.includes("national_only") ? [c.media_history] : c.media_history).map((row) => row.length);
+      assert.equal(new Set(table.channels.flatMap(before)).size, 1, name);
       assert.deepEqual(table.channels.flatMap((c, i) => (c.flags.includes("national_only") ? [i] : [])), want.national_only);
     }
-    const channels = table.channels.map((c) => ({ ...c, spend: flat(c.spend), media: flat(c.media), frequency: flat(c.frequency), flags: c.flags.filter((f) => f !== "national_only") }));
+    const channels = table.channels.map((c) => ({
+      ...c,
+      spend: flat(c.spend),
+      media: flat(c.media),
+      media_history: flat(c.media_history),
+      frequency: flat(c.frequency),
+      frequency_history: flat(c.frequency_history),
+      flags: c.flags.filter((f) => f !== "national_only"),
+    }));
     const controls = table.controls.map((c) => ({ ...c, values: flat(c.values) }));
     assertTable(name, { ...table, kpi: flat(table.kpi), channels, controls }, want.table);
   }
