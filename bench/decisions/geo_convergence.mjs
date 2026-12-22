@@ -18,6 +18,8 @@ import { answerJobs, runAll, trialData } from "../lib/trials.mjs";
 const SETTINGS = {
   defaults: { variant: "engine", run: "long", warmup: 1000, draws: 4000, keep: 2000 },
   draws_4000: { variant: "engine", run: "long", warmup: 1000, draws: 4000, keep: 4000 },
+  // The defaults alone, for a seed whose longer run is not wanted.
+  defaults_only: { variant: "engine", run: "defaults", warmup: 1000, draws: 2000, keep: 2000 },
   depth_12: { variant: "depth_12", run: "depth_12", warmup: 1000, draws: 2000, keep: 2000 },
   warmup_2000: { variant: "engine", run: "warmup_2000", warmup: 2000, draws: 2000, keep: 2000 },
   mean_geo: { variant: "mean_geo", run: "mean_geo", warmup: 1000, draws: 2000, keep: 2000 },
