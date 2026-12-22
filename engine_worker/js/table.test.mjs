@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, hex, readDataset, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
 import { buildGeo, packGeoSpec, packSpec, prepareGeo, quick, readGeos, splitGeos, unpackPrepared } from "./engine.mjs";
-import { Packer, Unpacker, instantiate, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
+import { MAX_INPUT_BYTES, Packer, Unpacker, instantiate, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
 
 const ERROR_INPUT = -1;
 const ERROR_CSV = -8;
@@ -37,6 +37,24 @@ function csvRows(first, count) {
 function errorDetail(read) {
   return read(new Unpacker(readBytes(engine, engine.mmm_error_detail())));
 }
+
+test("a packer grows past its first bytes and keeps what it has packed", () => {
+  const values = Array.from({ length: 5000 }, (_, i) => i - 0.5);
+  const u = new Unpacker(new Packer().u8(300).flag(true).i32(-7).string("地域").f64s(values).i32s([1, -2]).strings(["", "é"]).optionString(null).bytes());
+  assert.deepEqual([u.u8(), u.flag(), u.i32(), u.string()], [44, true, -7, "地域"]);
+  assert.deepEqual([u.f64s(), u.i32s(), u.strings(), u.flag()], [values, [1, -2], ["", "é"], false]);
+  assert.ok(u.atEnd);
+  assert.deepEqual([...new Packer().i32(258).string("é").bytes()], [2, 1, 0, 0, 2, 0, 0, 0, 0xc3, 0xa9]);
+});
+
+test("a packer refuses more than the engine's input limit, naming it", async () => {
+  assert.equal(new Packer(2004).f64s(new Array(250).fill(1)).bytes().length, 2004);
+  assert.throws(() => new Packer(2003).f64s(new Array(250).fill(1)), { name: "RangeError", message: /at most 2003 bytes/ });
+  // The limit of the glue is the engine's.
+  const fresh = await instantiate(readFileSync(join(root, "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm")));
+  assert.ok(fresh.mmm_input(MAX_INPUT_BYTES) > 0);
+  assert.equal(fresh.mmm_input(MAX_INPUT_BYTES + 1), -1);
+});
 
 test("the CSV files of text.json read as there, refusals with their kind and line", () => {
   const defaults = text.limits;
