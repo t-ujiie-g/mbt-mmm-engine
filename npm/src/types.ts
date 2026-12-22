@@ -713,6 +713,8 @@ export interface GeoPreparation {
   table: PreparedTable | PreparedGeoTable;
   /** The rows of the population table whose geo the project does not have. */
   ignored_population: string[];
+  /** Per source of a channel, the geos of the project (after `groups`) its file has no row of: they count as zero. Only sources that lack some. */
+  absent_geos: { source: string; geos: string[] }[];
 }
 
 /** A channel of a geo model: every series a row per geo, or all of them national. */

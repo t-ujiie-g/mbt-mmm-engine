@@ -87,7 +87,7 @@ export async function checkGeo(page, e) {
   const got = await page.evaluate(([f, settings]) => window.runGeo(f, settings), [files, SETTINGS]);
   const d = readGeoDataset("geo_small", readGolden("geo.json").geo_small);
   const { table } = got;
-  assert.deepEqual([table.geos, table.population, got.ignored_population], [d.geos, d.population, []]);
+  assert.deepEqual([table.geos, table.population, got.ignored_population, got.absent_geos], [d.geos, d.population, [], []]);
   assert.deepEqual([table.period, table.periods_per_year, got.T], ["week", WEEKS_PER_YEAR, d.kpi[0].length]);
   assert.deepEqual([table.kpi, table.channels.map((c) => c.media), table.controls.map((c) => c.values)], [d.kpi, d.media, d.controls]);
 
@@ -106,6 +106,13 @@ export async function checkGeo(page, e) {
   sumRows(d.kpi.slice(0, 2)).forEach((v, t) => assert.ok(close(got.areas.kpi[0][t], v)));
   sumRows(d.kpi).forEach((v, t) => assert.ok(close(got.country.kpi[t], v)));
   assert.deepEqual([got.country.geo, got.country.quick], [[false, false], NAMES]);
+  // A national spend beside media per geo: one cost per unit, and the geo without a row named.
+  const { absent_geos, channel } = got.allocated;
+  assert.deepEqual([absent_geos, channel.flags], [[{ source: "impressions", geos: ["geo_05"] }], []]);
+  assert.deepEqual(channel.media, d.media[1].map((row, g) => (g === 4 ? row.map(() => 0) : row)));
+  const total = (series) => series.flat().reduce((sum, v) => sum + v, 0);
+  const cost = total(d.spend[2]) / total(channel.media);
+  channel.spend.forEach((row, g) => row.forEach((v, t) => assert.ok(close(v, cost * channel.media[g][t]))));
   assert.deepEqual(got.split.names, ["A", "video"]);
   assert.deepEqual(got.split.series[0], { days: [20458, 20465], geos: { names: ["x", "y"], index: [0, 0] }, values: [1, 3] });
 
