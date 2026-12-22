@@ -7,9 +7,7 @@
 /// number of bytes, `ERROR_PREPARE`, or `ERROR_INPUT` without such a column.
 #export_name("mmm_read_geos")
 pub fn read_geos(column : Int32) -> Int32 {
-  guard csv.val is Some(read) && column >= 0 && column < read.rows[0].length() else {
-    return ERROR_INPUT
-  }
+  guard file_with([column]) is Some(read) else { return ERROR_INPUT }
   let (names, index_of_row) = @table.read_geos(column_cells(read, column)) catch {
     error => return refused_prepare(error)
   }
@@ -25,11 +23,7 @@ pub fn read_geos(column : Int32) -> Int32 {
 /// Returns the number of bytes, `ERROR_PREPARE`, or `ERROR_INPUT`.
 #export_name("mmm_split_geos")
 pub fn split_geos(column : Int32, geo_column : Int32) -> Int32 {
-  guard csv.val is Some(read) &&
-    column >= 0 &&
-    column < read.rows[0].length() &&
-    geo_column >= 0 &&
-    geo_column < read.rows[0].length() else {
+  guard file_with([column, geo_column]) is Some(read) else {
     return ERROR_INPUT
   }
   let n = read.rows.length() - 1

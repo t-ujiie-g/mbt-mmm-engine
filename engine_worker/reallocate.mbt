@@ -28,11 +28,7 @@ pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
     upper?,
     steps~,
   ) catch {
-    @post.BoundsLength(..)
-    | @post.Bounds(..)
-    | @post.Budget
-    | @post.Steps(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let out = [found.budget]
   push_all(out, found.spend_before)

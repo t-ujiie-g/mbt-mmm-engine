@@ -46,14 +46,7 @@ pub fn event_effect(
       frequency~,
     )
   } catch {
-    @post.Horizon(..)
-    | @post.ControlPlan(..)
-    | @post.MediaPlan(..)
-    | @post.FrequencyPlan(..)
-    | @post.BaseColumns(..)
-    | @post.ActualKpi
-    | @post.Segment(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let out = []
   for effect in found {
@@ -77,12 +70,12 @@ pub fn check_windows(
   length : Int32,
   periods_per_year : Double,
 ) -> Int32 {
-  guard start >= 0 && periods_per_year >= 1.0 else { return ERROR_INPUT }
+  guard start >= 0 && is_year(periods_per_year) else { return ERROR_INPUT }
   guard pairs_of(@wasmio.input_f64s(), 0) is Some(declared) else {
     return ERROR_INPUT
   }
   let starts = @post.check_windows(start, length, declared, periods_per_year) catch {
-    _ => return ERROR_PLAN
+    error => return plan_error_code(error)
   }
   written(FixedArray::makei(starts.length(), i => starts[i].to_double()))
 }
@@ -100,7 +93,7 @@ pub fn event_label(
   let values = @wasmio.input_f64s()
   guard values.length() % 2 == 0 &&
     n_times >= 0 &&
-    periods_per_year >= 1.0 &&
+    is_year(periods_per_year) &&
     (kpi_like == 0 || kpi_like == 1) else {
     return ERROR_INPUT
   }

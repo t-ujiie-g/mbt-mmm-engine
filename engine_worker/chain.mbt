@@ -42,8 +42,9 @@ pub fn quick() -> Int32 {
 }
 
 ///|
-/// Starts chain `chain` of the run of seed `seed_of(seed_high, seed_low)` from
-/// the quick estimate (MODEL.md "Sampler"). Returns 0, or `ERROR_INPUT`.
+/// Starts chain `chain` of the run of seed `seed_of(seed_high, seed_low)` from the quick estimate
+/// (MODEL.md "Sampler"). Returns 0, or `ERROR_INPUT`, also for more transitions than an `Int32`
+/// counts or more draws than `mmm_pool_chain` can read back.
 #export_name("mmm_chain_start")
 pub fn chain_start(
   seed_high : Int32,
@@ -58,7 +59,14 @@ pub fn chain_start(
     warmup >= 0 &&
     draws >= 1 &&
     target_accept > 0.0 &&
-    target_accept < 1.0 else {
+    target_accept < 1.0 &&
+    warmup.to_double() + draws.to_double() <= INT32_MAX else {
+    return ERROR_INPUT
+  }
+  let n = model.n_params()
+  // The input limit, which is below that of the output `mmm_chain_draws` writes.
+  guard draws.to_int64() * n.to_int64() <=
+    (@wasmio.MAX_INPUT_BYTES / @wasmio.F64_BYTES).to_int64() else {
     return ERROR_INPUT
   }
   let start = match mode.val {
@@ -73,12 +81,6 @@ pub fn chain_start(
   let settings = { ..@sampler.Settings::default(), warmup, target_accept, }
   let sampler = @sampler.Chain::new(model, start, seed, chain, settings~) catch {
     _ => return ERROR_INPUT
-  }
-  let n = model.n_params()
-  // The draws must fit the output that `mmm_chain_draws` writes them to.
-  guard draws.to_int64() * n.to_int64() <=
-    (@wasmio.MAX_OUTPUT_BYTES / 8).to_int64() else {
-    return ERROR_INPUT
   }
   run.val = Some({
     chain: sampler,
