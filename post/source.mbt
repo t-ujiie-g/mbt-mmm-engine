@@ -1,7 +1,7 @@
 ///|
 /// A model as its results read it, in one form for the national model and a model of geos (MODEL.md
-/// "Results of a geo model"): each channel as its series, one per geo or one for the country. The
-/// national model reads as one geo of population 1, which leaves its numbers as they are.
+/// "Results of a geo model"): each channel as its series, one per geo or one for the country, from
+/// `history` periods before the KPI. The national model reads as one geo of population 1.
 struct Source {
   model : @model.Model
   scales : @model.ModelData
@@ -64,10 +64,11 @@ fn Source::is_nationwide(self : Source, i : Int32) -> Bool {
 /// over the geos of its scaled variable times the population.
 fn Source::variable(self : Source, i : Int32) -> FixedArray[Double] {
   if self.is_nationwide(i) {
-    return self.media[i][0]
+    return self.scales.in_periods(self.media[i][0])
   }
   let out = FixedArray::make(self.n_times, 0.0)
-  for g, x in self.media[i] {
+  for g, series in self.media[i] {
+    let x = self.scales.in_periods(series)
     for t in 0..<self.n_times {
       out[t] += self.population[g] * x[t]
     }
@@ -77,14 +78,14 @@ fn Source::variable(self : Source, i : Int32) -> FixedArray[Double] {
 
 ///|
 /// What one unit of the country's variable of channel `i` is per person in each of its series
-/// (MODEL.md "Results of a geo model", "Forecast"): each geo's share of the history over its
+/// (MODEL.md "Results of a geo model", "Forecast"): each geo's share of the data's periods over its
 /// population, or one over the country's population for a national channel.
 fn Source::per_capita(self : Source, i : Int32) -> FixedArray[Double] {
   if self.is_nationwide(i) {
     return [1.0 / @num.sum(self.population)]
   }
   let sums = FixedArray::makei(self.population.length(), g => {
-    @num.sum(self.media[i][g])
+    @num.sum(self.scales.in_periods(self.media[i][g]))
   })
   let total = @num.dot(self.population, sums)
   sums.map(sum => sum / total)

@@ -26,7 +26,7 @@ pub fn log_frequency(FixedArray[Double]) -> FixedArray[Double]
 
 pub fn scale_kpi(FixedArray[Double]) -> (FixedArray[Double], Double, Double) raise ScaleError
 
-pub fn scale_media(FixedArray[Double]) -> (FixedArray[Double], Double) raise ScaleError
+pub fn scale_media(FixedArray[Double], history? : Int32, rows? : Int32) -> (FixedArray[Double], Double) raise ScaleError
 
 pub fn standardize(FixedArray[Double]) -> FixedArray[Double]
 

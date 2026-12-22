@@ -28,6 +28,7 @@ fn check_inputs(
   base : Array[FixedArray[Double]],
   max_lag : Int32,
   media : Array[FixedArray[Double]],
+  history : Int32,
   kpi_value : Double,
   prior : ModelPriors,
 ) -> Unit raise DataError {
@@ -40,7 +41,7 @@ fn check_inputs(
     check_series(series, Spend(i), n, negative=false)
   }
   for i, series in media {
-    check_series(series, Media(i), n, negative=false)
+    check_series(series, Media(i), history + n, negative=false)
   }
   for k, column in base {
     check_series(column, Base(k), n, negative=true)

@@ -55,23 +55,46 @@ test "geo_data_flags match geo_results.json: flags and levels identical, points 
       (@testdata.geo_skewed_fixture, golden.geo_skewed),
     ] {
     let (fixture, { data_flags: want, }) = case_
-    let got = geo_flags(@testdata.GeoDataset::parse(fixture))
-    assert_eq(got.data_level.name(), want.data_level)
+    check_flags(geo_flags(@testdata.GeoDataset::parse(fixture)), want)
+  }
+}
+
+///|
+/// Checks flags against a golden's: identical but for the points, within 1e-9.
+fn check_flags(
+  got : @reliability.DataFlags,
+  want : GeoFlagsGolden,
+) -> Unit raise {
+  assert_eq(got.data_level.name(), want.data_level)
+  assert_true(
+    @num.within(got.points_per_effect, want.points_per_effect, 1.0e-9),
+  )
+  assert_eq(got.channels.length(), want.channels.length())
+  for i, channel in got.channels {
+    assert_eq(names(channel.flags), want.channels[i].flags)
+    assert_eq(channel.data_level.name(), want.channels[i].data_level)
     assert_true(
-      @num.within(got.points_per_effect, want.points_per_effect, 1.0e-9),
+      @num.within(
+        channel.points_per_effect,
+        want.channels[i].points_per_effect,
+        1.0e-9,
+      ),
     )
-    assert_eq(got.channels.length(), want.channels.length())
-    for i, channel in got.channels {
-      assert_eq(names(channel.flags), want.channels[i].flags)
-      assert_eq(channel.data_level.name(), want.channels[i].data_level)
-      assert_true(
-        @num.within(
-          channel.points_per_effect,
-          want.channels[i].points_per_effect,
-          1.0e-9,
-        ),
-      )
-    }
+  }
+}
+
+///|
+test "geo_data_flags read the periods of the KPI, not the media before it, as history.json has them" {
+  for case_ in @testdata.history_cases() {
+    guard case_.model is Geo(data) else { continue }
+    let { data_flags: want, } : GeoLabelCase = @json.from_json(case_.golden)
+    let country = @reliability.data_flags(
+      case_.media,
+      data.n_base(),
+      case_.kpi,
+      @testdata.weeks_per_year,
+    )
+    check_flags(@reliability.geo_data_flags(country, data), want)
   }
 }
 

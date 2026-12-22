@@ -54,6 +54,22 @@ test "adstock_with_dalpha gives adstock and its slope" {
 }
 
 ///|
+test "a longer series carries over into the periods written" {
+  let x : FixedArray[Double] = [9.0, 7.0, 0.0, 0.0, 0.0]
+  let out = FixedArray::make(3, -1.0)
+  @transform.adstock(x, 0.5, 2, out)
+  assert_eq(out, [(0.5 * 7.0 + 0.25 * 9.0) / 1.75, 1.0, 0.0])
+  let again = FixedArray::make(3, -1.0)
+  let dalpha = FixedArray::make(3, -1.0)
+  @transform.adstock_with_dalpha(x, 0.5, 2, again, dalpha)
+  assert_eq(again, out)
+  let whole = FixedArray::make(5, -1.0)
+  let whole_dalpha = FixedArray::make(5, -1.0)
+  @transform.adstock_with_dalpha(x, 0.5, 2, whole, whole_dalpha)
+  assert_eq(dalpha, FixedArray::makei(3, t => whole_dalpha[2 + t]))
+}
+
+///|
 test "hill matches transforms.json within 1e-12" {
   let cases = golden().hill
   assert_eq(cases.length(), 3)

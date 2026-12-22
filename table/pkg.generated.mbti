@@ -268,7 +268,9 @@ pub struct PreparedChannel {
   effect : Effect
   spend : Array[Double]
   media : Array[Double]
+  media_history : Array[Double]
   frequency : Array[Double]?
+  frequency_history : Array[Double]?
   flags : Array[InputFlag]
   delivery_without_spend : Array[Int32]
   spend_without_delivery : Array[Int32]

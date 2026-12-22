@@ -42,11 +42,13 @@ pub fn GeoSeries::national(self : GeoSeries) -> FixedArray[Double] {
 ///|
 /// Inputs a geo model cannot be built from besides `DataError`, `ChannelError`
 /// and `ScaleError` (MODEL.md "Input errors of a geo model"): the number of
-/// geos, the population, a channel with series both per geo and national.
+/// geos, the population, a channel with series both per geo and national, a
+/// national control asked for per capita.
 pub suberror GeoError {
   GeoCount(Int32)
   Population
   MixedChannel(channel~ : Int32)
+  NationalPerCapita(control~ : Int32)
 }
 
 ///|
@@ -172,8 +174,8 @@ fn GeoData::piece(self : GeoData, channel : Int32, g : Int32) -> Int32 {
 
 ///|
 /// Scales the inputs of a model of geos (MODEL.md "Geography", "Data" and
-/// "Scaling"); `base` holds the shared columns. One geo is the national model,
-/// whatever its population; raises the errors of MODEL.md "Input errors".
+/// "Scaling"); `base` holds the shared columns, `media` and `frequency` start
+/// `history` periods before the KPI, `per_capita` says which controls are.
 pub fn build_geo_model(
   kpi : Array[FixedArray[Double]],
   population : FixedArray[Double],
@@ -183,7 +185,9 @@ pub fn build_geo_model(
   channels : Array[Channel],
   media~ : Array[GeoSeries],
   frequency~ : Array[GeoSeries?] = [],
+  history~ : Int32 = 0,
   controls~ : Array[GeoSeries] = [],
+  per_capita~ : Array[Bool] = [],
   kpi_value~ : Double = 1.0,
   coef_sd~ : FixedArray[Double] = [],
   group~ : FixedArray[Int32] = [],
@@ -209,6 +213,11 @@ pub fn build_geo_model(
       (Media, _) => rf_frequency.push(None)
     }
   }
+  for k, control in controls {
+    if control is Nationwide(_) && per_capita.get(k) is Some(true) {
+      raise NationalPerCapita(control=k)
+    }
+  }
   let prior = { coef_sd, group, group_rho, }
   if n_geos == 1 {
     return National(
@@ -220,6 +229,7 @@ pub fn build_geo_model(
         channels,
         media,
         rf_frequency,
+        history,
         controls,
         kpi_value,
         prior,
@@ -228,8 +238,8 @@ pub fn build_geo_model(
   }
   Geo(
     several_geos(
-      kpi, population, spend, base, max_lag, channels, media, rf_frequency, controls,
-      kpi_value, prior, sigma_per_geo,
+      kpi, population, spend, base, max_lag, channels, media, rf_frequency, history,
+      controls, per_capita, kpi_value, prior, sigma_per_geo,
     ),
   )
 }
@@ -262,6 +272,7 @@ fn one_geo(
   channels : Array[Channel],
   media : Array[GeoSeries],
   frequency : Array[GeoSeries?],
+  history : Int32,
   controls : Array[GeoSeries],
   kpi_value : Double,
   prior : ModelPriors,
@@ -293,6 +304,7 @@ fn one_geo(
     channels,
     media=media_series,
     frequency=frequency_series,
+    history~,
     kpi_value~,
     coef_sd=prior.coef_sd,
     group=prior.group,
@@ -329,6 +341,15 @@ fn layout(
 }
 
 ///|
+/// A series without the first `n` values of each of its rows.
+fn GeoSeries::without_first(self : GeoSeries, n : Int32) -> GeoSeries {
+  match self {
+    Nationwide(values) => Nationwide(without_first(values, n))
+    PerGeo(rows) => PerGeo(rows.map(row => without_first(row, n)))
+  }
+}
+
+///|
 /// Whether every series of channel `i` is national, having checked that they
 /// are all national or all per geo.
 fn national_channel(
@@ -347,6 +368,16 @@ fn national_channel(
     raise MixedChannel(channel=i)
   }
   national
+}
+
+///|
+/// A series laid out geo by geo, each value over the population of its geo.
+fn divided_by_population(
+  values : FixedArray[Double],
+  population : FixedArray[Double],
+) -> FixedArray[Double] {
+  let row = values.length() / population.length()
+  values.mapi((at, x) => x / population[at / row])
 }
 
 ///|
@@ -371,7 +402,9 @@ fn several_geos(
   channels : Array[Channel],
   media : Array[GeoSeries],
   frequency : Array[GeoSeries?],
+  history : Int32,
   controls : Array[GeoSeries],
+  per_capita : Array[Bool],
   kpi_value : Double,
   prior : ModelPriors,
   sigma_per_geo : Bool,
@@ -391,6 +424,8 @@ fn several_geos(
     }
   }
   let c = media.length()
+  let used = used_history(history, max_lag)
+  let row = used + t
   let national = FixedArray::make(c, false)
   let spend_flat = []
   let media_flat = []
@@ -398,10 +433,25 @@ fn several_geos(
   for i in 0..<c {
     national[i] = national_channel(i, spend[i], media[i], frequency[i])
     spend_flat.push(layout(spend[i], Spend(i), n_geos, t, negative=false))
-    media_flat.push(layout(media[i], Media(i), n_geos, t, negative=false))
+    media_flat.push(
+      layout(
+        media[i].without_first(history - used),
+        Media(i),
+        n_geos,
+        row,
+        negative=false,
+      ),
+    )
     frequency_flat.push(
       match frequency[i] {
-        Some(series) => layout(series, Frequency(i), n_geos, t, negative=false)
+        Some(series) =>
+          layout(
+            series.without_first(history - used),
+            Frequency(i),
+            n_geos,
+            row,
+            negative=false,
+          )
         None => []
       },
     )
@@ -413,7 +463,13 @@ fn several_geos(
   let control_flat = []
   for k, control in controls {
     let values = layout(control, Base(n_shared + k), n_geos, t, negative=true)
-    let scaled = @transform.standardize(values)
+    let scaled = @transform.standardize(
+      if per_capita.get(k) is Some(true) {
+        divided_by_population(values, population)
+      } else {
+        values
+      },
+    )
     control_flat.push(
       match control {
         Nationwide(_) => FixedArray::makei(n_geos * t, at => scaled[at % t])
@@ -430,22 +486,22 @@ fn several_geos(
   check_prior(prior, n_shared + controls.length(), c)
   check_channels(channels, media_flat, frequency_flat)
   let total_population = @num.sum(population)
-  let per_capita = FixedArray::makei(n_geos * t, at => {
-    kpi_flat[at] / population[at / t]
-  })
-  let (y, y_mean, y_std) = @transform.scale_kpi(per_capita)
+  let (y, y_mean, y_std) = @transform.scale_kpi(
+    divided_by_population(kpi_flat, population),
+  )
   if !y_std.is_finite() {
     raise NotFinite(Kpi)
   }
   let scaled_media = []
   let media_median = FixedArray::make(c, 0.0)
   for i, values in media_flat {
-    let per_capita = if national[i] {
-      values.map(x => x / total_population)
+    let (scaled, median) = if national[i] {
+      let one = values.map(x => x / total_population)
+      @transform.scale_media(one, history=used)
     } else {
-      FixedArray::makei(values.length(), at => values[at] / population[at / t])
+      let rows = divided_by_population(values, population)
+      @transform.scale_media(rows, history=used, rows=n_geos)
     }
-    let (scaled, median) = @transform.scale_media(per_capita)
     scaled_media.push(scaled)
     media_median[i] = median
   }
@@ -458,6 +514,7 @@ fn several_geos(
       y_std,
       media: scaled_media,
       media_median,
+      history: used,
       spend_total: FixedArray::makei(c, i => @num.sum(spend_flat[i])),
       kpi_total: @num.sum(kpi_flat),
     },
@@ -485,17 +542,17 @@ fn several_geos(
     n_shared,
     sigma_per_geo,
     y: cut(y, n_geos, t),
-    media: Array::makei(c, i => cut(scaled_media[i], pieces(i), t)),
+    media: Array::makei(c, i => cut(scaled_media[i], pieces(i), row)),
     frequency: Array::makei(c, i => {
       if model.is_rf[i] {
-        cut(model.frequency[i], pieces(i), t)
+        cut(model.frequency[i], pieces(i), row)
       } else {
         []
       }
     }),
     log_frequency: Array::makei(c, i => {
       if model.is_rf[i] {
-        cut(model.log_frequency[i], pieces(i), t)
+        cut(model.log_frequency[i], pieces(i), row)
       } else {
         []
       }

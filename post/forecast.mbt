@@ -36,9 +36,9 @@ fn Source::plan(
 }
 
 ///|
-/// The shape of channel `channel` over the history and the plan, before it is divided by its sum
-/// over the history: the history of each series followed by `scaled`, its planned variable over its
-/// median, and for reach and frequency its frequency followed by the planned `frequency`.
+/// The shape of channel `channel` over the data's periods and the plan's, before it is divided by
+/// its sum over the data's: each series of the data followed by `scaled`, its planned variable over
+/// its median, and for reach and frequency its frequency followed by the planned `frequency`.
 fn Draw::extended_shape(
   self : Draw,
   channel : Int32,
@@ -46,18 +46,23 @@ fn Draw::extended_shape(
   frequency : FixedArray[Double],
 ) -> FixedArray[Double] {
   let source = self.source
-  let t = source.n_times
-  let n = t + scaled[0].length()
-  let joined = (history : FixedArray[Double], plan : FixedArray[Double]) => {
-    FixedArray::makei(n, s => if s < t { history[s] } else { plan[s - t] })
+  let joined = (data : FixedArray[Double], plan : FixedArray[Double]) => {
+    let n = data.length()
+    FixedArray::makei(n + plan.length(), s => {
+      if s < n {
+        data[s]
+      } else {
+        plan[s - n]
+      }
+    })
   }
-  let x = source.media[channel].mapi((p, history) => joined(history, scaled[p]))
+  let x = source.media[channel].mapi((p, data) => joined(data, scaled[p]))
   let f = if source.scales.is_rf[channel] {
-    source.frequency[channel].map(history => joined(history, frequency))
+    source.frequency[channel].map(data => joined(data, frequency))
   } else {
     []
   }
-  let out = FixedArray::make(n, 0.0)
+  let out = FixedArray::make(source.n_times + scaled[0].length(), 0.0)
   self.shape_of(channel, x, f, f.map(@transform.log_frequency), out)
   out
 }

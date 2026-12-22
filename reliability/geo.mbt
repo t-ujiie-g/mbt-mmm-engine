@@ -9,7 +9,8 @@ fn local_share(data : @model.GeoData, channel : Int32) -> Double {
     return 0.0
   }
   // Counted from the first period, so that a constant series varies by exactly 0.
-  let within = data.media[channel].map(x => {
+  let within = data.media[channel].map(series => {
+    let x = data.model.in_periods(series)
     let since_first = x.map(value => value - x[0])
     let m = @num.mean(since_first)
     since_first.map(value => value - m)

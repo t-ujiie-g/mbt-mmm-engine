@@ -1,7 +1,7 @@
 ///|
 /// Geometric adstock with normalised weights (MODEL.md "Media transforms"),
-/// written into `out`: `sum_s alpha^s x[t-s] / sum_s alpha^s` for `s = 0..max_lag`.
-/// Spend before the first period is zero.
+/// written into `out`: `sum_s alpha^s x[t-s] / sum_s alpha^s` for `s = 0..max_lag`,
+/// for the last `out.length()` values of `x`; what is before `x` is zero.
 pub fn adstock(
   x : FixedArray[Double],
   alpha : Double,
@@ -14,14 +14,15 @@ pub fn adstock(
     den += weight
     weight *= alpha
   }
-  for t in 0..<x.length() {
+  let before = x.length() - out.length()
+  for t in 0..<out.length() {
     let mut num = 0.0
     let mut weight = 1.0
     for lag in 0..<=max_lag {
-      if lag > t {
+      if lag > before + t {
         break
       }
-      num += weight * x[t - lag]
+      num += weight * x[before + t - lag]
       weight *= alpha
     }
     out[t] = num / den
@@ -48,17 +49,18 @@ pub fn adstock_with_dalpha(
     dweight = (lag + 1).to_double() * weight
     weight *= alpha
   }
-  for t in 0..<x.length() {
+  let before = x.length() - out.length()
+  for t in 0..<out.length() {
     let mut num = 0.0
     let mut dnum = 0.0
     let mut weight = 1.0
     let mut dweight = 0.0
     for lag in 0..<=max_lag {
-      if lag > t {
+      if lag > before + t {
         break
       }
-      num += weight * x[t - lag]
-      dnum += dweight * x[t - lag]
+      num += weight * x[before + t - lag]
+      dnum += dweight * x[before + t - lag]
       dweight = (lag + 1).to_double() * weight
       weight *= alpha
     }

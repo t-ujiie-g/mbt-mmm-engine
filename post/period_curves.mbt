@@ -86,8 +86,11 @@ fn period_channel(
 }
 
 ///|
-/// The work arrays of `period_draw`, made once for a model of `t` periods.
+/// The set of periods as a mask over a channel's series, which starts before the KPI, and the work
+/// arrays of `period_draw`: `scaled`, `g`, `held` and `part` as long as the series, the rest one
+/// value a period of the KPI.
 priv struct PeriodScratch {
+  inside : FixedArray[Bool]
   a : FixedArray[Double]
   a_out : FixedArray[Double]
   a_in : FixedArray[Double]
@@ -99,15 +102,21 @@ priv struct PeriodScratch {
 }
 
 ///|
-fn PeriodScratch::new(t : Int32) -> PeriodScratch {
+fn PeriodScratch::new(
+  inside : FixedArray[Bool],
+  history : Int32,
+) -> PeriodScratch {
+  let t = inside.length()
+  let n = history + t
   {
+    inside: FixedArray::makei(n, s => s >= history && inside[s - history]),
     a: FixedArray::make(t, 0.0),
     a_out: FixedArray::make(t, 0.0),
     a_in: FixedArray::make(t, 0.0),
-    scaled: FixedArray::make(t, 0.0),
-    g: FixedArray::make(t, 0.0),
-    held: FixedArray::make(t, 0.0),
-    part: FixedArray::make(t, 0.0),
+    scaled: FixedArray::make(n, 0.0),
+    g: FixedArray::make(n, 0.0),
+    held: FixedArray::make(n, 0.0),
+    part: FixedArray::make(n, 0.0),
     full: FixedArray::make(t, 0.0),
   }
 }
@@ -119,7 +128,6 @@ fn PeriodScratch::new(t : Int32) -> PeriodScratch {
 fn period_draw(
   draw : Draw,
   i : Int32,
-  inside : FixedArray[Bool],
   spent : Double,
   multipliers : FixedArray[Double],
   w : PeriodScratch,
@@ -129,7 +137,8 @@ fn period_draw(
 ) -> Unit {
   let source = draw.source
   let { max_lag, kpi_value, is_rf, .. } = source.scales
-  let t = inside.length()
+  let inside = w.inside
+  let n = inside.length()
   let total = draw.channel_total(i)
   let alpha = draw.alpha[i]
   let ec = draw.ec[i]
@@ -145,12 +154,12 @@ fn period_draw(
         draw.slope[i],
         w.g,
       )
-      for s in 0..<t {
+      for s in 0..<n {
         w.scaled[s] = x[s] * w.g[s]
       }
       @transform.adstock(w.scaled, alpha, max_lag, w.a)
       big += weight * @num.sum(w.a)
-      for s in 0..<t {
+      for s in 0..<n {
         w.scaled[s] = if inside[s] { x[s] * w.g[s] } else { 0.0 }
       }
       @transform.adstock(w.scaled, alpha, max_lag, w.a_in)
@@ -170,7 +179,7 @@ fn period_draw(
   }
   for p, weight in draw.weights[i] {
     let x = source.media[i][p]
-    for s in 0..<t {
+    for s in 0..<n {
       w.held[s] = if inside[s] { 0.0 } else { x[s] }
       w.part[s] = if inside[s] { x[s] } else { 0.0 }
     }
@@ -184,7 +193,7 @@ fn period_draw(
       let a = if m == 1.0 {
         w.full
       } else {
-        for s in 0..<t {
+        for s in 0..<n {
           w.scaled[s] = if inside[s] { m * x[s] } else { x[s] }
         }
         @transform.adstock(w.scaled, alpha, max_lag, w.a)
@@ -193,7 +202,7 @@ fn period_draw(
       curves[j][d] += weight *
         (if m == 1.0 { present } else { saturated_sum(a, 1.0, ec) })
       let mut slope = 0.0
-      for s in 0..<t {
+      for s in 0..<a.length() {
         let den = a[s] + ec
         slope += ec * w.a_in[s] / (den * den)
       }
@@ -222,7 +231,7 @@ pub fn period_curves(
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
   let k = multipliers.length()
-  let w = PeriodScratch::new(t)
+  let w = PeriodScratch::new(inside, source.scales.history)
   let read = draws.map(theta => source.draw(theta))
   let out = []
   for i in 0..<source.n_channels() {
@@ -232,7 +241,7 @@ pub fn period_curves(
     let curves = Array::makei(k, _ => FixedArray::make(n, 0.0))
     let marginals = Array::makei(k, _ => FixedArray::make(n, 0.0))
     for d, draw in read {
-      period_draw(draw, i, inside, spent, multipliers, w, curves, marginals, d)
+      period_draw(draw, i, spent, multipliers, w, curves, marginals, d)
     }
     out.push({
       channel: i,
@@ -264,7 +273,7 @@ pub fn period_trial(
   }
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
-  let w = PeriodScratch::new(t)
+  let w = PeriodScratch::new(inside, source.scales.history)
   let read = draws.map(theta => source.draw(theta))
   let totals = FixedArray::make(n, 0.0)
   let mut present = 0.0
@@ -281,7 +290,7 @@ pub fn period_trial(
     let curves = Array::makei(2, _ => FixedArray::make(n, 0.0))
     let marginals = Array::makei(2, _ => FixedArray::make(n, 0.0))
     for d, draw in read {
-      period_draw(draw, i, inside, spent, at, w, curves, marginals, d)
+      period_draw(draw, i, spent, at, w, curves, marginals, d)
     }
     let change = FixedArray::makei(n, d => curves[1][d] - curves[0][d])
     for d in 0..<n {

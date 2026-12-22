@@ -1,7 +1,8 @@
 ///|
 /// A synthetic dataset of several geos as its fixture holds it: the KPI per
 /// geo, each channel's series per geo or national (its frequency `None`
-/// outside reach and frequency), the controls per geo or national.
+/// outside reach and frequency), the controls per geo or national and which are
+/// per capita; `media` and `frequency` start `history` periods before the KPI.
 pub(all) struct GeoDataset {
   name : String
   geos : Array[String]
@@ -13,6 +14,8 @@ pub(all) struct GeoDataset {
   media : Array[@model.GeoSeries]
   frequency : Array[@model.GeoSeries?]
   controls : Array[@model.GeoSeries]
+  history : Int32
+  per_capita : Array[Bool]
 }
 
 ///|
@@ -77,6 +80,8 @@ pub fn GeoDataset::parse(text : String) -> GeoDataset raise {
     media: present("media"),
     frequency: geo_series_list(fixture, "frequency"),
     controls: present("controls"),
+    history: 0,
+    per_capita: [],
   }
 }
 
@@ -108,7 +113,9 @@ pub fn GeoDataset::model(
     channels.unwrap_or(self.channels()),
     media=self.media,
     frequency=self.frequency,
+    history=self.history,
     controls=self.controls,
+    per_capita=self.per_capita,
     kpi_value=self.kpi_value,
     coef_sd=@model.coef_sd(config, base.length() + self.controls.length()),
     group_rho=config.group_rho,
@@ -117,15 +124,22 @@ pub fn GeoDataset::model(
 }
 
 ///|
+/// The series with each of its rows made again by `change`.
+fn each_row(
+  series : @model.GeoSeries,
+  change : (FixedArray[Double]) -> FixedArray[Double],
+) -> @model.GeoSeries {
+  match series {
+    PerGeo(rows) => PerGeo(rows.map(change))
+    Nationwide(values) => Nationwide(change(values))
+  }
+}
+
+///|
 /// The geo dataset cut to the first `n` periods of every geo.
 pub fn GeoDataset::head(self : GeoDataset, n : Int32) -> GeoDataset {
   let first = (row : FixedArray[Double]) => FixedArray::makei(n, t => row[t])
-  let cut = (series : @model.GeoSeries) => {
-    match series {
-      PerGeo(rows) => @model.GeoSeries::PerGeo(rows.map(first))
-      Nationwide(values) => Nationwide(first(values))
-    }
-  }
+  let cut = (series : @model.GeoSeries) => each_row(series, first)
   {
     ..self,
     kpi: self.kpi.map(first),
@@ -133,5 +147,21 @@ pub fn GeoDataset::head(self : GeoDataset, n : Int32) -> GeoDataset {
     media: self.media.map(cut),
     frequency: self.frequency.map(series => series.map(cut)),
     controls: self.controls.map(cut),
+  }
+}
+
+///|
+/// The geo dataset whose KPI, spend and controls start `n` periods later, as
+/// `Dataset::with_history` does.
+pub fn GeoDataset::with_history(self : GeoDataset, n : Int32) -> GeoDataset {
+  let later = (row : FixedArray[Double]) => {
+    FixedArray::makei(row.length() - n, t => row[n + t])
+  }
+  {
+    ..self,
+    kpi: self.kpi.map(later),
+    spend: self.spend.map(series => each_row(series, later)),
+    controls: self.controls.map(series => each_row(series, later)),
+    history: n,
   }
 }

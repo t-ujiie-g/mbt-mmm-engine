@@ -53,8 +53,9 @@ pub fn spans(
     ranges.map(span => {
       let (first, days) = span
       source.media[i].map(x => {
-        FixedArray::makei(t, s => {
-          if s >= first && s < first + days {
+        let from = source.scales.history + first
+        FixedArray::makei(x.length(), s => {
+          if s >= from && s < from + days {
             0.0
           } else {
             x[s]

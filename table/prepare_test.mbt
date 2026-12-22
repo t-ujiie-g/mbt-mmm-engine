@@ -54,7 +54,9 @@ priv struct PreparedChannelJson {
   effect : String
   spend : Array[Double]
   media : Array[Double]
+  media_history : Array[Double]
   frequency : Json
+  frequency_history : Json
   flags : Array[String]
   delivery_without_spend : Array[Int32]
   spend_without_delivery : Array[Int32]
@@ -280,10 +282,20 @@ fn check_table(
     )
     assert_true(close(channel.spend, expected.spend), msg="\{name}: spend")
     assert_true(close(channel.media, expected.media), msg="\{name}: media")
-    match (channel.frequency, numbers_or_none(Some(expected.frequency))) {
-      (Some(got), Some(want)) => assert_true(close(got, want))
-      (None, None) => ()
-      _ => fail("\{name}: frequency")
+    assert_true(
+      close(channel.media_history, expected.media_history),
+      msg="\{name}: media_history",
+    )
+    for
+      pair in [
+        (channel.frequency, expected.frequency),
+        (channel.frequency_history, expected.frequency_history),
+      ] {
+      match (pair.0, numbers_or_none(Some(pair.1))) {
+        (Some(got), Some(want)) => assert_true(close(got, want))
+        (None, None) => ()
+        _ => fail("\{name}: frequency")
+      }
     }
     assert_eq(channel.flags.map(flag_name), expected.flags)
     assert_eq(channel.delivery_without_spend, expected.delivery_without_spend)
@@ -302,7 +314,7 @@ fn check_table(
 ///|
 test "prepare makes the tables of prepare.json" {
   let golden = prepare_cases()
-  assert_eq(golden.tables.length(), 5)
+  assert_eq(golden.tables.length(), 6)
   for name, case in golden.tables {
     check_table(name, @table.prepare(spec_of(case.spec)), case.table)
   }
@@ -311,7 +323,7 @@ test "prepare makes the tables of prepare.json" {
 ///|
 test "prepare refuses every case of prepare.json for its reason, naming the source and days" {
   let golden = prepare_cases()
-  assert_eq(golden.errors.length(), 33)
+  assert_eq(golden.errors.length(), 35)
   for name, case in golden.errors {
     let refused : @table.PrepareError? = try {
       let _ = @table.prepare(spec_of(case.spec))
