@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as glue from "../../engine_worker/js/engine.mjs";
-import { EFFECTS, EVENT_FLAGS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, NEXT_MOVE_FLAGS, PRIOR_KEYS, ROLES, VARIABLES } from "../src/names.ts";
+import { EFFECTS, EVENT_FLAGS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, ROLES, VARIABLES } from "../src/names.ts";
 import { DEFAULT_SAMPLER, MAX_CHAINS, isWhole, samplerSettings } from "../src/settings.ts";
 import { ENGINE_VERSION } from "../src/version.ts";
 
@@ -51,6 +51,9 @@ test("each list of names is the glue's, the engine's in the order of its codes, 
     assert.deepEqual([...list], union(type), type);
   }
   assert.deepEqual([...PRIOR_KEYS], [...glue.PRIOR_KEYS]);
+  // What a geo table says of a national channel is not one of the flags a label reads.
+  assert.deepEqual([[NATIONAL_ONLY], [glue.NATIONAL_ONLY]], [union("GeoInputFlag"), union("GeoInputFlag")]);
+  assert.ok(!([...FLAGS, ...INPUT_FLAGS] as string[]).includes(NATIONAL_ONLY));
   // The glue codes a variable and an effect by their place in these lists.
   assert.deepEqual([...VARIABLES], ["media", "reach_frequency"]);
   assert.deepEqual([...EFFECTS], ["roi", "share"]);

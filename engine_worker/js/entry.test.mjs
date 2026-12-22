@@ -148,7 +148,7 @@ test("the calendar shares of the KPI and of each channel's variable are reliabil
 });
 
 test("the limits are the engine's constants, and npm's copy of them is the same", () => {
-  assert.equal(engine.mmm_limits(), 25);
+  assert.equal(engine.mmm_limits(), 26);
   assert.deepEqual(glue.limits(engine), { ...LIMITS });
 });
 

@@ -420,10 +420,10 @@ export interface Reallocation {
   uplift: Summary;
 }
 
-/** The periods after the data to forecast, in the data's units (MODEL.md "Forecast"). */
+/** The periods after the data to forecast, in the data's units (MODEL.md "Forecast"); the country's for a geo model. */
 export interface Plan {
   horizon: number;
-  /** Per control its planned values, or null to assume it at its mean. */
+  /** Per control its planned values, or null to assume it at its mean: always null for one with a row per geo. */
   controls: (ArrayLike<number> | null)[];
   /** Per channel its planned variable. */
   media: ArrayLike<number>[];
@@ -636,8 +636,102 @@ export interface Fit {
 }
 
 /** The model of the periods before those held out, with the baseline of the whole. */
-export interface Holdout {
+export interface Holdout<M extends AnyModel = Model> {
   /** The number of last periods held out. */
   length: number;
-  model: Model;
+  model: M;
 }
+
+// Geography: files with a geo column, the table made of them and a model of several geos
+// (docs/dev/FORMATS.md and docs/dev/MODEL.md "Geography"). A geo is a value, never a key.
+
+/** The geo of each data row of a file: `names[index[row]]`, `names` in the order they appear. */
+export interface GeoColumn {
+  names: string[];
+  index: number[];
+}
+
+/** Long rows split by a column of names and a geo column: per name its rows, one per day and geo, as a source takes them. */
+export interface GeoSplit {
+  names: string[];
+  series: { days: number[]; geos: GeoColumn; values: number[] }[];
+}
+
+/** A source of a project of geos. */
+export interface GeoSource extends Source {
+  /** The geo of each of its rows; null or left out for a file without a geo column, whose series is national. */
+  geos?: GeoColumn | null;
+}
+
+/** The population table: the geo and the population of each of its rows, NaN or null for a blank. */
+export interface Population {
+  geos: string[];
+  values: ArrayLike<number | null>;
+}
+
+/** The sources of a project whose files have a geo column. */
+export interface GeoSpec extends Omit<Spec, "sources"> {
+  sources: GeoSource[];
+  /** Needed for a geo model, and for the country when a control that is a mean has several geos. */
+  population?: Population;
+  /** Pairs of a geo and the geo it is put in (a prefecture and its broadcast area, say). */
+  groups?: [geo: string, target: string][];
+  /** Sums the files to the country: a national table, which the evaluation of an event takes. */
+  country?: boolean;
+}
+
+/** One value a period that every geo reads (a national series), or a row per geo, the geos in the order of the table's. */
+export type GeoSeries = ArrayLike<number> | ArrayLike<number>[];
+
+/**
+ * What a prepared geo table says of a channel: the flags from the inputs, and `national_only` for one
+ * without a series per geo. That one is information: no reliability label reads it.
+ */
+export type GeoInputFlag = InputFlag | "national_only";
+
+/** A channel of a prepared geo table: every series a row per geo, or all of them national. */
+export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "media" | "frequency" | "flags"> {
+  spend: number[] | number[][];
+  media: number[] | number[][];
+  frequency: number[] | number[][] | null;
+  flags: GeoInputFlag[];
+}
+
+/** The table of a geo model; what it reports is of the country. */
+export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels" | "controls"> {
+  /** The geos, in the order of the rows of every series. */
+  geos: string[];
+  population: number[];
+  kpi: number[][];
+  channels: PreparedGeoChannel[];
+  controls: { name: string; values: number[] | number[][] }[];
+}
+
+/** What `Engine.prepareGeo` makes. */
+export interface GeoPreparation {
+  /** The table of a geo model, or a national one for the country or a KPI of one geo (`isGeoTable` tells). */
+  table: PreparedTable | PreparedGeoTable;
+  /** The rows of the population table whose geo the project does not have. */
+  ignored_population: string[];
+}
+
+/** A channel of a geo model: every series a row per geo, or all of them national. */
+export interface GeoModelChannel extends Omit<ModelChannel, "spend" | "media" | "frequency" | "flags"> {
+  spend: GeoSeries;
+  media: GeoSeries;
+  frequency: GeoSeries | null;
+  flags?: GeoInputFlag[];
+}
+
+/** What a model of two or more geos is built from. Its results are the country's. */
+export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels"> {
+  /** A row per geo. */
+  kpi: ArrayLike<number>[];
+  /** The population of each geo, in the order of the rows. */
+  population: number[];
+  controls: GeoSeries[];
+  channels: GeoModelChannel[];
+}
+
+/** A national model or a model of geos (`isGeoModel` tells). */
+export type AnyModel = Model | GeoModel;

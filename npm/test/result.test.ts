@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { channelTable, MAX_RESULT_BYTES, readResultFile, resultFile, resultFileText, toCsv, type ResultSource } from "../src/result.ts";
-import type { Model, Results, Summary } from "../src/types.ts";
+import type { GeoModel, Model, PreparedGeoTable, Results, Summary } from "../src/types.ts";
 import { MAX_CHAINS } from "../src/settings.ts";
 import { FormatError, toJson } from "../src/validate.ts";
 
@@ -159,6 +159,25 @@ test("the index file holds these fields and no other: a new one is checked again
   // The priors a client set (ROI priors are in currency) travel at the amounts level only.
   assert.equal(JSON.stringify(index).includes("roi_mu"), false);
   assert.deepEqual(resultFile(source(1), "amounts").amounts?.channels[0].priors, MODEL.channels[0].priors);
+});
+
+test("the file of a geo model is that of the country's series, at both levels: nothing of a geo is in it", () => {
+  // The series of MODEL shared out between two geos, a quarter to the first; the third channel stays national.
+  const share = (series: ArrayLike<number>) => [0.25, 0.75].map((w) => Array.from(series, (v) => v * w));
+  const model: GeoModel = {
+    ...MODEL,
+    kpi: share(MODEL.kpi),
+    population: [987_654, 123_457],
+    channels: MODEL.channels.map((c, i) => (i === 2 ? { ...c, flags: ["national_only"] } : { ...c, spend: share(c.spend), media: share(c.media) })),
+  };
+  const table: PreparedGeoTable = { ...TABLE, geos: ["北海道", "__proto__"], population: model.population, kpi: share(MODEL.kpi) };
+  for (const level of ["index", "amounts"] as const) {
+    const file = resultFile({ ...source(1), model, table }, level);
+    assert.deepEqual(file, resultFile(source(1), level));
+    const text = resultFileText(file);
+    for (const word of ["北海道", "__proto__", "987654", "123457", "geo", "population", "national"]) assert.equal(text.includes(word), false, word);
+    assert.deepEqual(readResultFile(new TextEncoder().encode(text)), file);
+  }
 });
 
 test("ROI indices average 100 over the spend, media shares sum to 1, curves are 1 at the present spend", () => {

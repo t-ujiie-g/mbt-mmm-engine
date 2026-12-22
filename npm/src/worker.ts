@@ -3,9 +3,11 @@
 // total}` while a chain runs (docs/dev/FORMATS.md "Worker messages"). Unknown messages are ignored.
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { decode, type Encoding } from "./decode.ts";
-import { sliceModel } from "./model.ts";
+import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
+import { actualPlan, sliceModel } from "./model.ts";
 import { resultFile } from "./result.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
+import type { AnyModel } from "./types.ts";
 
 // The worker's own postMessage, which takes no target origin.
 const post = (message: unknown, transfer: Transferable[] = []) =>
@@ -39,21 +41,28 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [null, []];
   },
   prepare: (e, m) => [engine.prepare(e, m.spec), []],
+  readGeos: (e, m) => [engine.readGeos(e, m.column), []],
+  splitGeos: (e, m) => [engine.splitGeos(e, m.column, m.geoColumn, m.days, m.values, m.groups), []],
+  prepareGeo(e, m) {
+    const { geos, population, ignored_population, table } = engine.prepareGeo(e, m.spec);
+    // Without geos it is a national table, as `prepare` makes it.
+    return [{ table: geos.length > 0 ? { ...(table as object), geos, population } : table, ignored_population }, []];
+  },
   quick(e, m) {
-    engine.build(e, m.model);
+    build(e, m.model);
     const mode = engine.quick(e);
     return [mode, [mode.buffer]];
   },
   quickResults(e, m) {
-    engine.build(e, m.model);
+    build(e, m.model);
     const mode = engine.quick(e);
     // The mode summarised as a run of one draw: each summary is the value at the mode.
-    const results = engine.summarise(e, [{ draws: mode.slice(), divergent: 0 }], [1], m.model.kpi.length, m.model.channels.length);
+    const results = engine.summarise(e, [{ draws: mode.slice(), divergent: 0 }], [1], periodsOf(m.model), m.model.channels.length);
     const channels = results.channels.map((c, i) => ({ name: m.model.channels[i].name, contribution: c.contribution.mean, roi: c.roi.mean, share: c.share.mean }));
     return [{ mode, channels }, [mode.buffer]];
   },
   chain(e, m, id) {
-    engine.build(e, m.model);
+    build(e, m.model);
     let last = 0;
     const run = engine.chain(e, m.settings, (done, total) => {
       if (done === total || done - last >= total / PROGRESS_STEPS) {
@@ -64,9 +73,9 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [run, [run.draws.buffer]];
   },
   summarise(e, m) {
-    engine.build(e, m.model);
+    build(e, m.model);
     const C = m.model.channels.length;
-    const results = engine.summarise(e, m.chains, m.multipliers, m.model.kpi.length, C);
+    const results = engine.summarise(e, m.chains, m.multipliers, periodsOf(m.model), C);
     results.channels.forEach((c, i) => (c.name = m.model.channels[i].name));
     results.layers = engine.layers(e, m.model.channels.map((c: { group?: number }) => c.group ?? -1), C);
     return [results, []];
@@ -116,12 +125,12 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   periodCurves(e, m) {
     pooled(e, m.model, m.chains);
-    periodSet("periodCurves", m.periods, m.multipliers, m.model.kpi.length);
+    periodSet("periodCurves", m.periods, m.multipliers, periodsOf(m.model));
     return [engine.periodCurves(e, m.periods, m.multipliers), []];
   },
   periodTrial(e, m) {
     pooled(e, m.model, m.chains);
-    periodSet("periodTrial", m.periods, m.multipliers, m.model.kpi.length);
+    periodSet("periodTrial", m.periods, m.multipliers, periodsOf(m.model));
     return [engine.periodTrial(e, m.periods, m.multipliers), []];
   },
   eventPace(e, m) {
@@ -142,16 +151,16 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   fit(e, m) {
     pooled(e, m.model, m.chains);
-    const found = engine.fit(e, m.model.kpi.length);
+    const found = engine.fit(e, periodsOf(m.model));
     return [found, [found.fitted.buffer]];
   },
   holdout(e, m) {
-    const T = m.model.kpi.length;
+    const T = periodsOf(m.model);
     const length = engine.holdoutLength(e, T);
     const config = m.model.config ?? engine.defaultConfig(e, T, m.model.periodsPerYear);
     const model = { ...sliceModel(m.model, 0, T - length), config };
     try {
-      engine.build(e, model);
+      build(e, model);
     } catch (error) {
       // The earlier periods cannot make a model: there is no holdout (MODEL.md "Model comparison").
       if (error instanceof engine.EngineError && UNMODELLABLE.has(error.code)) return [null, []];
@@ -162,16 +171,11 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   holdoutFit(e, m) {
     const { length, model } = m.holdout;
     pooled(e, model, m.chains);
-    const T = m.model.kpi.length;
-    const heldOut = sliceModel(m.model, T - length);
-    const found = engine.forecast(e, heldOut.controls.length, heldOut.channels.length, {
-      horizon: length,
-      controls: heldOut.controls,
-      media: heldOut.channels.map((c) => c.media),
-      frequency: heldOut.channels.map((c) => c.frequency),
-    });
+    const T = periodsOf(m.model);
+    const heldOut = sliceModel(m.model as AnyModel, T - length);
+    const found = engine.forecast(e, heldOut.controls.length, heldOut.channels.length, actualPlan(heldOut));
     const fitted = Float64Array.from(found.expected, (s) => s.mean);
-    return [{ fitted, metrics: engine.fitMetrics(e, heldOut.kpi, fitted) }, [fitted.buffer]];
+    return [{ fitted, metrics: engine.fitMetrics(e, nationalSeries(heldOut.kpi), fitted) }, [fitted.buffer]];
   },
 };
 
@@ -187,9 +191,18 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
   }
 }
 
+// Builds `model`, national or of geos, for the exports that follow. The glue checks the rows of a
+// geo model against its geos and periods; the engine checks the rest.
+function build(e: Exports, model: AnyModel) {
+  if (!isGeoModel(model)) return engine.build(e, model);
+  const { population } = model;
+  if (!Array.isArray(population) || !population.every((p) => typeof p === "number")) throw new TypeError("a geo model has the population of each geo");
+  return engine.buildGeo(e, model);
+}
+
 // Builds `model` and pools the draws of its chains.
-function pooled(e: Exports, model: engine.ModelValues, chains: Chains) {
-  engine.build(e, model);
+function pooled(e: Exports, model: AnyModel, chains: Chains) {
+  build(e, model);
   engine.pool(e, chains);
 }
 
