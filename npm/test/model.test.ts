@@ -59,6 +59,10 @@ test("a model cut to periods keeps every series of those periods, as plain array
   assert.equal(cut.channels[0].frequency, null);
   assert.deepEqual(sliceModel({ ...m, controls: [Float64Array.from(m.kpi)] }, 8).controls, [[108, 109]]);
   assert.deepEqual(plain(m).kpi, Array.from(m.kpi));
+  // The media before the KPI stays with the first period.
+  const past = { ...m, channels: m.channels.map((c) => ({ ...c, mediaHistory: Float64Array.of(1, 2) })) };
+  assert.deepEqual(sliceModel(past, 0, 5).channels[0].mediaHistory, [1, 2]);
+  assert.equal(sliceModel(past, 2, 5).channels[0].mediaHistory, undefined);
 });
 
 test("days since 1970-01-01 read as dates, months and days of the week", () => {

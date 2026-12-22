@@ -30,6 +30,8 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
       spend: c.spend,
       media: c.media,
       frequency: c.frequency,
+      mediaHistory: c.media_history,
+      frequencyHistory: c.frequency_history,
       flags: [...c.flags],
     })),
     periodsPerYear: table.periods_per_year,
@@ -39,9 +41,13 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
   return (isGeoTable(table) ? { ...model, population: table.population } : model) as AnyModel;
 }
 
-/** The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain arrays. */
+/**
+ * The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain
+ * arrays; the media before the KPI stays with the first period.
+ */
 export function sliceModel<M extends AnyModel>(model: M, from: number, to?: number): M {
   const slice = (series: GeoSeries) => mapRows(series, (row) => Array.from(row).slice(from, to));
+  const history = (series: GeoSeries | null | undefined) => (from > 0 || !series ? undefined : mapRows(series, (row) => Array.from(row)));
   return {
     ...model,
     kpi: slice(model.kpi),
@@ -51,6 +57,8 @@ export function sliceModel<M extends AnyModel>(model: M, from: number, to?: numb
       spend: slice(c.spend),
       media: slice(c.media),
       frequency: c.frequency === null ? null : slice(c.frequency),
+      mediaHistory: history(c.mediaHistory),
+      frequencyHistory: history(c.frequencyHistory),
     })),
   };
 }
