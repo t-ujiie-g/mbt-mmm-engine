@@ -428,7 +428,7 @@ fn geo_channel(
   Some({
     ..described,
     spend: if shared_spend {
-      allocated(channel.name, spend[0], rows.map(media_units).flatten())
+      allocated(channel.name, spend[0], rows.map(media_units))
     } else {
       spend.flatten()
     },
@@ -451,19 +451,39 @@ fn media_units(series : ChannelSeries) -> Array[Double] {
 }
 
 ///|
-/// The total of a national spend over the periods, given to the geos and periods in proportion to
-/// their media `units` in layout order (`_allocated` in `prepare_reference.py`).
+/// A national spend given to the geos, in layout order (`_allocated` in `prepare_reference.py`):
+/// that of each period in proportion to the geos' media `units` in it, or in a period of none by
+/// their shares of the units of all periods.
 fn allocated(
   name : String,
   spend : Array[Double],
-  units : Array[Double],
+  units : Array[Array[Double]],
 ) -> Array[Double] raise PrepareError {
-  let total = spend.iter().fold(init=0.0, (sum, value) => sum + value)
-  let all_units = units.iter().fold(init=0.0, (sum, value) => sum + value)
-  guard total.is_finite() && all_units.is_finite() && all_units > 0.0 else {
+  let of_period = Array::make(spend.length(), 0.0)
+  let of_geo = Array::make(units.length(), 0.0)
+  let mut every = 0.0
+  for g, row in units {
+    for t, value in row {
+      of_period[t] += value
+      of_geo[g] += value
+    }
+    every += of_geo[g]
+  }
+  guard every.is_finite() && every > 0.0 else {
     raise refuse(TooLarge, source=name)
   }
-  units.map(value => total * (value / all_units))
+  units
+  .mapi((g, row) => {
+    row.mapi((t, value) => {
+      let share = if of_period[t] > 0.0 {
+        value / of_period[t]
+      } else {
+        of_geo[g] / every
+      }
+      spend[t] * share
+    })
+  })
+  .flatten()
 }
 
 ///|

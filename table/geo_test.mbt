@@ -147,7 +147,7 @@ fn geo_refusal(spec : @table.GeoSpec, max_geos : Int32) -> @table.PrepareError? 
 ///|
 test "prepare_geo makes the tables of prepare_geo.json" {
   let golden = geo_cases()
-  assert_eq(golden.tables.length(), 10)
+  assert_eq(golden.tables.length(), 12)
   for name, case in golden.tables {
     let got = @table.prepare_geo(
       geo_spec_of(case.spec),
@@ -241,6 +241,24 @@ test "split_geos refuses lists of different lengths" {
     }
     assert_true(split is Err(error) && error.kind() is BadSource)
   }
+}
+
+///|
+test "a national spend given to the geos adds up to the country's in every period" {
+  let spec = geo_case("national_spend")
+  let geo = @table.prepare_geo(spec, max_geos=50)
+  let country = @table.prepare_geo({ ..spec, country: true, }, max_geos=50)
+  let n_periods = geo.table.starts.length()
+  for c in 0..<2 {
+    let channel = geo.table.channels[c]
+    let summed = Array::make(n_periods, 0.0)
+    for i, value in channel.spend {
+      summed[i % n_periods] += value
+    }
+    assert_true(close(summed, country.table.channels[c].spend))
+  }
+  // A week of the search is paid for and has no media in any geo.
+  assert_eq(geo.table.channels[0].spend_without_delivery.length(), 1)
 }
 
 ///|

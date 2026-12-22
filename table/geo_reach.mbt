@@ -12,23 +12,25 @@ fn frequency_rows(
 ) -> Source raise PrepareError {
   let name = frequency.source.name
   let channels = spec.channels.filter(channel => channel.frequency == Some(name))
-  // The rows are joined once, so with one reach only.
-  if channels.iter().any(channel => channel.reach != channels[0].reach) {
-    raise refuse(BadSource, source=name)
-  }
+  let reaches = distinct_names(
+    channels.iter().flat_map(channel => listed(channel.reach).iter()),
+  )
   let members = frequency.members(target)
-  let reach = find_file(files, channels[0].reach.unwrap_or(""))
-  let reach_members = match reach {
-    Some(reach) => reach.members(target)
-    None => []
-  }
-  if members.length() <= 1 && reach_members.length() <= 1 {
+  let together = members.length() > 1 ||
+    reaches
+    .iter()
+    .any(reach => {
+      find_file(files, reach) is Some(file) && file.members(target).length() > 1
+    })
+  if !together {
     return frequency.join(members, false, None)
   }
-  guard reach is Some(reach) else {
+  // The rows are joined once, so with one reach only.
+  guard reaches is [reach] else { raise refuse(BadSource, source=name) }
+  guard find_file(files, reach) is Some(reach) else {
     raise refuse(MixedGeoChannel, source=channels[0].name)
   }
-  join_frequency(frequency, members, reach, reach_members)
+  join_frequency(frequency, members, reach, reach.members(target))
 }
 
 ///|
