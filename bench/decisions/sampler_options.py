@@ -15,8 +15,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
+import dataset_files as files  # noqa: E402
 import diagnostics_reference as diagnostics  # noqa: E402
-import make_fixtures as mf  # noqa: E402
 import model_reference as model  # noqa: E402
 import sampler_reference as sampler  # noqa: E402
 import synthetic  # noqa: E402
@@ -35,9 +35,7 @@ MAKERS = {make.__name__: make for make in (synthetic.weekly_3ch, synthetic.weekl
 
 
 def load(name: str) -> model.ModelData:
-    dataset = MAKERS[name]()
-    data, _ = mf.model_data(mf.read_csv(mf.FIXTURES / f"{name}.csv", dataset))
-    return data
+    return synthetic.model_data(files.read_csv(MAKERS[name]()))
 
 
 def run(task: tuple[str, str, int, int]) -> dict:
@@ -62,7 +60,7 @@ def run(task: tuple[str, str, int, int]) -> dict:
 
 def expected(name: str) -> tuple[np.ndarray, np.ndarray]:
     """PyMC's posterior mean and sd of every unconstrained coordinate that posterior.json holds."""
-    p = json.loads((mf.GOLDEN / "posterior.json").read_text())[name]["parameters"]
+    p = json.loads((files.BENCH / "golden" / "posterior.json").read_text())[name]["parameters"]
     rows = [*p["log_roi"], *p["alpha"], *p["ec"], *p["b"], p["sigma"]]
     return np.array([r["mean"] for r in rows]), np.array([r["sd"] for r in rows])
 
@@ -116,7 +114,7 @@ def main() -> None:
             variant: {str(seed): summary(name, [r for r in results if r["task"][:3] == (name, variant, seed)]) for seed in seeds}
             for variant, (_, seeds) in VARIANTS.items()
         }
-    path = mf.BENCH / "results" / "sampler_options.json"
+    path = files.BENCH / "results" / "sampler_options.json"
     path.write_text(json.dumps(out, indent=1) + "\n")
     print("wrote", path)
 

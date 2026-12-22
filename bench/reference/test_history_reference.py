@@ -15,7 +15,7 @@ import model_reference as model
 import post_reference as post
 import synthetic
 import transform_reference as transform
-from reference_testing import assert_quick_estimate, golden
+from reference_testing import assert_quick_estimate, assert_same, golden
 from test_geo_reference import finite_differences
 
 try:
@@ -222,27 +222,12 @@ class Golden(unittest.TestCase):
             self.assertEqual(list(got), list(want))
             del got["quick"]
             quick = want.pop("quick")
-            self.assert_same(got, want, name)
+            assert_same(self, got, want, name)
             data = build(make_fixtures.history_dataset(name))
             if name in GEO:
                 assert_quick_estimate(self, quick, data, geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
             else:
                 assert_quick_estimate(self, quick, data)
-
-    def assert_same(self, got, want, at: str) -> None:
-        """Two JSON values of one shape: numbers within 1e-11 relative or 1e-9, the rest equal."""
-        if isinstance(want, dict):
-            self.assertEqual(list(got), list(want), at)
-            for key, value in want.items():
-                self.assert_same(got[key], value, f"{at} {key}")
-        elif isinstance(want, list):
-            self.assertEqual(len(got), len(want), at)
-            for i, value in enumerate(want):
-                self.assert_same(got[i], value, f"{at} {i}")
-        elif isinstance(want, float):
-            np.testing.assert_allclose(got, want, rtol=1e-11, atol=1e-9, err_msg=at)
-        else:
-            self.assertEqual(got, want, at)
 
 
 if __name__ == "__main__":

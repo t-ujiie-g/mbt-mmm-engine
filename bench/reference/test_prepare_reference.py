@@ -15,9 +15,8 @@ import prepare_cases
 import prepare_reference as prep
 import reliability_reference as reliability
 import synthetic
-from reference_testing import golden
+from reference_testing import EPOCH, golden
 
-EPOCH = dt.date(1970, 1, 1).toordinal()
 D = prep.days_from_civil
 
 

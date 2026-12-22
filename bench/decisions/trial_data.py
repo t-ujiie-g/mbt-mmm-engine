@@ -20,13 +20,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
 import model_reference as model  # noqa: E402
 import post_reference as post  # noqa: E402
+import prepare_reference as prep  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic  # noqa: E402
 import transform_reference as transform  # noqa: E402
 
 # synthetic.trial spaces the generator seeds of the effects 100 apart.
 MAX_SEEDS = 100
-DAYS_PER_YEAR = 365.25
 
 
 def seed_range(first: int, count: int | None) -> range:
@@ -48,7 +48,7 @@ def event_json(d: dict) -> dict:
     """An event trial with its series as lists and the days its pace is read over."""
     d["kpi"] = d["kpi"].tolist()
     d["spend"] = d["spend"].tolist()
-    d["pace_days"] = synthetic.EVENT_PACE_DAYS
+    d["pace_days"] = post.EVENT_PACE_DAYS
     return d
 
 
@@ -132,7 +132,7 @@ def kpi_like(args) -> dict:
             for seed in range(args.event_seeds):
                 d = synthetic.event_trial(k, f, seed)
                 first_weekday = dt.date.fromisoformat(d["dates"][0]).weekday()
-                d["controls"] = controls(d["kpi"], DAYS_PER_YEAR, [], first_weekday, args.event_correlations, seed)
+                d["controls"] = controls(d["kpi"], prep.DAYS_PER_YEAR, [], first_weekday, args.event_correlations, seed)
                 d.pop("true")
                 events_out.append(event_json(d))
     return {"weekly": weekly_out, "events": events_out}
@@ -246,7 +246,7 @@ def geo_47_truth(_args) -> list:
 
 def label_rule(_args) -> dict:
     """What a channel's label is made from (MODEL.md "Reliability labels"), as the reference has it."""
-    names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "SEASON_OVERLAP", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE")
+    names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "SEASON_OVERLAP", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE", "MIN_LOCAL_SHARE", "LOCAL_VARIATION_SHARE")
     return {"low_flags": list(reliability.LOW_FLAGS), "ratio_low": reliability.RATIO_LOW, "thresholds": {n.lower(): getattr(reliability, n) for n in names}}
 
 

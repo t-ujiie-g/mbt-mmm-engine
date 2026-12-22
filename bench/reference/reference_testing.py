@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import unittest
 
@@ -11,14 +12,12 @@ import make_fixtures
 import model_reference as model
 import synthetic
 
+# The day of 1970-01-01, from which the package counts days, as datetime numbers it.
+EPOCH = dt.date(1970, 1, 1).toordinal()
+
 
 def golden(name: str):
     return json.loads((make_fixtures.GOLDEN / name).read_text())
-
-
-def read_fixture(dataset: dict) -> dict:
-    """The dataset parsed back from its committed CSV, as the engine reads it."""
-    return make_fixtures.read_csv(make_fixtures.FIXTURES / f"{dataset['name']}.csv", dataset)
 
 
 def plain_model_data(dataset: dict) -> model.ModelData:
@@ -51,3 +50,19 @@ def assert_quick_estimate(
         test.assertEqual(early["stop"], "iterations")
         test.assertEqual(early["evaluations"], step["evaluations"])
         test.assertAlmostEqual(early["logp"], step["logp"], delta=1e-9 * abs(step["logp"]))
+
+
+def assert_same(test: unittest.TestCase, got, want, at: str) -> None:
+    """Two JSON values of one shape: numbers within 1e-11 relative or 1e-9, the rest equal."""
+    if isinstance(want, dict):
+        test.assertEqual(list(got), list(want), at)
+        for key, value in want.items():
+            assert_same(test, got[key], value, f"{at} {key}")
+    elif isinstance(want, list):
+        test.assertEqual(len(got), len(want), at)
+        for i, value in enumerate(want):
+            assert_same(test, got[i], value, f"{at} {i}")
+    elif isinstance(want, float):
+        np.testing.assert_allclose(got, want, rtol=1e-11, atol=1e-9, err_msg=at)
+    else:
+        test.assertEqual(got, want, at)

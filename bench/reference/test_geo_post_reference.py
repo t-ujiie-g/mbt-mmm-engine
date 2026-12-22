@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 
+import dataset_files
 import geo_post_reference as geo_post
 import geo_reference as geo
 import make_fixtures
@@ -260,7 +261,7 @@ class OneGeo(unittest.TestCase):
     the formulas of geo_post_reference evaluated at one geo."""
 
     def setUp(self):
-        dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / "weekly_mixed.csv", synthetic.weekly_mixed())
+        dataset = dataset_files.read_csv(synthetic.weekly_mixed())
         self.dataset = dataset
         self.national = synthetic.model_data(dataset)
         per_geo = lambda x: np.asarray(x)[None, :]  # noqa: E731

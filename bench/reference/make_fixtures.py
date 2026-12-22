@@ -1,26 +1,19 @@
-"""Writes the synthetic datasets and the goldens computed from them (COMMANDS.md "The Python
-reference" lists every option and what each output depends on).
-
-    python3 make_fixtures.py              # datasets and the deterministic goldens
-    python3 make_fixtures.py --posterior  # also samples the PyMC model (needs pymc, a few minutes)
-    python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
-    python3 make_fixtures.py --geo        # only the geo datasets and the goldens of GEO_DATASETS (--posterior: their PyMC posterior)
-    python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
-    python3 make_fixtures.py --history    # only history.json, models with media before the KPI
-"""
+"""Writes the synthetic datasets, the goldens computed from them and their embedded copies in
+testdata. COMMANDS.md "The Python reference" lists the options."""
 
 from __future__ import annotations
 
-import csv
 import datetime as dt
 import json
 import math
 import struct
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
+import dataset_files
 import diagnostics_reference as diagnostics
 import geo_post_reference as geo_post
 import geo_reference as geo
@@ -33,12 +26,27 @@ import reliability_reference as reliability
 import sampler_reference as sampler
 import synthetic
 import table_reference as table
+import text_cases
 import transform_reference as transform
+from dataset_files import (
+    CHANNEL_COLUMNS,
+    CHANNEL_DATASETS,
+    DATASETS,
+    GEO_COLUMNS,
+    GEO_DATASETS,
+    TIMED_CHANNEL_DATASETS,
+    TIMED_GEO_DATASETS,
+    dataset_json,
+    geo_dataset_json,
+    read_csv,
+    read_geo_csv,
+    write_csv,
+    write_exactly,
+    write_geo_exactly,
+)
 
-BENCH = Path(__file__).resolve().parent.parent
-ROOT = BENCH.parent
-FIXTURES = BENCH / "fixtures" / "synthetic"
-GOLDEN = BENCH / "golden"
+GOLDEN = dataset_files.BENCH / "golden"
+TESTDATA = dataset_files.BENCH.parent / "testdata"
 N_POINTS = 8
 POINT_SEED = 42
 POSTERIOR_SEED = 20261205
@@ -112,262 +120,6 @@ EMBEDDED = [
     "geo_small",
     "geo_skewed",
 ]
-DATASETS = (
-    synthetic.weekly_3ch,
-    synthetic.weekly_low,
-    synthetic.weekly_short,
-    synthetic.daily_2ch,
-    synthetic.weekly_10ch,
-)
-# The datasets whose channels are more than spend with an ROI (MODEL.md "Channels"). Their
-# goldens are files of their own: channels.json, quick_channels.json, posterior_channels.json.
-CHANNEL_DATASETS = (synthetic.weekly_mixed, synthetic.weekly_count)
-# Datasets of such channels that are only timed. No golden holds them: the description of their
-# channels is a file beside the CSV (timed_description()).
-TIMED_CHANNEL_DATASETS = (synthetic.weekly_10ch_mixed,)
-# Dataset -> for each channel, the column of each series it has in the file. A channel without
-# "spend" has none, one without "media" has its spend as its variable, and "frequency" is that
-# of a reach-and-frequency channel, whose "media" is its reach.
-CHANNEL_COLUMNS = {
-    "weekly_mixed": [
-        {"spend": "search"},
-        {"spend": "display_spend", "media": "display_impressions"},
-        {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
-        {"media": "posts"},
-    ],
-    "weekly_count": [{"spend": "search"}, {"spend": "social"}, {"spend": "video"}],
-    "weekly_10ch_mixed": [
-        {"spend": "search"},
-        {"spend": "shopping"},
-        {"spend": "social"},
-        {"spend": "outdoor"},
-        {"spend": "affiliate"},
-        {"spend": "display_spend", "media": "display_impressions"},
-        {"spend": "native_spend", "media": "native_impressions"},
-        {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
-        {"spend": "tv_spend", "media": "tv_reach", "frequency": "tv_frequency"},
-        {"media": "posts"},
-    ],
-}
-# The datasets of several geos (MODEL.md "Geography"), each in three files as FORMATS.md
-# "Geography" reads them: `<name>.csv`, long, with a `geo` column (the KPI and what is per geo);
-# `<name>_national.csv`, the national channels and controls; `<name>_population.csv`.
-GEO_DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
-# Geo datasets that are only timed. No golden holds them: the description of their channels is a
-# file beside their CSVs (timed_geo_description()).
-TIMED_GEO_DATASETS = (synthetic.geo_47,)
-_GEO_FOUR_CHANNELS = [
-    {"spend": "search"},
-    {"spend": "social"},
-    {"spend": "tv"},
-    {"spend": "video_spend", "media": "video_reach", "frequency": "video_frequency"},
-]
-GEO_COLUMNS = {
-    "geo_small": [{"spend": "search"}, {"spend": "social"}, {"spend": "tv"}],
-    "geo_skewed": _GEO_FOUR_CHANNELS,
-    "geo_47": _GEO_FOUR_CHANNELS,
-}
-GEO_CONTROL_FORMAT = {"temperature": "{:.1f}", "holiday": "{:.0f}"}
-# How a series is printed: money and frequencies with 2 decimals, a delivery as a whole number.
-# The generators round to the same, so the file holds their values exactly.
-SERIES_FORMAT = {"spend": "{:.2f}", "media": "{:.0f}", "frequency": "{:.2f}"}
-
-
-def channel_series(dataset: dict) -> list[tuple[str, str, int]]:
-    """The channel columns of a dataset's file, in order: (column, series, channel)."""
-    if dataset["name"] not in CHANNEL_COLUMNS:
-        return [(name, "spend", c) for c, name in enumerate(dataset["channels"])]
-    return [
-        (columns[series], series, c)
-        for c, columns in enumerate(CHANNEL_COLUMNS[dataset["name"]])
-        for series in SERIES_FORMAT
-        if series in columns
-    ]
-
-
-def write_csv(dataset: dict) -> Path:
-    path = FIXTURES / f"{dataset['name']}.csv"
-    series = channel_series(dataset)
-    names = ["date", "kpi", *(column for column, _, _ in series), *dataset["controls"]]
-    with path.open("w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(names)
-        for i, date in enumerate(dataset["dates"]):
-            row = [date, f"{dataset['kpi'][i]:.2f}"]
-            row += [SERIES_FORMAT[kind].format(dataset[kind][i, c]) for _, kind, c in series]
-            row += [f"{int(v[i])}" for v in dataset["controls"].values()]
-            writer.writerow(row)
-    return path
-
-
-def read_csv(path: Path, dataset: dict) -> dict:
-    """The dataset as the engine will see it: every number parsed back from the file."""
-    with path.open() as f:
-        rows = list(csv.DictReader(f))
-    out = dict(dataset)
-    out["dates"] = [r["date"] for r in rows]
-    out["kpi"] = np.array([float(r["kpi"]) for r in rows])
-    out["controls"] = {k: np.array([float(r[k]) for r in rows]) for k in dataset["controls"]}
-    if dataset["name"] not in CHANNEL_COLUMNS:
-        out["spend"] = np.array([[float(r[c]) for c in dataset["channels"]] for r in rows])
-        return out
-    read = {kind: np.zeros((len(rows), len(dataset["channels"]))) for kind in SERIES_FORMAT}
-    for column, kind, c in channel_series(dataset):
-        read[kind][:, c] = [float(r[column]) for r in rows]
-    for c, columns in enumerate(CHANNEL_COLUMNS[dataset["name"]]):
-        if "media" not in columns:
-            read["media"][:, c] = read["spend"][:, c]
-    out.update(read)
-    return out
-
-
-def geo_files(name: str) -> dict[str, Path]:
-    return {kind: FIXTURES / f"{name}{suffix}.csv" for kind, suffix in (("geo", ""), ("national", "_national"), ("population", "_population"))}
-
-
-def geo_series(dataset: dict) -> list[tuple[str, str, int]]:
-    """The channel columns of a geo dataset's files, in order: (column, series, channel)."""
-    return [
-        (columns[series], series, c)
-        for c, columns in enumerate(GEO_COLUMNS[dataset["name"]])
-        for series in SERIES_FORMAT
-        if series in columns
-    ]
-
-
-def write_geo_csv(dataset: dict) -> None:
-    """The three files of a geo dataset; the long file has a row per date and geo, geo by geo
-    within a date."""
-    paths = geo_files(dataset["name"])
-    series = geo_series(dataset)
-    is_national = lambda kind, c: np.asarray(dataset[kind][c]).ndim == 1  # noqa: E731
-    local = [(col, kind, c) for col, kind, c in series if not is_national(kind, c)]
-    national = [(col, kind, c) for col, kind, c in series if is_national(kind, c)]
-    local_controls = [k for k, v in dataset["controls"].items() if v.ndim == 2]
-    national_controls = [k for k, v in dataset["controls"].items() if v.ndim == 1]
-    with paths["geo"].open("w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["date", "geo", "kpi", *(col for col, _, _ in local), *local_controls])
-        for t, date in enumerate(dataset["dates"]):
-            for g, geo_name in enumerate(dataset["geos"]):
-                row = [date, geo_name, f"{dataset['kpi'][g, t]:.2f}"]
-                row += [SERIES_FORMAT[kind].format(dataset[kind][c][g, t]) for _, kind, c in local]
-                row += [GEO_CONTROL_FORMAT[k].format(dataset["controls"][k][g, t]) for k in local_controls]
-                writer.writerow(row)
-    with paths["national"].open("w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["date", *(col for col, _, _ in national), *national_controls])
-        for t, date in enumerate(dataset["dates"]):
-            row = [date, *(SERIES_FORMAT[kind].format(dataset[kind][c][t]) for _, kind, c in national)]
-            row += [GEO_CONTROL_FORMAT[k].format(dataset["controls"][k][t]) for k in national_controls]
-            writer.writerow(row)
-    with paths["population"].open("w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["geo", "population"])
-        for geo_name, pop in zip(dataset["geos"], dataset["population"]):
-            writer.writerow([geo_name, f"{pop:.0f}"])
-
-
-def read_geo_csv(dataset: dict) -> dict:
-    """A geo dataset as the engine will see it: every number parsed back from its files. The
-    generator's dataset says which series are per geo and which channel is reach and frequency."""
-    paths = geo_files(dataset["name"])
-    with paths["geo"].open() as f:
-        rows = list(csv.DictReader(f))
-    with paths["national"].open() as f:
-        national = list(csv.DictReader(f))
-    with paths["population"].open() as f:
-        population = {r["geo"]: float(r["population"]) for r in csv.DictReader(f)}
-    geos = list(dict.fromkeys(r["geo"] for r in rows))
-    dates = list(dict.fromkeys(r["date"] for r in rows))
-    at = {(r["date"], r["geo"]): r for r in rows}
-    per_geo = lambda column: np.array([[float(at[(d, g)][column]) for d in dates] for g in geos])  # noqa: E731
-    by_date = lambda column: np.array([float(r[column]) for r in national])  # noqa: E731
-    out = dict(dataset)
-    out.update({"dates": dates, "geos": geos, "population": np.array([population[g] for g in geos]), "kpi": per_geo("kpi")})
-    for kind in SERIES_FORMAT:
-        out[kind] = [None] * len(dataset["channels"])
-    for column, kind, c in geo_series(dataset):
-        out[kind][c] = by_date(column) if np.asarray(dataset[kind][c]).ndim == 1 else per_geo(column)
-    for c, columns in enumerate(GEO_COLUMNS[dataset["name"]]):
-        if "media" not in columns:
-            out["media"][c] = out["spend"][c]
-    out["controls"] = {k: by_date(k) if v.ndim == 1 else per_geo(k) for k, v in dataset["controls"].items()}
-    return out
-
-
-def write_geo_exactly(dataset: dict) -> dict:
-    """Writes a geo dataset and returns it read back, having checked that the files hold every
-    value of the generator to the last bit."""
-    write_geo_csv(dataset)
-    read = read_geo_csv(dataset)
-    assert read["dates"] == dataset["dates"] and read["geos"] == dataset["geos"]
-    assert np.array_equal(read["population"], dataset["population"]) and np.array_equal(read["kpi"], dataset["kpi"])
-    for kind in SERIES_FORMAT:
-        for c, value in enumerate(dataset[kind]):
-            same = value is None if read[kind][c] is None else np.array_equal(read[kind][c], value)
-            assert same, f"{dataset['name']}: {kind} of channel {c} changes in the files"
-    for name, values in dataset["controls"].items():
-        assert np.array_equal(read["controls"][name], values), f"{dataset['name']}: {name} changes in the files"
-    return read
-
-
-def write_exactly(dataset: dict) -> dict:
-    """Writes a dataset and returns it read back, having checked that the file holds every
-    value of the generator to the last bit."""
-    read = read_csv(write_csv(dataset), dataset)
-    assert read["dates"] == dataset["dates"]
-    for key in ("kpi", *SERIES_FORMAT):
-        assert np.array_equal(read[key], dataset[key]), f"{dataset['name']}: {key} changes in the file"
-    for name, values in dataset["controls"].items():
-        assert np.array_equal(read["controls"][name], values), f"{dataset['name']}: {name} changes in the file"
-    return read
-
-
-def dataset_json(dataset: dict) -> str:
-    """A dataset read back from its CSV, as JSON: the series by column, for the MoonBit tests."""
-    value = {
-        "name": dataset["name"],
-        "dates": dataset["dates"],
-        "kpi": dataset["kpi"].tolist(),
-        "channels": list(dataset["channels"]),
-        "spend": dataset["spend"].T.tolist(),
-        "control_names": list(dataset["controls"]),
-        "controls": [v.tolist() for v in dataset["controls"].values()],
-    }
-    if dataset["name"] in CHANNEL_COLUMNS:
-        value["columns"] = CHANNEL_COLUMNS[dataset["name"]]
-        value["specs"] = dataset["specs"]
-        value["media"] = dataset["media"].T.tolist()
-        value["frequency"] = dataset["frequency"].T.tolist()
-        value["kpi_value"] = dataset["kpi_value"]
-    return json.dumps(value, indent=1)
-
-
-def geo_dataset_json(dataset: dict) -> str:
-    """A geo dataset read back from its files, as JSON for the MoonBit tests: the KPI and every
-    series per geo as G rows of T, a national series as one row of T, a series a channel does not
-    have as null."""
-    rows = lambda x: None if x is None else np.asarray(x).tolist()  # noqa: E731
-    value = {
-        "name": dataset["name"],
-        "dates": dataset["dates"],
-        "geos": dataset["geos"],
-        "population": dataset["population"].tolist(),
-        "kpi": dataset["kpi"].tolist(),
-        "channels": list(dataset["channels"]),
-        "columns": GEO_COLUMNS[dataset["name"]],
-        "specs": dataset["specs"],
-        "kpi_value": dataset["kpi_value"],
-        "spend": [rows(x) for x in dataset["spend"]],
-        "media": [rows(x) for x in dataset["media"]],
-        "frequency": [rows(x) for x in dataset["frequency"]],
-        "control_names": list(dataset["controls"]),
-        "controls": [v.tolist() for v in dataset["controls"].values()],
-    }
-    return json.dumps(value, indent=1)
-
-
 # A MoonBit string constant of more lines than this draws the warning that its segment is too long.
 MAX_EMBEDDED_LINES = 10000
 
@@ -402,16 +154,16 @@ def embedded() -> dict[Path, str]:
     for name in EMBEDDED:
         if name in datasets:
             origin = f"bench/fixtures/synthetic/{name}.csv"
-            text = dataset_json(read_csv(FIXTURES / f"{name}.csv", datasets[name]()))
+            text = dataset_json(read_csv(datasets[name]()))
             doc = f"The dataset of {origin}, read back and written as JSON."
-            files[ROOT / "testdata" / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
+            files[TESTDATA / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
         elif name in geo_datasets:
             origin = f"bench/fixtures/synthetic/{name}*.csv"
             text = geo_dataset_json(read_geo_csv(geo_datasets[name]()))
             if text.count("\n") > MAX_EMBEDDED_LINES:
                 text = folded_json(json.loads(text)) + "\n"
             doc = f"The geo dataset of the three files {origin}, read back and written as JSON."
-            files[ROOT / "testdata" / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
+            files[TESTDATA / f"{name}_fixture.mbt"] = mbt_string(f"{name}_fixture", doc, origin, text)
         else:
             stem = Path(name).stem
             origin = f"bench/golden/{name}"
@@ -419,7 +171,7 @@ def embedded() -> dict[Path, str]:
             if text.count("\n") > MAX_EMBEDDED_LINES:
                 text = folded_json(json.loads(text)) + "\n"
             doc = f"The text of {origin}."
-            files[ROOT / "testdata" / f"{stem}_golden.mbt"] = mbt_string(f"{stem}_golden", doc, origin, text)
+            files[TESTDATA / f"{stem}_golden.mbt"] = mbt_string(f"{stem}_golden", doc, origin, text)
     return files
 
 
@@ -757,7 +509,7 @@ def sampler_golden() -> dict:
     makers = {make.__name__: make for make in DATASETS}
     traces = []
     for name, scale_from in SAMPLER_TRACES:
-        data, _ = model_data(read_csv(FIXTURES / f"{name}.csv", makers[name]()))
+        data, _ = model_data(read_csv(makers[name]()))
         mode = model.quick_estimate(data)["theta"]
         traces.append(
             {"dataset": name, "scale_from": scale_from, "mode": mode.tolist(), **sampler_trace(data, mode, scale_from)}
@@ -1057,10 +809,10 @@ def daily_golden() -> dict:
 
 
 # The evaluation of an event (MODEL.md "Evaluation of an event"): the model of daily.json with its
-# channel, an event of EVENT_DAYS days after the data and EVENT_AFTER days after it, its actual KPI
+# channel, an event of EVENT_DAYS days after the data and EVALUATED_AFTER days after it, its actual KPI
 # the trial's own days, and the label of an event on cases of the rule.
 EVENT_DAYS = 14
-EVENT_AFTER = 7
+EVALUATED_AFTER = 7
 EVENT_DECLARED = ((700, 7), (690, 3))
 EVENT_LABELS = (
     (730, [(0.95, 1.05)] * 4, False),
@@ -1096,7 +848,7 @@ def write_event_fixture() -> None:
         "declared": d["declared"],
         "event": d["event"],
     }
-    (FIXTURES / EVENT_FIXTURE).write_text(json.dumps(fixture) + "\n")
+    (dataset_files.FIXTURES / EVENT_FIXTURE).write_text(json.dumps(fixture) + "\n")
 
 
 def event_golden() -> dict:
@@ -1110,13 +862,13 @@ def event_golden() -> dict:
     data, _ = model_data(dataset)
     rng = np.random.default_rng(FORECAST_SEED)
     draws = np.array([theta_near_start(rng, data) for _ in range(RESULTS_DRAWS)])
-    h = EVENT_DAYS + EVENT_AFTER
+    h = EVENT_DAYS + EVALUATED_AFTER
     end = DAILY_FIRST + DAILY_DAYS
     pace = post.event_pace(spend[DAILY_FIRST:end], DAILY_DAYS)
     base, _ = post.future_base_design(data.n_times, config, h, [], [])
     media = np.full((h, 1), pace)
     actual = kpi[end : end + h]
-    segments = [(0, EVENT_DAYS), (EVENT_DAYS, EVENT_AFTER)]
+    segments = [(0, EVENT_DAYS), (EVENT_DAYS, EVALUATED_AFTER)]
     found = post.event_effect(draws, data, base, media, None, actual, segments, FORECAST_NOISE_SEED)
     return nan_to_none(
         {
@@ -1478,15 +1230,6 @@ def unconstrained_draws(posterior, data: model.ModelData, sigma: np.ndarray | No
     )
 
 
-def coordinate_names(data: model.ModelData, channels: list[str], base_columns: list[str]) -> list[str]:
-    """A name for every coordinate of the unconstrained vector, in its order."""
-    effect = [f"{'logit_share' if data.is_share[c] else 'log_roi'}[{name}]" for c, name in enumerate(channels)]
-    alpha = [f"logit_alpha[{name}]" for name in channels]
-    ec = [f"{'log_ec_excess' if data.is_rf[c] else 'ec_raw'}[{name}]" for c, name in enumerate(channels)]
-    slope = [f"log_slope[{name}]" for c, name in enumerate(channels) if data.is_rf[c]]
-    return [*effect, *alpha, *ec, *slope, *(f"b[{name}]" for name in base_columns), "log_sigma"]
-
-
 def channels_posterior_golden(dataset: dict) -> dict:
     """Samples the PyMC model of a dataset of CHANNEL_DATASETS, with the settings and the
     statistics of posterior_golden(). `unconstrained` summarises every coordinate the engine
@@ -1536,7 +1279,7 @@ def channels_posterior_golden(dataset: dict) -> dict:
         "divergences": int(idata.sample_stats["diverging"].values.sum()),
         "true": dataset["true"],
         "parameter_order": "effect[C], logit_alpha[C], ec_raw[C], log_slope[R], b[K], log_sigma",
-        "coordinates": coordinate_names(data, dataset["channels"], names),
+        "coordinates": synthetic.coordinate_names(data, dataset["channels"], names),
         "unconstrained": each(theta),
         "effect": each(of("effect")),
         "roi": [stats(roi[:, :, i]) if data.spend_total[i] > 0.0 else None for i in range(c)],
@@ -1548,20 +1291,6 @@ def channels_posterior_golden(dataset: dict) -> dict:
     }
     assert all_finite(golden), "a non-finite value in the posterior of the channels"
     return golden
-
-
-def geo_coordinate_names(dataset: dict, data: geo.GeoData) -> list[str]:
-    """A name for every coordinate of a geo model's unconstrained vector, in its order."""
-    channels, geos, controls = dataset["channels"], dataset["geos"], list(dataset["controls"])
-    shared = synthetic.base_design({**dataset, "controls": {}})[1]
-    names = coordinate_names(data, channels, shared + controls)[:-1]
-    names += [f"log_sigma[{g}]" for g in geos] if data.sigma_per_geo else ["log_sigma"]
-    names += [f"log_eta[{c}]" for c in channels]
-    names += [f"z[{g},{c}]" for g in geos for c in channels]
-    names += [f"tau[{g}]" for i, g in enumerate(geos) if i != data.baseline_geo]
-    names += [f"log_xi[{k}]" for k in controls]
-    names += [f"dev[{g},{k}]" for g in geos for k in controls]
-    return names
 
 
 def geo_unconstrained_draws(posterior, data: geo.GeoData) -> np.ndarray:
@@ -1579,9 +1308,8 @@ def geo_unconstrained_draws(posterior, data: geo.GeoData) -> np.ndarray:
 
 def geo_posterior_golden(dataset: dict) -> dict:
     """Samples the PyMC geo model of a dataset of GEO_DATASETS with the settings and statistics of
-    posterior_golden(): `unconstrained` summarises every coordinate the engine samples, in its
-    order; then what a result shows per channel, the hierarchy's parameters and how the sampler
-    went (tree depth, gradient evaluations per transition, divergent transitions)."""
+    posterior_golden(): every coordinate the engine samples, in its order, what a result shows per
+    channel, the hierarchy's parameters and how the sampler went."""
     import arviz as az
     import pymc
     import pytensor
@@ -1632,7 +1360,7 @@ def geo_posterior_golden(dataset: dict) -> dict:
         "gradient_evaluations": {"mean": float(steps.mean()), "max": int(steps.max())},
         "true": dataset["true"],
         "parameter_order": GEO_PARAMETER_ORDER,
-        "coordinates": geo_coordinate_names(dataset, data),
+        "coordinates": synthetic.geo_coordinate_names(dataset, data),
         "unconstrained": each(theta),
         "effect": each(of("effect")),
         "roi": [stats(roi[:, :, i]) if data.spend_total[i] > 0.0 else None for i in range(data.n_channels)],
@@ -1717,7 +1445,7 @@ def geo_golden(dataset: dict) -> dict:
         "n_sigma": data.n_sigma,
         "n_params": data.n_params,
         "parameter_order": GEO_PARAMETER_ORDER,
-        "coordinates": geo_coordinate_names(dataset, data),
+        "coordinates": synthetic.geo_coordinate_names(dataset, data),
         "channels": [
             {**ch, "national": bool(data.national[c])}
             for c, ch in enumerate(channel_descriptions(dataset, data, GEO_COLUMNS[dataset["name"]]))
@@ -1926,7 +1654,7 @@ def history_dataset(name: str) -> dict:
     if name in of_geos:
         cut = synthetic.with_history(read_geo_csv(of_geos[name]()), HISTORY_WEEKS)
         return {**cut, "per_capita": [k == 0 for k in range(len(cut["controls"]))]}
-    return synthetic.with_history(read_csv(FIXTURES / f"{name}.csv", getattr(synthetic, name)()), HISTORY_WEEKS)
+    return synthetic.with_history(read_csv(getattr(synthetic, name)()), HISTORY_WEEKS)
 
 
 def history_golden(name: str) -> dict:
@@ -1993,215 +1721,6 @@ def timed_geo_description(dataset: dict) -> dict:
     }
 
 
-def write_geo(posterior: bool) -> None:
-    """The fixtures and goldens of GEO_DATASETS; with PyMC, posterior_geo.json. Also the fixtures
-    of TIMED_GEO_DATASETS, each with the description of its channels."""
-    for make in TIMED_GEO_DATASETS:
-        dataset = write_geo_exactly(make())
-        path = FIXTURES / f"{dataset['name']}.json"
-        path.write_text(json.dumps(timed_geo_description(dataset), indent=1) + "\n")
-    datasets = [write_geo_exactly(make()) for make in GEO_DATASETS]
-    dump("geo.json", {d["name"]: geo_golden(d) for d in datasets})
-    dump("quick_geo.json", {d["name"]: quick_geo_golden(d) for d in datasets})
-    dump("geo_results.json", {d["name"]: geo_results_golden(d) for d in datasets})
-    if posterior:
-        dump("posterior_geo.json", {d["name"]: geo_posterior_golden(d) for d in datasets})
-
-
-# The cases of text.json. Invented, like every fixture: no cell comes from a real file.
-TEXT_NORMALISE = [
-    "", "abc", "  abc  ", "\t12\t", "　１２３　", " \t　", "a b", "０１２３４５６７８９", "＋－．，％／",
-    "−5", "２０２６／１／５", "￥１，０００", "媒体", " キャンペーン　A ", " 12", "12\n",
-]  # fmt: skip
-TEXT_NUMBERS = [
-    # read on the exact path
-    "0", "7", "42", "-42", "+42", "1234567", "1,234,567", "12,345", "1,000", "999", "0,123", "000123",
-    "3.14", ".5", "5.", "-.5", "0.000123", "1,234.56", "1e3", "1E3", "1.5e-3", "2e+2", "1,000e2", "0.3",
-    "12.5%", "-3%", "100％", "¥1,000", "￥1,000", "$12.50", "€7", "£0.99", "-¥500", "¥-500", "+$5", "$+5",
-    "￥1,200,000", "¥5%", "100円", "-1,500円", "１２０円", "¥ 100", "￥　1,000", "-¥ 5", "$  3.5", "１２３", "１，２３４．５", "－１２３", "−45.5", "＋７", "  12  ", "\t12\t",
-    "　1,234　", "-0", "0.0", "-0.00", "0e999", "0.000e-999", "9007199254740991", "1e22", "1e-22",
-    "123456789012345e22", "0.000000000000000000001", "100000000000000000000000e-23",
-    # read on the other path
-    "9007199254740992", "9007199254740993", "123456789012345678", "1234567890123456789012345",
-    "0.1234567890123456789", "1e23", "1e-23", "6.02214076e23", "1.7976931348623157e308", "1e308",
-    "2.2250738585072014e-308", "3e-308", "1e-300", "123456789e-200", "-98765432109876543210.5", "4.9e300",
-    "0.00000000000000000000000000000000000000000000000000012345",
-    # blank
-    "", " ", "　", "\t 　",
-    # not numbers
-    "-", "+", ".", "-.", "e5", "1e", "1e+", "abc", "12a", "1 000", "1,00", "1,0000", ",123", "1,,234", "1,234,",
-    "12,34.5", "1234,567", "1.5,000", "--1", "+-1", "¥¥1", "$¥1", "-¥-1", "1-", "1¥", "¥100円", "100円%", "1円0", "円", "(123)", "NaN",
-    "nan", "inf", "-inf", "Infinity", "0x1F", "1.2.3", "1e2.5", "1%%", "%", "¥", "12 %", "- 1", "１２　３", "1_000",
-    "٣", "1e400", "1e309", "1.8e308", "1e-400", "2e-308", "5e-324", "1e999999999999999999999",
-    "-1e-99999999999999999999", "2026-01-05", "媒体",
-    # the digits of the cell move a long written exponent by almost MAX_FIELD_LENGTH
-    "1" + "0" * 9979 + "e-100000", "0." + "0" * 9990 + "1e100000",
-]  # fmt: skip
-TEXT_DATES = [
-    # days
-    "2026-01-05", "2026-1-5", "2026-1-05", "2026/01/05", "2026/1/5", "2026/12/1", "20260105", "2026年1月5日",
-    "2026年01月05日", "２０２６年１月５日", "２０２６／１／５", "２０２６０１０５", "2026－01－05", "2026−1−5",
-    " 2026-01-05 ", "　2026/1/5　", "2024-02-29", "2000-02-29", "20240229", "1900-01-01", "19000101",
-    "2200-12-31", "22001231", "1970-01-01", "1969-12-31", "2026-12-31", "2026年12月31日",
-    "2026-01-05 00:00:00", "2026-01-05T00:00", "2026/1/5 0:00", "20260105 00:00", "2026年1月5日 0:00",
-    "2026-01-05T0:00:00", "２０２６/１/５　０:００",
-    # months
-    "2026-01", "2026-1", "2026/1", "2026/01", "2026年1月", "2026年01月", "２０２６年１２月", "1900-01", "2200/12",
-    "2024-02", " 2026-07 ",
-    # not dates
-    "", " ", "　", "2026-02-30", "2025-02-29", "1900-02-29", "2100年2月29日", "2026-13-01", "2026-00-10",
-    "2026-01-00", "2026-04-31", "1899-12-31", "2201-01-01", "18991231", "22010101", "20260230", "20261301",
-    "202601", "2026", "26/1/5", "2026-01-05 01:00", "2026-01-05 0:00:01", "2026-01-05 0", "2026-01-05 000:00",
-    "2026-01 00:00", "2026-01-05 00:00:00:00", "2026-01-05  00:00", "2026-01-05 00:0", "2026-01-05t00:00", "2026-01/05",
-    "2026/01-05", "2026-001-05", "2026-01-005", "2026-01-", "2026-", "2026--05", "2026年1月5", "2026年1",
-    "2026年1日", "2026年1月5日月", "2026年 1月 5日", "2026.01.05", "01/05/2026", "1/5/2026", "Jan 5 2026",
-    "2026-1-5-", "2026/1/5/", "2026-01-05x", "202601051", "2026010", "2026年13月", "2026年0月", "2026-13",
-    "0000-01-01", "abcd-01-05", "令和8年1月5日", "2026 01 05", "-2026-01-05", "+20260105", "2026年1月5日(月)",
-]  # fmt: skip
-TEXT_CALENDAR_DAYS = [
-    (1, 1, 1), (1600, 2, 29), (1899, 12, 31), (1900, 1, 1), (1900, 2, 28), (1900, 3, 1), (1969, 12, 31),
-    (1970, 1, 1), (1970, 1, 2), (1970, 3, 1), (1999, 12, 31), (2000, 1, 1), (2000, 2, 29), (2000, 3, 1),
-    (2024, 2, 29), (2024, 12, 30), (2025, 2, 28), (2026, 1, 4), (2026, 1, 5), (2026, 4, 30), (2026, 12, 31),
-    (2100, 2, 28), (2100, 3, 1), (2200, 12, 31), (2400, 2, 29), (9999, 12, 31),
-]  # fmt: skip
-TEXT_CALENDAR_STRIDE = range(-30011, 85000, 3331)
-LONG_HEADER = "日付,媒体,キャンペーン,費用,表示回数\n"
-# (text, the delimiter given or None, the limits that differ from the constants)
-TEXT_CSV: list[tuple[str, str | None, dict]] = [
-    ("date,kpi\n2026-01-05,10\n2026-01-12,12\n", None, {}),
-    ("date,kpi\n2026-01-05,10\n2026-01-12,12", None, {}),
-    ("date,kpi\r\n2026-01-05,10\r\n2026-01-12,12\r\n", None, {}),
-    ("date,kpi\r2026-01-05,10\r2026-01-12,12\r", None, {}),
-    ("date,kpi\r\n2026-01-05,10\n2026-01-12,12\r2026-01-19,9", None, {}),
-    ("﻿date,kpi\n2026-01-05,10\n", None, {}),
-    ("﻿\ndate,kpi\n2026-01-05,10\n", None, {}),
-    ("date,﻿kpi\n2026-01-05,10\n", None, {}),
-    (
-        LONG_HEADER
-        + '2026年1月5日,テレビ,春の新生活,"￥1,200,000",３４５６７８\n'
-        + '２０２６年１月１２日,検索,ブランド指名,"￥350,000","12,345"\n',
-        None,
-        {},
-    ),
-    # the delimiter
-    ("date\tkpi\tsearch\n2026-01-05\t10\t1,5\n2026-01-12\t12\t2,5\n", None, {}),
-    ("date;kpi\n2026-01-05;1,5\n2026-01-12;2,5\n", None, {}),
-    ("a,b;c\n1,2;3\n", None, {}),
-    ("a\tb;c\n1\t2;3\n", None, {}),
-    ("a;b;c,d\n1;2;3,4\n", None, {}),
-    ("a,b\tc\td;e;f;g\n1,2\t3\t4;5;6;7\n", None, {}),
-    ("a b\n1 2\n", None, {}),
-    ("a,b;c\n1;2\n", None, {}),
-    ("a,b\n1;2;3\n4;5;6\n", None, {}),
-    ('name,note\n"a;b;c",x\n"d;e",y\n', None, {}),
-    ('name;note\n"a\nb,c";x\ny;z\n', None, {}),
-    ("\n\na;b\n\n1;2\n", None, {}),
-    ("k,v\n" * 10 + "x;y;z\n", None, {}),
-    ("k;v\n" * 9 + "x,y;z\n", None, {}),
-    ("k;v\n" * 10 + "x,y;z\n", None, {}),
-    ("a;b\n1;2\n", ",", {}),
-    ("a,b\n1,2\n", ";", {}),
-    ("a,b\n1,2\n", "\t", {}),
-    ("媒体;費用\nテレビ;1,5\n", ";", {}),
-    # quotes
-    ('media,note\n"TV, national","said ""hi"""\n"line1\nline2",x\n', None, {}),
-    ('a,b\n"x\r\ny",1\n"p\rq",2\n3,4,5\n', None, {}),
-    ('a,b\n"",""\n""\n', None, {}),
-    ('a,b\n1,"2"', None, {}),
-    ('a\tb\n"x\ty"\t1\n', None, {}),
-    ('"first\nheader","second, header"\n1,2\n', None, {}),
-    ('a,b\n5" screen,1\n x "y",2\n', None, {}),
-    ('a,b\n"""",""""""\n', None, {}),
-    ('"', None, {}),
-    ('""', None, {}),
-    ('"""', None, {}),
-    ('""""', None, {}),
-    ('""\n""\n', None, {}),
-    ('"\n"\n"\n"\n', None, {}),
-    ('a,b\n1,2\n3,"oops\nmore\n', None, {}),
-    ('a,b\n"x"y,1\n', None, {}),
-    ('"a" ,b\n1,2\n', None, {}),
-    ('a\n\n"x"garbage"more"\n', None, {}),
-    ('a,b\n"x""\n', None, {}),
-    # empty lines and the shape of rows
-    ("a,b\n\n1,2\n\r\n\r\n3,4\n\n", None, {}),
-    ("a,b\r\r1,2\r\r", None, {}),
-    ("a,b\n \n1,2\n", None, {}),
-    ("a, b\n 1 ,2\t\n", None, {}),
-    ("a,b,c\n1\n1,2\n1,2,3\n,,\n", None, {}),
-    ("a,b\n1,", None, {}),
-    ("a,b\n1,2,3\n", None, {}),
-    ("a,b\n1,2,\n", None, {}),
-    ("a,b\n1,2,,\n3,4\n5,6,\r\n", None, {}),
-    ("a;b\n1;2;;\n", None, {}),
-    ("a,b\n1,2, \n", None, {}),
-    ('a,b\n1,2,""\n', None, {}),
-    ("a,b\n\n\n1,2\n\n1,2,3\n", None, {}),
-    ("媒体\nテレビ\n検索\n", None, {}),
-    ("", None, {}),
-    ("a,b", None, {}),
-    ("a,b\n", None, {}),
-    ("\n\n\r\n", None, {}),
-    ("﻿", None, {}),
-    # the limits, at each and one above
-    ("a\n1\n2\n", None, {"max_rows": 3}),
-    ("a\n1\n2\n3", None, {"max_rows": 3}),
-    ("a\n\n1\n2\n\n3\n", None, {"max_rows": 3}),
-    ("a\n1\n2\n\n\n", None, {"max_rows": 3}),
-    ("a,b,c\n1,2,3\n", None, {"max_columns": 3}),
-    ("a,b,c,d\n1,2,3,4\n", None, {"max_columns": 3}),
-    ("a,b,c\n1,2,3,\n", None, {"max_columns": 3}),
-    ("a,b\n1,2,3,4\n", None, {"max_columns": 3}),
-    ("abcde,b\n12345,テレビ広告\n", None, {"max_field_length": 5}),
-    ("a,b\n123456,2\n", None, {"max_field_length": 5}),
-    ('a,b\n"12,45",2\n', None, {"max_field_length": 5}),
-    ('a,b\n"12,456",2\n', None, {"max_field_length": 5}),
-    ('a,b\n"1""""5",2\n', None, {"max_field_length": 5}),
-    ('a,b\n1,"2\n3,4\n5,6\n7,8\n', None, {"max_field_length": 5}),
-    ("a,b\n1,2\n3,4", None, {"max_file_bytes": 11}),
-    ("a,b,c\n1\n\n2\n", None, {"max_cells": 9}),
-    ("a,b,c\n1\n\n2\n3\n", None, {"max_cells": 9}),
-    ("a,b\n1,2,\n3,4\n", None, {"max_cells": 6}),
-    ("a,b\n1,2,\n3,4\n", None, {"max_cells": 5}),
-    ("a,b\n1,2\n3,4\n", None, {"max_file_bytes": 11}),
-]
-TEXT_CSV_CELLS = [
-    "", "abc", "TV", "テレビ", "0", "1,000", "=SUM(A1:A9)", "+1", "-1", "@cmd", "\tx", "\rx", "=", "+", "-", "@",
-    "\t", "\r", "\n", ",", '"', '""', "a=b", "a+b", "a-b", "a@b", "a,b", 'say "hi"', "line1\nline2", "a\rb",
-    "x\r\ny", "=1,2", '="x"', '-"a",b', "'already", "'=1", " =x", "＝全角", "－全角", "a;b", "a\tb", "a'b",
-    "媒体, キャンペーン", "検索@ブランド", "-キャンペーン", "@媒体", "+81-3-0000-0000",
-    '=HYPERLINK("http://example.invalid","x")', "\r\n", "\n=1", "x ", " x", "\u3000x", "x\u3000", "\ufeffx",
-    "\u00a0x", "x\t", "\x85x", "\u200bx",
-]  # fmt: skip
-
-COLUMNS_EXPORT = (
-    LONG_HEADER
-    + '2026年1月5日,テレビ,春の新生活,"￥1,200,000",３４５６７８\n'
-    + '２０２６/１/１２,検索,ブランド指名,,"12,345"\n'
-    + "2026-01-19 0:00,検索,一般,350000円,\n"
-    + "2026-01-26,動画,春の新生活,-,(1200)\n"
-)
-COLUMNS_BAD_CELLS = "date,kpi\n2026-01-05,10\n,\n 　,　\n2026-01-19,abc\n2026-13-01,12.5%\n"
-# (CSV text, column): each column is read both as dates and as numbers.
-TEXT_COLUMNS: list[tuple[str, int]] = [
-    (COLUMNS_EXPORT, 0),
-    (COLUMNS_EXPORT, 1),
-    (COLUMNS_EXPORT, 3),
-    (COLUMNS_EXPORT, 4),
-    (LONG_HEADER + '2026/1/5,テレビ,春,"1,000",1e400\n2026/2/30,検索,夏,1.5,0.000\n', 4),
-    ("月,売上\n2026-01,100\n2026-02-01,200\n2026年3月,300\n20260401,400\n", 0),
-    ("月,売上\n2026-01,100\n2026-02-01,200\n2026年3月,300\n20260401,400\n", 1),
-    (COLUMNS_BAD_CELLS, 0),
-    (COLUMNS_BAD_CELLS, 1),
-    ("date,kpi\n" + "x,1\n" * 20 + "2026-01-05,y\n", 0),
-    ("date,kpi\n" + "x,1\n" * 21 + "2026-01-05,y\n", 0),
-    ("date,kpi\n2026-01-05,1\n" + "x,y\n" * 20, 1),
-    ("date,kpi\n2026-01-05,1\n" + "x,y\n" * 25, 1),
-    ("date,kpi\n2026-01-05,1\n", 2),
-    ("date,kpi\n2026-01-05,1\n", -1),
-]
-
-
 def double_bits(value: float) -> str:
     """The IEEE 754 bits of a double as 16 hexadecimal digits."""
     return struct.pack(">d", value).hex()
@@ -2211,7 +1730,7 @@ def text_golden() -> dict:
     """Cells, numbers, dates and calendar days as table_reference.py reads them, accepted and
     refused, in the layout COMMANDS.md "Goldens" gives for text.json."""
     numbers = []
-    for text in TEXT_NUMBERS:
+    for text in text_cases.TEXT_NUMBERS:
         try:
             value = table.read_number(text)
         except ValueError:
@@ -2223,7 +1742,7 @@ def text_golden() -> dict:
             numbers.append({"text": text, "value": value, "bits": double_bits(value)})
 
     dates = []
-    for text in TEXT_DATES:
+    for text in text_cases.TEXT_DATES:
         try:
             kind, day = table.read_date(text)
         except ValueError:
@@ -2231,7 +1750,7 @@ def text_golden() -> dict:
             continue
         dates.append({"text": text, "kind": kind, "day": day})
 
-    days = [table.days_from_civil(*ymd) for ymd in TEXT_CALENDAR_DAYS] + list(TEXT_CALENDAR_STRIDE)
+    days = [table.days_from_civil(*ymd) for ymd in text_cases.TEXT_CALENDAR_DAYS] + list(text_cases.TEXT_CALENDAR_STRIDE)
     calendar = []
     for day in sorted(days):
         y, m, d = table.civil_from_days(day)
@@ -2249,7 +1768,7 @@ def text_golden() -> dict:
         )
 
     csv_cases = []
-    for text, delimiter, changed in TEXT_CSV:
+    for text, delimiter, changed in text_cases.TEXT_CSV:
         limits = {
             "max_file_bytes": table.MAX_FILE_BYTES,
             "max_rows": table.MAX_ROWS,
@@ -2274,7 +1793,7 @@ def text_golden() -> dict:
         csv_cases.append(case)
 
     columns = []
-    for text, column in TEXT_COLUMNS:
+    for text, column in text_cases.TEXT_COLUMNS:
         rows = table.read_csv(text).rows
         case = {"text": text, "column": column}
         try:
@@ -2308,37 +1827,14 @@ def text_golden() -> dict:
             "max_year": table.MAX_YEAR,
             "max_reported_rows": table.MAX_REPORTED_ROWS,
         },
-        "normalise": [{"text": text, "out": table.normalise(text)} for text in TEXT_NORMALISE],
+        "normalise": [{"text": text, "out": table.normalise(text)} for text in text_cases.TEXT_NORMALISE],
         "numbers": numbers,
         "dates": dates,
         "calendar": calendar,
         "csv": csv_cases,
-        "csv_cells": [{"text": text, "out": table.csv_cell(text)} for text in TEXT_CSV_CELLS],
+        "csv_cells": [{"text": text, "out": table.csv_cell(text)} for text in text_cases.TEXT_CSV_CELLS],
         "columns": columns,
     }
-
-
-def write_channels(posterior: bool) -> None:
-    """The fixtures and goldens of CHANNEL_DATASETS."""
-    datasets = [write_exactly(make()) for make in CHANNEL_DATASETS]
-    dump("channels.json", {d["name"]: channels_golden(d) for d in datasets})
-    dump("quick_channels.json", {d["name"]: quick_golden(d) for d in datasets})
-    if posterior:
-        dump("posterior_channels.json", {d["name"]: channels_posterior_golden(d) for d in datasets})
-
-
-def write_timed() -> None:
-    """The fixtures of TIMED_CHANNEL_DATASETS, each with the description of its channels."""
-    for make in TIMED_CHANNEL_DATASETS:
-        dataset = write_exactly(make())
-        path = FIXTURES / f"{dataset['name']}.json"
-        path.write_text(json.dumps(timed_description(dataset), indent=1) + "\n")
-
-
-def write_embedded() -> None:
-    for path, source in embedded().items():
-        path.write_text(source)
-    print("wrote", sorted(p.name for p in GOLDEN.iterdir()))
 
 
 def prepare_golden() -> dict:
@@ -2421,130 +1917,137 @@ def prepare_geo_golden() -> dict:
     }
 
 
-def main() -> None:
-    FIXTURES.mkdir(parents=True, exist_ok=True)
-    GOLDEN.mkdir(parents=True, exist_ok=True)
-    if "--prepare" in sys.argv:
-        dump("prepare.json", prepare_golden())
-        write_embedded()
-        return
-    if "--prepare-geo" in sys.argv:
-        dump("prepare_geo.json", prepare_geo_golden())
-        write_embedded()
-        return
-    if "--text" in sys.argv:
-        dump("text.json", text_golden())
-        write_embedded()
-        return
-    if "--season" in sys.argv:
-        weekly = synthetic.weekly_3ch()
-        dump("season_prior.json", season_golden(read_csv(FIXTURES / f"{weekly['name']}.csv", weekly)))
-        write_embedded()
-        return
-    if "--group" in sys.argv:
-        mixed = synthetic.weekly_mixed()
-        dump("group_prior.json", group_golden(read_csv(FIXTURES / f"{mixed['name']}.csv", mixed)))
-        write_embedded()
-        return
-    if "--next-move" in sys.argv:
-        weekly = synthetic.weekly_3ch()
-        mixed = synthetic.weekly_mixed()
-        dump(
-            "next_move.json",
-            next_move_golden([read_csv(FIXTURES / f"{weekly['name']}.csv", weekly), read_csv(FIXTURES / f"{mixed['name']}.csv", mixed)]),
-        )
-        write_embedded()
-        return
-    if "--spans" in sys.argv:
-        weekly = synthetic.weekly_3ch()
-        mixed = synthetic.weekly_mixed()
-        dump("spans.json", spans_golden([read_csv(FIXTURES / f"{weekly['name']}.csv", weekly), read_csv(FIXTURES / f"{mixed['name']}.csv", mixed)]))
-        write_embedded()
-        return
-    if "--event" in sys.argv:
-        dump("event.json", event_golden())
-        write_event_fixture()
-        write_embedded()
-        return
-    if "--period-curves" in sys.argv:
-        weekly = synthetic.weekly_3ch()
-        mixed = synthetic.weekly_mixed()
-        dump("period_curves.json", period_curves_golden([read_csv(FIXTURES / f"{weekly['name']}.csv", weekly), read_csv(FIXTURES / f"{mixed['name']}.csv", mixed)]))
-        write_embedded()
-        return
-    if "--controls" in sys.argv:
-        dump("controls.json", controls_golden())
-        write_embedded()
-        return
-    if "--daily" in sys.argv:
-        dump("daily.json", daily_golden())
-        write_embedded()
-        return
-    if "--history" in sys.argv:
-        dump("history.json", {name: history_golden(name) for name in HISTORY_DATASETS})
-        write_embedded()
-        return
-    if "--timed" in sys.argv:
-        write_timed()
-        return
-    if "--geo" in sys.argv:
-        write_geo("--posterior" in sys.argv)
-        write_embedded()
-        return
-    write_channels("--posterior" in sys.argv)
-    if "--channels" in sys.argv:
-        write_embedded()
-        return
-    write_geo("--posterior" in sys.argv)
-    datasets = []
+def write_spend_datasets() -> None:
     for make in DATASETS:
-        dataset = make()
-        datasets.append(read_csv(write_csv(dataset), dataset))
-    weekly, low, short, daily, _timed_only = datasets
-    modelled = [weekly, low, short]
+        write_csv(make())
 
-    dump("transforms.json", transforms_golden(weekly))
-    dump("logp_grad.json", {d["name"]: logp_golden(d) for d in modelled})
-    dump("season_prior.json", season_golden(weekly))
-    mixed = synthetic.weekly_mixed()
-    dump("group_prior.json", group_golden(read_csv(FIXTURES / f"{mixed['name']}.csv", mixed)))
-    dump("quick.json", {d["name"]: quick_golden(d) for d in modelled})
-    dump("decompose.json", decompose_golden(weekly))
-    channel_datasets = [read_csv(FIXTURES / f"{make.__name__}.csv", make()) for make in CHANNEL_DATASETS]
-    dump("results.json", results_golden([weekly, *channel_datasets]))
-    dump("reallocation.json", reallocation_golden([weekly, channel_datasets[0]]))
-    dump("forecast.json", forecast_golden([weekly, channel_datasets[0]]))
-    dump("spans.json", spans_golden([weekly, channel_datasets[0]]))
-    dump("period_curves.json", period_curves_golden([weekly, channel_datasets[0]]))
-    dump("history.json", {name: history_golden(name) for name in HISTORY_DATASETS})
-    dump("daily.json", daily_golden())
-    dump("event.json", event_golden())
-    write_event_fixture()
-    dump("controls.json", controls_golden())
-    dump("fit.json", fit_golden([weekly, channel_datasets[0]]))
-    dump("next_move.json", next_move_golden([weekly, channel_datasets[0]]))
-    dump("diagnostics.json", diagnostics_golden())
-    dump("random.json", random_golden())
-    dump("sampler.json", sampler_golden())
 
-    if "--posterior" in sys.argv:
-        golden = {}
-        thinned = {}
-        for dataset in modelled:
-            golden[dataset["name"]], thinned[dataset["name"]] = posterior_golden(dataset)
-        dump("posterior.json", golden)
-    else:
-        path = GOLDEN / "reliability.json"
-        kept = json.loads(path.read_text()) if path.exists() else {}
-        thinned = {k: np.array(v["effect_draws"]) for k, v in kept.items() if "effect_draws" in v}
+def write_channel_datasets() -> None:
+    for make in CHANNEL_DATASETS:
+        write_exactly(make())
+
+
+def write_geo_datasets() -> None:
+    """The files of GEO_DATASETS, and those of TIMED_GEO_DATASETS, each with its description."""
+    for make in GEO_DATASETS:
+        write_geo_exactly(make())
+    for make in TIMED_GEO_DATASETS:
+        write_description(timed_geo_description(write_geo_exactly(make())))
+
+
+def write_timed_datasets() -> None:
+    for make in TIMED_CHANNEL_DATASETS:
+        write_description(timed_description(write_exactly(make())))
+
+
+def write_description(description: dict) -> None:
+    dataset_files.description_file(description["dataset"]).write_text(json.dumps(description, indent=1) + "\n")
+
+
+MODELLED = (synthetic.weekly_3ch, synthetic.weekly_low, synthetic.weekly_short)
+ROI_AND_MIXED = (synthetic.weekly_3ch, synthetic.weekly_mixed)
+ALL_KINDS = (synthetic.weekly_3ch, *CHANNEL_DATASETS)
+
+
+def files_of(makers) -> list[dict]:
+    """The national datasets of `makers`, each read back from its file."""
+    return [read_csv(make()) for make in makers]
+
+
+def by_dataset(golden: Callable[[dict], dict], makers, read=read_csv) -> dict:
+    return {make.__name__: golden(read(make())) for make in makers}
+
+
+def kept_effect_draws() -> dict[str, np.ndarray]:
+    """The effect draws reliability.json holds, by dataset."""
+    path = GOLDEN / "reliability.json"
+    kept = json.loads(path.read_text()) if path.exists() else {}
+    return {name: np.array(entry["effect_draws"]) for name, entry in kept.items() if "effect_draws" in entry}
+
+
+def reliability_of_all() -> dict:
+    """reliability_golden() on PyMC's draws, as the file already holds them, and the seeded ones."""
     rng = np.random.default_rng(RELIABILITY_SEED)
-    for name in RELIABILITY_DRAWS:
-        thinned[name] = reliability_draws(name, rng)
-    dump("reliability.json", reliability_golden(modelled + channel_datasets, thinned))
-    dump("peaks.json", peaks_golden())
-    dump("layers.json", layers_golden([weekly, *channel_datasets], thinned))
-    write_embedded()
+    draws = {**kept_effect_draws(), **{name: reliability_draws(name, rng) for name in RELIABILITY_DRAWS}}
+    return reliability_golden(files_of((*MODELLED, *CHANNEL_DATASETS)), draws)
+
+
+def posterior_of_spend() -> dict:
+    """posterior.json; its thinned effect draws go into reliability.json, for reliability_of_all()."""
+    sampled = {make.__name__: posterior_golden(read_csv(make())) for make in MODELLED}
+    dump("reliability.json", {name: {"effect_draws": draws.tolist()} for name, (_, draws) in sampled.items()})
+    return {name: golden for name, (golden, _) in sampled.items()}
+
+
+# What each option of the command line writes; None is for what only a run without them does. A run
+# without them writes everything, in this order: the datasets first, since the goldens read them.
+FIXTURE_WRITERS: dict[str | None, Callable[[], None]] = {
+    None: write_spend_datasets,
+    "--channels": write_channel_datasets,
+    "--geo": write_geo_datasets,
+    "--timed": write_timed_datasets,
+    "--event": write_event_fixture,
+}
+# With --posterior, before the goldens. PyMC's.
+POSTERIORS: dict[str, tuple[str | None, Callable[[], dict]]] = {
+    "posterior.json": (None, posterior_of_spend),
+    "posterior_channels.json": ("--channels", lambda: by_dataset(channels_posterior_golden, CHANNEL_DATASETS)),
+    "posterior_geo.json": ("--geo", lambda: by_dataset(geo_posterior_golden, GEO_DATASETS, read_geo_csv)),
+}
+GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
+    "channels.json": ("--channels", lambda: by_dataset(channels_golden, CHANNEL_DATASETS)),
+    "quick_channels.json": ("--channels", lambda: by_dataset(quick_golden, CHANNEL_DATASETS)),
+    "geo.json": ("--geo", lambda: by_dataset(geo_golden, GEO_DATASETS, read_geo_csv)),
+    "quick_geo.json": ("--geo", lambda: by_dataset(quick_geo_golden, GEO_DATASETS, read_geo_csv)),
+    "geo_results.json": ("--geo", lambda: by_dataset(geo_results_golden, GEO_DATASETS, read_geo_csv)),
+    "transforms.json": (None, lambda: transforms_golden(read_csv(synthetic.weekly_3ch()))),
+    "logp_grad.json": (None, lambda: by_dataset(logp_golden, MODELLED)),
+    "season_prior.json": ("--season", lambda: season_golden(read_csv(synthetic.weekly_3ch()))),
+    "group_prior.json": ("--group", lambda: group_golden(read_csv(synthetic.weekly_mixed()))),
+    "quick.json": (None, lambda: by_dataset(quick_golden, MODELLED)),
+    "decompose.json": (None, lambda: decompose_golden(read_csv(synthetic.weekly_3ch()))),
+    "results.json": (None, lambda: results_golden(files_of(ALL_KINDS))),
+    "reallocation.json": (None, lambda: reallocation_golden(files_of(ROI_AND_MIXED))),
+    "forecast.json": (None, lambda: forecast_golden(files_of(ROI_AND_MIXED))),
+    "spans.json": ("--spans", lambda: spans_golden(files_of(ROI_AND_MIXED))),
+    "period_curves.json": ("--period-curves", lambda: period_curves_golden(files_of(ROI_AND_MIXED))),
+    "history.json": ("--history", lambda: {name: history_golden(name) for name in HISTORY_DATASETS}),
+    "daily.json": ("--daily", daily_golden),
+    "event.json": ("--event", event_golden),
+    "controls.json": ("--controls", controls_golden),
+    "fit.json": (None, lambda: fit_golden(files_of(ROI_AND_MIXED))),
+    "next_move.json": ("--next-move", lambda: next_move_golden(files_of(ROI_AND_MIXED))),
+    "diagnostics.json": (None, diagnostics_golden),
+    "random.json": (None, random_golden),
+    "sampler.json": (None, sampler_golden),
+    "reliability.json": (None, reliability_of_all),
+    "peaks.json": (None, peaks_golden),
+    "layers.json": (None, lambda: layers_golden(files_of(ALL_KINDS), kept_effect_draws())),
+    "text.json": ("--text", text_golden),
+    "prepare.json": ("--prepare", prepare_golden),
+    "prepare_geo.json": ("--prepare-geo", prepare_geo_golden),
+}
+OPTIONS = sorted({option for option, _ in GOLDENS.values() if option} | {option for option in FIXTURE_WRITERS if option})
+
+
+def main(arguments: list[str]) -> None:
+    chosen = {argument for argument in arguments if argument != "--posterior"}
+    posterior = "--posterior" in arguments
+    if unknown := chosen - set(OPTIONS):
+        raise SystemExit(f"unknown: {' '.join(sorted(unknown))}; the options are --posterior and {' '.join(OPTIONS)}")
+    writes = lambda option: not chosen or option in chosen  # noqa: E731
+    if posterior and not any(writes(option) for option, _ in POSTERIORS.values()):
+        raise SystemExit(f"--posterior: no PyMC posterior belongs to {' '.join(sorted(chosen))}")
+    for option, write in FIXTURE_WRITERS.items():
+        if writes(option):
+            write()
+    for name, (option, golden) in [*(POSTERIORS.items() if posterior else ()), *GOLDENS.items()]:
+        if writes(option):
+            dump(name, golden())
+            print("wrote", name, flush=True)
+    for path, source in embedded().items():
+        path.write_text(source)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
