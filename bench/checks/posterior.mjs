@@ -1,7 +1,6 @@
-// The sampler under its defaults against PyMC's posterior (posterior.json, posterior_channels.json,
-// posterior_geo.json), on the wasm-gc build; exits with 1 when a bound does not hold. Run by
-// hand before a change to the model or the sampler (COMMANDS.md "CI"). --datasets names other
-// datasets than the default ones, and --out writes what does not depend on the machine.
+// The sampler under its defaults against PyMC's posterior (the goldens posterior*.json), on the
+// wasm-gc build; exits with 1 when a bound does not hold. When to run it: COMMANDS.md "CI". --out
+// writes what does not depend on the machine.
 //   node bench/checks/posterior.mjs [--datasets geo_skewed] [--out posterior_geo_skewed]
 import { option } from "../lib/args.mjs";
 import { DESCRIBED, MODELLED, WEEKS_PER_YEAR, buildEntry } from "../lib/harness.mjs";
@@ -17,8 +16,8 @@ import {
 } from "../lib/sampler_measure.mjs";
 
 const settings = [DEFAULTS];
-const CI = [...MODELLED, ...DESCRIBED, "geo_small"];
-const names = option("--datasets", CI, (text) => text.split(","));
+const DEFAULT_DATASETS = [...MODELLED, ...DESCRIBED, "geo_small"];
+const names = option("--datasets", DEFAULT_DATASETS, (text) => text.split(","));
 const out = option("--out", null, String);
 const read = (name) => {
   const reader = MODELLED.includes(name)
