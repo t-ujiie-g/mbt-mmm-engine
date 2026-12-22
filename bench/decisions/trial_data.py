@@ -239,6 +239,11 @@ def geo(args) -> list:
     return geo_trials.geo_trials(range(args.first, args.first + args.count))
 
 
+def geo_47_truth(_args) -> list:
+    """The true national ROI of each channel of the dataset geo_47."""
+    return synthetic.geo_47()["true"]["roi"]
+
+
 def label_rule(_args) -> dict:
     """What a channel's label is made from (MODEL.md "Reliability labels"), as the reference has it."""
     names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "SEASON_OVERLAP", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE")
@@ -270,6 +275,7 @@ def main() -> None:
     command("peaks", peaks, **{"--first": {"type": int, "default": 0}, "--count": {"type": int}})
     command("curves", curves, **{"runs": {}, "--multipliers": numbers, "--months": {"nargs": "+", "type": int}})
     command("geo", geo, **{"--first": {"type": int, "default": 0}, "--count": {"type": int, "required": True}})
+    command("geo-47-truth", geo_47_truth)
     command("label-rule", label_rule)
     args = parser.parse_args()
     print(json.dumps(args.run(args)))

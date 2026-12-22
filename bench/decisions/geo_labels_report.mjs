@@ -25,6 +25,8 @@ const CANDIDATES = {
     national: "T / (C + K), as a national run",
     geo_points: "G T / the number of parameters of the geo model",
     effective: "per channel, T (1 + (G_eff - 1) local_share) / (C + K), G_eff = (sum pop)^2 / sum pop^2",
+    pooled: "G T / ((G - 1) + K + C), the ratio Meridian's EDA reports, K with the seasonal columns it does not have",
+    pooled_knots: "G T / ((G - 1) + n_knots + C), the same with the knots alone, as Meridian writes it",
     none: "no rule on the volume",
   },
   national_only: {
@@ -44,6 +46,8 @@ const POINTS = {
   national: (t) => t.weeks / (t.channels.length + t.base_columns),
   geo_points: (t) => (t.geos * t.weeks) / t.geo.run.params,
   effective: (t, i) => (t.weeks * (1 + (effectiveGeos(t.population) - 1) * t.inputs.channels[i].local_share)) / (t.channels.length + t.base_columns),
+  pooled: (t) => (t.geos * t.weeks) / (t.geos - 1 + t.base_columns + t.channels.length),
+  pooled_knots: (t) => (t.geos * t.weeks) / (t.geos - 1 + Math.floor(t.weeks / 52) + 1 + t.channels.length),
   none: () => Infinity,
 };
 
@@ -220,7 +224,7 @@ const out = {
           const values = kept.map((r) => POINTS[volume](r.t, r.i));
           return [round3(Math.min(...values)), round3(Math.max(...values))];
         };
-        return [`${g}_geos_${w}_weeks`, { national: range("national"), geo_points: range("geo_points"), effective: range("effective") }];
+        return [`${g}_geos_${w}_weeks`, { national: range("national"), geo_points: range("geo_points"), effective: range("effective"), pooled: range("pooled"), pooled_knots: range("pooled_knots") }];
       }),
     ),
   ),

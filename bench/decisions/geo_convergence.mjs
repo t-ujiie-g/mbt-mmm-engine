@@ -2,16 +2,17 @@
 // results are among them, why, and what some remedies do. Keeps every chain's draws in --cache, so
 // a stopped run goes on, and a setting of more draws gives the shorter run by its first draws.
 //   node bench/decisions/geo_convergence.mjs --cache DIR [--settings a,b] [--seeds 20261205,1]
+//   node bench/decisions/geo_convergence.mjs --cache DIR --report   (every run kept, no new one)
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { option } from "../lib/args.mjs";
+import { flag, option } from "../lib/args.mjs";
 import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { WEEKS_PER_YEAR, buildEntry, buildEntryWith, fixtureConfig, loadDataset, readDescription, readGeoDataset, root } from "../lib/harness.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { CHAINS, POSTERIOR_SEED } from "../lib/sampler_measure.mjs";
 import { quantile, sum } from "../lib/stats.mjs";
-import { answerJobs, runAll } from "../lib/trials.mjs";
+import { answerJobs, runAll, trialData } from "../lib/trials.mjs";
 
 // `keep` reads only the first draws of a longer run; `variant` is the engine it runs on.
 const SETTINGS = {
@@ -20,6 +21,9 @@ const SETTINGS = {
   depth_12: { variant: "depth_12", run: "depth_12", warmup: 1000, draws: 2000, keep: 2000 },
   warmup_2000: { variant: "engine", run: "warmup_2000", warmup: 2000, draws: 2000, keep: 2000 },
   mean_geo: { variant: "mean_geo", run: "mean_geo", warmup: 1000, draws: 2000, keep: 2000 },
+  // Another model, not a setting of the sampler: a tighter prior on the spread between geos.
+  eta_sd_0_5: { variant: "eta_sd_0_5", run: "eta_sd_0_5", warmup: 1000, draws: 2000, keep: 2000 },
+  eta_sd_0_1: { variant: "eta_sd_0_1", run: "eta_sd_0_1", warmup: 1000, draws: 2000, keep: 2000 },
 };
 const TARGET = 0.99;
 const short = (x) => Number(x.toPrecision(5));
@@ -205,9 +209,11 @@ else {
     engine: () => buildEntry(),
     depth_12: () => buildEntryWith(replaced("sampler/settings.mbt", "SAMPLER_MAX_DEPTH : Int32 = 10", "SAMPLER_MAX_DEPTH : Int32 = 12")),
     mean_geo: () => meanGeoEntry(places),
+    eta_sd_0_5: () => buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", "ETA_SD : Double = 0.5")),
+    eta_sd_0_1: () => buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", "ETA_SD : Double = 0.1")),
   };
   const jobs = [];
-  for (const seed of seeds) {
+  for (const seed of flag("--report") ? [] : seeds) {
     for (const s of chosen) {
       const { variant, run, warmup, draws } = SETTINGS[s];
       const wasm = join(cache, `${variant}.wasm`);
@@ -241,6 +247,7 @@ else {
   for (const seed of seeds) {
     for (const s of chosen) {
       const { variant, run, warmup, draws, keep } = SETTINGS[s];
+      if (!Array.from({ length: CHAINS }, (_, c) => existsSync(join(cache, `${run}_${seed}_${c}.json`))).every(Boolean)) continue;
       const facts = Array.from({ length: CHAINS }, (_, c) => JSON.parse(readFileSync(join(cache, `${run}_${seed}_${c}.json`), "utf8")));
       const stored = facts.map((_, c) => {
         const bytes = readFileSync(join(cache, `${run}_${seed}_${c}.bin`));
@@ -315,5 +322,5 @@ else {
       console.log(JSON.stringify({ ...summary, coordinates: undefined, national: undefined, blocks: undefined }));
     }
   }
-  writeResult("geo_convergence", { dataset: "geo_47", chains: CHAINS, target_accept: TARGET, settings: SETTINGS, runs });
+  writeResult("geo_convergence", { dataset: "geo_47", true_roi: Object.fromEntries(dataset.names.map((c, i) => [c, trialData("geo-47-truth")[i]])), chains: CHAINS, target_accept: TARGET, settings: SETTINGS, runs });
 }
