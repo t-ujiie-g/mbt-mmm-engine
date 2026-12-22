@@ -556,15 +556,41 @@ class Geography(unittest.TestCase):
             (search, np.array(search["media"]), country["channels"][0]),
             (video, np.multiply(video["media"], video["frequency"]), country["channels"][1]),
         ):
-            # One cost per media unit for every geo and period, whose total is the one of the files.
-            np.testing.assert_allclose(channel["spend"], units * (sum(national["spend"]) / units.sum()), rtol=1e-13)
-            np.testing.assert_allclose(sum(channel["spend"]), sum(national["spend"]), rtol=1e-13)
+            spend, units = np.reshape(channel["spend"], (3, -1)), np.reshape(units, (3, -1))
+            # In every period the spend of the country's table, at one cost per media unit.
+            np.testing.assert_allclose(spend.sum(axis=0), national["spend"], rtol=1e-13)
+            reached = units.sum(axis=0) > 0.0
+            cost = np.array(national["spend"])[reached] / units.sum(axis=0)[reached]
+            np.testing.assert_allclose(spend[:, reached], units[:, reached] * cost, rtol=1e-13)
+            self.assertGreater(cost.max(), 1.02 * cost.min())
             for key in ("delivery_without_spend", "spend_without_delivery"):
                 self.assertEqual(channel[key], national[key])
-        # The spend before the kept periods is not in the total, that of a week without media is.
-        spends = [prepare_cases.named(spec, name)["values"] for name in ("search_spend", "search_fees")]
-        np.testing.assert_allclose(sum(search["spend"]), sum(spends[0][1:]) + sum(spends[1]), rtol=1e-13)
+        # The week paid for without media goes by the media of all weeks, none to the region without.
         self.assertEqual(search["spend_without_delivery"], [starts[7]])
+        media = np.reshape(search["media"], (3, -1)).sum(axis=1)
+        week = np.reshape(search["spend"], (3, -1))[:, 7]
+        self.assertGreater(week.sum(), 0.0)
+        np.testing.assert_allclose(week, week.sum() * media / media.sum(), rtol=1e-13)
+
+    def test_a_national_spend_without_media_in_any_geo_is_left_out(self):
+        spec = prepare_cases.national_spend()
+        media = prepare_cases.named(spec, "search_media")
+        media["values"] = [0.0] * len(media["values"])
+        self.assertEqual(prep.prepare_geo(spec)["table"]["left_out"], ["search", "radio"])
+
+    def test_a_national_frequency_stays_beside_a_reach_put_to_the_country(self):
+        spec = prepare_cases.country_with_national_frequency()
+        video = prep.prepare_geo(spec)["table"]["channels"][1]
+        self.assertEqual(video["frequency"], prepare_cases.named(spec, "video_frequency")["values"])
+        reach = prep.prepare_geo(prepare_cases.country_with_reach())["table"]["channels"][1]["media"]
+        self.assertEqual(video["media"], reach)
+
+    def test_two_reaches_share_a_frequency_where_no_geos_are_put_together(self):
+        table = prep.prepare_geo(prepare_cases.two_reaches_of_a_frequency())["table"]
+        video, other = table["channels"][1], table["channels"][-1]
+        self.assertEqual((video["name"], other["name"]), ("video", "other"))
+        self.assertEqual(other["frequency"], video["frequency"])
+        self.assertEqual(other["media"], [2.0 * value for value in video["media"]])
 
     def test_reach_and_frequency_over_geos_keep_the_exposures(self):
         spec = prepare_cases.regions_put_together()

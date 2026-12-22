@@ -495,6 +495,25 @@ def national_spend() -> dict:
     return spec
 
 
+def country_with_national_frequency() -> dict:
+    """The reach of the regions summed to the country beside a frequency that is national already."""
+    spec = country_with_reach()
+    at = next(i for i, s in enumerate(spec["sources"]) if s["name"] == "video_frequency")
+    weeks = [D(2026, 3, 2) + 7 * i for i in range(10)]
+    spec["sources"][at] = source("video_frequency", "frequency", prep.WEEK, weeks, [1.25 + 0.5 * (i % 4) for i in range(10)])
+    return spec
+
+
+def two_reaches_of_a_frequency() -> dict:
+    """Two channels whose reaches share one frequency, in regions that are not put together."""
+    spec = regions()
+    reach = {**copy.deepcopy(named(spec, "video_reach")), "name": "other_reach"}
+    reach["values"] = [2.0 * value for value in reach["values"]]
+    spec["sources"].append(reach)
+    spec["channels"].append(channel("other", reach="other_reach", frequency="video_frequency"))
+    return spec
+
+
 def without_geos() -> dict:
     """A project without a geo column: the table of `prepare`."""
     return {**weekly_sources(), "population": population([], []), "groups": [], "country": False}
@@ -514,6 +533,8 @@ GEO_TABLES = {
     "regions_put_together": regions_put_together,
     "country_with_reach": country_with_reach,
     "national_spend": national_spend,
+    "country_with_national_frequency": country_with_national_frequency,
+    "two_reaches_of_a_frequency": two_reaches_of_a_frequency,
     "without_geos": without_geos,
 }
 
@@ -612,13 +633,9 @@ def geo_errors() -> dict:
         named(spec, "search_spend")["role"] = "media"
         spec["channels"][0].update(media=["search_spend"], spend=["video_spend"])
 
-    def two_reaches(spec: dict) -> None:
-        spec["sources"].append({**copy.deepcopy(named(spec, "video_reach")), "name": "other_reach"})
-        spec["channels"].append(channel("other", reach="other_reach", frequency="video_frequency"))
-
-    def huge_spend(spec: dict) -> None:
-        for row in (3, 4):
-            named(spec, "video_spend")["values"][row] = 1.7e308
+    def huge_exposures(spec: dict) -> None:
+        for name in ("video_reach", "video_frequency"):
+            named(spec, name)["values"][0] = 1e200
 
     monday = D(2026, 3, 2)
     last = monday + 63
@@ -658,8 +675,8 @@ def geo_errors() -> dict:
         "a negative frequency without a reach, to the country": ("negative", changed(country_with_reach, set_cell("video_frequency", "values", 10, -1.0))),
         "a negative reach without a frequency, to the country": ("negative", changed(country_with_reach, set_cell("video_reach", "values", 10, -1.0))),
         "a frequency by day with a reach by week, to the country": ("reach_finer_than_period", changed(country_with_reach, make_daily("video_frequency"))),
-        "a frequency given with two reaches, to the country": ("bad_source", changed(country_with_reach, two_reaches)),
-        "a national spend past the largest double": ("too_large", changed(national_spend, huge_spend)),
+        "a frequency given with two reaches, to the country": ("bad_source", changed(two_reaches_of_a_frequency, set_key("country", True))),
+        "a reach times frequency past the largest double": ("too_large", changed(national_spend, huge_exposures)),
         "a negative spend in a region": ("negative", changed(regions, set_cell("search_spend", "values", 5, -5.0))),
         "a frequency where a region has no reach": ("reach_without_frequency", changed(regions, set_cell("video_reach", "values", 4, 0.0))),
         "sales of two regions past the largest double": ("too_large", changed(regions, huge_sales)),

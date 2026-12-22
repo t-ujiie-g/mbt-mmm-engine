@@ -731,23 +731,15 @@ def _join_frequency(channel: dict, frequency: dict, reach: dict, members: list[s
     return {**joined, "values": values}
 
 
-def _frequency_channel(spec: dict, name: str) -> dict:
-    """The channel whose frequency the source is. One given beside two reaches is refused: its rows
-    are joined once."""
-    channels = [channel for channel in spec["channels"] if channel["frequency"] == name]
-    if len({channel["reach"] for channel in channels}) > 1:
-        raise PrepareError("bad_source", name)
-    return channels[0]
-
-
 def _allocated(name: str, spend: list[float], units: list[list[float]]) -> list[list[float]]:
-    """A national spend as one series per geo: its total over the periods, given to the geos and
-    periods in proportion to their media units (Meridian's `_allocate_spend`)."""
-    total = _total(spend)
-    all_units = _total([value for row in units for value in row])
-    if not (math.isfinite(total) and 0.0 < all_units < math.inf):
+    """A national spend as one series per geo: that of each period given to the geos in proportion to
+    their media units, or in a period of none by their shares of the units of all periods."""
+    of_period = [_total([row[t] for row in units]) for t in range(len(spend))]
+    of_geo = [_total(row) for row in units]
+    every = _total(of_geo)
+    if not 0.0 < every < math.inf:
         raise PrepareError("too_large", name)
-    return [[total * (value / all_units) for value in row] for row in units]
+    return [[s * (u / n if n > 0.0 else own / every) for s, u, n in zip(spend, row, of_period)] for row, own in zip(units, of_geo)]
 
 
 def _total(values: list[float]) -> float:
@@ -800,9 +792,14 @@ def prepare_geo(spec: dict) -> dict:
 
         name = source["name"]
         if source["role"] == "frequency":
-            channel = _frequency_channel(spec, name)
-            if max(len(members(name)), len(members(channel["reach"]))) > 1:
-                return _join_frequency(channel, source, source_of[channel["reach"]], members(name), members(channel["reach"]))
+            channels = [channel for channel in spec["channels"] if channel["frequency"] == name]
+            reaches = {channel["reach"] for channel in channels}
+            if any(len(members(column)) > 1 for column in (name, *reaches)):
+                # The rows are joined once, so with one reach only.
+                if len(reaches) > 1:
+                    raise PrepareError("bad_source", name)
+                reach = channels[0]["reach"]
+                return _join_frequency(channels[0], source, source_of[reach], members(name), members(reach))
         return _join_rows(source, members(name), name in means, people)
 
     named = list(dict.fromkeys(geo for geos_of in put_in.values() for geo in geos_of))
