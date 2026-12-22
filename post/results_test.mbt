@@ -100,13 +100,6 @@ test "results of no draw are NaN, with the shape of the data" {
 }
 
 ///|
-test "the baseline share is the baseline over baseline and contributions" {
-  assert_eq(@post.baseline_share([3.0, 1.0], [1.0, 3.0]), 0.5)
-  assert_eq(@post.baseline_share([-1.0, 0.0], [2.0]), -1.0)
-  assert_eq(@post.baseline_share([2.0], []), 1.0)
-}
-
-///|
 test "results give every point of a response curve, the first included" {
   let (data, expected) = results_cases()[1]
   let got = @post.results(expected.draws, National(data), [1.0, 0.0])

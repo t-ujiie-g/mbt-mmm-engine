@@ -1,7 +1,6 @@
-"""Reference of the geo model (MODEL.md "Geography"): the data of G geographic areas scaled per
-capita, the parameter vector with the hierarchy's blocks, the log density and its gradient, and the
-quick estimate. A model of one geo is the national model of model_reference.py, built and
-evaluated by its code. pymc_model.build_geo states the same model in PyMC as an independent check."""
+"""Reference of the geo model (MODEL.md "Geography"): the data of G areas scaled per capita, the
+parameter vector with the hierarchy's blocks, the log density and its gradient, and the quick
+estimate. A model of one geo is the national model, built and evaluated by model_reference.py."""
 
 from __future__ import annotations
 
@@ -23,10 +22,9 @@ XI_SD = 5.0
 
 @dataclass
 class GeoData(model.ModelData):
-    """A model of G >= 2 geos. As in ModelData, but every series over geos and periods is in layout
-    order (MODEL.md "Geography", "Data"): `y` (G T), `media` and `frequency` (G (history + T) x C),
-    `controls` (G T x Kc); a national channel's series is the same in every geo. `base` is the shared matrix
-    `B` (T x Ks) and `coef_sd` covers `B` and then the controls."""
+    """A model of G >= 2 geos: ModelData with every series over geos and periods in layout order
+    (MODEL.md "Geography", "Data"), `media` and `frequency` G (history + T) x C, `controls`
+    G T x Kc. `base` is the shared matrix `B` (T x Ks); `coef_sd` covers `B`, then the controls."""
 
     population: np.ndarray | None = None
     national: np.ndarray | None = None
@@ -98,12 +96,9 @@ def build_geo_data(
     history: int = 0,
     per_capita: list[bool] | None = None,
 ) -> model.ModelData:
-    """The model of a KPI per geo, `kpi` (G x T), and the population of each geo. Each channel's
-    spend, variable (`media`, default the spend) and frequency (None outside reach and frequency)
-    is a G x T array, or a series of length T for a national channel; so is each control. `base`
-    holds the shared columns (knots, seasonality, weekdays). `media` and `frequency` hold `history`
-    periods before the KPI's first; `per_capita` says which controls are divided by the population.
-    With one geo this is the national model of the same data, whatever the population."""
+    """The model of `kpi` (G x T). Each channel's spend, variable (`media`, default the spend) and
+    frequency, and each control, is G x T, or of length T when national; `media` and `frequency`
+    start `history` periods before the KPI. `base` holds the shared columns."""
     kpi = np.asarray(kpi, dtype=np.float64)
     if kpi.ndim != 2 or kpi.shape[0] < 1:
         raise ValueError("the KPI must be one series per geo")
@@ -184,6 +179,8 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
         x = np.asarray(x, dtype=np.float64)
         x = x / pop[:, None] if per_capita[k] else x
         xc[:, k] = np.tile(standardize(x), n_geos) if x.ndim == 1 else standardize(x.reshape(-1))
+    if not np.all(np.isfinite(xc)):
+        raise ValueError("a control is too large to be standardized")
     coef_sd, group = model.check_settings(coef_sd, base.shape[1] + len(controls), group, n_channels, group_rho)
     if coef_sd is None:
         coef_sd = np.full(base.shape[1] + len(controls), model.COEF_SD)

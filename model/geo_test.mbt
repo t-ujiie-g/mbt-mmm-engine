@@ -10,9 +10,8 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
     assert_eq(m.rf_channels.length(), expected.n_rf)
     assert_eq(data.n_shared, expected.n_shared)
     assert_eq(data.n_shared, expected.base_columns.length())
-    assert_eq(data.n_controls(), expected.n_controls)
+    assert_eq(data.controls.length(), expected.n_controls)
     assert_eq(data.n_base(), expected.n_shared + expected.n_controls)
-    assert_eq(data.n_sigma(), expected.n_sigma)
     assert_eq(data.n_params(), expected.n_params)
     assert_eq(data.baseline_geo, expected.baseline_geo)
     assert_true(@testdata.all_within(data.population, expected.population, 0.0))
@@ -46,7 +45,10 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
       assert_eq(m.is_share[i], channel.effect == "share")
       let pieces = if channel.national { 1 } else { data.n_geos() }
       assert_eq(data.media[i].length(), pieces)
-      assert_eq(data.frequency[i].length(), if m.is_rf[i] { pieces } else { 0 })
+      let row = if m.is_rf[i] { data.media[i][0].length() } else { 0 }
+      for series in [data.frequency[i], data.log_frequency[i]] {
+        assert_eq(series.map(x => x.length()), Array::make(pieces, row))
+      }
       let priors = channel.priors
       assert_true(@num.within(m.roi_mu[i], priors.roi_mu, 1.0e-12))
       assert_true(@num.within(m.roi_sd[i], priors.roi_sd, 1.0e-12))
@@ -58,11 +60,7 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
       assert_true(@num.within(m.slope_sd[i], priors.slope_sd, 1.0e-12))
     }
     assert_true(
-      @testdata.all_within(
-        @model.geo_quick_start(data),
-        expected.start,
-        1.0e-12,
-      ),
+      @testdata.all_within(start_of(Geo(data)), expected.start, 1.0e-12),
     )
   }
 }
@@ -124,6 +122,7 @@ test "geo_constrain matches geo.json within 1e-12" {
     let data = geo_data(dataset)
     for point in expected.points {
       let params = @model.geo_constrain(point.theta, data)
+      assert_eq(params.sigma.length(), expected.n_sigma)
       let want = point.constrained
       assert_true(@testdata.all_within(params.effect, want.effect, 1.0e-12))
       assert_true(@testdata.all_within(params.share, want.share, 1.0e-12))
@@ -190,33 +189,32 @@ test "each geo's baseline and contributions match geo.json within 1e-10" {
 }
 
 ///|
-test "geo_quick_start matches quick_geo.json and starts the hierarchy at 0" {
+test "the quick estimate of a geo model starts where quick_geo.json does, the hierarchy at 0" {
   for case_ in geo_cases() {
     let (dataset, _, quick) = case_
     let data = geo_data(dataset)
-    let start = @model.geo_quick_start(data)
+    let start = start_of(Geo(data))
     assert_eq(start.length(), quick.start.length())
     for i, value in quick.start {
       assert_true((start[i] - value).abs() <= 1.0e-15)
     }
-    let national = @model.quick_start(data.model)
-    let first_sigma = national.length() - 1
-    for i in 0..<start.length() {
-      let want = if i < first_sigma { national[i] } else { 0.0 }
-      assert_eq(start[i], want)
+    let first_sigma = 3 * data.n_channels() +
+      data.model.rf_channels.length() +
+      data.n_base()
+    for i in first_sigma..<start.length() {
+      assert_eq(start[i], 0.0)
     }
   }
 }
 
 ///|
-test "geo_quick_estimate follows the path of quick_geo.json: evaluations equal, logp within 1e-9" {
+test "the quick estimate of a geo model follows the path of quick_geo.json: evaluations equal, logp within 1e-9" {
   for case_ in geo_cases() {
     let (dataset, _, quick) = case_
     let data = geo_data(dataset)
     assert_eq(quick.path.length(), 20)
     for step in quick.path {
-      let early = @model.geo_quick_estimate(
-        data,
+      let early = @model.Model::Geo(data).quick_estimate(
         max_iterations=step.iterations,
       )
       assert_true(early.stop is Iterations)
@@ -228,11 +226,11 @@ test "geo_quick_estimate follows the path of quick_geo.json: evaluations equal, 
 }
 
 ///|
-test "geo_quick_estimate matches quick_geo.json: logp within 1e-5, parameters within 1e-2" {
+test "the quick estimate of a geo model matches quick_geo.json: logp within 1e-5, parameters within 1e-2" {
   for case_ in geo_cases() {
     let (dataset, _, quick) = case_
     let data = geo_data(dataset)
-    let found = @model.geo_quick_estimate(data)
+    let found = @model.Model::Geo(data).quick_estimate()
     assert_eq(quick.stop, "improvement")
     assert_true(found.stop is Improvement)
     assert_true((found.logp - quick.logp).abs() <= 1.0e-5)

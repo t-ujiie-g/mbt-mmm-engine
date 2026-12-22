@@ -3,11 +3,11 @@
 //   node --expose-gc bench/timing/plan.mjs
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { WEEKS_PER_YEAR, readDataset } from "../lib/harness.mjs";
 import { buildPackage } from "../lib/repo.mjs";
-import { fingerprint, machine, moonVersion, writeResult } from "../lib/results.mjs";
-import { median } from "../lib/stats.mjs";
-import { SEED, chainOptions } from "../lib/trials.mjs";
+import { fingerprintOf, machine, moonVersion, writeResult } from "../lib/results.mjs";
+import { median, round1 } from "../lib/stats.mjs";
+import { dataset, model } from "../lib/time_target.mjs";
+import { SEED, chainOptions, pool } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
@@ -18,20 +18,11 @@ const REPEATS = 3;
 
 const e = await instantiate(readFileSync(buildPackage()));
 
-const dataset = readDataset("weekly_10ch", {}, 1);
 const T = dataset.kpi.length;
 const C = dataset.spend.length;
 const K = dataset.controls.length;
-const model = {
-  kpi: dataset.kpi,
-  controls: dataset.controls,
-  channels: dataset.spend.map((spend) => ({ variable: "media", effect: "roi", spend, media: spend })),
-  periodsPerYear: WEEKS_PER_YEAR,
-};
 
-const bits = (value) => fingerprint(JSON.stringify(value ?? null));
 const mb = (bytes) => Math.round(bytes / 1e5) / 10;
-const round = (x) => Math.round(x * 10) / 10;
 
 // Times `f` REPEATS times after `before` (not timed); the heap after the last call, before and
 // after a collection, against the heap after a collection before it.
@@ -50,7 +41,7 @@ function measure(before, f) {
     globalThis.gc();
     heap = { allocated_mb: mb(left - base), retained_mb: mb(process.memoryUsage().heapUsed - base) };
   }
-  return { ms: ms.map(round), ms_median: round(median(ms)), ...heap, fingerprint_sha256: bits(out) };
+  return { ms: ms.map(round1), ms_median: round1(median(ms)), ...heap, fingerprint_sha256: fingerprintOf(out) };
 }
 
 // The chains one by one, each timed.
@@ -64,11 +55,7 @@ for (let c = 0; c < DEFAULT_SAMPLER.chains; c++) {
   console.log(`chain ${c}: ${chainMs[c]} ms, ${chains[c].divergent} divergent`);
 }
 
-// A fresh model, then every chain pooled: what the worker does before a summary or a plan.
-const pooled = () => {
-  glue.build(e, model);
-  glue.pool(e, chains);
-};
+const pooled = () => pool(e, model, chains);
 const multipliers = [...DEFAULT_MULTIPLIERS];
 const recent = (series) => {
   const tail = series.slice(-HORIZON);
@@ -91,7 +78,7 @@ writeResult("plan", {
   moon: moonVersion(),
   dataset: { name: "weekly_10ch", periods: T, channels: C, controls: K },
   sampler: { ...DEFAULT_SAMPLER, seed: SEED, draws_pooled: DEFAULT_SAMPLER.chains * DEFAULT_SAMPLER.draws },
-  chains: { ms: chainMs, ms_slowest: Math.max(...chainMs), divergent: chains.map((c) => c.divergent), fingerprint_sha256: bits(chains.map((c) => Array.from(c.draws))) },
+  chains: { ms: chainMs, ms_slowest: Math.max(...chainMs), divergent: chains.map((c) => c.divergent), fingerprint_sha256: fingerprintOf(chains.map((c) => Array.from(c.draws))) },
   wasm_memory_mb: mb(e.memory.buffer.byteLength),
   multipliers: multipliers.length,
   horizon: HORIZON,

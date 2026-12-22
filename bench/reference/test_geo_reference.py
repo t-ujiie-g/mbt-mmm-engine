@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 
+import dataset_files
 import geo_reference as geo
 import make_fixtures
 import model_reference as model
@@ -18,7 +19,6 @@ try:
 except ImportError:
     pymc_model = None
 
-GEO_DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
 # Priors of their own, a share without spend and two log ROIs in a group: every path of the
 # channels' priors under the hierarchy.
 OWN_PRIORS = [
@@ -66,7 +66,7 @@ def one_geo(dataset: dict) -> dict:
 
 class Geo(unittest.TestCase):
     def test_gradient_matches_finite_differences(self):
-        cases = [(synthetic.geo_model_data(make(), sigma_per_geo=per), 3) for make in GEO_DATASETS for per in (False, True)]
+        cases = [(synthetic.geo_model_data(make(), sigma_per_geo=per), 3) for make in dataset_files.GEO_DATASETS for per in (False, True)]
         cases.append((own_priors_data(), 3))
         for data, points in cases:
             rng = np.random.default_rng(17)
@@ -76,7 +76,7 @@ class Geo(unittest.TestCase):
                 np.testing.assert_allclose(grad, finite_differences(theta, data), rtol=3e-7, atol=1e-8)
 
     def test_one_geo_is_the_national_model(self):
-        dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / "weekly_mixed.csv", synthetic.weekly_mixed())
+        dataset = dataset_files.read_csv(synthetic.weekly_mixed())
         national = synthetic.model_data(dataset)
         g = one_geo(dataset)
         base = synthetic.geo_shared_design(dataset)
@@ -97,7 +97,7 @@ class Geo(unittest.TestCase):
                 np.testing.assert_array_equal(geo.quick_start(data), model.quick_start(national))
 
     def test_the_geo_formulas_reduce_to_the_national_ones_at_one_geo(self):
-        dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / "weekly_mixed.csv", synthetic.weekly_mixed())
+        dataset = dataset_files.read_csv(synthetic.weekly_mixed())
         national = synthetic.model_data(dataset)
         g = one_geo(dataset)
         base = synthetic.geo_shared_design(dataset)
@@ -129,7 +129,7 @@ class Geo(unittest.TestCase):
                 np.testing.assert_allclose(grad[n + 2 * c : n + 2 * c + kc], 1.0 - xi**2 / geo.XI_SD**2, rtol=0, atol=1e-12)
 
     def test_contributions_sum_to_each_channels_total(self):
-        for data in [synthetic.geo_model_data(make()) for make in GEO_DATASETS] + [own_priors_data()]:
+        for data in [synthetic.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
             rng = np.random.default_rng(29)
             for _ in range(5):
                 theta = random_point(rng, data)
@@ -163,7 +163,7 @@ class Geo(unittest.TestCase):
         self.assertAlmostEqual(lp_moved - lp, expected, delta=1e-9)
 
     def test_constrain_inverts_unconstrain(self):
-        for data in [synthetic.geo_model_data(make()) for make in GEO_DATASETS] + [own_priors_data()]:
+        for data in [synthetic.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
             theta = random_point(np.random.default_rng(37), data)
             p = geo.constrain(theta, data)
             rf = data.is_rf
@@ -241,6 +241,11 @@ class Geo(unittest.TestCase):
             return geo.build_geo_data(**args)
 
         self.assertIsInstance(build(), geo.GeoData)
+        with np.errstate(over="ignore", invalid="ignore"):
+            with self.assertRaisesRegex(ValueError, "too large to add up"):
+                build(spend=[np.full((5, 104), 1e308), *dataset["spend"][1:]], media=dataset["spend"])
+            with self.assertRaisesRegex(ValueError, "too large to be standardized"):
+                build(controls=[np.full((5, 104), 1e308)])
         bad = [
             {"population": np.array([1.0, 2.0, 0.0, 3.0, 4.0])},
             {"population": np.array([1.0, 2.0, math.inf, 3.0, 4.0])},
@@ -267,9 +272,9 @@ class Geo(unittest.TestCase):
             geo.unpack(np.zeros(3), build())
 
     def test_the_fixtures_are_what_the_generators_make(self):
-        for make in GEO_DATASETS:
+        for make in dataset_files.GEO_DATASETS:
             dataset = make()
-            read = make_fixtures.read_geo_csv(dataset)
+            read = dataset_files.read_geo_csv(dataset)
             self.assertEqual(read["geos"], dataset["geos"])
             self.assertEqual(read["dates"], dataset["dates"])
             np.testing.assert_array_equal(read["population"], dataset["population"])

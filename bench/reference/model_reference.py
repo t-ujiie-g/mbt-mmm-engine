@@ -81,10 +81,9 @@ def coef_sd(config: dict, n_base: int) -> np.ndarray:
 
 @dataclass
 class ModelData:
-    """Scaled inputs of one model (MODEL.md "Inputs and scaling") and its channels: `media` (T x C)
-    their variables, the reach for reach and frequency; one prior value per channel. The fields
-    after `max_lag` default to a model of spend alone. The first `history` rows of `media` and
-    `frequency` are the periods before the KPI (MODEL.md "Media before the KPI")."""
+    """Scaled inputs of one model (MODEL.md "Inputs and scaling"). `media` ((history + T) x C) holds
+    the channels' variables, the reach for reach and frequency, from `history` periods before the
+    KPI. The fields after `max_lag` default to a model of spend alone."""
 
     y: np.ndarray
     media: np.ndarray
@@ -200,10 +199,9 @@ def build_model_data(
     group_rho: float = 0.0,
     history: int = 0,
 ) -> ModelData:
-    """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). Without `channels`
-    every channel is spend with an ROI; otherwise each entry has `variable`, `effect` and any of
-    PRIOR_KEYS, and `media` (default: the spend) holds each channel's variable. The first `history`
-    rows of `media` and `frequency` are before the KPI (MODEL.md "Media before the KPI")."""
+    """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). An entry of
+    `channels` has `variable`, `effect` and any of PRIOR_KEYS (default: spend with an ROI). `media`
+    (default: the spend) and `frequency` start `history` periods before the KPI."""
     kpi = np.asarray(kpi, dtype=np.float64)
     spend = np.asarray(spend, dtype=np.float64)
     base = np.asarray(base, dtype=np.float64)
@@ -246,6 +244,8 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
     """Sets each channel's variable, effect and priors on `data` from `channels` and checks them
     (MODEL.md "Channels", "Priors"). `media` holds the variables before scaling, one row per
     observation, and `frequency` the frequencies in the same rows."""
+    if not np.all(np.isfinite(data.spend_total)):
+        raise ValueError("a channel's spend is too large to add up")
     if channels is None:
         return data
     if len(channels) != data.n_channels:
@@ -613,9 +613,8 @@ def assemble(
     p: dict[str, np.ndarray], v: dict[str, np.ndarray], data: ModelData, pulls: dict[str, np.ndarray], ss: list[float], n_obs: list[int]
 ) -> tuple[float, np.ndarray]:
     """The log density and gradient of the blocks of unpack() given the likelihood's pull on each
-    (MODEL.md "Log density and gradient": `pull` is `gain (r . q)`, and so for alpha, ec, the slope
-    and `base^T r`); `ss[i]` and `n_obs[i]` are the residual sum of squares and the count of the
-    observations of `sigma[i]`. A geo model forms the pulls its own way (MODEL.md "Geography")."""
+    (MODEL.md "Log density and gradient"; a geo model forms them its own way); `ss[i]` and
+    `n_obs[i]` are the residual sum of squares and the count of the observations of `sigma[i]`."""
     c = data.n_channels
     log_roi, logit_alpha, ec_raw, b, log_slope = p["log_roi"], p["logit_alpha"], p["ec_raw"], p["b"], p["log_slope"]
     effect, alpha, ec_frac, ec, slope = v["effect"], v["alpha"], v["ec_frac"], v["ec"], v["slope"]

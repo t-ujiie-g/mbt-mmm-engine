@@ -59,7 +59,7 @@ export { GeoModelError, isGeoModel, isGeoTable, nationalFrequency, nationalSerie
 export { movedWithEvent } from "./event.ts";
 export { groupModel, layered, mediaModel, nextMoveLabel, type Grouping, type Layered, type LayeredGroup, type LayeredMedium } from "./layers.ts";
 export { LIMITS } from "./limits.ts";
-export { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER, MAX_CHAINS, MAX_MULTIPLIERS, samplerSettings, type SamplerSettings } from "./settings.ts";
+export { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER, MAX_CHAINS, MAX_MULTIPLIERS, MAX_TRANSITIONS, samplerSettings, type SamplerSettings } from "./settings.ts";
 export { ENGINE_VERSION } from "./version.ts";
 
 /** Where `Engine.start` finds the worker and the engine wasm. */

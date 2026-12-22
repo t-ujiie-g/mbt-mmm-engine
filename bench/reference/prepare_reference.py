@@ -794,9 +794,7 @@ def _in_geo(geo: str | None, call):
 def prepare_geo(spec: dict) -> dict:
     """The table of a project with a geo column (FORMATS.md "Geography"): `prepare`'s `spec`, a
     source's `geos` the geo of each row (None without the column), and `population`, `groups` and
-    `country`. `table` has `prepare`'s fields, `national_only` the positions of its channels without a
-    series per geo, `absent_geos` per source the geos it has no row of (zero activity there); `geos`
-    is empty when the table is the country's."""
+    `country`. In the result, `geos` is empty when the table is the country's."""
     kpi, used, _ = _used_sources(spec)
     per_geo = {source["name"] for source in used if source.get("geos") is not None}
     if not per_geo:
@@ -875,7 +873,8 @@ def prepare_geo(spec: dict) -> dict:
     return {
         "geos": geos,
         "population": populations,
-        "ignored_population": people.ignored,
+        "ignored_population": people.ignored[:MAX_REPORTED_ROWS],
+        "ignored_population_count": len(people.ignored),
         "absent_geos": absent_geos,
         "national_only": national_only,
         "table": table,
@@ -884,7 +883,16 @@ def prepare_geo(spec: dict) -> dict:
 
 def _national(table: dict, people: _Population | None) -> dict:
     """The national table as `prepare_geo` gives it: no geos, and no channel is `national_only`."""
-    return {"geos": [], "population": [], "ignored_population": people.ignored if people else [], "absent_geos": [], "national_only": [], "table": table}
+    ignored = people.ignored if people else []
+    return {
+        "geos": [],
+        "population": [],
+        "ignored_population": ignored[:MAX_REPORTED_ROWS],
+        "ignored_population_count": len(ignored),
+        "absent_geos": [],
+        "national_only": [],
+        "table": table,
+    }
 
 
 def _means(spec: dict, per_geo: set[str]) -> set[str]:

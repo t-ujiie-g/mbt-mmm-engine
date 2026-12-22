@@ -2,6 +2,9 @@
 // export reads its input as f64s that the host wrote at mmm_input(bytes), and writes its output as
 // f64s at mmm_output(). Runs in Node and in a worker; it uses nothing but the web platform.
 
+// The most bytes `mmm_input` makes room for (`MAX_INPUT_BYTES` of wasmio/memory.mbt).
+export const MAX_INPUT_BYTES = 256 * 1024 * 1024;
+
 // Instantiates the engine from its bytes. It imports nothing.
 export async function instantiate(bytes) {
   const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -45,29 +48,50 @@ export function writeBytes(engine, bytes) {
 // The packed layout of FORMATS.md "Engine exports": little-endian numbers; a string is its UTF-8
 // byte length as a u32, then its bytes; a list is its length as a u32, then its items.
 export class Packer {
-  #bytes = [];
-  #view = new DataView(new ArrayBuffer(8));
+  #bytes = new Uint8Array(1024);
+  #view = new DataView(this.#bytes.buffer);
+  #length = 0;
+  #limit;
+  constructor(limit = MAX_INPUT_BYTES) {
+    this.#limit = limit;
+  }
+  // Makes room for `n` more bytes and returns where they start.
+  #take(n) {
+    const at = this.#length;
+    const length = at + n;
+    if (length > this.#limit) throw new RangeError(`the engine takes at most ${this.#limit} bytes of input`);
+    if (length > this.#bytes.length) {
+      const grown = new Uint8Array(Math.min(this.#limit, Math.max(length, 2 * this.#bytes.length)));
+      grown.set(this.#bytes);
+      this.#bytes = grown;
+      this.#view = new DataView(grown.buffer);
+    }
+    this.#length = length;
+    return at;
+  }
   u8(v) {
-    this.#bytes.push(v & 0xff);
+    const at = this.#take(1);
+    this.#view.setUint8(at, v);
     return this;
   }
   flag(v) {
     return this.u8(v ? 1 : 0);
   }
   i32(v) {
-    this.#view.setInt32(0, v, true);
-    for (let i = 0; i < 4; i++) this.#bytes.push(this.#view.getUint8(i));
+    const at = this.#take(4);
+    this.#view.setInt32(at, v, true);
     return this;
   }
   f64(v) {
-    this.#view.setFloat64(0, v, true);
-    for (let i = 0; i < 8; i++) this.#bytes.push(this.#view.getUint8(i));
+    const at = this.#take(8);
+    this.#view.setFloat64(at, v, true);
     return this;
   }
   string(s) {
     const bytes = new TextEncoder().encode(s);
     this.i32(bytes.length);
-    for (const b of bytes) this.#bytes.push(b);
+    const at = this.#take(bytes.length);
+    this.#bytes.set(bytes, at);
     return this;
   }
   optionString(s) {
@@ -89,8 +113,9 @@ export class Packer {
     values.forEach((v) => this.string(v));
     return this;
   }
+  // What has been packed, a view of the packer's own bytes.
   bytes() {
-    return Uint8Array.from(this.#bytes);
+    return this.#bytes.subarray(0, this.#length);
   }
 }
 

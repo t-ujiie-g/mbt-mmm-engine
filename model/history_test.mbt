@@ -97,7 +97,9 @@ test "zeros before the KPI give the model without them bit for bit" {
   )
   let zeros = (x : FixedArray[Double]) => after_past(x, 5, 0.0)
   let geo = @testdata.GeoDataset::parse(@testdata.geo_skewed_fixture)
-  let zero_rows = (series : @model.GeoSeries) => rows_of(series, zeros)
+  let zero_rows = (series : @model.GeoSeries) => {
+    @testdata.each_row(series, zeros)
+  }
   let pairs : Array[(@model.Model, @model.Model)] = [
     (
       National(national.model(config)),
@@ -206,7 +208,9 @@ test "media before the KPI that is no series of the model is refused" {
   let early = {
     ..geo,
     media: geo.media.map(series => {
-      rows_of(series, x => x.mapi((t, _) => if t < 12 { 1.0 } else { 0.0 }))
+      @testdata.each_row(series, x => {
+        x.mapi((t, _) => if t < 12 { 1.0 } else { 0.0 })
+      })
     }),
   }
   assert_true(

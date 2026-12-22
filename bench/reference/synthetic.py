@@ -450,10 +450,9 @@ def weekly_count(
 
 
 def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelData:
-    """The model of a dataset. `specs` replaces the dataset's own description of its channels,
-    to try other effects or priors on the same data. A dataset's `group` (one per channel, -1 for
-    none) and its config's `group_rho` give the prior of the groups (MODEL.md "Groups of media"),
-    its `history` the periods of its media before the KPI (with_history)."""
+    """The model of a dataset; `specs` replaces the dataset's own description of its channels. Its
+    `group` (one per channel, -1 for none) and its config's `group_rho` give the prior of the
+    groups of media, its `history` the periods of its media before the KPI (with_history)."""
     base, _ = base_design(dataset)
     more = {
         "coef_sd": model.coef_sd(dataset["config"], base.shape[1]),
@@ -815,8 +814,6 @@ EVENT_LENGTH = 14
 EVENT_START = dt.date(2026, 7, 1)
 # Days of the KPI and advertising after the event, which no evaluation reads.
 EVENT_AFTER = 14
-# The pace of the advertising before a window: the mean spend of these days.
-EVENT_PACE_DAYS = 56
 # Windows of the history, outside any event, that the evaluation is also run on.
 EVENT_FALSE_WINDOWS = 4
 # The fewest days of history before a window of the history.
@@ -859,7 +856,7 @@ def event_trial(kind: str, lift: str, seed: int) -> dict:
         events.append({"start": s - spec["near"] - days, "length": days, "rise": rise, "declared": False, "main": False})
     for _ in range(spec["undeclared"]):
         while True:
-            at = int(rng.integers(EVENT_PACE_DAYS, s - n - days))
+            at = int(rng.integers(post.EVENT_PACE_DAYS, s - n - days))
             if all(at + days <= e["start"] or e["start"] + e["length"] <= at for e in events):
                 break
         events.append({"start": at, "length": days, "rise": rise, "declared": False, "main": False})
@@ -915,7 +912,7 @@ def _ad_shape(spend: np.ndarray, median: float) -> np.ndarray:
 
 def event_truth(smooth: np.ndarray, events: list[dict], spend: np.ndarray, median: float, factor: float, start: int, length: int) -> float:
     """The true multiplier of the window of `length` days from `start`: its expected KPI over that
-    without its undeclared events and with its advertising at its pace (EVENT_PACE_DAYS before).
+    without its undeclared events and with its advertising at its pace (post.EVENT_PACE_DAYS before).
     Declared events stay in both: they are part of the baseline."""
     end = start + length
 
@@ -928,7 +925,7 @@ def event_truth(smooth: np.ndarray, events: list[dict], spend: np.ndarray, media
 
     inside = lambda e: e["start"] < end and start < e["start"] + e["length"]  # noqa: E731
     paced = spend.copy()
-    paced[start:end] = spend[start - EVENT_PACE_DAYS : start].mean()
+    paced[start:end] = spend[start - post.EVENT_PACE_DAYS : start].mean()
     return expected(lambda e: True, spend) / expected(lambda e: e["declared"] or not inside(e), paced)
 
 
@@ -1184,3 +1181,26 @@ def geo_model_data(dataset: dict, specs: list[dict] | None = None, sigma_per_geo
         dataset.get("history", 0),
         dataset.get("per_capita"),
     )
+
+
+def coordinate_names(data: model.ModelData, channels: list[str], base_columns: list[str]) -> list[str]:
+    """A name for every coordinate of the unconstrained vector, in its order."""
+    effect = [f"{'logit_share' if data.is_share[c] else 'log_roi'}[{name}]" for c, name in enumerate(channels)]
+    alpha = [f"logit_alpha[{name}]" for name in channels]
+    ec = [f"{'log_ec_excess' if data.is_rf[c] else 'ec_raw'}[{name}]" for c, name in enumerate(channels)]
+    slope = [f"log_slope[{name}]" for c, name in enumerate(channels) if data.is_rf[c]]
+    return [*effect, *alpha, *ec, *slope, *(f"b[{name}]" for name in base_columns), "log_sigma"]
+
+
+def geo_coordinate_names(dataset: dict, data: geo.GeoData) -> list[str]:
+    """A name for every coordinate of a geo model's unconstrained vector, in its order."""
+    channels, geos, controls = dataset["channels"], dataset["geos"], list(dataset["controls"])
+    shared = base_design({**dataset, "controls": {}})[1]
+    names = coordinate_names(data, channels, shared + controls)[:-1]
+    names += [f"log_sigma[{g}]" for g in geos] if data.sigma_per_geo else ["log_sigma"]
+    names += [f"log_eta[{c}]" for c in channels]
+    names += [f"z[{g},{c}]" for g in geos for c in channels]
+    names += [f"tau[{g}]" for i, g in enumerate(geos) if i != data.baseline_geo]
+    names += [f"log_xi[{k}]" for k in controls]
+    names += [f"dev[{g},{k}]" for g in geos for k in controls]
+    return names

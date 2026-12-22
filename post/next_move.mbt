@@ -73,7 +73,8 @@ fn weighted_log_width(
 
 ///|
 /// The `NextMove` of a plan given as for `forecast`, from the unconstrained `draws` of a model of
-/// `data`, never of geos (MODEL.md "Next move", "Results of a geo model"); `seed` drives the `replications` KPIs simulated for it.
+/// `data`, never of geos (MODEL.md "Next move", "Results of a geo model"); `seed` drives the
+/// `replications` KPIs simulated for it.
 pub fn next_move(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,
@@ -167,7 +168,7 @@ pub fn next_move(
       sums[i] += if before[i] > 0.0 {
         weighted_log_width(log_totals[i], weights, orders[i]) / before[i]
       } else {
-        0.0 / 0.0
+        @double.not_a_number
       }
     }
   }

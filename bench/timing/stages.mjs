@@ -2,11 +2,12 @@
 //   node bench/timing/stages.mjs
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { WEEKS_PER_YEAR, buildEntry, readDataset } from "../lib/harness.mjs";
+import { buildEntry } from "../lib/harness.mjs";
 import { buildPackage } from "../lib/repo.mjs";
-import { fingerprint, machine, moonVersion, writeResult } from "../lib/results.mjs";
-import { median, round3 } from "../lib/stats.mjs";
-import { SEED, sample } from "../lib/trials.mjs";
+import { fingerprintOf, machine, moonVersion, writeResult } from "../lib/results.mjs";
+import { median, round1, round3 } from "../lib/stats.mjs";
+import { dataset, model } from "../lib/time_target.mjs";
+import { SEED, pool, sample } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
@@ -16,18 +17,8 @@ const STEPS = [1, 10, 100, 1000];
 
 const e = await instantiate(readFileSync(buildPackage()));
 
-const dataset = readDataset("weekly_10ch", {}, 1);
 const T = dataset.kpi.length;
 const C = dataset.spend.length;
-const model = {
-  kpi: dataset.kpi,
-  controls: dataset.controls,
-  channels: dataset.spend.map((spend) => ({ variable: "media", effect: "roi", spend, media: spend })),
-  periodsPerYear: WEEKS_PER_YEAR,
-};
-
-const bits = (value) => fingerprint(JSON.stringify(value ?? null));
-const round = (x) => Math.round(x * 10) / 10;
 
 function measure(before, f) {
   const ms = [];
@@ -38,14 +29,11 @@ function measure(before, f) {
     out = f();
     ms.push(performance.now() - start);
   }
-  return { ms: ms.map(round), ms_median: round(median(ms)), fingerprint_sha256: bits(out) };
+  return { ms: ms.map(round1), ms_median: round1(median(ms)), fingerprint_sha256: fingerprintOf(out) };
 }
 
 const { chains } = sample(e, model);
-const pooled = () => {
-  glue.build(e, model);
-  glue.pool(e, chains);
-};
+const pooled = () => pool(e, model, chains);
 
 const reallocation = {};
 for (const steps of STEPS) {
@@ -64,14 +52,14 @@ const per = DEFAULT_SAMPLER.draws;
 const diagnostics = measure(() => {}, () => instance.exports.bench_diagnostics(C, DEFAULT_SAMPLER.chains, per, SEED));
 console.log(`diagnostics of ${C} parameters: ${diagnostics.ms.join(", ")} ms`);
 
-console.log(`setup ${round(setup)} ms, ${round3(perStep)} ms a step`);
+console.log(`setup ${round1(setup)} ms, ${round3(perStep)} ms a step`);
 writeResult("stages", {
   machine: machine(),
   runtime: `node ${process.version}`,
   moon: moonVersion(),
   dataset: { name: "weekly_10ch", periods: T, channels: C },
   sampler: { ...DEFAULT_SAMPLER, seed: SEED, draws_pooled: DEFAULT_SAMPLER.chains * DEFAULT_SAMPLER.draws },
-  reallocation: { by_steps: reallocation, setup_ms: round(setup), per_step_ms: round3(perStep) },
+  reallocation: { by_steps: reallocation, setup_ms: round1(setup), per_step_ms: round3(perStep) },
   summary,
   diagnostics: { parameters: C, chains: DEFAULT_SAMPLER.chains, draws: per, ...diagnostics },
 });

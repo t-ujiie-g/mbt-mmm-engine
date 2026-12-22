@@ -10,8 +10,19 @@ fn plan_length(b : Built, horizon : Int32) -> Int64 {
 }
 
 ///|
-/// The plan of `horizon` periods in `values` (FORMATS.md "Engine exports",
-/// `mmm_forecast`), or None when it does not have that layout.
+/// Whether the engine can hold a plan of `horizon` periods: its baseline columns and, per pooled draw,
+/// the KPI of each channel, of the baseline, expected and predicted.
+fn plan_fits(b : Built, horizon : Int32) -> Bool {
+  let n_draws = pooled.length().to_int64() * pooled[0].length().to_int64()
+  let data = b.scales()
+  let per_period = data.n_base().to_int64() +
+    n_draws * (data.n_channels() + 3).to_int64()
+  horizon.to_int64() <= MAX_WORKING_VALUES / per_period
+}
+
+///|
+/// The plan of `horizon` periods in `values` (FORMATS.md "Engine exports", `mmm_forecast`), or None
+/// when it does not have that layout or is too long to hold.
 fn plan_input(
   b : Built,
   horizon : Int32,
@@ -21,7 +32,8 @@ fn plan_input(
   Array[FixedArray[Double]],
   Array[FixedArray[Double]],
 )? {
-  guard values.length().to_int64() == plan_length(b, horizon) else {
+  guard plan_fits(b, horizon) &&
+    values.length().to_int64() == plan_length(b, horizon) else {
     return None
   }
   let k = b.controls.length()
@@ -103,12 +115,7 @@ pub fn forecast(
     )
     (found, assumed)
   } catch {
-    @post.Horizon(..)
-    | @post.ControlPlan(..)
-    | @post.MediaPlan(..)
-    | @post.FrequencyPlan(..)
-    | @post.BaseColumns(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let (found, assumed) = found
   let out = Array::makei(k, j => if assumed.contains(j) { 1.0 } else { 0.0 })
@@ -155,12 +162,7 @@ pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 
     let (base, _) = b.future_base(horizon, planned)
     @post.next_move(pooled_draws(), data, base, media, frequency~, seed~)
   } catch {
-    @post.Horizon(..)
-    | @post.ControlPlan(..)
-    | @post.MediaPlan(..)
-    | @post.FrequencyPlan(..)
-    | @post.BaseColumns(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let flags = @reliability.next_move_flags(
     found.effective_draws,

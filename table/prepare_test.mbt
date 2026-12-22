@@ -428,8 +428,8 @@ test "the constants of prepare.json are the package's" {
 ///|
 /// Weekly sources from 2026-03-02: sales of `weeks` weeks, a spend from week `from` to `until`
 /// used by two channels.
-fn weeks_spec(weeks : Int32, from : Int32, until : Int32) -> @table.Spec {
-  let monday = @table.days_from_civil(2026, 3, 2)
+fn weeks_spec(weeks : Int32, from : Int32, until : Int32) -> @table.Spec raise {
+  let monday = day_of("2026-03-02")
   let rows = (first : Int32, last : Int32) => {
     Array::makei(last - first, i => monday + 7 * (first + i))
   }
@@ -479,15 +479,16 @@ fn weeks_spec(weeks : Int32, from : Int32, until : Int32) -> @table.Spec {
 
 ///|
 test "prepare keeps the periods every source covers, eight at least" {
-  let monday = @table.days_from_civil(2026, 3, 2)
+  let monday = day_of("2026-03-02")
   let table = @table.prepare(weeks_spec(14, 3, 11))
   assert_eq(table.starts, Array::makei(8, i => monday + 7 * (i + 3)))
   assert_eq(table.kpi[0], 13.0)
   assert_eq(table.dropped_days, [("sales", 42), ("spend", 0)])
   assert_eq(table.channels[0].media, table.channels[0].spend)
   assert_eq(table.channels[1].spend, table.channels[0].spend)
+  let seven_weeks = weeks_spec(14, 3, 10)
   let short = try {
-    let _ = @table.prepare(weeks_spec(14, 3, 10))
+    let _ = @table.prepare(seven_weeks)
     None
   } catch {
     e => Some(e)
@@ -499,7 +500,7 @@ test "prepare keeps the periods every source covers, eight at least" {
 
 ///|
 test "detect_granularity reads one month, two weeks and an uneven step" {
-  let day = @table.days_from_civil(2026, 6, 1)
+  let day = day_of("2026-06-01")
   let months : Array[@table.DateKind] = [Month]
   assert_eq(@table.detect_granularity(months, [day]), Monthly)
   let days : Array[@table.DateKind] = [Day, Day, Day]
@@ -529,8 +530,8 @@ test "split_sum refuses arrays of different lengths" {
 
 ///|
 test "a source spread for two channels is reported once" {
-  let months = Array::makei(10, m => @table.days_from_civil(2026, m + 1, 1))
-  let monday = @table.days_from_civil(2025, 12, 29)
+  let months = Array::makei(10, m => day_of("2026-\{m + 1}"))
+  let monday = day_of("2025-12-29")
   let spec = weeks_spec(14, 3, 11)
   let spend : @table.Source = {
     name: "spend",
@@ -645,7 +646,7 @@ test "prepare makes a table of the KPI alone" {
     sources: [spec.sources[1]],
     channels: [],
   })
-  let monday = @table.days_from_civil(2026, 3, 2)
+  let monday = day_of("2026-03-02")
   assert_eq(table.starts, Array::makei(9, i => monday + 7 * i))
   assert_eq(table.kpi, Array::makei(9, i => (i + 10).to_double()))
   assert_eq(table.channels.length(), 0)
@@ -654,8 +655,8 @@ test "prepare makes a table of the KPI alone" {
 
 ///|
 /// A monthly KPI of ten months from January of `year`, and one channel of the spend `spend`.
-fn monthly_kpi_spec(year : Int32, spend : @table.Source) -> @table.Spec {
-  let months = Array::makei(10, m => @table.days_from_civil(year, m + 1, 1))
+fn monthly_kpi_spec(year : Int32, spend : @table.Source) -> @table.Spec raise {
+  let months = Array::makei(10, m => day_of("\{year}-\{m + 1}"))
   let sales : @table.Source = {
     name: "sales",
     role: Kpi,
@@ -669,7 +670,7 @@ fn monthly_kpi_spec(year : Int32, spend : @table.Source) -> @table.Spec {
 
 ///|
 test "prepare spreads a weekly spend dated before 1970 over the days of each month" {
-  let monday = @table.days_from_civil(1968, 12, 30)
+  let monday = day_of("1968-12-30")
   let spend : @table.Source = {
     name: "spend",
     role: Spend,
@@ -678,7 +679,7 @@ test "prepare spreads a weekly spend dated before 1970 over the days of each mon
     values: Array::make(45, Some(7.0)),
   }
   let table = @table.prepare(monthly_kpi_spec(1969, spend))
-  assert_eq(table.starts[0], @table.days_from_civil(1969, 1, 1))
+  assert_eq(table.starts[0], day_of("1969-01-01"))
   assert_eq(table.channels[0].spend, [
     31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0,
   ])
@@ -691,10 +692,7 @@ test "a weekly source whose rows fall on first days of months is still spread in
     name: "spend",
     role: Spend,
     granularity: Weekly,
-    days: [
-      @table.days_from_civil(2026, 1, 1),
-      @table.days_from_civil(2026, 10, 1),
-    ],
+    days: [day_of("2026-01-01"), day_of("2026-10-01")],
     values: [Some(7.0), Some(7.0)],
   }
   let table = @table.prepare(monthly_kpi_spec(2026, spend))
@@ -704,7 +702,7 @@ test "a weekly source whose rows fall on first days of months is still spread in
 
 ///|
 test "two files of one channel that share a single day report that day, whichever comes first" {
-  let monday = @table.days_from_civil(2026, 3, 2)
+  let monday = day_of("2026-03-02")
   let spec = weeks_spec(14, 0, 14)
   let daily = (name : String, first : Int32, days : Int32) => {
     let source : @table.Source = {

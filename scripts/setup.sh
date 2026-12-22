@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Prepares a fresh Linux x86_64 machine (Claude Code on the web, a CI runner, a new
-# container) for the work in AGENTS.md: the pinned MoonBit toolchain, the npm dependencies
-# of npm/ and bench/, and Chromium for Playwright. Safe to run again.
-# scripts/setup.sh [--no-browser] [--all-browsers] [--python]
-# --all-browsers adds Firefox and WebKit to Chromium (BROWSER= of bench/checks/chromium.mjs).
+# scripts/setup.sh [--no-browser] [--all-browsers] [--python]: prepares a fresh Linux x86_64 machine
+# with the pinned toolchain, the npm dependencies and Chromium; safe to run again.
+# --all-browsers adds Firefox and WebKit, --python the .venv of bench/reference/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 browser=1 all_browsers=0 python=0

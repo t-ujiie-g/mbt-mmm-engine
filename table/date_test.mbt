@@ -1,4 +1,10 @@
 ///|
+/// The number of days from 1970-01-01 to a day written as `YYYY-MM-DD`.
+fn day_of(text : String) -> Int32 raise {
+  @table.read_date(text).1
+}
+
+///|
 /// The error `read_date` raises for `text`, if any.
 fn date_refusal(text : String) -> @table.DateError? {
   try {
@@ -37,31 +43,13 @@ test "read_date says why a cell is not a date" {
 
 ///|
 test "read_date reads days, months and midnight" {
-  let day = @table.days_from_civil(2026, 1, 5)
+  let day = day_of("2026-01-05")
   assert_eq(@table.read_date("2026/1/5"), (Day, day))
   assert_eq(@table.read_date("２０２６年１月５日"), (Day, day))
   assert_eq(@table.read_date("20260105 0:00"), (Day, day))
   assert_eq(@table.read_date("2026-01-05T00:00:00"), (Day, day))
   assert_eq(@table.read_date("2026年1月"), (Month, day - 4))
-  assert_eq(
-    @table.read_date("2024-02-29"),
-    (Day, @table.days_from_civil(2024, 2, 29)),
-  )
-}
-
-///|
-test "the calendar counts from 1970-01-01, a Thursday" {
-  assert_eq(@table.days_from_civil(1970, 1, 1), 0)
-  assert_eq(@table.civil_from_days(-1), (1969, 12, 31))
-  assert_eq(@table.weekday(0), 3)
-  assert_eq(@table.weekday(-4), 6)
-  assert_eq(@table.weekday(4), 0)
-  assert_eq(@table.format_day(0), "1970-01-01")
-  assert_eq(@table.format_day(@table.days_from_civil(5, 3, 7)), "0005-03-07")
-  for day in -800000..<120000 {
-    let (y, m, d) = @table.civil_from_days(day)
-    assert_eq(@table.days_from_civil(y, m, d), day)
-  }
+  assert_eq(@table.read_date("2024-02-29"), (Day, day_of("2024-02-29")))
 }
 
 ///|

@@ -34,6 +34,7 @@ priv struct PreparedGeoJson {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  ignored_population_count : Int32
   absent_geos : Array[AbsentGeosJson]
   national_only : Array[Int32]
   table : PreparedJson
@@ -147,7 +148,7 @@ fn geo_refusal(spec : @table.GeoSpec, max_geos : Int32) -> @table.PrepareError? 
 ///|
 test "prepare_geo makes the tables of prepare_geo.json" {
   let golden = geo_cases()
-  assert_eq(golden.tables.length(), 13)
+  assert_eq(golden.tables.length(), 14)
   for name, case in golden.tables {
     let got = @table.prepare_geo(
       geo_spec_of(case.spec),
@@ -156,6 +157,7 @@ test "prepare_geo makes the tables of prepare_geo.json" {
     assert_eq(got.geos, case.table.geos)
     assert_eq(got.population, case.table.population)
     assert_eq(got.ignored_population, case.table.ignored_population)
+    assert_eq(got.ignored_population_count, case.table.ignored_population_count)
     assert_eq(
       got.absent_geos,
       case.table.absent_geos.map(absent => (absent.source, absent.geos)),
@@ -286,6 +288,18 @@ test "the geos are counted against max_geos after the mapping, and not for the c
 }
 
 ///|
+test "the populations ignored are the first MAX_REPORTED_ROWS names and the count of all" {
+  let spec = geo_case("populations_of_a_country")
+  let got = @table.prepare_geo(spec, max_geos=50)
+  let ignored = spec.population.geos.filter(geo => !got.geos.contains(geo))
+  assert_eq(got.ignored_population_count, 23)
+  assert_eq(
+    got.ignored_population,
+    ignored[:@table.MAX_REPORTED_ROWS].to_owned(),
+  )
+}
+
+///|
 test "a list of geo columns that is not one per source is refused" {
   let spec = geo_case("regions")
   let short = { ..spec, geos: spec.geos[1:].to_owned(), }
@@ -296,7 +310,7 @@ test "a list of geo columns that is not one per source is refused" {
 
 ///|
 test "an error names the first MAX_REPORTED_ROWS geos" {
-  let monday = @table.days_from_civil(2026, 3, 2)
+  let monday = day_of("2026-03-02")
   let names = Array::makei(@table.MAX_REPORTED_ROWS + 5, g => "geo \{g}")
   let source = (name : String, role : @table.Role, geos : Array[String]) => {
     let source : @table.Source = {

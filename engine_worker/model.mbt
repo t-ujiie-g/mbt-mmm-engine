@@ -206,16 +206,22 @@ fn channel_of(
 }
 
 ///|
-/// The code of an error of building a model (FORMATS.md "Engine exports").
+/// The code of an error of building a model (FORMATS.md "Engine exports"). What `@model` raises is
+/// typed `Error`, so the compiler does not ask for a new variant to be listed here.
 fn build_error_code(error : Error) -> Int32 {
   match error {
     @model.SeriesLength(_)
     | @model.NotFinite(_)
     | @model.Negative(_)
     | @model.MaxLag(_)
+    | @model.History(_)
     | @model.KpiValue
     | @model.FrequencyWithoutReach(..)
     | @model.ShareOfNoKpi(..)
+    | @model.SeasonPrior
+    | @model.CoefSd
+    | @model.GroupRho
+    | @model.Group
     | @model.Population => ERROR_DATA
     @model.ChannelCount(..)
     | @model.MissingFrequency(..)
@@ -224,8 +230,16 @@ fn build_error_code(error : Error) -> Int32 {
     | @model.MixedChannel(..) => ERROR_CHANNEL
     @transform.ConstantKpi | @transform.NoSpend => ERROR_SCALE
     @model.NationalPerCapita(..) => ERROR_NATIONAL_PER_CAPITA
+    @model.GeoCount(_) | @model.PerCapitaCount(..) => ERROR_INPUT
     _ => ERROR_INPUT
   }
+}
+
+///|
+/// Whether the engine can hold the knots and seasonal columns of a baseline of `t` periods.
+fn baseline_fits(t : Int32, n_knots : Int32, fourier_order : Int32) -> Bool {
+  let columns = n_knots.to_int64() + 2L * fourier_order.to_int64()
+  columns <= MAX_WORKING_VALUES / t.to_int64()
 }
 
 ///|
@@ -246,9 +260,14 @@ pub fn build(
 ) -> Int32 {
   let geo = geo_inputs.kpi.length() > 0
   let t = if geo { geo_inputs.kpi[0].length() } else { inputs.kpi.length() }
-  guard t > 0 && n_knots >= 1 && fourier_order >= 0 && period > 0.0 else {
+  guard t > 0 &&
+    n_knots >= 1 &&
+    fourier_order >= 0 &&
+    period > 0.0 &&
+    period <= MAX_PERIODS_PER_YEAR else {
     return ERROR_INPUT
   }
+  guard baseline_fits(t, n_knots, fourier_order) else { return ERROR_KNOTS }
   forget_model()
   let config : @model.Config = {
     n_knots,
@@ -279,7 +298,7 @@ pub fn build(
     _ => return ERROR_KNOTS
   }
   let coef_sd = @model.coef_sd(config, base.length()) catch {
-    _ => return ERROR_INPUT
+    error => return build_error_code(error)
   }
   let group = inputs.group
   let data = @model.build_channel_model_data(
@@ -321,7 +340,7 @@ fn after_history(series : FixedArray[Double]) -> FixedArray[Double] {
 /// f64s in the order of the arguments of `mmm_build`. Returns 8, or `ERROR_INPUT`.
 #export_name("mmm_default_config")
 pub fn default_config(n_times : Int32, periods_per_year : Double) -> Int32 {
-  guard n_times > 0 && periods_per_year >= 1.0 else { return ERROR_INPUT }
+  guard n_times > 0 && is_year(periods_per_year) else { return ERROR_INPUT }
   let c = @model.default_config(n_times, periods_per_year)
   written([
     c.n_knots.to_double(),

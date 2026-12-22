@@ -182,7 +182,7 @@ fn build_geo(config : @model.Config, kpi_value : Double) -> Int32 {
     config,
     base.length() + geo_inputs.controls.length(),
   ) catch {
-    _ => return ERROR_INPUT
+    error => return build_error_code(error)
   }
   let model = @model.build_geo_model(
     geo_inputs.kpi,

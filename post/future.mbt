@@ -2,7 +2,7 @@
 /// The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the trend
 /// at its last knot, the seasonality and weekdays continued, the `planned` controls standardised
 /// like their history or 0 (their mean). Also returns the controls assumed at their mean.
-pub fn future_base_design(
+fn future_base_design(
   n_times : Int32,
   config : @model.Config,
   horizon : Int32,

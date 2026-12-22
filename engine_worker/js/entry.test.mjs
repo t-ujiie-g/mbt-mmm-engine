@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, loadDataset, readDataset, readDescribed, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
 import { LIMITS } from "../../npm/src/limits.ts";
 import * as glue from "./engine.mjs";
-import { call, instantiate, readOutput, writeInput } from "./host.mjs";
+import { MAX_INPUT_BYTES, call, instantiate, readOutput, writeInput } from "./host.mjs";
 
 const ERROR_INPUT = -1;
 const ERROR_DATA = -2;
@@ -765,7 +765,6 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
   expected.forEach((v, h) => assert.ok(within(v, golden.holdout.fitted[h], 1e-10)));
   metrics(glue.fitMetrics(engine, tail(dataset.kpi), expected), golden.holdout.metrics);
   assert.throws(() => glue.holdoutLength(engine, 0), { code: "input" });
-  assert.throws(() => glue.fitMetrics(engine, [1, 2], [1]), RangeError);
   writeInput(engine, [1, 2, 3]);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
 });
@@ -811,9 +810,11 @@ test("inputs it cannot use are refused with an error code, and nothing is comput
   writeInput(engine, [...priors, ...zeros, ...zeros, ...zeros]);
   engine.mmm_push_channel(0, 0);
   assert.equal(engine.mmm_build(4, 2, 52, 8, 5, 0, 0, -1, 1), ERROR_SCALE);
-  // A chain of draws of another length than the first pooled, and one too long to write out.
+  // Draws that would not fit the input they come back through, and more transitions than an Int32.
   const n = build();
-  assert.equal(engine.mmm_chain_start(0, 1, 0, 0, 2 ** 30, 0.9), ERROR_INPUT);
+  assert.equal(engine.mmm_chain_start(0, 1, 0, 0, Math.floor(MAX_INPUT_BYTES / 8 / n) + 1, 0.9), ERROR_INPUT);
+  assert.equal(engine.mmm_chain_start(0, 1, 0, 2 ** 31 - 1, 1, 0.9), ERROR_INPUT);
+  assert.equal(engine.mmm_chain_start(0, 1, 0, 2 ** 31 - 2, 1, 0.9), 0);
   // A model without draws: nothing to summarise, reallocate, forecast or fit.
   writeInput(engine, [1]);
   assert.equal(engine.mmm_summarise(), ERROR_INPUT);
@@ -864,13 +865,13 @@ test("data that cannot be modelled and channels that do not fit it have their ow
   assert.equal(buildWith({ maxLag: -1 }), ERROR_DATA);
   assert.equal(buildWith({ kpiValue: 0 }), ERROR_DATA);
   assert.ok(buildWith({ seasonSd: 0.5, seasonPower: 1 }) > 0);
-  assert.equal(buildWith({ seasonSd: 0 }), ERROR_INPUT);
-  assert.equal(buildWith({ seasonSd: Infinity }), ERROR_INPUT);
-  assert.equal(buildWith({ seasonPower: -1 }), ERROR_INPUT);
+  assert.equal(buildWith({ seasonSd: 0 }), ERROR_DATA);
+  assert.equal(buildWith({ seasonSd: Infinity }), ERROR_DATA);
+  assert.equal(buildWith({ seasonPower: -1 }), ERROR_DATA);
   assert.ok(buildWith({ seasonSd: NaN, seasonPower: NaN, groupRho: NaN }) > 0);
   assert.ok(buildWith({ groupRho: 0.5 }) > 0);
-  assert.equal(buildWith({ groupRho: 1 }), ERROR_INPUT);
-  assert.equal(buildWith({ groupRho: -0.1 }), ERROR_INPUT);
+  assert.equal(buildWith({ groupRho: 1 }), ERROR_DATA);
+  assert.equal(buildWith({ groupRho: -0.1 }), ERROR_DATA);
   assert.equal(buildWith({ channelPriors: priors.map((v, i) => (i === 1 ? -1 : v)) }), ERROR_CHANNEL);
   // A day of the week of the first period out of range.
   for (const day of [-2, 7]) assert.equal(buildWith({ firstWeekday: day }), ERROR_KNOTS);
@@ -878,6 +879,66 @@ test("data that cannot be modelled and channels that do not fit it have their ow
   writeInput(engine, dataset.kpi);
   engine.mmm_set_kpi();
   assert.equal(engine.mmm_build(4, 2, 52, 8, 5, 0, 0, -1, 1), 9);
+});
+
+test("a year, a baseline or a plan too long to compute is refused, not trapped on", () => {
+  const years = [Infinity, NaN, 2e9, 2 ** 30];
+  for (const year of years) {
+    writeInput(engine, dataset.kpi);
+    assert.equal(engine.mmm_recurring_peaks(year), ERROR_INPUT);
+    assert.equal(engine.mmm_calendar_share(year), ERROR_INPUT);
+    assert.equal(engine.mmm_default_config(T, year), ERROR_INPUT);
+    writeInput(engine, []);
+    assert.equal(engine.mmm_check_windows(800, 14, year), ERROR_INPUT);
+    assert.equal(engine.mmm_event_label(730, year, 0), ERROR_INPUT);
+    build();
+    assert.equal(engine.mmm_build(4, 2, year, 8, 5, 0, 0, -1, 1), ERROR_INPUT);
+  }
+  // The longest year accepted has no season to read in the data.
+  const n = build();
+  assert.equal(engine.mmm_build(FIXTURE.n_knots, FIXTURE.fourier_order, 2 ** 30 - 1, 8, 5, 0, 0, -1, 1), n);
+  writeInput(engine, new Array(n).fill(0));
+  engine.mmm_pool_chain(0);
+  writeInput(engine, [1]);
+  assert.ok(engine.mmm_summarise() > 0);
+
+  // 50,000 periods with a knot each: n_times * n_knots is past an Int32.
+  writeInput(engine, Array.from({ length: 50_000 }, (_, t) => t % 7));
+  engine.mmm_set_kpi();
+  assert.equal(engine.mmm_build(50_000, 0, 52, 0, 5, 0, 0, -1, 1), ERROR_KNOTS);
+  assert.equal(engine.mmm_build(1, 25_000, 52, 0, 5, 0, 0, -1, 1), ERROR_KNOTS);
+
+  // A plan of a model without controls and channels has no values that would bound its horizon.
+  writeInput(engine, dataset.kpi);
+  engine.mmm_set_kpi();
+  const p = engine.mmm_build(1, 0, 52, 0, 5, 0, 0, -1, 1);
+  writeInput(engine, new Array(p).fill(0));
+  engine.mmm_pool_chain(0);
+  for (const horizon of [2e9, 2 ** 31 - 1]) {
+    writeInput(engine, []);
+    assert.equal(engine.mmm_forecast(horizon, 0, 0, 0), ERROR_INPUT);
+    assert.equal(engine.mmm_next_move(horizon, 0, 0), ERROR_INPUT);
+    writeInput(engine, [0, 1]);
+    assert.equal(engine.mmm_event_effect(horizon, 1, 0, 0), ERROR_INPUT);
+  }
+  writeInput(engine, []);
+  assert.ok(engine.mmm_forecast(1000, 0, 0, 0) > 0);
+});
+
+test("what the glue fills in for a model that does not say is the engine's default", () => {
+  const { first_weekday, ...config } = glue.defaultConfig(engine, T, WEEKS_PER_YEAR);
+  const channel = { variable: "media", effect: "roi", spend: dataset.spend[0], media: dataset.spend[0], frequency: null };
+  const model = { kpi: dataset.kpi, controls: [], channels: [channel], periodsPerYear: WEEKS_PER_YEAR, config };
+  const quickOf = (m) => {
+    glue.build(engine, m);
+    return glue.quick(engine);
+  };
+  const mode = quickOf(model);
+  assert.deepEqual(mode, quickOf({ ...model, config: { ...config, first_weekday } }));
+  // Without a value per unit the KPI is in currency: the ROI is the contribution over the spend.
+  const [{ contribution, roi }] = glue.summarise(engine, [{ draws: mode, divergent: 0 }], [1], T, 1).channels;
+  const spend = dataset.spend[0].reduce((a, b) => a + b, 0);
+  assert.ok(within(roi.mean, contribution.mean / spend, 1e-12));
 });
 
 test("groups of media are set after the channels, and their prior moves the quick estimate", () => {
@@ -938,6 +999,7 @@ test("the smallest arguments an export accepts are accepted, one less is refused
   assert.deepEqual(Array.from(call(engine, "mmm_fit_metrics", [2, 1])).slice(1), [0.5, 0, 0.5]);
   writeInput(engine, []);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
+  assert.throws(() => glue.fitMetrics(engine, [1, 2], [1]), RangeError);
   assert.equal(engine.mmm_holdout_length(1), 1);
   // A horizon of 0 periods, its plan as long as the controls' flags.
   pool([new Array(n).fill(0)]);
@@ -996,6 +1058,7 @@ test("the evaluation of an event, its check windows and its label match event.js
   // A segment outside the plan, and an actual KPI with a number that is not finite.
   assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: [[20, 5]], seed: 1 }), /plan/);
   assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.map((v, i) => (i === 2 ? NaN : v)), segments: [[0, 2]], seed: 1 }), /plan/);
+  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.slice(1), segments: [[0, 2]], seed: 1 }), RangeError);
   for (const c of golden.check_windows) {
     if (c.length < 1) continue;
     assert.deepEqual(glue.checkWindows(engine, c.start, c.length, c.declared, 365.25), c.starts);

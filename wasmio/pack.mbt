@@ -2,7 +2,8 @@
 const I32_BYTES : Int32 = 4
 
 ///|
-const F64_BYTES : Int32 = 8
+/// The size of an f64 in linear memory.
+pub const F64_BYTES : Int32 = 8
 
 ///|
 /// Reads the packed layout of FORMATS.md "Engine exports". A read past the end or a malformed

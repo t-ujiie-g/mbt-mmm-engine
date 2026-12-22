@@ -13,9 +13,9 @@ import unittest
 
 import make_fixtures
 import table_reference as table
-from reference_testing import golden
+import text_cases
+from reference_testing import EPOCH, golden
 
-EPOCH = dt.date(1970, 1, 1).toordinal()
 
 
 def bits(value: float) -> str:
@@ -628,7 +628,7 @@ class CsvCell(unittest.TestCase):
         self.assertNotIn("\u200b", table.TRIMMED)
 
     def test_read_csv_reads_back_what_was_written(self):
-        cells = make_fixtures.TEXT_CSV_CELLS
+        cells = text_cases.TEXT_CSV_CELLS
         text = "h\n" + "".join(table.csv_cell(c) + "\n" for c in cells if c != "")
         read = table.read_csv(text, ",")
         for cell, row in zip([c for c in cells if c != ""], read.rows[1:], strict=True):
@@ -650,7 +650,7 @@ class Columns(unittest.TestCase):
         self.assertEqual(read.days, [jan5, 0, 0, jan1, 0, 0])
 
     def test_dates_agree_with_read_date_cell_by_cell(self):
-        cells = make_fixtures.TEXT_DATES
+        cells = text_cases.TEXT_DATES
         read = table.read_date_column([["h"]] + [[c] for c in cells], 0)
         bad = []
         for r, cell in enumerate(cells, start=1):
@@ -678,7 +678,7 @@ class Columns(unittest.TestCase):
         self.assertEqual([bits(v) for v in read.values[6:]], [bits(-0.0), bits(0.0)])
 
     def test_numbers_agree_with_read_number_cell_by_cell(self):
-        cells = make_fixtures.TEXT_NUMBERS
+        cells = text_cases.TEXT_NUMBERS
         read = table.read_number_column([["h"]] + [[c] for c in cells], 0)
         bad = []
         for r, cell in enumerate(cells, start=1):

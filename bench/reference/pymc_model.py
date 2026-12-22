@@ -154,9 +154,7 @@ def build_geo(data: GeoData) -> pm.Model:
 
 def logp_and_grad(model: pm.Model, theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray]:
     """PyMC's log density (with Jacobians) and gradient at model_reference's unconstrained vector,
-    or geo_reference's for a GeoData: every PyMC transform is the reference's coordinate (log-odds
-    for alpha and a share, the interval's logit for ec, the log for ec_rf_excess, slope, sigma, eta
-    and xi)."""
+    or geo_reference's for a GeoData: every PyMC transform is the reference's coordinate."""
     c, k, n_rf = data.n_channels, data.n_base, data.n_rf
     geo = isinstance(data, GeoData)
     theta = np.asarray(theta, dtype=np.float64)

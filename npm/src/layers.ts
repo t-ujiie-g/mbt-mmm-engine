@@ -1,6 +1,6 @@
 // The layers of an analysis (MODEL.md "Layers"): a run of the media and a run of their groups,
 // read together. The rules are MODEL.md's; nothing here computes over draws.
-import { isGeoModel, isPerGeo, mapRows, sumOfSeries } from "./geo.ts";
+import { isGeoModel, isPerGeo, mapRows, rowsOf, sumOfSeries } from "./geo.ts";
 import type { AnyModel, Flag, GeoModelChannel, GeoSeries, Level, NextMove, Results, Summary } from "./types.ts";
 import { LEVELS, NATIONAL_ONLY } from "./names.ts";
 
@@ -78,8 +78,6 @@ function withoutGroup(c: GeoModelChannel): GeoModelChannel {
   const { group: _, ...rest } = c;
   return rest;
 }
-
-const rowsOf = (series: GeoSeries): ArrayLike<number>[] => (isPerGeo(series) ? series : [series]);
 
 /** Whether the variable of `c` is its spend. */
 function isSpendChannel(c: GeoModelChannel): boolean {

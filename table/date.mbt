@@ -9,12 +9,12 @@ pub const MAX_YEAR : Int32 = 2200
 ///|
 /// The first day a source or a period entered on a screen may hold: 1900-01-01
 /// (`days_from_civil(MIN_YEAR, 1, 1)`).
-pub const FIRST_DAY : Int32 = -25567
+const FIRST_DAY : Int32 = -25567
 
 ///|
 /// The last day a source or a period entered on a screen may hold: 2200-12-31
 /// (`days_from_civil(MAX_YEAR, 12, 31)`).
-pub const LAST_DAY : Int32 = 84370
+const LAST_DAY : Int32 = 84370
 
 ///|
 const DAYS_PER_WEEK : Int32 = 7
@@ -73,7 +73,7 @@ fn days_in_month(year : Int32, month : Int32) -> Int32 {
 /// Days from 1970-01-01 to the day `year-month-day` of the proleptic Gregorian calendar
 /// (Howard Hinnant's `days_from_civil`: years run from March, so that the leap day is the last
 /// day of its year, and an era is 400 years, 146097 days).
-pub fn days_from_civil(year : Int32, month : Int32, day : Int32) -> Int32 {
+fn days_from_civil(year : Int32, month : Int32, day : Int32) -> Int32 {
   let y = if month <= 2 { year - 1 } else { year }
   let era = floor_div(y, 400)
   let year_of_era = y - era * 400
@@ -89,7 +89,7 @@ pub fn days_from_civil(year : Int32, month : Int32, day : Int32) -> Int32 {
 ///|
 /// The year, month and day of the day `days` days from 1970-01-01: the inverse of
 /// `days_from_civil`.
-pub fn civil_from_days(days : Int32) -> (Int32, Int32, Int32) {
+fn civil_from_days(days : Int32) -> (Int32, Int32, Int32) {
   let z = days + 719468
   let era = floor_div(z, 146097)
   let day_of_era = z - era * 146097
@@ -112,7 +112,7 @@ pub fn civil_from_days(days : Int32) -> (Int32, Int32, Int32) {
 
 ///|
 /// The day of the week of a day number: 0 is Monday, 6 is Sunday. 1970-01-01 is a Thursday.
-pub fn weekday(days : Int32) -> Int32 {
+fn weekday(days : Int32) -> Int32 {
   let shifted = days + 3
   shifted - DAYS_PER_WEEK * floor_div(shifted, DAYS_PER_WEEK)
 }

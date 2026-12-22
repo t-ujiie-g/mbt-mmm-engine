@@ -7,6 +7,7 @@ import { cpus } from "node:os";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
+import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import { machine, writeResult } from "../lib/results.mjs";
 import { SEED } from "../lib/trials.mjs";
@@ -33,7 +34,6 @@ function sizes(dir) {
   return { files: out, total };
 }
 
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'";
 const FILES = {
   "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>timing</title><script type="module" src="/timing.js"></script>'],
   "/timing.js": ["text/javascript", readFileSync(join(root, "bench/timing/npm_page.js"))],

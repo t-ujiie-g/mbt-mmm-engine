@@ -25,7 +25,7 @@ pub struct Results {
 /// The baseline share of one draw: `B / (B + sum_c totals[c])` with `B` the
 /// sum of `baseline` over the periods, both summed from the first (MODEL.md
 /// "Results"). Below 0 when the contributions exceed the fitted KPI.
-pub fn baseline_share(
+fn baseline_share(
   baseline : FixedArray[Double],
   totals : FixedArray[Double],
 ) -> Double {

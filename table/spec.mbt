@@ -105,10 +105,9 @@ pub(all) enum InputFlag {
 }
 
 ///|
-/// A channel of the prepared table, one value a period. `frequency` is set for a
-/// reach-and-frequency channel only; the two histories hold the periods before the first kept
-/// one, as many for every channel; the last two list the periods with a variable and no spend,
-/// and the reverse.
+/// A channel of the prepared table, one value a period; the two histories hold the periods before
+/// the first kept one (FORMATS.md "Data preparation", 11). `frequency` is set for a
+/// reach-and-frequency channel only; the last two list first days of periods (9).
 pub struct PreparedChannel {
   name : String
   variable : Variable

@@ -1,5 +1,5 @@
-// The time of the national logp_and_grad on a series of length G T, a proxy for one evaluation of a
-// geo model of G geos before the geo engine exists (MODEL.md "Geography").
+// How the time of the national logp_and_grad grows with the length of the series: a dataset
+// repeated G times, as long as the series of a geo model of G geos (MODEL.md "Geography").
 //   node bench/timing/logp_geo_scale.mjs [--geos 1,10,47] [--browsers]
 import { option } from "../lib/args.mjs";
 import { WEEKS_PER_YEAR, buildEntry, hex, loadDataset, readDataset, run } from "../lib/harness.mjs";
