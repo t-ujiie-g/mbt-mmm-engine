@@ -6,9 +6,7 @@ pub fn geo_baseline(
   theta : FixedArray[Double],
   data : GeoData,
 ) -> FixedArray[Double] raise ParamsError {
-  if theta.length() != data.n_params() {
-    raise ThetaLength(expected=data.n_params(), got=theta.length())
-  }
+  check_length(theta, data.n_params())
   let t = data.n_times()
   let mean = Array::makei(data.n_geos(), _ => FixedArray::make(t, 0.0))
   geo_baseline_into(theta, data, FixedArray::make(t, 0.0), mean)
@@ -26,9 +24,7 @@ pub fn geo_contributions(
   theta : FixedArray[Double],
   data : GeoData,
 ) -> Array[FixedArray[Double]] raise ParamsError {
-  if theta.length() != data.n_params() {
-    raise ThetaLength(expected=data.n_params(), got=theta.length())
-  }
+  check_length(theta, data.n_params())
   let work = GeoWorkspace::new(data)
   ignore(
     geo_logp_and_grad(theta, data, work, FixedArray::make(data.n_params(), 0.0)),

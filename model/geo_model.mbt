@@ -16,16 +16,8 @@ pub fn Model::n_params(self : Model) -> Int32 {
 }
 
 ///|
-/// Where the model's quick estimate starts.
-pub fn Model::quick_start(self : Model) -> FixedArray[Double] {
-  match self {
-    National(data) => quick_start(data)
-    Geo(data) => geo_quick_start(data)
-  }
-}
-
-///|
-/// The model's quick estimate (`quick_estimate`, `geo_quick_estimate`).
+/// The model's quick estimate (`quick_estimate`); with `max_iterations` 0, the
+/// point it starts from.
 pub fn Model::quick_estimate(
   self : Model,
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,

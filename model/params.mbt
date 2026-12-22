@@ -14,9 +14,19 @@ pub(all) struct Params {
 }
 
 ///|
-/// A parameter vector whose length is not `3 C + R + K + 1`.
+/// A parameter vector whose length is not the `n_params` of the model.
 pub suberror ParamsError {
   ThetaLength(expected~ : Int32, got~ : Int32)
+}
+
+///|
+fn check_length(
+  theta : FixedArray[Double],
+  n_params : Int32,
+) -> Unit raise ParamsError {
+  if theta.length() != n_params {
+    raise ThetaLength(expected=n_params, got=theta.length())
+  }
 }
 
 ///|
@@ -53,9 +63,7 @@ pub fn constrain(
   theta : FixedArray[Double],
   data : ModelData,
 ) -> Params raise ParamsError {
-  if theta.length() != data.n_params() {
-    raise ThetaLength(expected=data.n_params(), got=theta.length())
-  }
+  check_length(theta, data.n_params())
   channel_params(theta, data)
 }
 

@@ -126,10 +126,6 @@ pub fn geo_contributions(FixedArray[Double], GeoData) -> Array[FixedArray[Double
 
 pub fn geo_logp_and_grad(FixedArray[Double], GeoData, GeoWorkspace, FixedArray[Double]) -> Double
 
-pub fn geo_quick_estimate(GeoData, max_iterations? : Int32) -> QuickEstimate
-
-pub fn geo_quick_start(GeoData) -> FixedArray[Double]
-
 pub fn geo_unconstrain(GeoParams, GeoData) -> FixedArray[Double]
 
 pub fn logp_and_grad(FixedArray[Double], ModelData, Workspace, FixedArray[Double]) -> Double
@@ -137,8 +133,6 @@ pub fn logp_and_grad(FixedArray[Double], ModelData, Workspace, FixedArray[Double
 pub fn paid_total_prior(Double, FixedArray[Double]) -> (Double, Double)?
 
 pub fn quick_estimate(ModelData, max_iterations? : Int32) -> QuickEstimate
-
-pub fn quick_start(ModelData) -> FixedArray[Double]
 
 pub fn roi_prior_above(Double, Double, value? : Double) -> Double
 
@@ -224,10 +218,8 @@ pub struct GeoData {
 }
 pub fn GeoData::n_base(Self) -> Int32
 pub fn GeoData::n_channels(Self) -> Int32
-pub fn GeoData::n_controls(Self) -> Int32
 pub fn GeoData::n_geos(Self) -> Int32
 pub fn GeoData::n_params(Self) -> Int32
-pub fn GeoData::n_sigma(Self) -> Int32
 pub fn GeoData::n_times(Self) -> Int32
 
 pub(all) struct GeoParams {
@@ -263,7 +255,6 @@ pub(all) enum Model {
 pub fn Model::density(Self) -> (FixedArray[Double], FixedArray[Double]) -> Double
 pub fn Model::n_params(Self) -> Int32
 pub fn Model::quick_estimate(Self, max_iterations? : Int32) -> QuickEstimate
-pub fn Model::quick_start(Self) -> FixedArray[Double]
 
 pub struct ModelData {
   y : FixedArray[Double]

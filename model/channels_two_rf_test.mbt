@@ -91,7 +91,7 @@ test "two channels of reach and frequency have a slope each, in channel order" {
     -2.70805020110221, -0.3, 0.5, 0.5108256237659907, -1.0986122886681098, 0.4054651081081645,
     0.4, 2.186051276738094, 0.9, 0.2, 1.1, 0.0, 0.0, 0.0,
   ]
-  assert_true(@testdata.all_within(@model.quick_start(data), start, 1.0e-14))
+  assert_true(@testdata.all_within(start_of(National(data)), start, 1.0e-14))
 }
 
 ///|

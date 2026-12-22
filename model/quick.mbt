@@ -56,7 +56,7 @@ pub struct QuickEstimate {
 /// Where the quick estimate starts: the centre of each prior on the
 /// unconstrained scale; for the `ec` of a media channel, `ec_mu` kept inside
 /// its range.
-pub fn quick_start(data : ModelData) -> FixedArray[Double] {
+fn quick_start(data : ModelData) -> FixedArray[Double] {
   let c = data.n_channels()
   let start = FixedArray::make(data.n_params(), 0.0)
   for i in 0..<c {
@@ -264,7 +264,7 @@ fn maximize(
 /// Where the quick estimate of a geo model starts: `quick_start` of its
 /// channels and baseline, then every `log_sigma` and the hierarchy's blocks at
 /// 0 (MODEL.md "Geography", "Quick estimate and sampler").
-pub fn geo_quick_start(data : GeoData) -> FixedArray[Double] {
+fn geo_quick_start(data : GeoData) -> FixedArray[Double] {
   let national = quick_start(data.model)
   FixedArray::makei(data.n_params(), at => {
     if at < data.first_sigma() {
@@ -278,7 +278,7 @@ pub fn geo_quick_start(data : GeoData) -> FixedArray[Double] {
 ///|
 /// The posterior mode of a geo model on the unconstrained scale, by the L-BFGS
 /// of `quick_estimate` from `geo_quick_start`.
-pub fn geo_quick_estimate(
+fn geo_quick_estimate(
   data : GeoData,
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
 ) -> QuickEstimate {

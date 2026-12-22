@@ -52,7 +52,7 @@ test "the model of a described dataset is what channels.json records, within 1e-
     }
     assert_eq(slopes, expected.n_rf)
     assert_true(
-      @testdata.all_within(@model.quick_start(data), expected.start, 1.0e-12),
+      @testdata.all_within(start_of(National(data)), expected.start, 1.0e-12),
     )
   }
 }
@@ -124,7 +124,7 @@ test "quick_start matches quick_channels.json and is the centre of each prior" {
   for case_ in channel_cases() {
     let (dataset, expected, quick) = case_
     let data = channel_model_data(dataset, expected.config)
-    let start = @model.quick_start(data)
+    let start = start_of(National(data))
     assert_eq(start.length(), quick.start.length())
     for i, value in quick.start {
       assert_true((start[i] - value).abs() <= 1.0e-15)
@@ -217,7 +217,7 @@ test "channels described as the default give the bits of the model of spend alon
     )
     assert_eq(described.rf_channels.length(), 0)
     assert_eq(described.n_params(), plain.n_params())
-    assert_eq(@model.quick_start(described), @model.quick_start(plain))
+    assert_eq(start_of(National(described)), start_of(National(plain)))
     let work = @model.Workspace::new(plain)
     let work_described = @model.Workspace::new(described)
     let grad = FixedArray::make(plain.n_params(), 0.0)
@@ -503,7 +503,7 @@ test "quick_start keeps the ec of a media channel inside its range" {
     channels,
     media=spend,
   )
-  let start = @model.quick_start(data)
+  let start = start_of(National(data))
   let ec = @model.constrain(start, data).ec
   let span = @model.EC_HI - @model.EC_LO
   assert_true(@num.within(ec[0], @model.EC_LO + 0.01 * span, 1.0e-12))
