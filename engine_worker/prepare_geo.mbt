@@ -113,6 +113,11 @@ pub fn prepare_geo() -> Int32 {
   write_strings(w, prepared.geos)
   w.f64s(prepared.population)
   write_strings(w, prepared.ignored_population)
+  w.i32(prepared.absent_geos.length())
+  for absent in prepared.absent_geos {
+    w.string(absent.0)
+    write_strings(w, absent.1)
+  }
   w.i32s(prepared.national_only)
   write_prepared(w, prepared.table)
   written_bytes(w.to_bytes())

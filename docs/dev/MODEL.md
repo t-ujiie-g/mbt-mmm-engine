@@ -200,7 +200,7 @@ Notation: `G` geos, `T` periods shared by every geo, `pop[g] > 0` the population
 | --- | --- | --- |
 | KPI `y[g,t]` | `G x T` | required in every geo (FORMATS.md "Geography") |
 | a channel's variable `x[g,t,c]`, its frequency | `G x T`, or `T` for a **national** channel | a national channel has one series for the country, allocated by population (below) |
-| spend | its total `S[c]`, summed over every geo and period | only the total is read, as in the national model |
+| spend | its total `S[c]`, summed over every geo and period | the model reads only the total, as the national one does, and the results over a span or a set of periods its sum over the geos in each period ("Results of a geo model"); a national spend beside media per geo is allocated when the files are prepared (FORMATS.md "Geography") |
 | a control `x[g,t,k]` | `G x T`, or `T` for a national control | a national control is the same series in every geo |
 | `pop[g]` | `G` | positive and finite |
 
@@ -319,14 +319,16 @@ What "Results" and its subsections compute, per draw, then summarised over the d
 
 ### Reliability labels of a geo model
 
-**Open**: to be measured on synthetic geo data in step 2-6, then decided with the user (a threshold of the labels is a design change). Until then `mmm_summarise` labels a geo model by the national rules, on the national series:
+The national rules, on the country's series of each channel and of the KPI and on the national results, but for what the geos add (`geo_data_flags`, over the `data_flags` of the country):
 
-- `points_per_effect`: the national rule `T / (C + K)` leaves out that `G T` points inform the effects; counting them (`G T` over the parameters) would make most geo runs `high` on volume alone. Which count to use, and whether `RATIO_LOW` and `RATIO_HIGH` stay, is measured.
-- The flags read from the inputs (`few_active_periods`, `low_variation`, `collinear`, `seasonal_overlap`, `season_unchecked`, the calendar share) read the national series of each channel and the national KPI, provisionally.
-- `kpi_like_control` is not settled by the line above for a control with a series per geo: the engine reads its sum over the geos, provisionally, whether the control is a sum or a mean (FORMATS.md "To the country" would average a mean with the populations as weights; the model does not know which it is).
-- **`national_only`** (carried by the prepared table, FORMATS.md "Geography"; no label reads it yet): the channel has no series per geo and was allocated by population. Its variation between geos is then the population's, so the geos add nothing to tell its effect apart; whether the flag lowers the label is measured.
-- **Few geos** (a candidate flag): with two or three geos `eta` is barely informed by the data. Whether to flag it, and below how many geos, is measured.
-- The flags from the posterior and the results read the national effect coordinate and the national results, as now. `not_converged` among the run's warnings includes the hierarchy's parameters.
+- **Local share.** `local_share` is how much of a channel's variation over time the geos do not share. With `x_gt` its variable per capita, `w_gt = x_gt - mean_t(x_g)` and `s_t = mean_g(w_gt)`, `local_share = sum_gt (w_gt - s_t)^2 / sum_gt w_gt^2`: 0 when the geos all move alike or nothing varies, 1 when they have nothing in common. A national channel has 0.
+- **Data volume**, per channel: `points_per_effect = T (1 + (G_eff - 1) local_share) / (C + K)`, with `G_eff = (sum_g pop_g)^2 / sum_g pop_g^2`, the number of geos that count when weighed by population. The bounds are the national ones (`RATIO_LOW`, `RATIO_HIGH`), and each channel's label reads its own `data_level`. The run's `points_per_effect` and `data_level` are those of the channel that has the most, so the run's `insufficient_data` says that no channel has enough. A channel with a `local_share` of 0 counts as in a national model.
+- **`no_geo_variation`**: `local_share` below 0.05 (`MIN_LOCAL_SHARE`). The geos add nothing to tell the channel's effect apart, but its interval is narrower than in a national model. At most `medium`.
+- No flag for few geos: the trials did not support one.
+- `few_active_periods`, `low_variation`, `collinear`, `seasonal_overlap`, `season_unchecked` and `kpi_like_control` read the country's series; a control with a series per geo is read as its sum over the geos, whether it is a sum or a mean (FORMATS.md "To the country" would average a mean with the populations as weights; the model does not know which it is).
+- The flags from the posterior and the results read the national effect coordinate and the national results. `not_converged` among the run's warnings includes the hierarchy's parameters.
+
+Decided 2026-12-22 from `bench/decisions/geo_labels.mjs` (`bench/results/geo_labels_rules.json`): 144 trials of 2 to 10 geos, made to break the model's assumptions. A national label on the same trials is the bar: a geo model's `high` and `medium` are to miss the truth no more often.
 
 ### Input errors of a geo model
 
@@ -689,6 +691,7 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 | Geo: media effects | log-normal random effects by default (`ModelSpec.media_effects_dist`), normal as an option, `eta` HalfNormal(1) | log-normal only, the same prior, sampled as `log_eta` |
 | Geo: trend and seasonality | `n_knots = T` by default for a geo model (`knots.py`: a fixed effect of every period, shared by the geos), no seasonality term | the national baseline ("Defaults": `T // P + 1` knots and Fourier seasonality), shared by the geos. With a knot per period a channel whose variation is national (most of the variation of a national channel allocated by population) is absorbed by the time effects and cannot be estimated; `n_knots = T` may be offered as a setting. Decided 2026-12-19 |
 | Geo: national media | no national media type; the documentation recommends allocating them to geos by population | a channel may be national: allocated by population, scaled once from `x[t] / P` and computed once for every geo ("Geography", "Scaling") |
+| Geo: national spend, media per geo | a spend given as one total per channel is allocated to geos and periods in proportion to the media, or to reach times frequency (`InputData._allocate_spend`) | the spend is given per period, so each period's is allocated to the geos in proportion to their media in that period (FORMATS.md "Geography"): the spend of every period is kept, which the ROI over a span needs, and the cost of a unit may change over time |
 | Geo: media scaling | `x / (pop[g] median)` with the product formed first (`MediaTransformer.forward`) | `(x / pop[g]) / median`, two divisions, so that a national channel is scaled once and `G = 1` is the national scaling bit for bit; the two differ in the last bit |
 | Geo: controls | `gamma[g,c] = gamma[c] + xi[c] dev`, `gamma[c]` Normal(0, 5), `xi` HalfNormal(5); per-capita controls optional (`population_scaled_controls`) | the same hierarchy, `gamma[c]` being the control's entry of `b`; controls are never divided by the population in 0.1.0 |
 | Geo: `sigma` | one by default, one per geo optional (`unique_sigma_for_each_geo`) | the same |

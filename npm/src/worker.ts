@@ -43,9 +43,9 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readGeos: (e, m) => [engine.readGeos(e, m.column), []],
   splitGeos: (e, m) => [engine.splitGeos(e, m.column, m.geoColumn, m.days, m.values, m.groups), []],
   prepareGeo(e, m) {
-    const { geos, population, ignored_population, table } = engine.prepareGeo(e, m.spec);
+    const { geos, population, ignored_population, absent_geos, table } = engine.prepareGeo(e, m.spec);
     // Without geos it is a national table, as `prepare` makes it.
-    return [{ table: geos.length > 0 ? { ...(table as object), geos, population } : table, ignored_population }, []];
+    return [{ table: geos.length > 0 ? { ...(table as object), geos, population } : table, ignored_population, absent_geos }, []];
   },
   quick(e, m) {
     build(e, m.model);

@@ -75,14 +75,17 @@ pub fn summarise() -> Int32 {
   }
   let data = b.scales()
   let c = data.n_channels()
-  // Of the country, by the national rules (MODEL.md "Reliability labels of a geo model").
   let controls = b.controls.map(series => series.national())
-  let inputs_flags = @reliability.data_flags(
+  let country = @reliability.data_flags(
     b.media,
     data.n_base(),
     b.kpi,
     b.config.period,
   )
+  let inputs_flags = match b.model {
+    National(_) => country
+    Geo(data) => @reliability.geo_data_flags(country, data)
+  }
   let kpi_like = @reliability.kpi_like_controls(b.kpi, controls)
   let run_flags = [
     ..@reliability.run_flags(pooled_divergent.val, all_draws.length()),
@@ -112,7 +115,7 @@ pub fn summarise() -> Int32 {
       ..effect,
       ..run_flags,
     ]
-    let label = @reliability.label(inputs_flags.data_level, flags)
+    let label = @reliability.label(channel.data_level, flags)
     pooled_labels.push(label)
     out.push(level_code(label))
     out.push(flag_word(flags))
@@ -124,6 +127,7 @@ pub fn summarise() -> Int32 {
     out.push(channel.variation)
     out.push(channel.max_correlation)
     out.push(channel.max_correlation_with.to_double())
+    out.push(channel.points_per_effect)
   }
   written(FixedArray::from_array(out))
 }

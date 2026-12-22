@@ -1727,6 +1727,46 @@ pub let geo_results_golden : String =
   #|     "wmape": 0.18837869575001512
   #|    }
   #|   }
+  #|  },
+  #|  "data_flags": {
+  #|   "points_per_effect": 33.15507540872904,
+  #|   "data_level": "high",
+  #|   "kpi_calendar_share": 0.793278393965585,
+  #|   "channels": [
+  #|    {
+  #|     "flags": ["seasonal_overlap"],
+  #|     "active_periods": 104,
+  #|     "variation": 0.25622047515518664,
+  #|     "max_correlation": 0.08490134061940645,
+  #|     "max_correlation_with": 2,
+  #|     "calendar_share": 0.7054640806886221,
+  #|     "local_share": 0.5177510130039489,
+  #|     "points_per_effect": 24.28332386415495,
+  #|     "data_level": "high"
+  #|    },
+  #|    {
+  #|     "flags": ["seasonal_overlap"],
+  #|     "active_periods": 104,
+  #|     "variation": 0.582972300134507,
+  #|     "max_correlation": 0.2406103269360817,
+  #|     "max_correlation_with": 2,
+  #|     "calendar_share": 0.9121758874004,
+  #|     "local_share": 0.8118829960035733,
+  #|     "points_per_effect": 33.15507540872904,
+  #|     "data_level": "high"
+  #|    },
+  #|    {
+  #|     "flags": ["seasonal_overlap", "no_geo_variation"],
+  #|     "active_periods": 24,
+  #|     "variation": 1.836446472104601,
+  #|     "max_correlation": 0.24061032693608167,
+  #|     "max_correlation_with": 1,
+  #|     "calendar_share": 0.9933129543603294,
+  #|     "local_share": 0.0,
+  #|     "points_per_effect": 8.666666666666666,
+  #|     "data_level": "medium"
+  #|    }
+  #|   ]
   #|  }
   #| },
   #| "geo_skewed": {
@@ -3538,6 +3578,57 @@ pub let geo_results_golden : String =
   #|     "wmape": 0.10154370071614816
   #|    }
   #|   }
+  #|  },
+  #|  "data_flags": {
+  #|   "points_per_effect": 41.68410378670086,
+  #|   "data_level": "high",
+  #|   "kpi_calendar_share": 0.8497835864268775,
+  #|   "channels": [
+  #|    {
+  #|     "flags": ["seasonal_overlap"],
+  #|     "active_periods": 104,
+  #|     "variation": 0.22190050221644106,
+  #|     "max_correlation": 0.09049384954148362,
+  #|     "max_correlation_with": 3,
+  #|     "calendar_share": 0.8507183088490426,
+  #|     "local_share": 0.5588435542257641,
+  #|     "points_per_effect": 27.272294899667166,
+  #|     "data_level": "high"
+  #|    },
+  #|    {
+  #|     "flags": ["seasonal_overlap"],
+  #|     "active_periods": 104,
+  #|     "variation": 0.3152338175883261,
+  #|     "max_correlation": 0.3741865038885029,
+  #|     "max_correlation_with": 3,
+  #|     "calendar_share": 0.8804878356224636,
+  #|     "local_share": 0.9767463801830121,
+  #|     "points_per_effect": 41.68410378670086,
+  #|     "data_level": "high"
+  #|    },
+  #|    {
+  #|     "flags": ["seasonal_overlap", "no_geo_variation"],
+  #|     "active_periods": 24,
+  #|     "variation": 1.8522797766439338,
+  #|     "max_correlation": 0.257984136408806,
+  #|     "max_correlation_with": 3,
+  #|     "calendar_share": 0.9660616534207573,
+  #|     "local_share": 0.0,
+  #|     "points_per_effect": 8.0,
+  #|     "data_level": "medium"
+  #|    },
+  #|    {
+  #|     "flags": ["seasonal_overlap"],
+  #|     "active_periods": 24,
+  #|     "variation": 2.092668384474701,
+  #|     "max_correlation": 0.3741865038885029,
+  #|     "max_correlation_with": 1,
+  #|     "calendar_share": 0.9180493103931485,
+  #|     "local_share": 0.28236166027509213,
+  #|     "points_per_effect": 17.737532345202332,
+  #|     "data_level": "high"
+  #|    }
+  #|   ]
   #|  }
   #| }
   #|}

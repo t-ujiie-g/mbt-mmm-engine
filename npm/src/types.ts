@@ -285,7 +285,8 @@ export type Flag =
   | "reported_kpi"
   | "negative_baseline"
   | "trades_off"
-  | "kpi_like_control";
+  | "kpi_like_control"
+  | "no_geo_variation";
 
 /** The flags set when the data is prepared (MODEL.md "Reliability labels"). */
 export type InputFlag = "reported_outcome" | "no_search_volume" | "demand_harvesting" | "reported_kpi";
@@ -302,6 +303,8 @@ export interface Reliability {
   variation: number;
   max_correlation: number;
   max_correlation_with: number;
+  /** Of a geo model, more for a channel that varies apart between the geos; `run` has the largest. */
+  points_per_effect: number;
 }
 
 /** A channel's results, never without its label. */
@@ -713,6 +716,8 @@ export interface GeoPreparation {
   table: PreparedTable | PreparedGeoTable;
   /** The rows of the population table whose geo the project does not have. */
   ignored_population: string[];
+  /** Per source of a channel, the geos of the project (after `groups`) its file has no row of: they count as zero. Only sources that lack some. */
+  absent_geos: { source: string; geos: string[] }[];
 }
 
 /** A channel of a geo model: every series a row per geo, or all of them national. */

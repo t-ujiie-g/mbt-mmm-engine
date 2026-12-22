@@ -12,6 +12,7 @@ import geo_post_reference as geo_post
 import geo_reference as geo
 import make_fixtures
 import post_reference as post
+import reliability_reference as reliability
 import synthetic
 from num_reference import Rng
 from test_geo_reference import own_priors_data
@@ -209,6 +210,40 @@ class GeoResults(unittest.TestCase):
             post.event_effect(draws, data, base, media, None, [1.0, 1.0], [(0, 2)], 1)
         with self.assertRaisesRegex(ValueError, "series per geo"):
             post.future_base_design(data.n_times, dataset["config"], 2, controls, [np.zeros(2), None])
+
+
+class GeoLabels(unittest.TestCase):
+    """MODEL.md "Reliability labels of a geo model"."""
+
+    def test_local_share(self):
+        rng = np.random.default_rng(1)
+        shared = rng.gamma(2.0, 1.0, 60)
+        alike = np.array([3.0 + shared, 7.0 + shared])
+        self.assertLess(reliability.local_share(alike), 1e-20)
+        self.assertEqual(reliability.local_share(np.outer([0.1, 0.7, 1.0 / 3.0], np.ones(60))), 0.0)
+        # Two geos that move by turns, in opposite directions, share nothing.
+        self.assertAlmostEqual(reliability.local_share(np.array([[1.0, 2.0] * 30, [2.0, 1.0] * 30])), 1.0, places=12)
+
+    def test_the_geos_add_points_as_far_as_they_vary_apart(self):
+        dataset = synthetic.geo_small()
+        data = synthetic.geo_model_data(dataset)
+        flags = make_fixtures.geo_data_flags(dataset, data)
+        national = data.n_times / (data.n_channels + data.n_base)
+        pop = dataset["population"]
+        most = national * pop.sum() ** 2 / (pop**2).sum()
+        search, social, tv = flags["channels"]
+        self.assertTrue(national < search["points_per_effect"] < social["points_per_effect"] < most)
+        self.assertEqual((tv["local_share"], tv["points_per_effect"]), (0.0, national))
+        self.assertEqual(flags["points_per_effect"], social["points_per_effect"])
+        self.assertEqual([("no_geo_variation" in c["flags"]) for c in flags["channels"]], [False, False, True])
+        self.assertEqual(reliability.label("high", ["no_geo_variation"]), "medium")
+
+    def test_a_series_in_proportion_to_the_population_has_no_geo_variation(self):
+        dataset = synthetic.geo_small()
+        pop = dataset["population"]
+        dataset["media"][0] = np.outer(pop / pop.sum(), geo_post.national_series(dataset["media"][0]))
+        flags = make_fixtures.geo_data_flags(dataset, synthetic.geo_model_data(dataset))
+        self.assertIn("no_geo_variation", flags["channels"][0]["flags"])
 
 
 class OneGeo(unittest.TestCase):

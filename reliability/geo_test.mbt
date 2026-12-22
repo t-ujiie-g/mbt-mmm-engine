@@ -1,0 +1,99 @@
+///|
+#derive(FromJson)
+priv struct GeoChannelGolden {
+  flags : Array[String]
+  points_per_effect : Double
+  data_level : String
+}
+
+///|
+#derive(FromJson)
+priv struct GeoFlagsGolden {
+  points_per_effect : Double
+  data_level : String
+  channels : Array[GeoChannelGolden]
+}
+
+///|
+#derive(FromJson)
+priv struct GeoLabelCase {
+  data_flags : GeoFlagsGolden
+}
+
+///|
+#derive(FromJson)
+priv struct GeoLabelsGolden {
+  geo_small : GeoLabelCase
+  geo_skewed : GeoLabelCase
+}
+
+///|
+/// The flags of the inputs of a geo dataset, read on `media` instead of its own when given.
+fn geo_flags(
+  dataset : @testdata.GeoDataset,
+  media~ : Array[@model.GeoSeries] = dataset.media,
+) -> @reliability.DataFlags raise {
+  let dataset = { ..dataset, media, }
+  guard dataset.model() is Geo(data) else { fail("not a model of geos") }
+  let country = @reliability.data_flags(
+    media.map(series => series.national()),
+    data.n_base(),
+    @model.GeoSeries::PerGeo(dataset.kpi).national(),
+    52.18,
+  )
+  @reliability.geo_data_flags(country, data)
+}
+
+///|
+test "geo_data_flags match geo_results.json: flags and levels identical, points within 1e-9" {
+  let golden : GeoLabelsGolden = @json.from_json(
+    @json.parse(@testdata.geo_results_golden),
+  )
+  for
+    case_ in [
+      (@testdata.geo_small_fixture, golden.geo_small),
+      (@testdata.geo_skewed_fixture, golden.geo_skewed),
+    ] {
+    let (fixture, { data_flags: want, }) = case_
+    let got = geo_flags(@testdata.GeoDataset::parse(fixture))
+    assert_eq(got.data_level.name(), want.data_level)
+    assert_true(
+      @num.within(got.points_per_effect, want.points_per_effect, 1.0e-9),
+    )
+    assert_eq(got.channels.length(), want.channels.length())
+    for i, channel in got.channels {
+      assert_eq(names(channel.flags), want.channels[i].flags)
+      assert_eq(channel.data_level.name(), want.channels[i].data_level)
+      assert_true(
+        @num.within(
+          channel.points_per_effect,
+          want.channels[i].points_per_effect,
+          1.0e-9,
+        ),
+      )
+    }
+  }
+}
+
+///|
+test "geo_data_flags: a series in proportion to the population, or that never varies, adds no points" {
+  let dataset = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+  let country = dataset.media[0].national()
+  let n_times = country.length()
+  let proportional = @model.GeoSeries::PerGeo(
+    dataset.kpi.mapi((g, _) => country.map(x => x * dataset.population[g])),
+  )
+  let constant = @model.GeoSeries::PerGeo(
+    dataset.kpi.map(_ => FixedArray::make(n_times, 5.0)),
+  )
+  let national = geo_flags(dataset).channels[2].points_per_effect
+  for media in [proportional, constant] {
+    let channel = geo_flags(dataset, media=[
+        media,
+        dataset.media[1],
+        dataset.media[2],
+      ]).channels[0]
+    assert_true(channel.flags.contains(NoGeoVariation))
+    assert_true(@num.within(channel.points_per_effect, national, 1.0e-9))
+  }
+}
