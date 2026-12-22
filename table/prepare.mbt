@@ -8,17 +8,20 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     check_source(source)
   }
   let period = period_of(spec, used)
-  let starts = kept_starts(used, covered, period)
+  let starts = covered_starts(covered, period)
+  if starts.length() < MIN_PERIODS {
+    raise refuse(TooFewPeriods)
+  }
   let kpi_values = finite(
     kpi.name,
     starts,
     to_periods(kpi, starts, period, false),
   )
-  let searched = spec.controls.iter().any(control => control.search_volume)
   let channels = []
   let left_out = []
   for channel in spec.channels {
-    match prepare_channel(spec, channel, searched, starts, period) {
+    let series = channel_series(spec, channel, starts, period)
+    match describe_channel(spec, channel, starts, series) {
       Some(prepared) => channels.push(prepared)
       None => left_out.push(channel.name)
     }
@@ -148,14 +151,14 @@ fn period_of(
 }
 
 ///|
-/// The first days of the periods every group of sources covers, at least `MIN_PERIODS` of them.
-fn kept_starts(
-  used : Array[Source],
+/// The first days of the periods every group of sources covers.
+fn covered_starts(
   covered : Array[Array[Source]],
   period : Granularity,
-) -> Array[Int32] raise PrepareError {
-  let mut first = coverage(used[0]).0
-  let mut end = coverage(used[0]).1
+) -> Array[Int32] {
+  let (from, until) = joined_coverage(covered[0])
+  let mut first = from
+  let mut end = until
   for sources in covered {
     let (from, until) = joined_coverage(sources)
     if from > first {
@@ -165,45 +168,62 @@ fn kept_starts(
       end = until
     }
   }
-  let starts = if first < end { period_starts(first, end, period) } else { [] }
-  if starts.length() < MIN_PERIODS {
-    raise refuse(TooFewPeriods)
+  if first < end {
+    period_starts(first, end, period)
+  } else {
+    []
   }
-  starts
 }
 
 ///|
-/// A channel on the kept periods, or `None` when its variable is 0 throughout and it is left out.
-fn prepare_channel(
+/// The spend and variable of a channel, one value a period, and the frequency of a
+/// reach-and-frequency channel; the spend is 0 for a channel without spend.
+priv struct ChannelSeries {
+  spend : Array[Double]
+  media : Array[Double]
+  frequency : Array[Double]?
+}
+
+///|
+/// The series of a channel on the kept periods.
+fn channel_series(
   spec : Spec,
   channel : ChannelSpec,
-  searched : Bool,
   starts : Array[Int32],
   period : Granularity,
-) -> PreparedChannel? raise PrepareError {
+) -> ChannelSeries raise PrepareError {
   let sources = (names : Array[String]) => {
     names.map(name => find(spec.sources, name))
   }
   let spend = joined(channel.name, sources(channel.spend), starts, period)
-  let (variable, media, frequency) = match
-    (channel.reach, channel.frequency, channel.media) {
+  match (channel.reach, channel.frequency, channel.media) {
     (Some(reach), Some(times), _) => {
-      let (people, per_person) = reach_and_frequency(
+      let (media, frequency) = reach_and_frequency(
         find(spec.sources, reach),
         find(spec.sources, times),
         starts,
         period,
       )
-      (ReachFrequency, people, Some(per_person))
+      { spend, media, frequency: Some(frequency), }
     }
-    (_, _, media) if media.length() > 0 =>
-      (
-        MediaVariable,
-        joined(channel.name, sources(media), starts, period),
-        None,
-      )
-    _ => (MediaVariable, spend, None)
+    (_, _, media) if media.length() > 0 => {
+      let media = joined(channel.name, sources(media), starts, period)
+      { spend, media, frequency: None, }
+    }
+    _ => { spend, media: spend, frequency: None, }
   }
+}
+
+///|
+/// A channel of the table from its series, with its flags and reports, or `None` when its
+/// variable is 0 throughout and it is left out.
+fn describe_channel(
+  spec : Spec,
+  channel : ChannelSpec,
+  starts : Array[Int32],
+  series : ChannelSeries,
+) -> PreparedChannel? raise PrepareError {
+  let { spend, media, frequency, } = series
   if media.iter().all(value => value == 0.0) {
     return None
   }
@@ -225,7 +245,11 @@ fn prepare_channel(
   }
   Some({
     name: channel.name,
-    variable,
+    variable: if channel.reach is Some(_) {
+      ReachFrequency
+    } else {
+      MediaVariable
+    },
     effect: if paid {
       Roi
     } else {
@@ -234,18 +258,15 @@ fn prepare_channel(
     spend,
     media,
     frequency,
-    flags: input_flags(channel, searched, spec.kpi_outcome),
+    flags: input_flags(spec, channel),
     delivery_without_spend,
     spend_without_delivery,
   })
 }
 
 ///|
-fn input_flags(
-  channel : ChannelSpec,
-  searched : Bool,
-  kpi_outcome : Bool,
-) -> Array[InputFlag] {
+fn input_flags(spec : Spec, channel : ChannelSpec) -> Array[InputFlag] {
+  let searched = spec.controls.iter().any(control => control.search_volume)
   let flags = []
   if channel.outcome {
     flags.push(ReportedOutcome)
@@ -256,7 +277,7 @@ fn input_flags(
   if demand_kinds.contains(channel.kind) {
     flags.push(DemandHarvesting)
   }
-  if kpi_outcome {
+  if spec.kpi_outcome {
     flags.push(ReportedKpi)
   }
   flags
@@ -271,13 +292,35 @@ fn prepare_controls(
 ) -> Array[PreparedControl] raise PrepareError {
   let controls : Array[PreparedControl] = []
   for control in spec.controls {
-    let source = find(spec.sources, control.source)
-    let values = to_periods(source, starts, period, control.mean)
     controls.push({
       name: control.source,
-      values: finite(control.source, starts, values),
+      values: control_series(spec, control, starts, period),
     })
   }
+  controls.push_iter(interval_controls(spec, starts, period).iter())
+  controls
+}
+
+///|
+fn control_series(
+  spec : Spec,
+  control : ControlSpec,
+  starts : Array[Int32],
+  period : Granularity,
+) -> Array[Double] raise PrepareError {
+  let source = find(spec.sources, control.source)
+  let values = to_periods(source, starts, period, control.mean)
+  finite(control.source, starts, values)
+}
+
+///|
+/// The periods entered on a screen, as controls.
+fn interval_controls(
+  spec : Spec,
+  starts : Array[Int32],
+  period : Granularity,
+) -> Array[PreparedControl] raise PrepareError {
+  let controls : Array[PreparedControl] = []
   for interval in spec.intervals {
     let ranges = interval_days(interval.name, interval.ranges)
     controls.push({

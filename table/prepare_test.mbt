@@ -241,62 +241,70 @@ fn flag_name(flag : @table.InputFlag) -> String {
 }
 
 ///|
+/// Checks a table against the reference's: exact but for the series, within 1e-12.
+fn check_table(
+  name : String,
+  got : @table.Prepared,
+  want : PreparedJson,
+) -> Unit raise {
+  assert_eq(got.period, granularity_of(want.period))
+  assert_eq(got.periods_per_year, want.periods_per_year)
+  assert_eq(got.starts, want.starts)
+  assert_true(close(got.kpi, want.kpi), msg="\{name}: kpi")
+  assert_eq(got.left_out, want.left_out)
+  assert_eq(got.spread, want.spread)
+  assert_eq(got.dropped_days, want.dropped_days.to_array())
+  assert_eq(
+    got.overlap_days,
+    want.overlap_days.map(o => (o.channel, role_of(o.role), o.days)),
+  )
+  assert_eq(got.channels.length(), want.channels.length())
+  for i, channel in got.channels {
+    let expected = want.channels[i]
+    assert_eq(channel.name, expected.name)
+    assert_eq(
+      channel.variable,
+      if expected.variable == "reach_frequency" {
+        ReachFrequency
+      } else {
+        MediaVariable
+      },
+    )
+    assert_eq(
+      channel.effect,
+      if expected.effect == "roi" {
+        Roi
+      } else {
+        Share
+      },
+    )
+    assert_true(close(channel.spend, expected.spend), msg="\{name}: spend")
+    assert_true(close(channel.media, expected.media), msg="\{name}: media")
+    match (channel.frequency, numbers_or_none(Some(expected.frequency))) {
+      (Some(got), Some(want)) => assert_true(close(got, want))
+      (None, None) => ()
+      _ => fail("\{name}: frequency")
+    }
+    assert_eq(channel.flags.map(flag_name), expected.flags)
+    assert_eq(channel.delivery_without_spend, expected.delivery_without_spend)
+    assert_eq(channel.spend_without_delivery, expected.spend_without_delivery)
+  }
+  assert_eq(got.controls.length(), want.controls.length())
+  for i, control in got.controls {
+    assert_eq(control.name, want.controls[i].name)
+    assert_true(
+      close(control.values, want.controls[i].values),
+      msg=control.name,
+    )
+  }
+}
+
+///|
 test "prepare makes the tables of prepare.json" {
   let golden = prepare_cases()
   assert_eq(golden.tables.length(), 5)
   for name, case in golden.tables {
-    let got = @table.prepare(spec_of(case.spec))
-    let want = case.table
-    assert_eq(got.period, granularity_of(want.period))
-    assert_eq(got.periods_per_year, want.periods_per_year)
-    assert_eq(got.starts, want.starts)
-    assert_true(close(got.kpi, want.kpi), msg="\{name}: kpi")
-    assert_eq(got.left_out, want.left_out)
-    assert_eq(got.spread, want.spread)
-    assert_eq(got.dropped_days, want.dropped_days.to_array())
-    assert_eq(
-      got.overlap_days,
-      want.overlap_days.map(o => (o.channel, role_of(o.role), o.days)),
-    )
-    assert_eq(got.channels.length(), want.channels.length())
-    for i, channel in got.channels {
-      let expected = want.channels[i]
-      assert_eq(channel.name, expected.name)
-      assert_eq(
-        channel.variable,
-        if expected.variable == "reach_frequency" {
-          ReachFrequency
-        } else {
-          MediaVariable
-        },
-      )
-      assert_eq(
-        channel.effect,
-        if expected.effect == "roi" {
-          Roi
-        } else {
-          Share
-        },
-      )
-      assert_true(close(channel.spend, expected.spend), msg="\{name}: spend")
-      assert_true(close(channel.media, expected.media), msg="\{name}: media")
-      match (channel.frequency, numbers_or_none(Some(expected.frequency))) {
-        (Some(got), Some(want)) => assert_true(close(got, want))
-        (None, None) => ()
-        _ => fail("\{name}: frequency")
-      }
-      assert_eq(channel.flags.map(flag_name), expected.flags)
-      assert_eq(channel.delivery_without_spend, expected.delivery_without_spend)
-      assert_eq(channel.spend_without_delivery, expected.spend_without_delivery)
-    }
-    assert_eq(got.controls.length(), want.controls.length())
-    for i, control in got.controls {
-      assert_eq(control.name, want.controls[i].name)
-      assert_true(
-        close(control.values, want.controls[i].values),
-        msg=control.name,
-      )
-    }
+    check_table(name, @table.prepare(spec_of(case.spec)), case.table)
   }
 }
 

@@ -90,8 +90,16 @@ fn refused_prepare(error : @table.PrepareError) -> Int32 {
   w.string(error.source())
   w.i32(error.count())
   w.i32s(error.days())
+  write_strings(w, error.geos())
   detail.val = w.to_bytes()
   ERROR_PREPARE
+}
+
+///|
+/// Writes a packed list of strings.
+fn write_strings(w : @wasmio.Writer, strings : Array[String]) -> Unit {
+  w.i32(strings.length())
+  strings.each(s => w.string(s))
 }
 
 ///|

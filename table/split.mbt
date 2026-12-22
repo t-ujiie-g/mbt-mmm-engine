@@ -76,6 +76,26 @@ pub fn split_sum(
   if days.length() != keys.length() || days.length() != values.length() {
     raise refuse(BadSource)
   }
+  let (names, index_of_row) = split_names(keys)
+  let distinct = distinct_sorted(days)
+  let series = Array::makei(names.length(), _ => {
+    Array::make(distinct.length(), 0.0)
+  })
+  for row, day in days {
+    if values[row] is Some(value) {
+      let at = distinct.binary_search(day).unwrap_or(0)
+      series[index_of_row[row]][at] += value
+    }
+  }
+  (names, distinct, series)
+}
+
+///|
+/// The distinct values of a `split` column in order of appearance, at most `MAX_SPLIT_CHANNELS`,
+/// and the index of each row's value among them.
+fn split_names(
+  keys : Array[String],
+) -> (Array[String], Array[Int32]) raise PrepareError {
   let names : Array[String] = []
   let index_of_row = Array::make(keys.length(), 0)
   for row, key in keys {
@@ -98,15 +118,5 @@ pub fn split_sum(
     }
     index_of_row[row] = found
   }
-  let distinct = distinct_sorted(days)
-  let series = Array::makei(names.length(), _ => {
-    Array::make(distinct.length(), 0.0)
-  })
-  for row, day in days {
-    if values[row] is Some(value) {
-      let at = distinct.binary_search(day).unwrap_or(0)
-      series[index_of_row[row]][at] += value
-    }
-  }
-  (names, distinct, series)
+  (names, index_of_row)
 }

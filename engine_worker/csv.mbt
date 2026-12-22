@@ -137,6 +137,19 @@ pub fn read_dates(column : Int32) -> Int32 {
 }
 
 ///|
+/// The cells of column `column` in the data rows of a file.
+fn column_cells(read : @table.CsvTable, column : Int32) -> Array[String] {
+  Array::makei(read.rows.length() - 1, row => read.rows[row + 1][column])
+}
+
+///|
+/// A packed list of pairs of strings: a value and the group it is put in.
+fn read_groups(r : @wasmio.Reader) -> Array[(String, String)] {
+  // The smallest packed size of a pair of strings bounds their count.
+  Array::makei(r.count(8), _ => (r.string(), r.string()))
+}
+
+///|
 /// Splits the long rows of the CSV file read last by the values of column
 /// `column` (FORMATS.md "Column roles", `split`). Returns the number of bytes,
 /// `ERROR_PREPARE`, or `ERROR_INPUT` for input that does not match its rows.
@@ -149,12 +162,11 @@ pub fn split(column : Int32) -> Int32 {
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
   let days = r.i32s()
   let values = r.f64s().map(nan_to_none)
-  // The smallest packed size of a pair of strings bounds their count.
-  let groups = Array::makei(r.count(8), _ => (r.string(), r.string()))
+  let groups = read_groups(r)
   guard r.ok() && r.at_end() && days.length() == n && values.length() == n else {
     return ERROR_INPUT
   }
-  let cells = Array::makei(n, row => read.rows[row + 1][column])
+  let cells = column_cells(read, column)
   let (names, sorted, series) = @table.split_sum(
     days,
     @table.group_keys(cells, groups),
@@ -163,10 +175,7 @@ pub fn split(column : Int32) -> Int32 {
     error => return refused_prepare(error)
   }
   let w = @wasmio.Writer::new()
-  w.i32(names.length())
-  for name in names {
-    w.string(name)
-  }
+  write_strings(w, names)
   w.i32s(sorted)
   for values in series {
     w.f64s(values)
@@ -187,15 +196,12 @@ pub fn split_values(column : Int32) -> Int32 {
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
   let values = r.f64s().map(nan_to_none)
   guard r.ok() && r.at_end() && values.length() == n else { return ERROR_INPUT }
-  let cells = Array::makei(n, row => read.rows[row + 1][column])
+  let cells = column_cells(read, column)
   let (names, totals) = @table.split_values(cells, values) catch {
     error => return refused_prepare(error)
   }
   let w = @wasmio.Writer::new()
-  w.i32(names.length())
-  for name in names {
-    w.string(name)
-  }
+  write_strings(w, names)
   w.f64s(FixedArray::from_array(totals))
   written_bytes(w.to_bytes())
 }
