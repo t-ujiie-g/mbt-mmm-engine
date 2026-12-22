@@ -315,7 +315,7 @@ else {
       const level = Float64Array.from({ length: CHAINS * keep }, (_, d) => sum(Array.from({ length: sizes.tau }, (_, i) => pooled[at.tau + i][d])) / G);
       const { max_rhat: worstRhat, min_ess_bulk: worstEss } = worstOf(coordinates);
       const summary = {
-        setting: s,
+        setting: s === "defaults_only" ? "defaults" : s,
         seed,
         warmup,
         draws: keep,
