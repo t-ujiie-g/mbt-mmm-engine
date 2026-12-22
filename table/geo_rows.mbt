@@ -36,30 +36,15 @@ fn GeoSource::read(
 }
 
 ///|
-/// The rows of the geos put in `target` as one source (`join`).
-fn GeoSource::of_geo(
-  self : GeoSource,
-  target : String,
-  mean : Bool,
-  people : People?,
-) -> Source raise PrepareError {
+/// The geos of the file put in `target`, or with `None` every geo.
+fn GeoSource::members(self : GeoSource, target : String?) -> Array[Int32] {
   let members = []
   for geo, put_in in self.put_in {
-    if put_in == target {
+    if target is None || target == Some(put_in) {
       members.push(geo)
     }
   }
-  self.join(members, mean, people)
-}
-
-///|
-/// The rows of every geo as one source (`join`).
-fn GeoSource::of_country(
-  self : GeoSource,
-  mean : Bool,
-  people : People?,
-) -> Source raise PrepareError {
-  self.join(Array::makei(self.geos.length(), geo => geo), mean, people)
+  members
 }
 
 ///|
@@ -74,9 +59,6 @@ fn GeoSource::join(
 ) -> Source raise PrepareError {
   let source = self.source
   let names = members.map(geo => self.geos[geo])
-  if source.role is (Reach | Frequency) && members.length() > 1 {
-    raise refuse(ReachOverGeos, source=source.name, geos=names)
-  }
   let by_day = self.rows_by_day(members)
   self.check_days(by_day, members, mean)
   let weights : Array[Double] = if mean && members.length() > 1 {
@@ -112,19 +94,25 @@ fn is_activity(role : Role) -> Bool {
 }
 
 ///|
+/// The rows of the geos `members`, in file order.
+fn GeoSource::rows_of(self : GeoSource, members : Array[Int32]) -> Array[Int32] {
+  let is_member = Array::make(self.geos.length(), false)
+  for geo in members {
+    is_member[geo] = true
+  }
+  Array::makei(self.geo_of_row.length(), row => row).filter(row => {
+    is_member[self.geo_of_row[row]]
+  })
+}
+
+///|
 /// The rows of the geos `members`, those of one day together in file order, the days ascending.
 fn GeoSource::rows_by_day(
   self : GeoSource,
   members : Array[Int32],
 ) -> Array[Array[Int32]] {
-  let is_member = Array::make(self.geos.length(), false)
-  for geo in members {
-    is_member[geo] = true
-  }
   let days = self.source.days
-  let rows = Array::makei(days.length(), row => row).filter(row => {
-    is_member[self.geo_of_row[row]]
-  })
+  let rows = self.rows_of(members)
   rows.sort_by((a, b) => {
     if days[a] != days[b] {
       days[a].compare(days[b])

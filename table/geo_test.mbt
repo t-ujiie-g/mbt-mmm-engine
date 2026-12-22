@@ -23,10 +23,18 @@ priv struct GeoFieldsJson {
 
 ///|
 #derive(FromJson)
+priv struct AbsentGeosJson {
+  source : String
+  geos : Array[String]
+}
+
+///|
+#derive(FromJson)
 priv struct PreparedGeoJson {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  absent_geos : Array[AbsentGeosJson]
   national_only : Array[Int32]
   table : PreparedJson
 }
@@ -139,7 +147,7 @@ fn geo_refusal(spec : @table.GeoSpec, max_geos : Int32) -> @table.PrepareError? 
 ///|
 test "prepare_geo makes the tables of prepare_geo.json" {
   let golden = geo_cases()
-  assert_eq(golden.tables.length(), 7)
+  assert_eq(golden.tables.length(), 10)
   for name, case in golden.tables {
     let got = @table.prepare_geo(
       geo_spec_of(case.spec),
@@ -148,6 +156,10 @@ test "prepare_geo makes the tables of prepare_geo.json" {
     assert_eq(got.geos, case.table.geos)
     assert_eq(got.population, case.table.population)
     assert_eq(got.ignored_population, case.table.ignored_population)
+    assert_eq(
+      got.absent_geos,
+      case.table.absent_geos.map(absent => (absent.source, absent.geos)),
+    )
     assert_eq(got.national_only, case.table.national_only)
     check_table(name, got.table, case.table.table)
   }
@@ -156,7 +168,7 @@ test "prepare_geo makes the tables of prepare_geo.json" {
 ///|
 test "prepare_geo refuses every case of prepare_geo.json, naming the source, days and geos" {
   let golden = geo_cases()
-  assert_eq(golden.errors.length(), 37)
+  assert_eq(golden.errors.length(), 46)
   for name, case in golden.errors {
     guard geo_refusal(geo_spec_of(case.spec), golden.max_geos) is Some(error) else {
       fail("\{name} was not refused")

@@ -30,7 +30,6 @@ pub(all) enum PrepareKind {
   BadPopulation
   MissingPopulation
   GeoPeriodsDiffer
-  ReachOverGeos
 }
 
 ///|
@@ -65,7 +64,6 @@ pub fn PrepareKind::name(self : PrepareKind) -> String {
     BadPopulation => "bad_population"
     MissingPopulation => "missing_population"
     GeoPeriodsDiffer => "geo_periods_differ"
-    ReachOverGeos => "reach_over_geos"
   }
 }
 

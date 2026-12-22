@@ -545,7 +545,12 @@ function takePrepared(u) {
 // every other series one row per geo or, when national, one series: as `buildGeo` takes them.
 export function unpackPreparedGeo(bytesOf) {
   const u = new Unpacker(bytesOf);
-  const head = { geos: u.strings(), population: u.f64s(), ignored_population: u.strings() };
+  const head = {
+    geos: u.strings(),
+    population: u.f64s(),
+    ignored_population: u.strings(),
+    absent_geos: u.list((a) => ({ source: a.string(), geos: a.strings() })),
+  };
   const nationalOnly = u.i32s();
   const table = takePrepared(u);
   checkEnd(u);

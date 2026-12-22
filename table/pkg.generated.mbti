@@ -246,7 +246,6 @@ pub(all) enum PrepareKind {
   BadPopulation
   MissingPopulation
   GeoPeriodsDiffer
-  ReachOverGeos
 }
 pub fn PrepareKind::name(Self) -> String
 
@@ -284,6 +283,7 @@ pub struct PreparedGeo {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  absent_geos : Array[(String, Array[String])]
   national_only : Array[Int32]
   table : Prepared
 }
