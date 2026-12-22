@@ -120,3 +120,32 @@ test "geo_data_flags: a series in proportion to the population, or that never va
     assert_true(@num.within(channel.points_per_effect, national, 1.0e-9))
   }
 }
+
+///|
+test "geo_data_flags: geos that cancel out in the country clear low_variation, a flat channel keeps it" {
+  let dataset = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+  let n_times = dataset.kpi[0].length()
+  let swinging = (size : Double) => {
+    @model.GeoSeries::PerGeo(
+      dataset.kpi.mapi((g, _) => {
+        FixedArray::makei(n_times, t => {
+          let up = if t % 2 == g % 2 { 1.0 } else { -1.0 }
+          dataset.population[g] + (if g < 2 { size * up } else { 0.0 })
+        })
+      }),
+    )
+  }
+  for
+    case_ in [
+      (swinging(0.5 * dataset.population[0]), false),
+      (swinging(0.0), true),
+    ] {
+    let (media, flat) = case_
+    let channel = geo_flags(dataset, media=[
+        media,
+        dataset.media[1],
+        dataset.media[2],
+      ]).channels[0]
+    assert_eq(channel.flags.contains(LowVariation), flat)
+  }
+}

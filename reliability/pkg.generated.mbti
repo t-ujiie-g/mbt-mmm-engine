@@ -21,6 +21,8 @@ pub const INTERVAL_MEDIUM : Double = 3.0
 
 pub const KPI_LIKE_CORRELATION : Double = 0.95
 
+pub const LOCAL_VARIATION_SHARE : Double = 0.5
+
 pub const MAD_SCALE : Double = 1.4826
 
 pub const MAX_CORRELATION : Double = 0.8

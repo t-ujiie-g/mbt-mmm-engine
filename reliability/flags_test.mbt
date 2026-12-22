@@ -98,6 +98,7 @@ test "the thresholds of the labels are MODEL.md's" {
   assert_eq(@reliability.SEASON_OVERLAP, 0.4)
   assert_eq(@reliability.MIN_EFFECT_SHARE, 0.02)
   assert_eq(@reliability.MIN_LOCAL_SHARE, 0.05)
+  assert_eq(@reliability.LOCAL_VARIATION_SHARE, 0.5)
 }
 
 ///|

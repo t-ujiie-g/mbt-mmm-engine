@@ -1,8 +1,9 @@
 // The candidate rules of the labels of a geo model on the trials geo_labels.mjs kept: every
 // combination of the candidates below, all of them written, none chosen.
-//   node bench/decisions/geo_labels_report.mjs
+//   node bench/decisions/geo_labels_report.mjs [--confirm]   (on the trials of new seeds, geo_labels_confirm.json)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { flag } from "../lib/args.mjs";
 import { root } from "../lib/repo.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { median, quantile, round3, share, sum } from "../lib/stats.mjs";
@@ -12,7 +13,8 @@ const kept = (name) => {
   const file = join(root, "bench/results", `${name}.json`);
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 };
-const { runs, sampler, measured, engine_commit } = kept("geo_labels");
+const TRIALS = flag("--confirm") ? "geo_labels_confirm" : "geo_labels";
+const { runs, sampler, measured, engine_commit } = kept(TRIALS);
 const rule = labelRule();
 const T = rule.thresholds;
 // A channel whose variation within the geos is less than this apart from the other geos' has none
@@ -273,11 +275,13 @@ const beside = (name) => {
   const runsOf = (list) => ({ max_rhat: round3(median(list.map((t) => t.geo.run.max_rhat))), min_ess_bulk: round3(median(list.map((t) => t.geo.run.min_ess_bulk))), with_divergences: list.filter((t) => t.geo.run.divergent > 0).length });
   return { sampler: other.sampler, trials: other.runs.length, geo: of("geo"), national: of("national"), convergence_medians: { first: runsOf(runs.filter((r) => other.runs.some((t) => t.name === r.name))), again: runsOf(other.runs) } };
 };
-out.default_sampler = beside("geo_labels_default_sampler");
-out.eta_sd = { 0.5: beside("geo_labels_eta_0_5"), 0.1: beside("geo_labels_eta_0_1") };
+if (!flag("--confirm")) {
+  out.default_sampler = beside("geo_labels_default_sampler");
+  out.eta_sd = { 0.5: beside("geo_labels_eta_0_5"), 0.1: beside("geo_labels_eta_0_1") };
+}
 
 const line = (s) => `h/m/l ${s.labels.high}/${s.labels.medium}/${s.labels.low} | high miss ${s.high.missed}/${s.high.n} ${s.high.share} ${s.high.by_trial_95} | h+m miss ${s.high_or_medium.missed}/${s.high_or_medium.n} ${s.high_or_medium.share} ${s.high_or_medium.by_trial_95} | wrong h ${s.high.wrong} hm ${s.high_or_medium.wrong} | low miss ${s.low.missed}/${s.low.n} | right ${s.right}, not high ${s.right_not_high}, low ${s.right_low}`;
 for (const c of combinations) console.log(Object.values(c.rule).join(" / "), line(c));
 console.log("national run", line(out.national_run.with_volume_rule));
 console.log("national run, no volume rule", line(out.national_run.without));
-writeResult("geo_labels_rules", out);
+writeResult(`${TRIALS}_rules`, out);
