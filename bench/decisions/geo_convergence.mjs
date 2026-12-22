@@ -145,6 +145,24 @@ const tiedTo = (series, columns, names) =>
     }),
   );
 
+// The ROI of television has two modes, one on each side of TV_VALLEY: how the chains share them, and
+// what goes with each.
+const TV_VALLEY = 1;
+function modesOfTv(chainsOf, names) {
+  const roi = chainsOf[names.indexOf("log_roi[tv]")].map((c) => c.map(Math.exp));
+  const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+  const alpha = chainsOf[names.indexOf("logit_alpha[tv]")].map((c) => c.map(sigmoid));
+  const ec = chainsOf[names.indexOf("ec[tv]")].map((c) => c.map((x) => 0.1 + 9.9 * sigmoid(x)));
+  const middle = (series, below) => short(quantile(Float64Array.from(series.flatMap((c, i) => Array.from(c).filter((_, d) => roi[i][d] < TV_VALLEY === below))).sort(), 0.5));
+  const mode = (below) => ({ roi: middle(roi, below), alpha: middle(alpha, below), ec: middle(ec, below) });
+  return {
+    below: mode(true),
+    above: mode(false),
+    share_below_chains: roi.map((c) => short(c.filter((v) => v < TV_VALLEY).length / c.length)),
+    crossings_chains: roi.map((c) => c.reduce((n, v, d) => n + (d > 0 && v < TV_VALLEY !== c[d - 1] < TV_VALLEY ? 1 : 0), 0)),
+  };
+}
+
 // The national quantities of every draw, by name: each ROI and share, the baseline's share, and
 // the baseline of the country every eighth week (MODEL.md "Results of a geo model").
 function nationalOf(dataset, { at, sizes, G, C, Kc }, columns) {
@@ -320,6 +338,7 @@ else {
         national,
         knot_with_mean_tau: Array.from({ length: sizes.knot }, (_, k) => short(correlation(pooled[at.knot + k], level))),
         tied_to: tiedTo({ mean_tau: level, "log_roi[tv]": pooled[names.indexOf("log_roi[tv]")], "log_roi[video]": pooled[names.indexOf("log_roi[video]")] }, pooled, names),
+        tv_modes: modesOfTv(chainsOf, names),
         coordinates,
       };
       if (s === chosen[0]) summary.correlation_matrix = extremes(pooled, names);
