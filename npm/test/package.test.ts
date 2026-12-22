@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { EFFECTS, EVENT_FLAGS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, ROLES, VARIABLES } from "../src/names.ts";
-import { DEFAULT_SAMPLER, MAX_CHAINS, isWhole, samplerSettings } from "../src/settings.ts";
+import { DEFAULT_SAMPLER, MAX_CHAINS, MAX_TRANSITIONS, isWhole, samplerSettings } from "../src/settings.ts";
 import { ENGINE_VERSION } from "../src/version.ts";
 
 const source = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -77,6 +77,8 @@ test("a whole number is a safe integer from its minimum", () => {
 test("sampler settings fill in the defaults and refuse what a run cannot be made with", () => {
   assert.deepEqual(samplerSettings({ seed: 3 }), { seed: 3, ...DEFAULT_SAMPLER, multipliers: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] });
   assert.equal(samplerSettings({ seed: 0, chains: MAX_CHAINS }).chains, MAX_CHAINS);
+  const longest = samplerSettings({ seed: 0, warmup: MAX_TRANSITIONS, draws: MAX_TRANSITIONS });
+  assert.equal(longest.warmup + longest.draws, 2_000_000);
   const bad = [
     { seed: -1 },
     { seed: 2 ** 53 },
@@ -85,7 +87,9 @@ test("sampler settings fill in the defaults and refuse what a run cannot be made
     { seed: 1, chains: MAX_CHAINS + 1 },
     { seed: 1, warmup: -1 },
     { seed: 1, warmup: 0.5 },
+    { seed: 1, warmup: MAX_TRANSITIONS + 1 },
     { seed: 1, draws: 0 },
+    { seed: 1, draws: MAX_TRANSITIONS + 1 },
     { seed: 1, draws: 2000.5 },
     { seed: 1, targetAccept: 0 },
     { seed: 1, targetAccept: 1 },
