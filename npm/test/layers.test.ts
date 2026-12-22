@@ -79,6 +79,15 @@ test("the model of the groups sums each group's spend, keeps its media's input f
   assert.equal(m.kpi, MODEL.kpi);
 });
 
+test("the media before the KPI of a group is that of its media whose variable is their spend", () => {
+  const histories = [[1, 2, 3], [50, 50, 50], [4], [6, 6, 6]];
+  const channels = MODEL.channels.map((c, i) => ({ ...c, mediaHistory: histories[i] }));
+  const m = groupModel({ ...MODEL, channels }, { groupOf: [0, 0, 0, -1], names: ["all"] });
+  // a2 is not its spend and adds nothing; b1 has one week, after two of zeros.
+  assert.deepEqual(m.channels.map((c) => c.mediaHistory), [[1, 2, 7], [6, 6, 6]]);
+  assert.deepEqual(groupModel(MODEL, GROUPING).channels[0].mediaHistory, []);
+});
+
 test("a grouping that does not fit the model is refused", () => {
   for (const g of [
     { groupOf: [0, 0, 1], names: ["a", "b"] },

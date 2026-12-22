@@ -282,7 +282,7 @@ class Tables(unittest.TestCase):
         kept = [(d, v) for d, v in zip(spec["sources"][1]["days"], spec["sources"][1]["values"]) if first <= d < first + 70 and v is not None]
         np.testing.assert_allclose(sum(tv["spend"]), sum(v for _, v in kept), rtol=1e-14)
         self.assertEqual((search["effect"], search["flags"]), ("roi", ["no_search_volume"]))
-        self.assertIs(search["media"], search["spend"])
+        self.assertEqual(search["media"], search["spend"])
         self.assertEqual((site["effect"], site["flags"], site["spend"]), ("share", ["reported_outcome", "demand_harvesting"], [0.0] * 10))
         self.assertEqual(site["delivery_without_spend"], [])
         price, flyers, sale = table["controls"]
@@ -402,6 +402,31 @@ class Tables(unittest.TestCase):
         self.assertEqual(table["overlap_days"], [{"channel": "search", "role": "spend", "days": 7}])
         self.assertEqual(table["dropped_days"]["search_second"], 7)
         self.assertEqual(tv["effect"], "roi")
+
+    def test_media_before_the_kept_weeks_is_the_history_of_its_channel(self):
+        spec = prepare_cases.media_before_sales()
+        table = prep.prepare(spec)
+        by_name = {source["name"]: source for source in spec["sources"]}
+        tv, search, video, posts = table["channels"]
+        self.assertEqual(table["starts"][0], D(2026, 3, 2))
+        self.assertEqual(tv["media_history"], [x or 0.0 for x in by_name["tv_impressions"]["values"][:5]])
+        self.assertEqual(len(tv["spend"]), 10)
+        # The file by day starts on a Wednesday: that week is not whole, and the week after it is the first.
+        by_day = by_name["search_daily"]["values"]
+        self.assertEqual(search["media_history"][:2], [sum(by_day[5:12]), sum(by_day[12:19])])
+        self.assertEqual(search["media_history"][3], sum(by_day[26:33]) + by_name["search_spend"]["values"][0])
+        # Two weeks have both a reach and a frequency.
+        self.assertEqual(video["media_history"], [0.0] * 3 + [by_name["video_reach"]["values"][2], 0.0])
+        self.assertEqual(video["frequency_history"], [0.0] * 3 + [1.5, 0.0])
+        self.assertEqual((posts["media_history"], posts["frequency_history"]), ([0.0] * 5, None))
+        self.assertEqual(table["left_out"], ["press"])
+        dropped = {"tv_spend": 7, "search_daily": 5, "video_reach": 14, "press_spend": 21, "price": 14}
+        self.assertEqual(table["dropped_days"], {name: dropped.get(name, 0) for name in by_name})
+
+    def test_no_media_before_the_kept_weeks_gives_an_empty_history(self):
+        for channel in prep.prepare(prepare_cases.weekly_sources())["channels"]:
+            self.assertEqual(channel["media_history"], [])
+            self.assertEqual(channel["frequency_history"], None if channel["frequency"] is None else [])
 
     def test_a_joined_sum_past_the_largest_double_names_the_channel(self):
         with self.assertRaises(prep.PrepareError) as raised:
@@ -571,6 +596,21 @@ class Geography(unittest.TestCase):
         week = np.reshape(search["spend"], (3, -1))[:, 7]
         self.assertGreater(week.sum(), 0.0)
         np.testing.assert_allclose(week, week.sum() * media / media.sum(), rtol=1e-13)
+
+    def test_media_before_the_kept_weeks_is_the_history_of_each_geo(self):
+        made = prep.prepare_geo(prepare_cases.media_before_regional_sales())
+        table = made["table"]
+        search, video, tv, social = table["channels"]
+        self.assertEqual([len(channel["media_history"]) for channel in table["channels"]], [12, 12, 4, 12])
+        self.assertEqual(search["media_history"], [0.0, 90.0, 107.0, 124.0] + [0.0] * 8)
+        self.assertEqual([x > 0.0 for x in video["media_history"]], [f > 0.0 for f in video["frequency_history"]])
+        self.assertEqual(social["media_history"], [0.0, 0.0, 0.0, 700.0, 0.0, 0.0, 0.0, 813.0, 0.0, 0.0, 0.0, 926.0])
+        self.assertEqual(table["left_out"], ["radio"])
+        self.assertEqual({name: days for name, days in table["dropped_days"].items() if days}, {"tv_spend": 7, "radio_spend": 21})
+        # The country's table of the same sources has the sum over the geos.
+        country = prep.prepare_geo({**prepare_cases.media_before_regional_sales(), "country": True})["table"]["channels"]
+        for channel, whole in ((search, country[0]), (social, country[3])):
+            np.testing.assert_allclose(np.reshape(channel["media_history"], (3, 4)).sum(axis=0), whole["media_history"], rtol=1e-13)
 
     def test_a_national_spend_without_media_in_any_geo_is_left_out(self):
         spec = prepare_cases.national_spend()

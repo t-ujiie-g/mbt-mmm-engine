@@ -106,9 +106,9 @@ pub const XI_SD : Double = 5.0
 
 pub fn base_design(Int32, Config, Array[FixedArray[Double]]) -> Array[FixedArray[Double]] raise @transform.BaselineError
 
-pub fn build_channel_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
+pub fn build_channel_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], history? : Int32, kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
 
-pub fn build_geo_model(Array[FixedArray[Double]], FixedArray[Double], Array[GeoSeries], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[GeoSeries], frequency? : Array[GeoSeries?], controls? : Array[GeoSeries], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double, sigma_per_geo? : Bool) -> Model raise
+pub fn build_geo_model(Array[FixedArray[Double]], FixedArray[Double], Array[GeoSeries], Array[FixedArray[Double]], Int32, Array[Channel], media~ : Array[GeoSeries], frequency? : Array[GeoSeries?], history? : Int32, controls? : Array[GeoSeries], per_capita? : Array[Bool], kpi_value? : Double, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double, sigma_per_geo? : Bool) -> Model raise
 
 pub fn build_model_data(FixedArray[Double], Array[FixedArray[Double]], Array[FixedArray[Double]], Int32, coef_sd? : FixedArray[Double], group? : FixedArray[Int32], group_rho? : Double) -> ModelData raise
 
@@ -163,6 +163,7 @@ pub suberror DataError {
   NotFinite(Series)
   Negative(Series)
   MaxLag(Int32)
+  History(Int32)
   KpiValue
   FrequencyWithoutReach(channel~ : Int32)
   ShareOfNoKpi(channel~ : Int32)
@@ -176,6 +177,7 @@ pub suberror GeoError {
   GeoCount(Int32)
   Population
   MixedChannel(channel~ : Int32)
+  NationalPerCapita(control~ : Int32)
 }
 
 pub suberror ParamsError {
@@ -272,6 +274,7 @@ pub struct ModelData {
   y_mean : Double
   y_std : Double
   max_lag : Int32
+  history : Int32
   frequency : Array[FixedArray[Double]]
   is_rf : FixedArray[Bool]
   is_share : FixedArray[Bool]
@@ -305,6 +308,7 @@ pub struct ModelData {
   pool_log_norm : FixedArray[Double]
   pool_of : FixedArray[Int32]
 }
+pub fn ModelData::in_periods(Self, FixedArray[Double]) -> FixedArray[Double]
 pub fn ModelData::n_base(Self) -> Int32
 pub fn ModelData::n_channels(Self) -> Int32
 pub fn ModelData::n_params(Self) -> Int32

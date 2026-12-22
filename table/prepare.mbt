@@ -17,15 +17,17 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     starts,
     to_periods(kpi, starts, period, false),
   )
-  let channels = []
+  let kept = []
   let left_out = []
   for channel in spec.channels {
     let series = channel_series(spec, channel, starts, period)
     match describe_channel(spec, channel, starts, series) {
-      Some(prepared) => channels.push(prepared)
+      Some(prepared) =>
+        kept.push({ channel, prepared, projects: [(None, spec)], })
       None => left_out.push(channel.name)
     }
   }
+  let (channels, history) = with_history(spec, kept, starts, period)
   {
     period,
     periods_per_year: period.periods_per_year(),
@@ -34,7 +36,7 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     channels,
     controls: prepare_controls(spec, starts, period),
     left_out,
-    dropped_days: dropped_days(used, starts, period),
+    dropped_days: dropped_days(used, starts, period, history),
     spread: spread(used, period),
     overlap_days: overlaps(spec),
   }
@@ -192,25 +194,27 @@ fn channel_series(
   starts : Array[Int32],
   period : Granularity,
 ) -> ChannelSeries raise PrepareError {
-  let sources = (names : Array[String]) => {
-    names.map(name => find(spec.sources, name))
-  }
-  let spend = joined(channel.name, sources(channel.spend), starts, period)
-  match (channel.reach, channel.frequency, channel.media) {
-    (Some(reach), Some(times), _) => {
-      let (media, frequency) = reach_and_frequency(
-        find(spec.sources, reach),
-        find(spec.sources, times),
-        starts,
-        period,
-      )
-      { spend, media, frequency: Some(frequency), }
+  let sources = channel.spend.map(name => find(spec.sources, name))
+  let spend = joined(channel.name, sources, starts, period)
+  let (media, frequency) = variable_series(spec, channel, starts, period)
+  { spend, media, frequency, }
+}
+
+///|
+/// The variable of a channel in each period, and its frequency for reach and frequency.
+fn variable_series(
+  spec : Spec,
+  channel : ChannelSpec,
+  starts : Array[Int32],
+  period : Granularity,
+) -> (Array[Double], Array[Double]?) raise PrepareError {
+  match variable_sources(spec, channel) {
+    [[reach], [frequency]] => {
+      let (media, times) = reach_and_frequency(reach, frequency, starts, period)
+      (media, Some(times))
     }
-    (_, _, media) if media.length() > 0 => {
-      let media = joined(channel.name, sources(media), starts, period)
-      { spend, media, frequency: None, }
-    }
-    _ => { spend, media: spend, frequency: None, }
+    [summed, ..] => (joined(channel.name, summed, starts, period), None)
+    [] => raise refuse(BadChannel, source=channel.name)
   }
 }
 
@@ -257,7 +261,9 @@ fn describe_channel(
     },
     spend,
     media,
+    media_history: [],
     frequency,
+    frequency_history: None,
     flags: input_flags(spec, channel),
     delivery_without_spend,
     spend_without_delivery,
@@ -388,11 +394,13 @@ fn interval_variable(
 }
 
 ///|
-/// The days of each source, once per name, outside the kept periods.
+/// The days of each source, once per name, outside the kept periods and before the first day used
+/// of it that `history` gives (`with_history`).
 fn dropped_days(
   used : Array[Source],
   starts : Array[Int32],
   period : Granularity,
+  history : Array[(String, Int32)],
 ) -> Array[(String, Int32)] {
   let last = period_end(starts[starts.length() - 1], period)
   let dropped_days : Array[(String, Int32)] = []
@@ -400,10 +408,16 @@ fn dropped_days(
     if dropped_days.iter().any(entry => entry.0 == source.name) {
       continue
     }
+    let mut first = starts[0]
+    for entry in history {
+      if entry.0 == source.name && entry.1 < first {
+        first = entry.1
+      }
+    }
     let (from, until) = coverage(source)
     let mut dropped = 0
     for day in from..<until {
-      if day < starts[0] || day >= last {
+      if day < first || day >= last {
         dropped += 1
       }
     }

@@ -16,7 +16,8 @@ pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
 ///|
 /// The shape of channel `channel` for the variable `x` and, for reach and frequency, the frequency
 /// `f` and `log f` of each of its series, into `out`: the weighted sum over the series of
-/// `hill(adstock(x))` or `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo model").
+/// `hill(adstock(x))` or `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo
+/// model") in the last `out.length()` periods of `x`.
 fn Draw::shape_of(
   self : Draw,
   channel : Int32,
@@ -31,14 +32,21 @@ fn Draw::shape_of(
   let n = out.length()
   let a = FixedArray::make(n, 0.0)
   let h = FixedArray::make(n, 0.0)
+  let reached = FixedArray::make(x[0].length(), 0.0)
   out.fill(0.0)
   for p, weight in self.weights[channel] {
     if self.source.scales.is_rf[channel] {
-      @transform.frequency_hill(f[p], log_f[p], ec, self.slope[channel], a)
-      for s in 0..<n {
-        a[s] = x[p][s] * a[s]
+      @transform.frequency_hill(
+        f[p],
+        log_f[p],
+        ec,
+        self.slope[channel],
+        reached,
+      )
+      for s in 0..<reached.length() {
+        reached[s] = x[p][s] * reached[s]
       }
-      @transform.adstock(a, alpha, max_lag, h)
+      @transform.adstock(reached, alpha, max_lag, h)
     } else {
       @transform.adstock(x[p], alpha, max_lag, a)
       @transform.hill(a, ec, h)
@@ -131,10 +139,10 @@ pub fn Draw::decompose(self : Draw) -> Decomposition {
 }
 
 ///|
-/// The adstocked variable of each series of a media channel.
+/// The adstocked variable of each series of a media channel in the periods of the KPI.
 fn Draw::adstocked(self : Draw, channel : Int32) -> Array[FixedArray[Double]] {
   self.source.media[channel].map(x => {
-    let a = FixedArray::make(x.length(), 0.0)
+    let a = FixedArray::make(self.source.n_times, 0.0)
     @transform.adstock(x, self.alpha[channel], self.source.scales.max_lag, a)
     a
   })
@@ -180,9 +188,9 @@ fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
 }
 
 ///|
-/// The total contribution of a channel if its variable in every period (and geo) were multiplied by
-/// each of `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media channel, the
-/// straight line `m total` for reach and frequency (the reach multiplied at the data's frequency).
+/// The total contribution of a channel if its variable in every period (and geo), those before the
+/// KPI included, were multiplied by each of `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media
+/// channel, the straight line `m total` for reach and frequency.
 pub fn Draw::response_curve(
   self : Draw,
   channel : Int32,

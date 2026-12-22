@@ -3,12 +3,13 @@
 
 ///|
 /// The series of a geo dataset: the KPI per geo, the populations, and each
-/// control and channel per geo or national. The channels' descriptions and
-/// flags are those of `inputs`.
+/// control and channel per geo or national. The channels' descriptions, flags
+/// and history are those of `inputs`.
 priv struct GeoInputs {
   kpi : Array[FixedArray[Double]]
   mut population : FixedArray[Double]
   controls : Array[@model.GeoSeries]
+  per_capita : Array[Bool]
   spend : Array[@model.GeoSeries]
   media : Array[@model.GeoSeries]
   frequency : Array[@model.GeoSeries]
@@ -19,6 +20,7 @@ let geo_inputs : GeoInputs = {
   kpi: [],
   population: [],
   controls: [],
+  per_capita: [],
   spend: [],
   media: [],
   frequency: [],
@@ -30,6 +32,7 @@ fn forget_geo_inputs() -> Unit {
   geo_inputs.kpi.clear()
   geo_inputs.population = []
   geo_inputs.controls.clear()
+  geo_inputs.per_capita.clear()
   geo_inputs.spend.clear()
   geo_inputs.media.clear()
   geo_inputs.frequency.clear()
@@ -72,69 +75,74 @@ pub fn set_population() -> Int32 {
 }
 
 ///|
-/// The length of one series of the geo dataset: `T` for a national one, `G T`
-/// for one per geo; 0 without a geo KPI.
-fn geo_series_length(national : Bool) -> Int32 {
-  guard geo_inputs.kpi.length() > 0 else { return 0 }
-  let t = geo_inputs.kpi[0].length()
+/// The number of rows a series of the geo dataset has: 1 for a national one,
+/// else one per geo.
+fn geo_rows(national : Bool) -> Int32 {
   if national {
-    t
+    1
   } else {
-    geo_inputs.kpi.length() * t
+    geo_inputs.kpi.length()
   }
 }
 
 ///|
-/// The series of `geo_series_length(national)` values of `values` from `at`.
+/// The series of `values` from `at`, its rows (`geo_rows`) of `n` values.
 fn geo_series_at(
   values : FixedArray[Double],
   at : Int32,
+  n : Int32,
   national : Bool,
 ) -> @model.GeoSeries {
-  let t = geo_inputs.kpi[0].length()
+  let row = (g : Int32) => FixedArray::makei(n, s => values[at + g * n + s])
   if national {
-    return Nationwide(FixedArray::makei(t, s => values[at + s]))
+    Nationwide(row(0))
+  } else {
+    PerGeo(Array::makei(geo_rows(national), row))
   }
-  PerGeo(
-    Array::makei(geo_inputs.kpi.length(), g => {
-      FixedArray::makei(t, s => values[at + g * t + s])
-    }),
-  )
 }
 
 ///|
-/// Takes the input as a control of the geo dataset: `T` f64s read by every geo
-/// when `national` is 1, else `G` rows of `T` geo by geo. Returns the number of
-/// controls, or `ERROR_INPUT` without a geo KPI or for another length.
+/// Takes the input as a control of the geo dataset: `T` f64s read by every geo when `national` is 1,
+/// else `G` rows of `T` geo by geo, over the population of the geo when `per_capita` is 1. Returns
+/// the number of controls, or `ERROR_INPUT` without a geo KPI or for another length.
 #export_name("mmm_push_geo_control")
-pub fn push_geo_control(national : Int32) -> Int32 {
+pub fn push_geo_control(national : Int32, per_capita : Int32) -> Int32 {
   let values = @wasmio.input_f64s()
   guard national is (0 | 1) &&
-    geo_inputs.kpi.length() > 0 &&
-    values.length() == geo_series_length(national == 1) else {
+    per_capita is (0 | 1) &&
+    geo_inputs.kpi is [first, ..] &&
+    values.length() == geo_rows(national == 1) * first.length() else {
     return ERROR_INPUT
   }
   forget_model()
-  geo_inputs.controls.push(geo_series_at(values, 0, national == 1))
+  geo_inputs.controls.push(
+    geo_series_at(values, 0, first.length(), national == 1),
+  )
+  geo_inputs.per_capita.push(per_capita == 1)
   geo_inputs.controls.length()
 }
 
 ///|
 /// Takes the input as one channel of the geo dataset, as `mmm_push_channel`
-/// does, its spend, variable and frequency each `T` f64s when `national` is 1,
-/// else `G` rows of `T`. Returns the number of channels, or `ERROR_INPUT`.
+/// does, each series one row when `national` is 1, else `G` rows. Returns the
+/// number of channels, or `ERROR_INPUT`.
 #export_name("mmm_push_geo_channel")
 pub fn push_geo_channel(
   reach_frequency : Int32,
   share : Int32,
   flags : Int32,
   national : Int32,
+  history : Int32,
 ) -> Int32 {
   let values = @wasmio.input_f64s()
-  let n = geo_series_length(national == 1)
   guard national is (0 | 1) &&
-    n > 0 &&
-    values.length() == @model.PRIORS_PER_CHANNEL + 3 * n &&
+    geo_inputs.kpi is [first, ..] &&
+    channel_fits(
+      values.length(),
+      first.length(),
+      history,
+      geo_rows(national == 1),
+    ) &&
     channel_of(reach_frequency, share, values) is Some(channel) &&
     input_flags_of(flags) is Some(channel_flags) else {
     return ERROR_INPUT
@@ -143,12 +151,20 @@ pub fn push_geo_channel(
   inputs.group = []
   inputs.input_flags.push(channel_flags)
   inputs.channels.push(channel)
-  let at = (k : Int32) => {
-    geo_series_at(values, @model.PRIORS_PER_CHANNEL + k * n, national == 1)
+  inputs.history = history
+  let t = first.length()
+  let rows = geo_rows(national == 1)
+  let series = (at : Int32, n : Int32) => {
+    geo_series_at(
+      values,
+      @model.PRIORS_PER_CHANNEL + rows * at,
+      n,
+      national == 1,
+    )
   }
-  geo_inputs.spend.push(at(0))
-  geo_inputs.media.push(at(1))
-  geo_inputs.frequency.push(at(2))
+  geo_inputs.spend.push(series(0, t))
+  geo_inputs.media.push(series(t, history + t))
+  geo_inputs.frequency.push(series(t + history + t, history + t))
   inputs.channels.length()
 }
 
@@ -177,7 +193,9 @@ fn build_geo(config : @model.Config, kpi_value : Double) -> Int32 {
     inputs.channels,
     media=geo_inputs.media,
     frequency=geo_inputs.frequency.map(series => Some(series)),
+    history=inputs.history,
     controls=geo_inputs.controls,
+    per_capita=geo_inputs.per_capita,
     kpi_value~,
     coef_sd~,
     group=inputs.group,
@@ -190,7 +208,7 @@ fn build_geo(config : @model.Config, kpi_value : Double) -> Int32 {
     config,
     kpi: @model.GeoSeries::PerGeo(geo_inputs.kpi).national(),
     spend: geo_inputs.spend.map(series => series.national()),
-    media: geo_inputs.media.map(series => series.national()),
+    media: geo_inputs.media.map(series => after_history(series.national())),
     controls: geo_inputs.controls.copy(),
   })
   model.n_params()

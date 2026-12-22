@@ -9,7 +9,8 @@ fn local_share(data : @model.GeoData, channel : Int32) -> Double {
     return 0.0
   }
   // Counted from the first period, so that a constant series varies by exactly 0.
-  let within = data.media[channel].map(x => {
+  let within = data.media[channel].map(series => {
+    let x = data.model.in_periods(series)
     let since_first = x.map(value => value - x[0])
     let m = @num.mean(since_first)
     since_first.map(value => value - m)
@@ -42,8 +43,8 @@ fn effective_geos(population : FixedArray[Double]) -> Double {
 
 ///|
 /// `country`, the `data_flags` of the country's series, made those of the geo model: the geos add
-/// data points to a channel as far as they vary apart, and one that they do not vary apart has
-/// `NoGeoVariation`.
+/// data points to a channel as far as they vary apart, which can also clear its `LowVariation`;
+/// one that they do not vary apart has `NoGeoVariation`.
 pub fn geo_data_flags(country : DataFlags, data : @model.GeoData) -> DataFlags {
   let more_geos = effective_geos(data.population) - 1.0
   let channels = country.channels.mapi((i, channel) => {
@@ -51,6 +52,8 @@ pub fn geo_data_flags(country : DataFlags, data : @model.GeoData) -> DataFlags {
     let points = channel.points_per_effect * (1.0 + more_geos * share)
     let flags = if share < MIN_LOCAL_SHARE {
       [..channel.flags, NoGeoVariation]
+    } else if share >= LOCAL_VARIATION_SHARE {
+      channel.flags.filter(flag => flag != LowVariation)
     } else {
       channel.flags
     }

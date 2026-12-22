@@ -19,15 +19,15 @@ def channel_shape(data: ModelData, c: int, alpha: float, ec: float, slope: float
     """The shape of channel `c` over time, before it is divided by its sum (MODEL.md "Media
     transforms"): hill(adstock(media)), or adstock(reach * hill(frequency))."""
     if data.is_rf[c]:
-        return adstock(data.media[:, c] * frequency_hill(data.frequency[:, c], ec, slope), alpha, data.max_lag)
-    return hill(adstock(data.media[:, c], alpha, data.max_lag), ec)
+        return adstock(data.media[:, c] * frequency_hill(data.frequency[:, c], ec, slope), alpha, data.max_lag, data.history)
+    return hill(adstock(data.media[:, c], alpha, data.max_lag, data.history), ec)
 
 
 def media_shapes(
     data: ModelData, alpha: np.ndarray, ec: np.ndarray, slope: np.ndarray | None = None
 ) -> np.ndarray:
     """h[t, c], the shape of every channel. `slope` has one value per channel."""
-    h = np.empty_like(data.media)
+    h = np.empty((data.n_times, data.n_channels))
     for c in range(data.n_channels):
         h[:, c] = channel_shape(data, c, alpha[c], ec[c], 1.0 if slope is None else slope[c])
     return h
@@ -47,8 +47,8 @@ def decompose(theta: np.ndarray, data: ModelData) -> tuple[np.ndarray, np.ndarra
 def response_curve(
     theta: np.ndarray, data: ModelData, channel: int, multipliers: np.ndarray
 ) -> np.ndarray:
-    """Incremental KPI of one channel when its variable in every period is scaled by each
-    multiplier. For reach and frequency it is the reach that is scaled, at the frequency of
+    """Incremental KPI of one channel when its variable in every period, those before the KPI
+    included, is scaled by each multiplier. For reach and frequency it is the reach that is scaled, at the frequency of
     the data, so the curve is a straight line."""
     if isinstance(data, GeoData):
         return geo_post.response_curve(theta, data, channel, multipliers)
@@ -57,7 +57,7 @@ def response_curve(
     multipliers = np.asarray(multipliers, dtype=np.float64)
     if data.is_rf[channel]:
         return total * multipliers
-    a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag)
+    a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)
     ec = p["ec"][channel]
     beta = total / hill(a, ec).sum()
     return np.array([beta * hill(m * a, ec).sum() for m in multipliers])
@@ -75,7 +75,7 @@ def marginal_roi(theta: np.ndarray, data: ModelData, channel: int) -> float:
     elif data.is_rf[channel]:
         slope = total
     else:
-        a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag)
+        a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)
         ec = p["ec"][channel]
         beta = total / hill(a, ec).sum()
         slope = beta * (a * ec / (a + ec) ** 2).sum()
@@ -146,11 +146,11 @@ def _held_sums(p: dict, data: ModelData, i: int, first: int, end: int) -> tuple[
         return geo_post.held_sums(p, data, i, first, end)
     h = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i])
     x = data.media[:, i].copy()
-    x[first:end] = 0.0
+    x[data.history + first : data.history + end] = 0.0
     if data.is_rf[i]:
-        hp = adstock(x * frequency_hill(data.frequency[:, i], p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag)
+        hp = adstock(x * frequency_hill(data.frequency[:, i], p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag, data.history)
     else:
-        hp = hill(adstock(x, p["alpha"][i], data.max_lag), p["ec"][i])
+        hp = hill(adstock(x, p["alpha"][i], data.max_lag, data.history), p["ec"][i])
     return sum_from_first(list(h)), sum_from_first(list(hp))
 
 
@@ -225,7 +225,7 @@ def _period_channel(data: ModelData, spend_all: np.ndarray, inside: np.ndarray, 
     spent = sum_from_first([float(spend_all[p, i]) for p in np.flatnonzero(inside)])
     if not (spent > 0.0 and data.spend_total[i] > 0.0):
         return None
-    x = geo_post.national_variable(data, i) if isinstance(data, GeoData) else data.media[:, i]
+    x = geo_post.national_variable(data, i) if isinstance(data, GeoData) else data.media[data.history :, i]
     seen = float(x[inside].max())
     return spent, (float(x.max()) / seen if seen > 0.0 else math.inf)
 
@@ -233,6 +233,7 @@ def _period_channel(data: ModelData, spend_all: np.ndarray, inside: np.ndarray, 
 def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray, spent: float, multipliers) -> tuple[list[float], list[float]]:
     """At one draw, channel `i`'s curve over the set and its next unit's return at each multiplier."""
     p = constrain(theta, data)
+    inside = np.concatenate([np.zeros(data.history, dtype=bool), inside])
     if isinstance(data, GeoData):
         curve, slopes = geo_post.period_draw(p, data, i, inside, multipliers)
         return curve, [s * data.kpi_value / spent for s in slopes]
@@ -241,16 +242,16 @@ def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray,
     x = data.media[:, i]
     if data.is_rf[i]:
         g = frequency_hill(data.frequency[:, i], ec, p["slope"][i])
-        big = sum_from_first(list(adstock(x * g, alpha, data.max_lag)))
-        part = sum_from_first(list(adstock(np.where(inside, x * g, 0.0), alpha, data.max_lag)))
+        big = sum_from_first(list(adstock(x * g, alpha, data.max_lag, data.history)))
+        part = sum_from_first(list(adstock(np.where(inside, x * g, 0.0), alpha, data.max_lag, data.history)))
         return [total * m * part / big for m in multipliers], [total * part / big * data.kpi_value / spent for _ in multipliers]
-    big = sum_from_first(list(hill(adstock(x, alpha, data.max_lag), ec)))
-    a_out = adstock(np.where(inside, 0.0, x), alpha, data.max_lag)
-    a_in = adstock(np.where(inside, x, 0.0), alpha, data.max_lag)
+    big = sum_from_first(list(hill(adstock(x, alpha, data.max_lag, data.history), ec)))
+    a_out = adstock(np.where(inside, 0.0, x), alpha, data.max_lag, data.history)
+    a_in = adstock(np.where(inside, x, 0.0), alpha, data.max_lag, data.history)
     zero = sum_from_first(list(hill(a_out, ec)))
     row, slope_row = [], []
     for m in multipliers:
-        a = adstock(np.where(inside, m * x, x), alpha, data.max_lag)
+        a = adstock(np.where(inside, m * x, x), alpha, data.max_lag, data.history)
         row.append(total * (sum_from_first(list(hill(a, ec))) - zero) / big)
         slope = sum_from_first(list(ec * a_in / (a + ec) ** 2))
         slope_row.append(total * slope / big * data.kpi_value / spent)
@@ -361,7 +362,7 @@ class _Curves:
             if self.rf:
                 self.parts.append((None, 0.0, total))
                 continue
-            a = [float(x) for x in adstock(data.media[:, channel], p["alpha"][channel], data.max_lag)]
+            a = [float(x) for x in adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)]
             ec = float(p["ec"][channel])
             saturated = 0.0
             for x in a:
@@ -538,9 +539,9 @@ def plan_parts(
         x = np.concatenate([data.media[:, i], scaled[:, i]])
         if data.is_rf[i]:
             f = np.concatenate([data.frequency[:, i], frequency[:, i]])
-            h = adstock(x * frequency_hill(f, p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag)
+            h = adstock(x * frequency_hill(f, p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag, data.history)
         else:
-            h = hill(adstock(x, p["alpha"][i], data.max_lag), p["ec"][i])
+            h = hill(adstock(x, p["alpha"][i], data.max_lag, data.history), p["ec"][i])
         total = p["effect"][i] * data.effect_scale[i]
         contrib[:, i] = total * h[data.n_times :] / h[: data.n_times].sum()
     return baseline, contrib

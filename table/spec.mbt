@@ -106,15 +106,18 @@ pub(all) enum InputFlag {
 
 ///|
 /// A channel of the prepared table, one value a period. `frequency` is set for a
-/// reach-and-frequency channel only; the last two list the periods with a variable and no
-/// spend, and the reverse.
+/// reach-and-frequency channel only; the two histories hold the periods before the first kept
+/// one, as many for every channel; the last two list the periods with a variable and no spend,
+/// and the reverse.
 pub struct PreparedChannel {
   name : String
   variable : Variable
   effect : Effect
   spend : Array[Double]
   media : Array[Double]
+  media_history : Array[Double]
   frequency : Array[Double]?
+  frequency_history : Array[Double]?
   flags : Array[InputFlag]
   delivery_without_spend : Array[Int32]
   spend_without_delivery : Array[Int32]

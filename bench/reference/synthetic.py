@@ -452,15 +452,17 @@ def weekly_count(
 def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelData:
     """The model of a dataset. `specs` replaces the dataset's own description of its channels,
     to try other effects or priors on the same data. A dataset's `group` (one per channel, -1 for
-    none) and its config's `group_rho` give the prior of the groups (MODEL.md "Groups of media")."""
+    none) and its config's `group_rho` give the prior of the groups (MODEL.md "Groups of media"),
+    its `history` the periods of its media before the KPI (with_history)."""
     base, _ = base_design(dataset)
     more = {
         "coef_sd": model.coef_sd(dataset["config"], base.shape[1]),
         "group": dataset.get("group"),
         "group_rho": dataset["config"].get("group_rho", model.GROUP_RHO),
+        "history": dataset.get("history", 0),
     }
     if "specs" not in dataset:
-        return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], **more)
+        return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], media=dataset.get("media"), **more)
     return model.build_model_data(
         dataset["kpi"],
         dataset["spend"],
@@ -472,6 +474,17 @@ def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelDat
         dataset["kpi_value"],
         **more,
     )
+
+
+def with_history(dataset: dict, n: int) -> dict:
+    """A national or geo dataset whose KPI, spend and controls start `n` periods later: its media of
+    those periods come before the KPI (MODEL.md "Media before the KPI")."""
+    out = {**dataset, "dates": dataset["dates"][n:], "history": n}
+    out["controls"] = {k: np.asarray(v)[..., n:] for k, v in dataset["controls"].items()}
+    if "geos" in dataset:
+        return {**out, "kpi": dataset["kpi"][:, n:], "spend": [x[..., n:] for x in dataset["spend"]]}
+    media = dataset.get("media", dataset["spend"])
+    return {**out, "kpi": dataset["kpi"][n:], "spend": dataset["spend"][n:], "media": media, "frequency": dataset.get("frequency", np.zeros_like(media))}
 
 
 def base_design(dataset: dict) -> tuple[np.ndarray, list[str]]:
@@ -1150,7 +1163,8 @@ def geo_shared_design(dataset: dict) -> np.ndarray:
 
 def geo_model_data(dataset: dict, specs: list[dict] | None = None, sigma_per_geo: bool = False) -> model.ModelData:
     """The geo model of a geo dataset (geo_reference.build_geo_data), with its config's baseline
-    and prior widths; `specs` replaces the dataset's description of its channels."""
+    and prior widths; `specs` replaces the dataset's description of its channels, its `history` the
+    periods of its media before the KPI and `per_capita` which controls are per capita."""
     base = geo_shared_design(dataset)
     return geo.build_geo_data(
         dataset["kpi"],
@@ -1167,4 +1181,6 @@ def geo_model_data(dataset: dict, specs: list[dict] | None = None, sigma_per_geo
         dataset.get("group"),
         dataset["config"].get("group_rho", model.GROUP_RHO),
         sigma_per_geo,
+        dataset.get("history", 0),
+        dataset.get("per_capita"),
     )

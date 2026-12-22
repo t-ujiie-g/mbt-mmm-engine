@@ -115,7 +115,11 @@ export interface PreparedChannel {
   effect: Effect;
   spend: number[];
   media: number[];
+  /** The variable in the periods just before the first of the table, as far as the channel's files reach; empty without any. */
+  media_history: number[];
   frequency: number[] | null;
+  /** The frequency in the periods of `media_history`; null for a channel without one. */
+  frequency_history: number[] | null;
   flags: InputFlag[];
   delivery_without_spend: number[];
   spend_without_delivery: number[];
@@ -228,6 +232,10 @@ export interface ModelChannel {
   spend: ArrayLike<number>;
   media: ArrayLike<number>;
   frequency: ArrayLike<number> | null;
+  /** The variable in the periods just before the KPI's, oldest first (MODEL.md "Media before the KPI"); none when left out. */
+  mediaHistory?: ArrayLike<number>;
+  /** The frequency in the periods of `mediaHistory`, for a channel of reach and frequency. */
+  frequencyHistory?: ArrayLike<number> | null;
   /** The defaults of MODEL.md when left out. */
   priors?: Priors;
   /** The channel's flags from the inputs (its prepared table's), which its label takes; none when left out. */
@@ -335,6 +343,8 @@ export interface Results {
     flags: Flag[];
     /** The controls of the model, by index, that are mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`). */
     kpi_like_controls: number[];
+    /** The periods of media before the KPI the model used, 0 for none (MODEL.md "Media before the KPI"). */
+    media_history: number;
   };
   /** The layers of the run (MODEL.md "Layers"). */
   layers: RunLayers;
@@ -693,10 +703,12 @@ export type GeoSeries = ArrayLike<number> | ArrayLike<number>[];
 export type GeoInputFlag = InputFlag | "national_only";
 
 /** A channel of a prepared geo table: every series a row per geo, or all of them national. */
-export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "media" | "frequency" | "flags"> {
+export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "media" | "media_history" | "frequency" | "frequency_history" | "flags"> {
   spend: number[] | number[][];
   media: number[] | number[][];
+  media_history: number[] | number[][];
   frequency: number[] | number[][] | null;
+  frequency_history: number[] | number[][] | null;
   flags: GeoInputFlag[];
 }
 
@@ -721,10 +733,12 @@ export interface GeoPreparation {
 }
 
 /** A channel of a geo model: every series a row per geo, or all of them national. */
-export interface GeoModelChannel extends Omit<ModelChannel, "spend" | "media" | "frequency" | "flags"> {
+export interface GeoModelChannel extends Omit<ModelChannel, "spend" | "media" | "frequency" | "mediaHistory" | "frequencyHistory" | "flags"> {
   spend: GeoSeries;
   media: GeoSeries;
   frequency: GeoSeries | null;
+  mediaHistory?: GeoSeries;
+  frequencyHistory?: GeoSeries | null;
   flags?: GeoInputFlag[];
 }
 
@@ -735,6 +749,11 @@ export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels"> {
   /** The population of each geo, in the order of the rows. */
   population: number[];
   controls: GeoSeries[];
+  /**
+   * For each control whether it is read per capita, over the population of its geo (MODEL.md
+   * "Geography"): only for a control with a row per geo. None is when left out.
+   */
+  controlsPerCapita?: boolean[];
   channels: GeoModelChannel[];
 }
 

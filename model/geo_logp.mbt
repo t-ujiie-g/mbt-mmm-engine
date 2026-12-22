@@ -41,6 +41,7 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
   let t = data.n_times()
   let c = data.n_channels()
   let series = () => FixedArray::make(t, 0.0)
+  let scratch = () => FixedArray::make(data.model.history + t, 0.0)
   let per_geo = () => Array::makei(n_geos, _ => series())
   let per_piece = (i : Int32) => {
     Array::makei(data.media[i].length(), _ => series())
@@ -51,9 +52,9 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
     mean: per_geo(),
     r: per_geo(),
     rbar: series(),
-    a: series(),
-    da: series(),
-    ds: series(),
+    a: scratch(),
+    da: scratch(),
+    ds: scratch(),
     h: per_channel(),
     dh_alpha: per_channel(),
     dh_ec: per_channel(),

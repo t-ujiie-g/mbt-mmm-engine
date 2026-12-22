@@ -22,13 +22,14 @@ def first_weekday(config: dict) -> int:
     return int(w)
 
 
-def scale_media(spend: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Divides each column by the median of its non-zero values. Returns (scaled, medians)."""
+def scale_media(spend: np.ndarray, history: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """Divides each column by the median of its non-zero values. Returns (scaled, medians). The first
+    `history` rows are before the KPI: they take part in the median, but activity in them alone is none."""
     spend = np.asarray(spend, dtype=np.float64)
     medians = np.empty(spend.shape[1])
     for c in range(spend.shape[1]):
         nonzero = spend[:, c][spend[:, c] > 0.0]
-        if nonzero.size == 0:
+        if not np.any(spend[history:, c] > 0.0):
             raise ValueError(f"channel {c} has no spend")
         medians[c] = float(np.median(nonzero))
     return spend / medians, medians
@@ -97,8 +98,9 @@ def standardize(x: np.ndarray) -> np.ndarray:
     return (x - x.mean()) / std if std > 0.0 else np.zeros_like(x)
 
 
-def adstock(x: np.ndarray, alpha: float, max_lag: int) -> np.ndarray:
-    """Geometric adstock with normalised weights; spend before the first period is zero."""
+def adstock(x: np.ndarray, alpha: float, max_lag: int, history: int = 0) -> np.ndarray:
+    """Geometric adstock with normalised weights; what is before the series is zero. The first `history`
+    values are before the KPI: they carry over into the values returned, those of the periods after."""
     x = np.asarray(x, dtype=np.float64)
     num = np.zeros_like(x)
     den = 0.0
@@ -107,10 +109,10 @@ def adstock(x: np.ndarray, alpha: float, max_lag: int) -> np.ndarray:
         num[lag:] += w * x[: x.size - lag]
         den += w
         w *= alpha
-    return num / den
+    return num[history:] / den
 
 
-def adstock_dalpha(x: np.ndarray, alpha: float, max_lag: int) -> np.ndarray:
+def adstock_dalpha(x: np.ndarray, alpha: float, max_lag: int, history: int = 0) -> np.ndarray:
     """Derivative of adstock() with respect to alpha."""
     x = np.asarray(x, dtype=np.float64)
     num = np.zeros_like(x)
@@ -126,7 +128,7 @@ def adstock_dalpha(x: np.ndarray, alpha: float, max_lag: int) -> np.ndarray:
         dden += dw
         dw = (lag + 1) * w
         w *= alpha
-    return (dnum * den - num * dden) / (den * den)
+    return ((dnum * den - num * dden) / (den * den))[history:]
 
 
 def hill(a: np.ndarray, ec: float) -> np.ndarray:

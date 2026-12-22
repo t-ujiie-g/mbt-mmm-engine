@@ -245,6 +245,15 @@ class GeoLabels(unittest.TestCase):
         flags = make_fixtures.geo_data_flags(dataset, synthetic.geo_model_data(dataset))
         self.assertIn("no_geo_variation", flags["channels"][0]["flags"])
 
+    def test_geos_that_cancel_out_in_the_country_clear_low_variation(self):
+        dataset = synthetic.geo_small()
+        pop = dataset["population"]
+        turns = np.where(np.arange(dataset["kpi"].shape[1]) % 2 == 0, 1.0, -1.0)
+        for size, flat in [(0.5 * pop.min(), False), (0.0, True)]:
+            dataset["media"][0] = pop[:, None] + size * np.outer([1.0, -1.0, 0.0, 0.0, 0.0], turns)
+            flags = make_fixtures.geo_data_flags(dataset, synthetic.geo_model_data(dataset))
+            self.assertEqual("low_variation" in flags["channels"][0]["flags"], flat)
+
 
 class OneGeo(unittest.TestCase):
     """A geo model of one geo is the national one: the same object through build_geo_data(), and
@@ -313,7 +322,7 @@ class OneGeo(unittest.TestCase):
         i = self.inputs
         data = geo._geo(
             i["kpi"], [3.7], i["spend"], i["base"], i["controls"], i["max_lag"], i["channels"], i["media"], i["frequency"],
-            i["kpi_value"], i["coef_sd"], None, 0.0, False,
+            i["kpi_value"], i["coef_sd"], None, 0.0, False, 0, [False] * len(i["controls"]),
         )
         c, kc = data.n_channels, data.n_controls
         rng = np.random.default_rng(16)

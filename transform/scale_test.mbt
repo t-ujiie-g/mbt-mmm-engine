@@ -45,6 +45,24 @@ test "scale_media refuses a channel without spend" {
 }
 
 ///|
+test "scale_media counts the history in the median, but not as spend of the periods" {
+  // Two rows of one value before the periods and two in them.
+  let (scaled, median) = @transform.scale_media(
+    [8.0, 0.0, 0.0, 2.0, 0.0, 4.0],
+    history=1,
+    rows=2,
+  )
+  assert_eq(median, 4.0)
+  assert_eq(scaled, [2.0, 0.0, 0.0, 0.5, 0.0, 1.0])
+  let early = Ok(
+    @transform.scale_media([8.0, 0.0, 0.0, 2.0, 0.0, 0.0], history=1, rows=2),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(early is Err(NoSpend))
+}
+
+///|
 test "standardize centres and scales, and turns a constant column into zeros" {
   assert_eq(@transform.standardize([2.0, 6.0]), [-1.0, 1.0])
   assert_eq(@transform.standardize([4.0, 4.0, 4.0]), [0.0, 0.0, 0.0])

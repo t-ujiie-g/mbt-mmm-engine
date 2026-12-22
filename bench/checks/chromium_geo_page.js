@@ -67,6 +67,24 @@ window.runGeo = async (files, settings) => {
   const pick = (values) => kept.map((row) => values[row]);
   const impressions = { ...social, name: "impressions", role: "media", days: pick(social.days), values: pick(social.values), geos: { names: social.geos.names, index: pick(social.geos.index) } };
   const allocated = await engine.prepareGeo({ ...spec, sources: [...spec.sources, impressions], channels: [{ ...channel("tv"), media: ["impressions"] }] });
+  // The files with the KPI from its eleventh week on: the media of ten weeks comes before it.
+  const from = [...new Set(spec.sources[0].days)][10];
+  const lateSources = spec.sources.map((s) => {
+    if (s.role !== "kpi") return s;
+    const rows = s.days.map((_, row) => row).filter((row) => s.days[row] >= from);
+    const at = (values) => rows.map((row) => values[row]);
+    return { ...s, days: at(s.days), values: at(s.values), geos: { names: s.geos.names, index: at(s.geos.index) } };
+  });
+  const lateTable = (await engine.prepareGeo({ ...spec, sources: lateSources })).table;
+  const lateModel = { ...modelOf(lateTable), controlsPerCapita: [true, false] };
+  const late = {
+    table: lateTable,
+    mode: Array.from(await engine.quick(lateModel)),
+    runs: await Promise.all(
+      [lateModel, (await engine.holdout(lateModel)).model, groupModel(lateModel, grouping)].map(async (m) => (await engine.sample(m, settings).result).results.run.media_history),
+    ),
+    perCapitaCountry: await refusal(engine.quick({ ...lateModel, controlsPerCapita: [true, true] })),
+  };
   // Long rows split by a column and by geo, as the sources of a project take them.
   const long = "date,media,geo,cost\n2026-01-05,A,x,1\n2026-01-05,B,y,2\n2026-01-12,A,x,3\n";
   const { header } = await engine.readCsv(new TextEncoder().encode(long));
@@ -91,6 +109,7 @@ window.runGeo = async (files, settings) => {
     areas: { geos: areas.table.geos, population: areas.table.population, kpi: areas.table.kpi },
     allocated: { absent_geos: allocated.absent_geos, channel: allocated.table.channels[0] },
     country: { geo: [isGeoTable(country), isGeoModel(modelOf(country))], kpi: country.kpi, quick: (await engine.quickResults(modelOf(country))).channels.map((c) => c.name) },
+    late,
     split,
     refused: {
       nextMoves: await refusal(engine.nextMoves(model, run, [{ ...plan, seed: 1 }])),

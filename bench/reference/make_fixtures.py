@@ -6,6 +6,7 @@ reference" lists every option and what each output depends on).
     python3 make_fixtures.py --channels   # only the datasets and goldens of CHANNEL_DATASETS
     python3 make_fixtures.py --geo        # only the geo datasets and the goldens of GEO_DATASETS (--posterior: their PyMC posterior)
     python3 make_fixtures.py --text       # only text.json, the golden of table_reference.py
+    python3 make_fixtures.py --history    # only history.json, models with media before the KPI
 """
 
 from __future__ import annotations
@@ -107,6 +108,7 @@ EMBEDDED = [
     "geo.json",
     "quick_geo.json",
     "geo_results.json",
+    "history.json",
     "geo_small",
     "geo_skewed",
 ]
@@ -1793,10 +1795,13 @@ def geo_head(dataset: dict, n: int) -> dict:
     return out
 
 
-def geo_forecast_case(name: str, dataset: dict, data: geo.GeoData, draws: np.ndarray, planned: list, seed: int | None) -> dict:
-    """post.forecast() of a geo model over GEO_HORIZON periods: the country's last periods times
+def geo_forecast_case(name: str, dataset: dict, data: model.ModelData, draws: np.ndarray, planned: list, seed: int | None) -> dict:
+    """post.forecast() of a model over GEO_HORIZON periods: the country's last periods times
     FORECAST_SCALE, with the controls `planned` (None at their mean)."""
-    media, frequency = geo_national_plan(dataset, data.n_times - GEO_HORIZON)
+    if isinstance(data, geo.GeoData):
+        media, frequency = geo_national_plan(dataset, -GEO_HORIZON)
+    else:
+        media, frequency = dataset["media"][-GEO_HORIZON:], dataset["frequency"][-GEO_HORIZON:]
     media = media * FORECAST_SCALE
     controls = list(dataset["controls"].values())
     base, assumed = post.future_base_design(data.n_times, dataset["config"], GEO_HORIZON, controls, planned)
@@ -1835,10 +1840,25 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
 
 
 def geo_data_flags(dataset: dict, data: geo.GeoData) -> dict:
-    """reliability.geo_data_flags() of a geo dataset, its flags read on the country's series."""
-    variable = np.column_stack([geo_post.national_series(x) for x in dataset["media"]])
+    """reliability.geo_data_flags() of a geo dataset, its flags read on the country's series of the
+    data's periods."""
+    variable = np.column_stack([geo_post.national_series(x)[-data.n_times :] for x in dataset["media"]])
     country = reliability.data_flags(variable, data.n_base, geo_post.national_series(dataset["kpi"]), dataset["config"]["period"])
     return reliability.geo_data_flags(country, data)
+
+
+def period_sets(draws: np.ndarray, data: model.ModelData, spend: np.ndarray, sets) -> list[dict]:
+    """post.period_curves() and post.period_trial() over each of the named `sets` of periods."""
+    trial = GEO_TRIAL[: data.n_channels]
+    return [
+        {
+            "name": name,
+            "periods": periods,
+            "channels": post.period_curves(draws, data, spend, periods, GEO_PERIOD_MULTIPLIERS),
+            "trial": {"multipliers": list(trial), **post.period_trial(draws, data, spend, periods, trial)},
+        }
+        for name, periods in sets
+    ]
 
 
 def geo_results_golden(dataset: dict) -> dict:
@@ -1855,7 +1875,6 @@ def geo_results_golden(dataset: dict) -> dict:
     planned = [v[-GEO_HORIZON:] if v.ndim == 1 else None for v in controls]
     per_geo = synthetic.geo_model_data(dataset, sigma_per_geo=True)
     per_geo_draws = np.array([geo_theta_near_start(rng, per_geo) for _ in range(GEO_RESULTS_DRAWS)])
-    trial = GEO_TRIAL[:c]
     golden = {
         "config": dataset["config"],
         "draws": draws,
@@ -1866,15 +1885,7 @@ def geo_results_golden(dataset: dict) -> dict:
         "pooled_roi": [{"members": m, "roi": post.pooled_roi(draws, data, m)} for m in ([0, 2], list(range(c)))],
         "spans": post.spans(draws, data, kpi, spend, list(GEO_SPANS)),
         "period_multipliers": list(GEO_PERIOD_MULTIPLIERS),
-        "period_sets": [
-            {
-                "name": name,
-                "periods": periods,
-                "channels": post.period_curves(draws, data, spend, periods, GEO_PERIOD_MULTIPLIERS),
-                "trial": {"multipliers": list(trial), **post.period_trial(draws, data, spend, periods, trial)},
-            }
-            for name, periods in GEO_PERIOD_SETS
-        ],
+        "period_sets": period_sets(draws, data, spend, GEO_PERIOD_SETS),
         "reallocation": [
             {"name": "defaults", **post.reallocate(draws, data)},
             {
@@ -1895,6 +1906,65 @@ def geo_results_golden(dataset: dict) -> dict:
         },
         "fit": geo_fit_case(rng, dataset, data, draws),
         "data_flags": geo_data_flags(dataset, data),
+    }
+    return nan_to_none(golden)
+
+
+# history.json: datasets whose first weeks lose their KPI, more of them than max_lag so that the
+# model cuts the media kept (MODEL.md "Media before the KPI"); the geos' first control per capita.
+HISTORY_DATASETS = ("weekly_3ch", "weekly_mixed", "geo_small", "geo_skewed")
+HISTORY_WEEKS = 10
+HISTORY_SEED = 23
+HISTORY_POINTS = 3
+HISTORY_SPANS = ((0, 94), (0, 3), (30, 13))
+HISTORY_PERIOD_SETS = (("whole", list(range(94))), ("first", list(range(5))), ("apart", [0, 1, 40, 41]))
+
+
+def history_dataset(name: str) -> dict:
+    """A dataset of history.json, read from its file and cut."""
+    of_geos = {make.__name__: make for make in GEO_DATASETS}
+    if name in of_geos:
+        cut = synthetic.with_history(read_geo_csv(of_geos[name]()), HISTORY_WEEKS)
+        return {**cut, "per_capita": [k == 0 for k in range(len(cut["controls"]))]}
+    return synthetic.with_history(read_csv(FIXTURES / f"{name}.csv", getattr(synthetic, name)()), HISTORY_WEEKS)
+
+
+def history_golden(name: str) -> dict:
+    """A model with media before the KPI: how it reads the dataset, its log density and gradient, its
+    quick estimate, and what post reports over GEO_RESULTS_DRAWS points."""
+    rng = np.random.default_rng(HISTORY_SEED)
+    dataset = history_dataset(name)
+    of_geos = "geos" in dataset
+    data = synthetic.geo_model_data(dataset) if of_geos else synthetic.model_data(dataset)
+    near_start = geo_theta_near_start if of_geos else theta_near_start
+    points = []
+    for _ in range(HISTORY_POINTS):
+        theta = near_start(rng, data)
+        lp, grad = geo.logp_and_grad(theta, data)
+        points.append({"theta": theta, "logp": lp, "grad": grad})
+    draws = np.array([near_start(rng, data) for _ in range(GEO_RESULTS_DRAWS)])
+    kpi = geo_post.national_series(dataset["kpi"])
+    spend = np.column_stack([geo_post.national_series(x) for x in dataset["spend"]]) if of_geos else dataset["spend"]
+    quick = quick_geo_golden(dataset) if of_geos else quick_golden(dataset)
+    if quick["stop"] == "iterations":  # short of the mode, where it ends depends on the last bits
+        quick = {key: quick[key] for key in ("start", "path", "stop")}
+    golden = {
+        "config": dataset["config"],
+        "weeks_before": HISTORY_WEEKS,
+        "history": data.history,
+        "per_capita": dataset.get("per_capita", []),
+        "media_medians": data.media_median,
+        "points": points,
+        "quick": quick,
+        "draws": draws,
+        "multipliers": MULTIPLIERS,
+        "results": post.results(draws, data, np.array(MULTIPLIERS)),
+        "spans": post.spans(draws, data, kpi, spend, list(HISTORY_SPANS)),
+        "period_multipliers": list(GEO_PERIOD_MULTIPLIERS),
+        "period_sets": period_sets(draws, data, spend, HISTORY_PERIOD_SETS),
+        "reallocation": [{"name": "defaults", **post.reallocate(draws, data)}],
+        "forecast": [geo_forecast_case("controls_at_mean", dataset, data, draws, [None] * len(dataset["controls"]), GEO_NOISE_SEED)],
+        **({"data_flags": geo_data_flags(dataset, data)} if of_geos else {}),
     }
     return nan_to_none(golden)
 
@@ -2410,6 +2480,10 @@ def main() -> None:
         dump("daily.json", daily_golden())
         write_embedded()
         return
+    if "--history" in sys.argv:
+        dump("history.json", {name: history_golden(name) for name in HISTORY_DATASETS})
+        write_embedded()
+        return
     if "--timed" in sys.argv:
         write_timed()
         return
@@ -2442,6 +2516,7 @@ def main() -> None:
     dump("forecast.json", forecast_golden([weekly, channel_datasets[0]]))
     dump("spans.json", spans_golden([weekly, channel_datasets[0]]))
     dump("period_curves.json", period_curves_golden([weekly, channel_datasets[0]]))
+    dump("history.json", {name: history_golden(name) for name in HISTORY_DATASETS})
     dump("daily.json", daily_golden())
     dump("event.json", event_golden())
     write_event_fixture()

@@ -19,9 +19,9 @@ const TABLE: PreparedGeoTable = {
     [1, 2, 3],
   ],
   channels: [
-    { name: "search", variable: "media", effect: "roi", spend: [[1, 2, 3], [4, 5, 6]], media: [[1, 2, 3], [4, 5, 6]], frequency: null, flags: ["no_search_volume"], delivery_without_spend: [], spend_without_delivery: [] },
-    { name: "video", variable: "reach_frequency", effect: "roi", spend: [[1, 1, 0], [1, 1, 0]], media: [[10, 30, 0], [30, 10, 0]], frequency: [[1, 2, 0], [3, 4, 0]], flags: [], delivery_without_spend: [], spend_without_delivery: [] },
-    { name: "tv", variable: "media", effect: "roi", spend: [8, 0, 4], media: [8, 0, 4], frequency: null, flags: ["national_only"], delivery_without_spend: [], spend_without_delivery: [] },
+    { name: "search", variable: "media", effect: "roi", spend: [[1, 2, 3], [4, 5, 6]], media: [[1, 2, 3], [4, 5, 6]], media_history: [], frequency: null, frequency_history: null, flags: ["no_search_volume"], delivery_without_spend: [], spend_without_delivery: [] },
+    { name: "video", variable: "reach_frequency", effect: "roi", spend: [[1, 1, 0], [1, 1, 0]], media: [[10, 30, 0], [30, 10, 0]], media_history: [], frequency: [[1, 2, 0], [3, 4, 0]], frequency_history: [], flags: [], delivery_without_spend: [], spend_without_delivery: [] },
+    { name: "tv", variable: "media", effect: "roi", spend: [8, 0, 4], media: [8, 0, 4], media_history: [], frequency: null, frequency_history: null, flags: ["national_only"], delivery_without_spend: [], spend_without_delivery: [] },
   ],
   controls: [
     { name: "temperature", values: [[5, 6, 7], [8, 9, 10]] },
@@ -91,6 +91,23 @@ test("a group of a geo model is the sum of its media in each geo, a national med
   const grouped = groupModel(MODEL, { groupOf: [0, -1, 0], names: ["group"] });
   assert.deepEqual([grouped.channels.length, grouped.channels[0].media, grouped.population], [2, grouped.channels[0].spend, [3, 1]]);
   assert.deepEqual(mediaModel(MODEL, { groupOf: [0, -1, 0], names: ["group"] }).channels.map((c) => c.group), [0, undefined, 0]);
+});
+
+test("the media before the KPI of a geo table reaches the model, its first periods and its groups", () => {
+  const histories = [[[1, 2], [3, 4]], [[5, 5], [6, 6]], [8, 0]];
+  const frequencies = [null, [[1, 1], [2, 2]], null];
+  const channels = TABLE.channels.map((c, i) => ({ ...c, media_history: histories[i], frequency_history: frequencies[i] }));
+  const model = modelOf({ ...TABLE, channels });
+  assert.deepEqual(model.channels.map((c) => c.mediaHistory), histories);
+  assert.deepEqual(model.channels.map((c) => c.frequencyHistory), frequencies);
+  assert.deepEqual(sliceModel(model, 0, 2).channels.map((c) => c.mediaHistory), histories);
+  assert.deepEqual(sliceModel(model, 0, 2).channels[1].frequencyHistory, frequencies[1]);
+  assert.deepEqual(sliceModel(model, 1).channels.map((c) => c.mediaHistory), [undefined, undefined, undefined]);
+  const history = (groupOf: number[]) => groupModel(model, { groupOf, names: ["group"] }).channels[0].mediaHistory;
+  // tv is 8, 0 for the country, 3/4 of it in the first geo; video's variable is not its spend.
+  assert.deepEqual(history([0, -1, 0]), [[7, 2], [5, 4]]);
+  assert.deepEqual(history([-1, 0, 0]), [[6, 0], [2, 0]]);
+  assert.deepEqual(history([-1, -1, 0]), [8, 0]);
 });
 
 test("the evaluation of an event refuses a geo model by name, before any run", async () => {

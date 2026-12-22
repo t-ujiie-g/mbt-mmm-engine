@@ -69,6 +69,11 @@ pub const MIN_EFFECT_SHARE : Double = 0.02
 pub const MIN_LOCAL_SHARE : Double = 0.05
 
 ///|
+/// A channel of a geo model whose geos vary apart by at least this share has no `low_variation`
+/// (MODEL.md "Reliability labels of a geo model").
+pub const LOCAL_VARIATION_SHARE : Double = 0.5
+
+///|
 /// A reliability label, and the level of the data.
 #derive(Eq, Debug)
 pub(all) enum Level {

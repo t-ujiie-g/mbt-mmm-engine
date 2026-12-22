@@ -2,7 +2,8 @@
 // "Channels", "Baseline").
 
 ///|
-/// The dataset the host has pushed.
+/// The dataset the host has pushed; `media` and `frequency` start `history`
+/// periods before the KPI.
 priv struct Inputs {
   mut kpi : FixedArray[Double]
   controls : Array[FixedArray[Double]]
@@ -11,6 +12,7 @@ priv struct Inputs {
   frequency : Array[FixedArray[Double]]
   channels : Array[@model.Channel]
   input_flags : Array[Array[@reliability.Flag]]
+  mut history : Int32
   mut group : FixedArray[Int32]
 }
 
@@ -23,13 +25,14 @@ let inputs : Inputs = {
   frequency: [],
   channels: [],
   input_flags: [],
+  history: 0,
   group: [],
 }
 
 ///|
 /// The model `mmm_build` made, national or of geos, with what the exports after it read of the
-/// dataset: the KPI and each channel's spend and variable, for a geo dataset those of the country
-/// (summed over the geos), and the controls as they were pushed.
+/// dataset: the KPI and each channel's spend and variable in its periods, for a geo dataset those of
+/// the country (summed over the geos), and the controls as they were pushed.
 priv struct Built {
   model : @model.Model
   config : @model.Config
@@ -74,6 +77,7 @@ pub fn reset() -> Unit {
   inputs.frequency.clear()
   inputs.channels.clear()
   inputs.input_flags.clear()
+  inputs.history = 0
   inputs.group = []
   forget_model()
 }
@@ -129,19 +133,20 @@ pub fn push_control() -> Int32 {
 }
 
 ///|
-/// Takes the input as one channel: its priors, then its spend, variable and
-/// frequency; `flags` is the flag word of its flags from the inputs (FORMATS.md
-/// "Engine exports"). Returns the number of channels, or `ERROR_INPUT`.
+/// Takes the input as one channel: its priors, its spend, then its variable and
+/// frequency from `history` periods before the KPI, as many for every channel;
+/// `flags`: FORMATS.md "Engine exports". Returns their number, or `ERROR_INPUT`.
 #export_name("mmm_push_channel")
 pub fn push_channel(
   reach_frequency : Int32,
   share : Int32,
   flags : Int32,
+  history : Int32,
 ) -> Int32 {
   let values = @wasmio.input_f64s()
   let t = inputs.kpi.length()
   guard t > 0 &&
-    values.length() == @model.PRIORS_PER_CHANNEL + 3 * t &&
+    channel_fits(values.length(), t, history, 1) &&
     channel_of(reach_frequency, share, values) is Some(channel) &&
     input_flags_of(flags) is Some(channel_flags) else {
     return ERROR_INPUT
@@ -149,14 +154,30 @@ pub fn push_channel(
   forget_model()
   inputs.group = []
   inputs.input_flags.push(channel_flags)
-  let at = (k : Int32) => {
-    FixedArray::makei(t, s => values[@model.PRIORS_PER_CHANNEL + k * t + s])
+  inputs.history = history
+  let series = (at : Int32, n : Int32) => {
+    FixedArray::makei(n, s => values[@model.PRIORS_PER_CHANNEL + at + s])
   }
   inputs.channels.push(channel)
-  inputs.spend.push(at(0))
-  inputs.media.push(at(1))
-  inputs.frequency.push(at(2))
+  inputs.spend.push(series(0, t))
+  inputs.media.push(series(t, history + t))
+  inputs.frequency.push(series(t + history + t, history + t))
   inputs.channels.length()
+}
+
+///|
+/// Whether `length` values are a channel of `rows` series: its priors, its spend in `t` periods, and
+/// its variable and frequency from `history` periods before, as many as the channels pushed have.
+fn channel_fits(
+  length : Int32,
+  t : Int32,
+  history : Int32,
+  rows : Int32,
+) -> Bool {
+  history >= 0 &&
+  history <= length &&
+  (inputs.channels.is_empty() || history == inputs.history) &&
+  length == @model.PRIORS_PER_CHANNEL + rows * (3 * t + 2 * history)
 }
 
 ///|
@@ -202,6 +223,7 @@ fn build_error_code(error : Error) -> Int32 {
     | @model.PriorOutOfRange(..)
     | @model.MixedChannel(..) => ERROR_CHANNEL
     @transform.ConstantKpi | @transform.NoSpend => ERROR_SCALE
+    @model.NationalPerCapita(..) => ERROR_NATIONAL_PER_CAPITA
     _ => ERROR_INPUT
   }
 }
@@ -268,6 +290,7 @@ pub fn build(
     inputs.channels,
     media=inputs.media,
     frequency=inputs.frequency,
+    history=inputs.history,
     kpi_value~,
     coef_sd~,
     group~,
@@ -280,10 +303,17 @@ pub fn build(
     config,
     kpi: inputs.kpi,
     spend: inputs.spend.copy(),
-    media: inputs.media.copy(),
+    media: inputs.media.map(after_history),
     controls: inputs.controls.map(series => Nationwide(series)),
   })
   data.n_params()
+}
+
+///|
+/// A pushed variable in the periods of the KPI.
+fn after_history(series : FixedArray[Double]) -> FixedArray[Double] {
+  let history = inputs.history
+  FixedArray::makei(series.length() - history, t => series[history + t])
 }
 
 ///|

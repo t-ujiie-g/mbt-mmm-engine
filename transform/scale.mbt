@@ -17,17 +17,23 @@ fn std(xs : FixedArray[Double], center : Double) -> Double {
 
 ///|
 /// One channel's spend divided by the median of its non-zero values, and that
-/// median.
+/// median, over `rows` series of one length laid end to end; the first `history`
+/// values of each count in the median, but some spend must come after them.
 pub fn scale_media(
   spend : FixedArray[Double],
+  history~ : Int32 = 0,
+  rows~ : Int32 = 1,
 ) -> (FixedArray[Double], Double) raise ScaleError {
+  let length = spend.length() / rows
   let nonzero = []
-  for x in spend {
+  let mut active = false
+  for at, x in spend {
     if x > 0.0 {
       nonzero.push(x)
+      active = active || at % length >= history
     }
   }
-  if nonzero.is_empty() {
+  if !active {
     raise NoSpend
   }
   let median = @num.median(FixedArray::from_array(nonzero))

@@ -24,6 +24,8 @@ MAX_RHAT = 1.01
 MIN_ESS = 400.0
 # A channel of a geo model whose `local_share` is below this has `no_geo_variation`.
 MIN_LOCAL_SHARE = 0.05
+# From this `local_share` on, a channel of a geo model has no `low_variation`.
+LOCAL_VARIATION_SHARE = 0.5
 # Divergent transitions after the warm-up, as a share of the draws kept, from which every channel
 # is labelled low; any divergent transition keeps every channel from high.
 MAX_DIVERGENT_SHARE = 0.01
@@ -269,11 +271,14 @@ def geo_data_flags(flags: dict, data: GeoData) -> dict:
     effective = float(pop.sum()) ** 2 / float((pop**2).sum())
     channels = []
     for i, channel in enumerate(flags["channels"]):
-        share = 0.0 if data.national[i] else local_share(data.media[:, i].reshape(data.n_geos, data.n_times))
+        share = 0.0 if data.national[i] else local_share(data.by_geo(data.media[:, i])[:, data.history :])
         points = flags["points_per_effect"] * (1.0 + (effective - 1.0) * share)
+        raised = channel["flags"]
+        if share >= LOCAL_VARIATION_SHARE:
+            raised = [flag for flag in raised if flag != "low_variation"]
         flat = ["no_geo_variation"] if share < MIN_LOCAL_SHARE else []
         channels.append(
-            {**channel, "flags": channel["flags"] + flat, "local_share": share, "points_per_effect": points, "data_level": level_of_points(points)}
+            {**channel, "flags": raised + flat, "local_share": share, "points_per_effect": points, "data_level": level_of_points(points)}
         )
     most = max((c["points_per_effect"] for c in channels), default=flags["points_per_effect"])
     return {**flags, "points_per_effect": most, "data_level": level_of_points(most), "channels": channels}

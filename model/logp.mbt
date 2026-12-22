@@ -31,7 +31,7 @@ fn Pulls::new(data : ModelData) -> Pulls {
 ///|
 /// The arrays `logp_and_grad` works in, allocated once per model so that a
 /// call allocates nothing: one series per channel (`dq_dslope` per
-/// reach-and-frequency channel), and `a`, `da`, `ds` as scratch.
+/// reach-and-frequency channel), and `a`, `da`, `ds` as scratch as long as `media`.
 struct Workspace {
   mean : FixedArray[Double]
   r : FixedArray[Double]
@@ -50,13 +50,14 @@ struct Workspace {
 pub fn Workspace::new(data : ModelData) -> Workspace {
   let t = data.n_times()
   let series = () => FixedArray::make(t, 0.0)
+  let scratch = () => FixedArray::make(data.history + t, 0.0)
   let per_channel = () => Array::makei(data.n_channels(), _ => series())
   {
     mean: series(),
     r: series(),
-    a: series(),
-    da: series(),
-    ds: series(),
+    a: scratch(),
+    da: scratch(),
+    ds: scratch(),
     q: per_channel(),
     dq_dalpha: per_channel(),
     dq_dec: per_channel(),
@@ -78,7 +79,8 @@ fn log_sigmoid(v : Double) -> Double {
 ///|
 /// The shape `h` of a channel on its scaled series `x` (MODEL.md "Media
 /// transforms") into `h`, with its derivatives by `alpha`, `ec` and, for reach
-/// and frequency (`frequency` not empty), the slope; `a`, `da`, `ds` are scratch.
+/// and frequency (`frequency` not empty), the slope; `a`, `da`, `ds` are scratch
+/// as long as `x`, which may start before the periods of `h`.
 fn shape(
   x : FixedArray[Double],
   frequency : FixedArray[Double],
@@ -95,12 +97,11 @@ fn shape(
   dh_ec : FixedArray[Double],
   dh_slope : FixedArray[Double],
 ) -> Unit {
-  let t = x.length()
   if frequency.length() > 0 {
     let log_ec = @num.log(ec)
     let dg_dec = -slope / ec
     @transform.frequency_hill(frequency, log_frequency, ec, slope, ds)
-    for s in 0..<t {
+    for s in 0..<x.length() {
       let g = ds[s]
       let curve = g * (1.0 - g)
       a[s] = x[s] * g
@@ -111,12 +112,13 @@ fn shape(
     @transform.adstock(da, alpha, max_lag, dh_ec)
     @transform.adstock(ds, alpha, max_lag, dh_slope)
   } else {
-    @transform.adstock_with_dalpha(x, alpha, max_lag, a, da)
-    for s in 0..<t {
-      let den = a[s] + ec
-      h[s] = a[s] / den
-      dh_alpha[s] = ec / (den * den) * da[s]
-      dh_ec[s] = -a[s] / (den * den)
+    @transform.adstock_with_dalpha(x, alpha, max_lag, h, dh_alpha)
+    for s in 0..<h.length() {
+      let carried = h[s]
+      let den = carried + ec
+      h[s] = carried / den
+      dh_alpha[s] = ec / (den * den) * dh_alpha[s]
+      dh_ec[s] = -carried / (den * den)
     }
   }
 }

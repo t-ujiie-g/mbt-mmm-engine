@@ -1,7 +1,7 @@
 ///|
 /// The scaled inputs of one model (MODEL.md "Inputs and scaling") and its
-/// channels, one series or prior value per channel; `frequency` is empty but
-/// for reach and frequency. The fields after `slope_sd` are derived once.
+/// channels, one series or prior value per channel; `frequency` is empty but for
+/// reach and frequency. `media` and `frequency` start `history` periods before the KPI.
 pub struct ModelData {
   y : FixedArray[Double]
   media : Array[FixedArray[Double]]
@@ -11,6 +11,7 @@ pub struct ModelData {
   y_mean : Double
   y_std : Double
   max_lag : Int32
+  history : Int32
   frequency : Array[FixedArray[Double]]
   is_rf : FixedArray[Bool]
   is_share : FixedArray[Bool]
@@ -74,6 +75,7 @@ pub suberror DataError {
   NotFinite(Series)
   Negative(Series)
   MaxLag(Int32)
+  History(Int32)
   KpiValue
   FrequencyWithoutReach(channel~ : Int32)
   ShareOfNoKpi(channel~ : Int32)
@@ -194,8 +196,8 @@ pub fn build_model_data(
 
 ///|
 /// Scales a model whose channels are described one by one (MODEL.md
-/// "Channels"): `media` is each one's variable, `kpi_value` the value of a unit
-/// of a count KPI. Raises the errors of MODEL.md "Input errors".
+/// "Channels"): `media` is each one's variable, it and `frequency` from `history`
+/// periods before the KPI, `kpi_value` the value of a unit of a count KPI.
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -204,6 +206,7 @@ pub fn build_channel_model_data(
   channels : Array[Channel],
   media~ : Array[FixedArray[Double]],
   frequency~ : Array[FixedArray[Double]] = [],
+  history~ : Int32 = 0,
   kpi_value~ : Double = 1.0,
   coef_sd~ : FixedArray[Double] = [],
   group~ : FixedArray[Int32] = [],
@@ -217,13 +220,52 @@ pub fn build_channel_model_data(
   if spend.length() != c {
     raise ChannelCount(expected=c, got=spend.length())
   }
-  check_inputs(kpi, spend, base, max_lag, media, kpi_value, prior)
+  let used = used_history(history, max_lag)
+  let media = media.map(x => without_first(x, history - used))
+  let frequency = frequency.map(x => without_first(x, history - used))
+  check_inputs(kpi, spend, base, max_lag, media, used, kpi_value, prior)
   check_channels(channels, media, frequency)
   let data = assemble(
-    kpi, spend, base, max_lag, channels, media, frequency, kpi_value, prior,
+    kpi, spend, base, max_lag, channels, media, frequency, used, kpi_value, prior,
   )
   check_effects(data)
   data
+}
+
+///|
+/// How many of the `history` periods before the KPI the model reads: the last
+/// `max_lag`, as earlier ones cannot reach it (MODEL.md "Media before the KPI").
+fn used_history(history : Int32, max_lag : Int32) -> Int32 raise DataError {
+  if history < 0 {
+    raise History(history)
+  }
+  if history < max_lag {
+    history
+  } else if max_lag > 0 {
+    max_lag
+  } else {
+    0
+  }
+}
+
+///|
+/// `series` without its first `n` values; empty when it has no more than those.
+fn without_first(series : FixedArray[Double], n : Int32) -> FixedArray[Double] {
+  if n == 0 {
+    return series
+  }
+  let kept = series.length() - n
+  FixedArray::makei(if kept > 0 { kept } else { 0 }, t => series[n + t])
+}
+
+///|
+/// The values in the periods of the KPI of `series`, a variable or frequency of
+/// the model that starts `history` periods before.
+pub fn ModelData::in_periods(
+  self : ModelData,
+  series : FixedArray[Double],
+) -> FixedArray[Double] {
+  without_first(series, self.history)
 }
 
 ///|
@@ -250,6 +292,7 @@ priv struct Scaled {
   y_std : Double
   media : Array[FixedArray[Double]]
   media_median : FixedArray[Double]
+  history : Int32
   spend_total : FixedArray[Double]
   kpi_total : Double
 }
@@ -265,6 +308,7 @@ fn assemble(
   channels : Array[Channel],
   media : Array[FixedArray[Double]],
   frequency : Array[FixedArray[Double]],
+  history : Int32,
   kpi_value : Double,
   prior : ModelPriors,
 ) -> ModelData raise {
@@ -277,7 +321,7 @@ fn assemble(
   let media_median = FixedArray::make(c, 0.0)
   let spend_total = FixedArray::make(c, 0.0)
   for i, series in media {
-    let (scaled, median) = @transform.scale_media(series)
+    let (scaled, median) = @transform.scale_media(series, history~)
     scaled_media.push(scaled)
     media_median[i] = median
     spend_total[i] = @num.sum(spend[i])
@@ -290,6 +334,7 @@ fn assemble(
       y_std,
       media: scaled_media,
       media_median,
+      history,
       spend_total,
       kpi_total,
     },
@@ -322,6 +367,7 @@ fn describe(
     y_std,
     media: scaled_media,
     media_median,
+    history,
     spend_total,
     kpi_total,
   } = scaled
@@ -369,6 +415,7 @@ fn describe(
     y_mean,
     y_std,
     max_lag,
+    history,
     frequency: rf_frequency,
     is_rf,
     is_share,

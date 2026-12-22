@@ -157,7 +157,47 @@ def days() -> dict:
     return {**daily_to_weeks(), "daily": True}
 
 
-TABLES = {"daily_to_weeks": daily_to_weeks, "weekly_sources": weekly_sources, "months": months, "joined": joined, "days": days}
+def media_before_sales() -> dict:
+    """Media that starts before the sales, each its own number of weeks: impressions four weeks before
+    their spend, a search spend in a file by week and one by day that starts on a Wednesday, a reach
+    two weeks before its frequency, a press whose only spend is before, and posts that start with the sales."""
+    monday = D(2026, 3, 2)
+    since = lambda before: [monday + 7 * i for i in range(-before, 10)]  # noqa: E731
+    by_day = [monday - 40 + i for i in range(110)]
+    return {
+        "sources": [
+            source("sales", "kpi", prep.WEEK, since(0), [wave(i, 5000.0, 577, 1201) for i in range(10)]),
+            source("tv_spend", "spend", prep.WEEK, since(1), [wave(i, 400.0, 61, 97) for i in range(11)]),
+            source("tv_impressions", "media", prep.WEEK, since(5), [None if i == 2 else wave(i, 9000.0, 1009, 3001) for i in range(15)]),
+            source("search_spend", "spend", prep.WEEK, since(2), [wave(i, 120.0, 17, 41) for i in range(12)]),
+            source("search_daily", "spend", prep.DAY, by_day, [wave(i, 10.0, 7, 5) for i in range(110)]),
+            source("video_reach", "reach", prep.WEEK, since(4), [0.0 if i in (1, 3) else wave(i, 4000.0, 411, 901) for i in range(14)]),
+            source("video_frequency", "frequency", prep.WEEK, since(2), [0.0 if i == 1 else 1.5 + (i % 5) * 0.4 for i in range(12)]),
+            source("press_spend", "spend", prep.WEEK, since(3), [80.0 if i < 3 else 0.0 for i in range(13)]),
+            source("posts", "media", prep.WEEK, since(0), [float(i % 4) for i in range(10)]),
+            source("price", "control", prep.WEEK, since(2), [wave(i, 98.0, 7, 5) for i in range(12)]),
+        ],
+        "channels": [
+            channel("tv", spend="tv_spend", media="tv_impressions", kind="tv"),
+            channel("search", spend=["search_spend", "search_daily"], kind="search"),
+            channel("video", reach="video_reach", frequency="video_frequency", kind="video"),
+            channel("press", spend="press_spend"),
+            channel("posts", media="posts"),
+        ],
+        "controls": [control("price", mean=True)],
+        "intervals": [],
+        "kpi_outcome": False,
+    }
+
+
+TABLES = {
+    "daily_to_weeks": daily_to_weeks,
+    "weekly_sources": weekly_sources,
+    "months": months,
+    "joined": joined,
+    "days": days,
+    "media_before_sales": media_before_sales,
+}
 
 
 def errors() -> dict:
@@ -268,6 +308,8 @@ def errors() -> dict:
         "a source joined twice": ("bad_channel", changed(joined, set_channel(0, "spend", ["search_first", "search_first"]))),
         "a joined source of another role": ("bad_channel", changed(joined, set_channel(1, "media", ["social_first", "social_spend"]))),
         "two joined spends past the largest double": ("too_large", changed(joined, huge_joined)),
+        "a reach without a frequency before the sales": ("reach_without_frequency", changed(media_before_sales, set_value("video_frequency", 0, 0.0))),
+        "negative impressions before the sales": ("negative", changed(media_before_sales, set_value("tv_impressions", 0, -1.0))),
     }
 
 
@@ -495,6 +537,34 @@ def national_spend() -> dict:
     return spec
 
 
+def media_before_regional_sales() -> dict:
+    """The regions with media before the sales: a search spend in one region from three weeks before,
+    a reach and its frequency from two weeks before, a national TV from four, a national spend beside
+    impressions by region from one, and a radio that ran only then."""
+    spec = regions()
+    monday = D(2026, 3, 2)
+    before = [monday + 7 * i for i in range(-3, 0)]
+    for name, weeks, value in (
+        ("search_spend", before, lambda i, g: wave(i, 90.0, 17, 41)),
+        ("video_reach", before[1:], lambda i, g: 0.0 if i == g else wave(i + g, 4200.0, 411, 901)),
+        ("video_frequency", before[1:], lambda i, g: 0.0 if i == g else 2.0 + 0.5 * i),
+        ("radio_spend", before, lambda i, g: 25.0),
+    ):
+        early = geo_source(name, "", prep.WEEK, weeks, REGIONS[:1] if name == "search_spend" else REGIONS, value)
+        for field in ("days", "values", "geos"):
+            named(spec, name)[field] = early[field] + named(spec, name)[field]
+    tv = named(spec, "tv_spend")
+    tv["days"] = [monday - 1 - 7 * i for i in range(4, 0, -1)] + tv["days"]
+    tv["values"] = [wave(i, 650.0, 331, 97) for i in range(4)] + tv["values"]
+    weeks = [monday + 7 * i for i in range(-1, 10)]
+    spec["sources"] += [
+        source("social_spend", "spend", prep.WEEK, weeks[1:], [wave(i, 60.0, 23, 31) for i in range(10)]),
+        geo_source("social_media", "media", prep.WEEK, weeks, REGIONS, lambda i, g: wave(i + g, 700.0, 113, 301)),
+    ]
+    spec["channels"].append(channel("social", spend="social_spend", media="social_media"))
+    return spec
+
+
 def country_with_national_frequency() -> dict:
     """The reach of the regions summed to the country beside a frequency that is national already."""
     spec = country_with_reach()
@@ -533,6 +603,7 @@ GEO_TABLES = {
     "regions_put_together": regions_put_together,
     "country_with_reach": country_with_reach,
     "national_spend": national_spend,
+    "media_before_regional_sales": media_before_regional_sales,
     "country_with_national_frequency": country_with_national_frequency,
     "two_reaches_of_a_frequency": two_reaches_of_a_frequency,
     "without_geos": without_geos,
@@ -680,6 +751,7 @@ def geo_errors() -> dict:
         "a negative spend in a region": ("negative", changed(regions, set_cell("search_spend", "values", 5, -5.0))),
         "a frequency where a region has no reach": ("reach_without_frequency", changed(regions, set_cell("video_reach", "values", 4, 0.0))),
         "sales of two regions past the largest double": ("too_large", changed(regions, huge_sales)),
+        "a frequency without a reach before the sales in one region": ("reach_without_frequency", changed(media_before_regional_sales, set_cell("video_reach", "values", 1, 0.0))),
         "a spend that is 0 in every region": ("spend_all_zero", changed(regions, zero_spend)),
         "a price that is a sum and a mean": ("bad_source", changed(regions, price_twice)),
         "a geo short in a source": ("bad_source", changed(regions, lambda spec: named(spec, "price")["geos"].pop())),

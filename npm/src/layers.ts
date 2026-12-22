@@ -1,7 +1,7 @@
 // The layers of an analysis (MODEL.md "Layers"): a run of the media and a run of their groups,
 // read together. The rules are MODEL.md's; nothing here computes over draws.
 import { isGeoModel, isPerGeo, mapRows, sumOfSeries } from "./geo.ts";
-import type { AnyModel, Flag, GeoModelChannel, Level, NextMove, Results, Summary } from "./types.ts";
+import type { AnyModel, Flag, GeoModelChannel, GeoSeries, Level, NextMove, Results, Summary } from "./types.ts";
 import { LEVELS, NATIONAL_ONLY } from "./names.ts";
 
 /** Which group each channel of a model of the media belongs to, and the groups' names. */
@@ -79,6 +79,28 @@ function withoutGroup(c: GeoModelChannel): GeoModelChannel {
   return rest;
 }
 
+const rowsOf = (series: GeoSeries): ArrayLike<number>[] => (isPerGeo(series) ? series : [series]);
+
+/** Whether the variable of `c` is its spend. */
+function isSpendChannel(c: GeoModelChannel): boolean {
+  if (c.variable !== "media" || isPerGeo(c.media) !== isPerGeo(c.spend)) return false;
+  const spend = rowsOf(c.spend);
+  return rowsOf(c.media).every((row, g) => Array.from(row).every((x, t) => x === spend[g][t]));
+}
+
+/**
+ * The media before the KPI of a group (MODEL.md "Layers"): that of its media whose variable is
+ * their spend, summed with zeros for the others and in front of a shorter one; empty without any.
+ */
+function groupHistory(members: GeoModelChannel[], population: number[]): GeoSeries {
+  const histories = members.map((m) => rowsOf((isSpendChannel(m) && m.mediaHistory) || []));
+  const longest = Math.max(...histories.flatMap((rows) => rows.map((row) => row.length)));
+  if (longest === 0) return [];
+  const filled = (row: ArrayLike<number> = []) => [...new Array<number>(longest - row.length).fill(0), ...Array.from(row)];
+  const series = members.map((m, i) => (isPerGeo(m.spend) ? m.spend.map((_, g) => filled(histories[i][g])) : filled(histories[i][0])));
+  return sumOfSeries(series, population);
+}
+
 /**
  * The model of the groups (MODEL.md "Layers"): one channel per group, its spend and variable the sum of its
  * media's spend (in each geo, for a geo model), then the channels in no group. A group takes its media's input
@@ -92,7 +114,8 @@ export function groupModel<M extends AnyModel>(model: M, grouping: Grouping): M 
     const members = channels.filter((_, i) => grouping.groupOf[i] === g);
     const spend = sumOfSeries(members.map((m) => m.spend), population);
     const flags = [...new Set(members.flatMap((m) => m.flags ?? []))].filter((flag) => flag !== NATIONAL_ONLY || !isPerGeo(spend));
-    return { name, variable: "media", effect: "roi", spend, media: mapRows(spend, (row) => Array.from(row)), frequency: null, flags };
+    const mediaHistory = groupHistory(members, population);
+    return { name, variable: "media", effect: "roi", spend, media: mapRows(spend, (row) => Array.from(row)), mediaHistory, frequency: null, flags };
   });
   const alone = channels.filter((_, i) => grouping.groupOf[i] < 0).map(withoutGroup);
   return { ...model, channels: [...groups, ...alone] };

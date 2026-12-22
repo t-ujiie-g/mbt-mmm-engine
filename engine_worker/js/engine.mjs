@@ -58,6 +58,7 @@ const ERRORS = {
   [-7]: "plan",
   [-8]: "csv",
   [-9]: "prepare",
+  [-10]: "national_per_capita",
 };
 
 // What the engine refused: `code` the name of its error code, `detail` what ERROR_CSV and
@@ -188,9 +189,12 @@ export function build(e, model) {
     check(e, e.mmm_push_control());
   }
   const zeros = new Float64Array(T);
+  const H = historyLength(model.channels);
   for (const c of model.channels) {
-    writeInput(e, [...priorsOf(e, c), ...c.spend, ...c.media, ...(c.frequency ?? zeros)]);
-    check(e, e.mmm_push_channel(...channelCodes(c)));
+    const media = withHistory([c.media], c.mediaHistory, H);
+    const frequency = withHistory([c.frequency ?? zeros], c.frequencyHistory, H);
+    writeInput(e, [...priorsOf(e, c), ...c.spend, ...media, ...frequency]);
+    check(e, e.mmm_push_channel(...channelCodes(c), H));
   }
   return buildPushed(e, model, T);
 }
@@ -199,14 +203,35 @@ export function build(e, model) {
 // geo, in the order of the KPI's geos.
 const isNational = (series) => typeof series[0] === "number";
 
-// The values of geo series `series`, geo by geo, each row checked to have `T` values.
-function geoValues(series, G, T) {
-  const rows = isNational(series) ? [series] : series;
+const rowsOf = (series) => (isNational(series) ? [series] : series);
+
+// The most periods of media before the KPI any of the channels comes with.
+const historyLength = (channels) =>
+  Math.max(0, ...channels.flatMap((c) => [c.mediaHistory, c.frequencyHistory]).flatMap((h) => rowsOf(h ?? []).map((row) => row.length)));
+
+// The values of `rows`, each after its row of `history` (a geo series, or none) and the zeros in
+// front of it that make every channel's as long as `H` (FORMATS.md "Engine exports").
+function withHistory(rows, history, H) {
+  const past = rowsOf(history ?? []);
+  if (past.length !== 0 && past.length !== rows.length) {
+    throw new RangeError(`engine: the media before the KPI has ${past.length} rows for a series of ${rows.length}`);
+  }
+  return rows.flatMap((row, g) => {
+    const before = past[g] ?? [];
+    return [...new Float64Array(H - before.length), ...before, ...row];
+  });
+}
+
+// The rows of geo series `series`, each checked to have `T` values.
+function checkedRows(series, G, T) {
+  const rows = rowsOf(series);
   if (rows.length !== (isNational(series) ? 1 : G) || rows.some((row) => row.length !== T)) {
     throw new RangeError(`engine: a geo series has ${G} rows of ${T} values, or one row of ${T}`);
   }
-  return rows.flatMap((row) => Array.from(row));
+  return rows;
 }
+
+const geoValues = (series, G, T) => checkedRows(series, G, T).flatMap((row) => Array.from(row));
 
 // Builds a geo model of two or more geos as `build` builds a national one (FORMATS.md "Engine
 // exports", `mmm_set_geo_kpi`): the KPI per geo, the populations, each control and channel a geo
@@ -218,18 +243,25 @@ export function buildGeo(e, model) {
   check(e, e.mmm_set_geo_kpi(G));
   writeInput(e, model.population);
   check(e, e.mmm_set_population());
-  for (const series of model.controls) {
+  model.controls.forEach((series, k) => {
     writeInput(e, geoValues(series, G, T));
-    check(e, e.mmm_push_geo_control(isNational(series) ? 1 : 0));
-  }
+    check(e, e.mmm_push_geo_control(isNational(series) ? 1 : 0, model.controlsPerCapita?.[k] ? 1 : 0));
+  });
+  const H = historyLength(model.channels);
   for (const c of model.channels) {
     const national = isNational(c.spend);
     const frequency = c.frequency ?? (national ? new Float64Array(T) : Array.from({ length: G }, () => new Float64Array(T)));
     const series = [c.spend, c.media, frequency];
     if (series.some((s) => isNational(s) !== national)) throw new RangeError("engine: a channel's series are all national or all per geo");
-    writeInput(e, [...priorsOf(e, c), ...series.flatMap((s) => geoValues(s, G, T))]);
+    const [spend, media, times] = series.map((s) => checkedRows(s, G, T));
+    writeInput(e, [
+      ...priorsOf(e, c),
+      ...spend.flatMap((row) => Array.from(row)),
+      ...withHistory(media, c.mediaHistory, H),
+      ...withHistory(times, c.frequencyHistory, H),
+    ]);
     const flags = (c.flags ?? []).filter((flag) => flag !== NATIONAL_ONLY);
-    check(e, e.mmm_push_geo_channel(...channelCodes({ ...c, flags }), national ? 1 : 0));
+    check(e, e.mmm_push_geo_channel(...channelCodes({ ...c, flags }), national ? 1 : 0, H));
   }
   return buildPushed(e, model, T);
 }
@@ -344,6 +376,7 @@ export function summarise(e, chains, multipliers, T, C) {
     kpi_like_controls: Array.from(r.take(r.one())),
   };
   const baselineShare = r.summary();
+  run.media_history = r.one();
   channels.forEach((channel) => {
     channel.reliability = {
       label: LEVELS[r.one()],
@@ -526,7 +559,8 @@ function takePrepared(u) {
       effect: c.u8() === 1 ? "share" : "roi",
       spend: c.f64s(),
       media: c.f64s(),
-      frequency: c.flag() ? c.f64s() : null,
+      media_history: c.f64s(),
+      ...(c.flag() ? { frequency: c.f64s(), frequency_history: c.f64s() } : { frequency: null, frequency_history: null }),
       flags: c.list((f) => {
         const flag = INPUT_FLAGS[f.u8()];
         if (flag === undefined) throw new Error("engine: an unknown flag in the prepared table");
@@ -557,21 +591,29 @@ export function unpackPreparedGeo(bytesOf) {
   const table = takePrepared(u);
   checkEnd(u);
   if (head.geos.length === 0) return { ...head, table };
-  const T = table.starts.length;
-  const rows = (series) => (series === null || series.length === T ? series : head.geos.map((_, g) => series.slice(g * T, (g + 1) * T)));
+  const rows = (series, national) => {
+    if (series === null || national) return series;
+    const n = series.length / head.geos.length;
+    return head.geos.map((_, g) => series.slice(g * n, (g + 1) * n));
+  };
   return {
     ...head,
     table: {
       ...table,
-      kpi: rows(table.kpi),
-      channels: table.channels.map((c, i) => ({
-        ...c,
-        spend: rows(c.spend),
-        media: rows(c.media),
-        frequency: rows(c.frequency),
-        flags: nationalOnly.includes(i) ? [...c.flags, NATIONAL_ONLY] : c.flags,
-      })),
-      controls: table.controls.map((c) => ({ ...c, values: rows(c.values) })),
+      kpi: rows(table.kpi, false),
+      channels: table.channels.map((c, i) => {
+        const national = nationalOnly.includes(i);
+        return {
+          ...c,
+          spend: rows(c.spend, national),
+          media: rows(c.media, national),
+          media_history: rows(c.media_history, national),
+          frequency: rows(c.frequency, national),
+          frequency_history: rows(c.frequency_history, national),
+          flags: national ? [...c.flags, NATIONAL_ONLY] : c.flags,
+        };
+      }),
+      controls: table.controls.map((c) => ({ ...c, values: rows(c.values, c.values.length === table.starts.length) })),
     },
   };
 }

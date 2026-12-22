@@ -72,12 +72,14 @@ fn write_prepared(w : @wasmio.Writer, p : @table.Prepared) -> Unit {
     w.u8(if c.effect is Share { 1 } else { 0 })
     w.f64s(c.spend)
     w.f64s(c.media)
-    match c.frequency {
-      Some(values) => {
+    w.f64s(c.media_history)
+    match (c.frequency, c.frequency_history) {
+      (Some(values), Some(history)) => {
         w.flag(true)
         w.f64s(values)
+        w.f64s(history)
       }
-      None => w.flag(false)
+      _ => w.flag(false)
     }
     w.i32(c.flags.length())
     for flag in c.flags {

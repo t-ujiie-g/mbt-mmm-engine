@@ -24,8 +24,8 @@ XI_SD = 5.0
 @dataclass
 class GeoData(model.ModelData):
     """A model of G >= 2 geos. As in ModelData, but every series over geos and periods is in layout
-    order (MODEL.md "Geography", "Data"): `y` (G T), `media` and `frequency` (G T x C), `controls`
-    (G T x Kc); a national channel's series is the same in every geo. `base` is the shared matrix
+    order (MODEL.md "Geography", "Data"): `y` (G T), `media` and `frequency` (G (history + T) x C),
+    `controls` (G T x Kc); a national channel's series is the same in every geo. `base` is the shared matrix
     `B` (T x Ks) and `coef_sd` covers `B` and then the controls."""
 
     population: np.ndarray | None = None
@@ -56,6 +56,10 @@ class GeoData(model.ModelData):
     @property
     def n_sigma(self) -> int:
         return self.n_geos if self.sigma_per_geo else 1
+
+    def by_geo(self, column: np.ndarray) -> np.ndarray:
+        """A series in layout order as one row per geo."""
+        return column.reshape(self.n_geos, -1)
 
     @property
     def baseline_geo(self) -> int:
@@ -91,18 +95,27 @@ def build_geo_data(
     group: list[int] | None = None,
     group_rho: float = 0.0,
     sigma_per_geo: bool = False,
+    history: int = 0,
+    per_capita: list[bool] | None = None,
 ) -> model.ModelData:
     """The model of a KPI per geo, `kpi` (G x T), and the population of each geo. Each channel's
     spend, variable (`media`, default the spend) and frequency (None outside reach and frequency)
     is a G x T array, or a series of length T for a national channel; so is each control. `base`
-    holds the shared columns (knots, seasonality, weekdays). With one geo this is the national
-    model of the same data, whatever the population (MODEL.md "Geography")."""
+    holds the shared columns (knots, seasonality, weekdays). `media` and `frequency` hold `history`
+    periods before the KPI's first; `per_capita` says which controls are divided by the population.
+    With one geo this is the national model of the same data, whatever the population."""
     kpi = np.asarray(kpi, dtype=np.float64)
     if kpi.ndim != 2 or kpi.shape[0] < 1:
         raise ValueError("the KPI must be one series per geo")
+    per_capita = [False] * len(controls) if per_capita is None else per_capita
+    if len(per_capita) != len(controls):
+        raise ValueError("per_capita must say yes or no for each control")
+    for k, x in enumerate(controls):
+        if per_capita[k] and np.asarray(x).ndim == 1:
+            raise ValueError(f"control {k} is national: it cannot be per capita")
     if kpi.shape[0] == 1:
-        return _national(kpi[0], spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho)
-    return _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo)
+        return _national(kpi[0], spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history)
+    return _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita)
 
 
 def _one_geo(x: np.ndarray) -> np.ndarray:
@@ -110,11 +123,11 @@ def _one_geo(x: np.ndarray) -> np.ndarray:
     return x if x.ndim == 1 else x[0]
 
 
-def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho) -> model.ModelData:
+def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history) -> model.ModelData:
     media = spend if media is None else media
     columns = [np.asarray(base, dtype=np.float64)] + [standardize(_one_geo(x))[:, None] for x in controls]
     t = kpi.size
-    freq = np.zeros((t, len(spend)))
+    freq = np.zeros((history + t, len(spend)))
     for c, f in enumerate(frequency or []):
         if f is not None:
             freq[:, c] = _one_geo(f)
@@ -124,48 +137,52 @@ def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, k
         np.column_stack(columns),
         max_lag,
         channels,
-        np.column_stack([_one_geo(x) for x in media]) if media else np.zeros((t, 0)),
+        np.column_stack([_one_geo(x) for x in media]) if media else np.zeros((history + t, 0)),
         freq,
         kpi_value,
         coef_sd,
         group,
         group_rho,
+        history,
     )
 
 
-def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo) -> GeoData:
+def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita) -> GeoData:
     """MODEL.md "Geography", "Scaling"."""
     n_geos, t = kpi.shape
     pop = np.asarray(population, dtype=np.float64)
     base = np.asarray(base, dtype=np.float64)
-    media = spend if media is None else media
-    frequency = [None] * len(spend) if frequency is None else frequency
-    _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value)
+    used = model.used_history(history, max_lag)
+    cut = lambda x: np.asarray(x, dtype=np.float64)[..., history - used :]  # noqa: E731
+    media = [cut(x) for x in (spend if media is None else media)]
+    frequency = [None if f is None else cut(f) for f in ([None] * len(spend) if frequency is None else frequency)]
+    _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, used)
     total_pop = sum_in_order(pop)
 
     yp = kpi / pop[:, None]
     y, y_mean, y_std = scale_kpi(yp.reshape(-1))
     n_channels = len(spend)
-    national = np.array([np.asarray(x).ndim == 1 for x in media], dtype=bool)
-    per_capita = np.empty((n_geos * t, n_channels))
-    scaled = np.empty((n_geos * t, n_channels))
+    national = np.array([x.ndim == 1 for x in media], dtype=bool)
+    unscaled = np.empty((n_geos * (used + t), n_channels))
+    scaled = np.empty((n_geos * (used + t), n_channels))
     medians = np.empty(n_channels)
-    freq = np.zeros((n_geos * t, n_channels))
+    freq = np.zeros((n_geos * (used + t), n_channels))
     for c in range(n_channels):
-        x = np.asarray(media[c], dtype=np.float64)
-        xp = x / total_pop if national[c] else (x / pop[:, None]).reshape(-1)
-        seen = xp[xp > 0.0]
-        if seen.size == 0:
+        x = media[c]
+        xp = x / total_pop if national[c] else x / pop[:, None]
+        if not np.any(xp[..., used:] > 0.0):
             raise ValueError(f"channel {c} is zero in every geo and period")
-        medians[c] = float(np.median(seen))
-        per_capita[:, c] = np.tile(xp, n_geos) if national[c] else xp
+        xp = xp.reshape(-1)
+        medians[c] = float(np.median(xp[xp > 0.0]))
+        unscaled[:, c] = np.tile(xp, n_geos) if national[c] else xp
         scaled[:, c] = np.tile(xp / medians[c], n_geos) if national[c] else xp / medians[c]
         if frequency[c] is not None:
-            f = np.asarray(frequency[c], dtype=np.float64)
+            f = frequency[c]
             freq[:, c] = np.tile(f, n_geos) if f.ndim == 1 else f.reshape(-1)
     xc = np.empty((n_geos * t, len(controls)))
     for k, x in enumerate(controls):
         x = np.asarray(x, dtype=np.float64)
+        x = x / pop[:, None] if per_capita[k] else x
         xc[:, k] = np.tile(standardize(x), n_geos) if x.ndim == 1 else standardize(x.reshape(-1))
     coef_sd, group = model.check_settings(coef_sd, base.shape[1] + len(controls), group, n_channels, group_rho)
     if coef_sd is None:
@@ -184,15 +201,16 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
         coef_sd=coef_sd,
         group=group,
         group_rho=group_rho,
+        history=used,
         population=pop,
         national=national,
         controls=xc,
         sigma_per_geo=sigma_per_geo,
     )
-    return model.describe_channels(data, channels, per_capita, freq)
+    return model.describe_channels(data, channels, unscaled, freq)
 
 
-def _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value) -> None:
+def _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, history) -> None:
     """MODEL.md "Input errors of a geo model", besides those describe_channels() raises."""
     n_geos, t = kpi.shape
     if n_geos > MAX_GEOS:
@@ -204,12 +222,11 @@ def _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag
     if len(media) != len(spend) or len(frequency) != len(spend):
         raise ValueError("spend, media and frequency must hold the same channels")
     for c, (s, x, f) in enumerate(zip(spend, media, frequency)):
-        arrays = [np.asarray(s, dtype=np.float64), np.asarray(x, dtype=np.float64)]
-        if f is not None:
-            arrays.append(np.asarray(f, dtype=np.float64))
-        shapes = {a.shape for a in arrays}
-        if len(shapes) != 1 or shapes.pop() not in ((t,), (n_geos, t)):
-            raise ValueError(f"channel {c} must be all per geo (G x T) or all national (T)")
+        s = np.asarray(s, dtype=np.float64)
+        arrays = [s, x] if f is None else [s, x, f]
+        of_geo = s.shape[:-1]
+        if of_geo not in ((), (n_geos,)) or s.shape != (*of_geo, t) or any(a.shape != (*of_geo, history + t) for a in arrays[1:]):
+            raise ValueError(f"channel {c} must be all per geo (G x T) or all national (T), its variable with its history")
         if any(not np.all(np.isfinite(a)) or bool(np.any(a < 0.0)) for a in arrays):
             raise ValueError(f"channel {c} must hold numbers that are finite and not negative")
     for k, x in enumerate(controls):
@@ -323,12 +340,12 @@ def channel_shapes(data: GeoData, c: int, alpha: float, ec: float, slope: float)
     """The shape of channel `c` in every geo and its derivatives (model.channel_shape), each G x T;
     a national channel's are computed once and read by every geo."""
     g, t = data.n_geos, data.n_times
-    x = data.media[:, c].reshape(g, t)
-    f = data.frequency[:, c].reshape(g, t) if data.is_rf[c] else None
+    x = data.by_geo(data.media[:, c])
+    f = data.by_geo(data.frequency[:, c]) if data.is_rf[c] else None
     if data.national[c]:
-        once = model.channel_shape(x[0], None if f is None else f[0], alpha, ec, slope, data.max_lag)
+        once = model.channel_shape(x[0], None if f is None else f[0], alpha, ec, slope, data.max_lag, data.history)
         return [None if a is None else np.broadcast_to(a, (g, t)) for a in once]
-    geos = [model.channel_shape(x[i], None if f is None else f[i], alpha, ec, slope, data.max_lag) for i in range(g)]
+    geos = [model.channel_shape(x[i], None if f is None else f[i], alpha, ec, slope, data.max_lag, data.history) for i in range(g)]
     return [None if geos[0][k] is None else np.array([s[k] for s in geos]) for k in range(4)]
 
 

@@ -111,6 +111,17 @@ export async function checkGeo(page, e) {
   assert.deepEqual([absent_geos, channel.flags], [[{ source: "impressions", geos: ["geo_05"] }], []]);
   assert.deepEqual(channel.media, d.media[1].map((row, g) => (g === 4 ? row.map(() => 0) : row)));
   sumRows(channel.spend).forEach((v, t) => assert.ok(close(v, d.spend[2][t])));
+  // The media before the KPI: from the table into the model, its holdout and its groups.
+  const { late } = got;
+  const weeks = (series, first, last) => (isRows(series) ? series.map((row) => row.slice(first, last)) : series.slice(first, last));
+  assert.deepEqual(late.table.channels.map((c) => c.media_history), d.media.map((m) => weeks(m, 0, 10)));
+  assert.deepEqual(late.table.channels.map((c) => c.media), d.media.map((m) => weeks(m, 10)));
+  const channels = NAMES.map((_, i) => ({ variable: "media", effect: "roi", spend: weeks(d.spend[i], 10), media: weeks(d.media[i], 10), frequency: null, mediaHistory: weeks(d.media[i], 0, 10) }));
+  engine.buildGeo(e, { kpi: weeks(d.kpi, 10), population: d.population, controls: d.controls.map((c) => weeks(c, 10)), controlsPerCapita: [true, false], channels, periodsPerYear: WEEKS_PER_YEAR });
+  assert.deepEqual(late.mode, Array.from(engine.quick(e)));
+  assert.deepEqual(late.runs, [8, 8, 8]);
+  assert.equal(late.perCapitaCountry.code, "national_per_capita");
+
   assert.deepEqual(got.split.names, ["A", "video"]);
   assert.deepEqual(got.split.series[0], { days: [20458, 20465], geos: { names: ["x", "y"], index: [0, 0] }, values: [1, 3] });
 

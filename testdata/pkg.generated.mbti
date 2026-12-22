@@ -39,6 +39,10 @@ pub let geo_small_fixture : String
 
 pub let group_prior_golden : String
 
+pub fn history_cases() -> Array[HistoryCase] raise
+
+pub let history_golden : String
+
 pub let layers_golden : String
 
 pub let logp_grad_golden : String
@@ -100,6 +104,7 @@ pub(all) struct Dataset {
   specs : Array[@json.Json]
   media : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
+  history : Int32
   kpi_value : Double?
 }
 pub fn Dataset::channels(Self) -> Array[@model.Channel]
@@ -107,6 +112,7 @@ pub fn Dataset::fixture_model(Self) -> @model.ModelData raise
 pub fn Dataset::head(Self, Int32) -> Self
 pub fn Dataset::model(Self, @model.Config, channels? : Array[@model.Channel], group? : FixedArray[Int32]) -> @model.ModelData raise
 pub fn Dataset::parse(String) -> Self raise
+pub fn Dataset::with_history(Self, Int32) -> Self
 
 pub(all) struct GeoDataset {
   name : String
@@ -119,11 +125,23 @@ pub(all) struct GeoDataset {
   media : Array[@model.GeoSeries]
   frequency : Array[@model.GeoSeries?]
   controls : Array[@model.GeoSeries]
+  history : Int32
+  per_capita : Array[Bool]
 }
 pub fn GeoDataset::channels(Self) -> Array[@model.Channel]
 pub fn GeoDataset::head(Self, Int32) -> Self
 pub fn GeoDataset::model(Self, config? : @model.Config, channels? : Array[@model.Channel], sigma_per_geo? : Bool) -> @model.Model raise
 pub fn GeoDataset::parse(String) -> Self raise
+pub fn GeoDataset::with_history(Self, Int32) -> Self
+
+pub struct HistoryCase {
+  model : @model.Model
+  kpi : FixedArray[Double]
+  spend : Array[FixedArray[Double]]
+  media : Array[FixedArray[Double]]
+  controls : Array[@model.GeoSeries]
+  golden : @json.Json
+}
 
 // Type aliases
 

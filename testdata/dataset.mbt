@@ -19,7 +19,8 @@ priv struct Fixture {
 ///|
 /// A synthetic dataset, each series by column. A dataset of spend alone has
 /// no `specs` and `frequency`, its spend as its `media` and no `kpi_value`;
-/// a dataset whose channels are described has all of them.
+/// a dataset whose channels are described has all of them. `media` and
+/// `frequency` start `history` periods before the KPI (`with_history`).
 pub(all) struct Dataset {
   name : String
   kpi : FixedArray[Double]
@@ -28,6 +29,7 @@ pub(all) struct Dataset {
   specs : Array[Json]
   media : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
+  history : Int32
   kpi_value : Double?
 }
 
@@ -43,6 +45,7 @@ pub fn Dataset::parse(text : String) -> Dataset raise {
     specs: fixture.specs.unwrap_or([]),
     media: fixture.media.unwrap_or(fixture.spend),
     frequency: fixture.frequency.unwrap_or([]),
+    history: 0,
     kpi_value: fixture.kpi_value,
   }
 }
@@ -97,6 +100,7 @@ pub fn Dataset::model(
         channels.unwrap_or(self.channels()),
         media=self.media,
         frequency=self.frequency,
+        history=self.history,
         kpi_value~,
         coef_sd~,
         group~,
@@ -161,5 +165,27 @@ pub fn Dataset::head(self : Dataset, n : Int32) -> Dataset {
     controls: self.controls.map(first),
     media: self.media.map(first),
     frequency: self.frequency.map(first),
+  }
+}
+
+///|
+/// The dataset whose KPI, spend and controls start `n` periods later: its media
+/// of those periods come before the KPI (`with_history` of the reference).
+pub fn Dataset::with_history(self : Dataset, n : Int32) -> Dataset {
+  let later = (series : FixedArray[Double]) => {
+    FixedArray::makei(series.length() - n, t => series[n + t])
+  }
+  {
+    ..self,
+    kpi: later(self.kpi),
+    spend: self.spend.map(later),
+    controls: self.controls.map(later),
+    specs: if self.specs.is_empty() {
+      self.spend.map(_ => Json::null())
+    } else {
+      self.specs
+    },
+    history: n,
+    kpi_value: Some(self.kpi_value.unwrap_or(1.0)),
   }
 }

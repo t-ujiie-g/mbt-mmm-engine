@@ -241,46 +241,82 @@ fn by_period_close(
 }
 
 ///|
+/// Checks the results of a run against `want`, within 1e-10.
+fn check_results(got : @post.Results, want : GeoRun) -> Unit raise {
+  assert_true(summaries_close(got.baseline, want.baseline, 1.0e-10))
+  assert_true(by_period_close(got.contributions, want.contributions, 1.0e-10))
+  assert_true(
+    summary_close(got.baseline_share, want.baseline_share, whole, 1.0e-10),
+  )
+  let each = (value : (@post.ChannelResults) -> @post.Summary) => {
+    got.channels.map(value)
+  }
+  assert_true(
+    summaries_close(each(c => c.contribution), want.contribution, 1.0e-10),
+  )
+  assert_true(summaries_close(each(c => c.roi), want.roi, 1.0e-10))
+  assert_true(summaries_close(each(c => c.share), want.share, 1.0e-10))
+  assert_true(
+    summaries_close(each(c => c.marginal_roi), want.marginal_roi, 1.0e-10),
+  )
+  for i, channel in got.channels {
+    for k, summary in channel.response_curve {
+      assert_true(
+        summary_close(
+          summary,
+          want.response_curves,
+          v => item(item(v, i), k),
+          1.0e-10,
+        ),
+      )
+    }
+  }
+}
+
+///|
 test "the results of a geo model match geo_results.json within 1e-10" {
   for case_ in geo_cases() {
     let (dataset, golden) = case_
     let model = dataset.model()
     let got = @post.results(golden.draws, model, golden.multipliers)
-    let want = golden.results
     assert_eq(got.baseline.length(), dataset.kpi[0].length())
     assert_eq(got.contributions.length(), dataset.spend.length())
-    assert_true(summaries_close(got.baseline, want.baseline, 1.0e-10))
-    assert_true(by_period_close(got.contributions, want.contributions, 1.0e-10))
-    assert_true(
-      summary_close(got.baseline_share, want.baseline_share, whole, 1.0e-10),
-    )
-    let each = (value : (@post.ChannelResults) -> @post.Summary) => {
-      got.channels.map(value)
-    }
-    assert_true(
-      summaries_close(each(c => c.contribution), want.contribution, 1.0e-10),
-    )
-    assert_true(summaries_close(each(c => c.roi), want.roi, 1.0e-10))
-    assert_true(summaries_close(each(c => c.share), want.share, 1.0e-10))
-    assert_true(
-      summaries_close(each(c => c.marginal_roi), want.marginal_roi, 1.0e-10),
-    )
-    for i, channel in got.channels {
-      for k, summary in channel.response_curve {
-        assert_true(
-          summary_close(
-            summary,
-            want.response_curves,
-            v => item(item(v, i), k),
-            1.0e-10,
-          ),
-        )
-      }
-    }
+    check_results(got, golden.results)
     for pooled in golden.pooled_roi {
       let roi = @post.pooled_roi(golden.draws, model, pooled.members)
       assert_true(summary_close(roi, pooled.roi, whole, 1.0e-10))
     }
+  }
+}
+
+///|
+/// Checks the results over the spans of `golden` against it: summaries within 1e-10, the KPI and
+/// spend within 1e-12.
+fn check_spans(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  kpi : FixedArray[Double],
+  spend : Array[FixedArray[Double]],
+  golden : Array[GeoSpan],
+) -> Unit raise {
+  let got = @post.spans(
+    draws,
+    model,
+    kpi,
+    spend,
+    golden.map(s => (s.first, s.periods)),
+  )
+  assert_eq(got.length(), golden.length())
+  for j, want in golden {
+    let found = got[j]
+    assert_eq((found.first, found.periods), (want.first, want.periods))
+    assert_true(@num.within(found.kpi, want.kpi, 1.0e-12))
+    assert_true(all_close(found.spend, want.spend, 1.0e-12))
+    assert_true(summary_close(found.baseline, want.baseline, whole, 1.0e-10))
+    assert_true(summaries_close(found.contribution, want.contribution, 1.0e-10))
+    assert_true(summaries_close(found.activity, want.activity, 1.0e-10))
+    assert_true(summaries_close(found.roi, want.roi, 1.0e-10))
+    assert_true(summaries_close(found.share, want.share, 1.0e-10))
   }
 }
 
@@ -294,27 +330,54 @@ test "the spans of a geo model match geo_results.json within 1e-10, KPI and spen
     for i, series in spend {
       assert_true(all_close(series, rows(golden.spend, i), 1.0e-12))
     }
-    let got = @post.spans(
-      golden.draws,
-      dataset.model(),
-      kpi,
-      spend,
-      golden.spans.map(s => (s.first, s.periods)),
-    )
-    assert_eq(got.length(), golden.spans.length())
-    for j, want in golden.spans {
+    check_spans(golden.draws, dataset.model(), kpi, spend, golden.spans)
+  }
+}
+
+///|
+/// Checks the curves and the trial over each set of periods against it: summaries within 1e-10, the
+/// spend within 1e-12.
+fn check_period_sets(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  spend : Array[FixedArray[Double]],
+  multipliers : FixedArray[Double],
+  sets : Array[GeoPeriodSet],
+) -> Unit raise {
+  for set in sets {
+    let got = @post.period_curves(draws, model, spend, set.periods, multipliers)
+    assert_eq(got.length(), set.channels.length(), msg=set.name)
+    for j, want in set.channels {
       let found = got[j]
-      assert_eq((found.first, found.periods), (want.first, want.periods))
-      assert_true(@num.within(found.kpi, want.kpi, 1.0e-12))
-      assert_true(all_close(found.spend, want.spend, 1.0e-12))
-      assert_true(summary_close(found.baseline, want.baseline, whole, 1.0e-10))
-      assert_true(
-        summaries_close(found.contribution, want.contribution, 1.0e-10),
-      )
-      assert_true(summaries_close(found.activity, want.activity, 1.0e-10))
-      assert_true(summaries_close(found.roi, want.roi, 1.0e-10))
-      assert_true(summaries_close(found.share, want.share, 1.0e-10))
+      assert_eq(found.channel, want.channel)
+      assert_true(@num.within(found.spend, want.spend, 1.0e-12))
+      assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
+      assert_true(summaries_close(found.curve, want.curve, 1.0e-10))
+      assert_true(summaries_close(found.marginal, want.marginal, 1.0e-10))
     }
+    let trial = @post.period_trial(
+      draws,
+      model,
+      spend,
+      set.periods,
+      set.trial.multipliers,
+    )
+    assert_eq(trial.channels.length(), set.trial.channels.length())
+    for j, want in set.trial.channels {
+      let found = trial.channels[j]
+      assert_eq(
+        (found.channel, found.multiplier),
+        (want.channel, want.multiplier),
+      )
+      assert_true(@num.within(found.spend, want.spend, 1.0e-12))
+      assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
+      assert_true(summary_close(found.curve, want.curve, whole, 1.0e-10))
+      assert_true(summary_close(found.change, want.change, whole, 1.0e-10))
+      assert_true(summary_close(found.marginal, want.marginal, whole, 1.0e-10))
+    }
+    assert_true(summary_close(trial.total, set.trial.total, whole, 1.0e-10))
+    assert_true(@num.within(trial.spend, set.trial.spend, 1.0e-12))
+    assert_true(@num.within(trial.tried, set.trial.tried, 1.0e-12))
   }
 }
 
@@ -324,50 +387,47 @@ test "the period curves and trials of a geo model match geo_results.json within 
     let (dataset, golden) = case_
     let model = dataset.model()
     let spend = country_spend(dataset)
-    for set in golden.period_sets {
-      let got = @post.period_curves(
-        golden.draws,
-        model,
-        spend,
-        set.periods,
-        golden.period_multipliers,
-      )
-      assert_eq(got.length(), set.channels.length(), msg=set.name)
-      for j, want in set.channels {
-        let found = got[j]
-        assert_eq(found.channel, want.channel)
-        assert_true(@num.within(found.spend, want.spend, 1.0e-12))
-        assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
-        assert_true(summaries_close(found.curve, want.curve, 1.0e-10))
-        assert_true(summaries_close(found.marginal, want.marginal, 1.0e-10))
-      }
-      let trial = @post.period_trial(
-        golden.draws,
-        model,
-        spend,
-        set.periods,
-        set.trial.multipliers,
-      )
-      assert_eq(trial.channels.length(), set.trial.channels.length())
-      for j, want in set.trial.channels {
-        let found = trial.channels[j]
-        assert_eq(
-          (found.channel, found.multiplier),
-          (want.channel, want.multiplier),
-        )
-        assert_true(@num.within(found.spend, want.spend, 1.0e-12))
-        assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
-        assert_true(summary_close(found.curve, want.curve, whole, 1.0e-10))
-        assert_true(summary_close(found.change, want.change, whole, 1.0e-10))
-        assert_true(
-          summary_close(found.marginal, want.marginal, whole, 1.0e-10),
-        )
-      }
-      assert_true(summary_close(trial.total, set.trial.total, whole, 1.0e-10))
-      assert_true(@num.within(trial.spend, set.trial.spend, 1.0e-12))
-      assert_true(@num.within(trial.tried, set.trial.tried, 1.0e-12))
-    }
+    check_period_sets(
+      golden.draws,
+      model,
+      spend,
+      golden.period_multipliers,
+      golden.period_sets,
+    )
   }
+}
+
+///|
+/// Checks the reallocation `want` asks for against it: steps equal, spend within 1e-12, summaries
+/// within 1e-10.
+fn check_reallocation(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  want : GeoReallocation,
+) -> Unit raise {
+  let got = @post.reallocate(
+    draws,
+    model,
+    budget?=want.budget_asked,
+    lower?=want.lower,
+    upper?=want.upper,
+  )
+  assert_eq(got.steps_taken, FixedArray::from_array(want.steps_taken))
+  assert_true(@num.within(got.budget, want.budget, 1.0e-12))
+  assert_true(all_close(got.spend_before, want.spend_before, 1.0e-12))
+  assert_true(all_close(got.spend_after, want.spend_after, 1.0e-12))
+  assert_true(
+    summaries_close(got.contribution_before, want.contribution_before, 1.0e-10),
+  )
+  assert_true(
+    summaries_close(got.contribution_after, want.contribution_after, 1.0e-10),
+  )
+  assert_true(summaries_close(got.roi_after, want.roi_after, 1.0e-10))
+  assert_true(
+    summary_close(got.total_before, want.total_before, whole, 1.0e-10),
+  )
+  assert_true(summary_close(got.total_after, want.total_after, whole, 1.0e-10))
+  assert_true(summary_close(got.uplift, want.uplift, whole, 1.0e-10))
 }
 
 ///|
@@ -377,39 +437,7 @@ test "the reallocation of a geo model matches geo_results.json: steps equal, spe
     let model = dataset.model()
     assert_eq(golden.reallocation.map(r => r.name), ["defaults", "wider"])
     for want in golden.reallocation {
-      let got = @post.reallocate(
-        golden.draws,
-        model,
-        budget?=want.budget_asked,
-        lower?=want.lower,
-        upper?=want.upper,
-      )
-      assert_eq(got.steps_taken, FixedArray::from_array(want.steps_taken))
-      assert_true(@num.within(got.budget, want.budget, 1.0e-12))
-      assert_true(all_close(got.spend_before, want.spend_before, 1.0e-12))
-      assert_true(all_close(got.spend_after, want.spend_after, 1.0e-12))
-      assert_true(
-        summaries_close(
-          got.contribution_before,
-          want.contribution_before,
-          1.0e-10,
-        ),
-      )
-      assert_true(
-        summaries_close(
-          got.contribution_after,
-          want.contribution_after,
-          1.0e-10,
-        ),
-      )
-      assert_true(summaries_close(got.roi_after, want.roi_after, 1.0e-10))
-      assert_true(
-        summary_close(got.total_before, want.total_before, whole, 1.0e-10),
-      )
-      assert_true(
-        summary_close(got.total_after, want.total_after, whole, 1.0e-10),
-      )
-      assert_true(summary_close(got.uplift, want.uplift, whole, 1.0e-10))
+      check_reallocation(golden.draws, model, want)
     }
   }
 }
@@ -420,11 +448,12 @@ test "the reallocation of a geo model matches geo_results.json: steps equal, spe
 fn check_forecast(
   want : GeoForecast,
   draws : Array[FixedArray[Double]],
-  dataset : @testdata.GeoDataset,
+  model : @model.Model,
+  n_times : Int32,
+  controls : Array[@model.GeoSeries],
   config : GoldenConfig,
-  sigma_per_geo~ : Bool,
 ) -> Unit raise {
-  let c = dataset.spend.length()
+  let c = want.media[0].length()
   let planned : Array[FixedArray[Double]?] = want.controls_future.map(series => {
     if series is Null {
       None
@@ -433,10 +462,10 @@ fn check_forecast(
     }
   })
   let (base, assumed) = @post.geo_future_base_design(
-    dataset.kpi[0].length(),
+    n_times,
     to_config(config),
     want.media.length(),
-    dataset.controls,
+    controls,
     planned,
   )
   assert_eq(assumed, want.assumed)
@@ -449,7 +478,7 @@ fn check_forecast(
   }
   let got = @post.forecast(
     draws,
-    dataset.model(sigma_per_geo~),
+    model,
     base,
     Array::makei(c, i => column(want.media, i)),
     frequency=Array::makei(c, i => column(want.frequency, i)),
@@ -482,18 +511,27 @@ test "the forecasts of a geo model match geo_results.json, with one sigma and wi
     assert_eq(golden.forecast.map(f => f.name), [
       "controls_at_mean", "controls_planned",
     ])
-    for want in golden.forecast {
+    let check = (
+      want : GeoForecast,
+      draws : Array[FixedArray[Double]],
+      model : @model.Model,
+    ) => {
+      let n_times = dataset.kpi[0].length()
       check_forecast(
         want,
-        golden.draws,
-        dataset,
+        draws,
+        model,
+        n_times,
+        dataset.controls,
         golden.config,
-        sigma_per_geo=false,
       )
+    }
+    for want in golden.forecast {
+      check(want, golden.draws, dataset.model())
     }
     let want : GeoForecast = @json.from_json(golden.forecast_sigma_per_geo)
     let kept : GeoDraws = @json.from_json(golden.forecast_sigma_per_geo)
-    check_forecast(want, kept.draws, dataset, golden.config, sigma_per_geo=true)
+    check(want, kept.draws, dataset.model(sigma_per_geo=true))
   }
 }
 

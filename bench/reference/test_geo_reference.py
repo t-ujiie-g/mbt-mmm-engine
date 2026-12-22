@@ -105,7 +105,7 @@ class Geo(unittest.TestCase):
         for population in (1.0, 3.7):
             data = geo._geo(
                 g["kpi"], [population], g["spend"], base, g["controls"], dataset["config"]["max_lag"], dataset["specs"],
-                g["media"], g["frequency"], dataset["kpi_value"], national.coef_sd, None, 0.0, False,
+                g["media"], g["frequency"], dataset["kpi_value"], national.coef_sd, None, 0.0, False, 0, [False] * len(g["controls"]),
             )
             self.assertIsInstance(data, geo.GeoData)
             self.assertEqual(data.n_params, national.n_params + 2 * c + 2 * kc)

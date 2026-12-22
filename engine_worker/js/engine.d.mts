@@ -35,10 +35,21 @@ export interface Config {
   first_weekday?: number;
 }
 
+export interface ChannelValues<S> {
+  variable: string;
+  effect: string;
+  spend: S;
+  media: S;
+  frequency: S | null;
+  mediaHistory?: S;
+  frequencyHistory?: S | null;
+  group?: number;
+}
+
 export interface ModelValues {
   kpi: Series;
   controls: Series[];
-  channels: { variable: string; effect: string; spend: Series; media: Series; frequency: Series | null; group?: number }[];
+  channels: ChannelValues<Series>[];
   periodsPerYear: number;
   config?: Config;
   kpiValue?: number;
@@ -52,7 +63,8 @@ export interface GeoModelValues {
   kpi: Series[];
   population: Series;
   controls: GeoSeries[];
-  channels: { variable: string; effect: string; spend: GeoSeries; media: GeoSeries; frequency: GeoSeries | null; group?: number }[];
+  controlsPerCapita?: boolean[];
+  channels: ChannelValues<GeoSeries>[];
   periodsPerYear: number;
   config?: Config;
   kpiValue?: number;

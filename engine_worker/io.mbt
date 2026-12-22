@@ -60,6 +60,11 @@ pub const ERROR_CSV : Int32 = -8
 pub const ERROR_PREPARE : Int32 = -9
 
 ///|
+/// A national control of a geo model asked for per capita
+/// (`@model.NationalPerCapita`).
+pub const ERROR_NATIONAL_PER_CAPITA : Int32 = -10
+
+///|
 /// The packed detail of the last `ERROR_CSV` or `ERROR_PREPARE`.
 let detail : Ref[Bytes] = Ref(b"")
 

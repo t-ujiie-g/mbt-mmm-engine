@@ -354,7 +354,7 @@ fn geo_table(
   })
   // The KPI of the country must be a number too.
   let _ = summed_over_geos(used[0].name, starts, kpi)
-  let channels = []
+  let kept = []
   let left_out = []
   for channel in spec.channels {
     let per_geo = [..channel.spend, ..variable_names(channel)]
@@ -369,10 +369,18 @@ fn geo_table(
     }
     let shared_spend = has_shared_spend(channel, files)
     match geo_channel(spec, channel, starts, rows, shared_spend~) {
-      Some(prepared) => channels.push(prepared)
+      Some(prepared) => {
+        let projects = if per_geo {
+          specs.mapi((g, one) => (Some(geos[g]), one))
+        } else {
+          [(None, spec)]
+        }
+        kept.push({ channel, prepared, projects, })
+      }
       None => left_out.push(channel.name)
     }
   }
+  let (channels, history) = with_history(spec, kept, starts, period)
   let controls : Array[PreparedControl] = spec.controls.map(control => {
     let values = if find_file(files, control.source) is Some(_) {
       specs
@@ -394,7 +402,7 @@ fn geo_table(
     channels,
     controls,
     left_out,
-    dropped_days: dropped_days(used, starts, period),
+    dropped_days: dropped_days(used, starts, period, history),
     spread: spread(used, period),
     overlap_days: overlaps(spec),
   }
