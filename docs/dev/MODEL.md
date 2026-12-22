@@ -200,7 +200,7 @@ Notation: `G` geos, `T` periods shared by every geo, `pop[g] > 0` the population
 | --- | --- | --- |
 | KPI `y[g,t]` | `G x T` | required in every geo (FORMATS.md "Geography") |
 | a channel's variable `x[g,t,c]`, its frequency | `G x T`, or `T` for a **national** channel | a national channel has one series for the country, allocated by population (below) |
-| spend | its total `S[c]`, summed over every geo and period | only the total is read, as in the national model |
+| spend | its total `S[c]`, summed over every geo and period | only the total is read, as in the national model; a national spend beside media per geo is allocated when the files are prepared (FORMATS.md "Geography") |
 | a control `x[g,t,k]` | `G x T`, or `T` for a national control | a national control is the same series in every geo |
 | `pop[g]` | `G` | positive and finite |
 
@@ -689,6 +689,7 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 | Geo: media effects | log-normal random effects by default (`ModelSpec.media_effects_dist`), normal as an option, `eta` HalfNormal(1) | log-normal only, the same prior, sampled as `log_eta` |
 | Geo: trend and seasonality | `n_knots = T` by default for a geo model (`knots.py`: a fixed effect of every period, shared by the geos), no seasonality term | the national baseline ("Defaults": `T // P + 1` knots and Fourier seasonality), shared by the geos. With a knot per period a channel whose variation is national (most of the variation of a national channel allocated by population) is absorbed by the time effects and cannot be estimated; `n_knots = T` may be offered as a setting. Decided 2026-12-19 |
 | Geo: national media | no national media type; the documentation recommends allocating them to geos by population | a channel may be national: allocated by population, scaled once from `x[t] / P` and computed once for every geo ("Geography", "Scaling") |
+| Geo: national spend, media per geo | a spend given as one total per channel is allocated to geos and periods in proportion to the media, or to reach times frequency (`InputData._allocate_spend`) | the same rule, on the total of the kept periods of the national series (FORMATS.md "Geography") |
 | Geo: media scaling | `x / (pop[g] median)` with the product formed first (`MediaTransformer.forward`) | `(x / pop[g]) / median`, two divisions, so that a national channel is scaled once and `G = 1` is the national scaling bit for bit; the two differ in the last bit |
 | Geo: controls | `gamma[g,c] = gamma[c] + xi[c] dev`, `gamma[c]` Normal(0, 5), `xi` HalfNormal(5); per-capita controls optional (`population_scaled_controls`) | the same hierarchy, `gamma[c]` being the control's entry of `b`; controls are never divided by the population in 0.1.0 |
 | Geo: `sigma` | one by default, one per geo optional (`unique_sigma_for_each_geo`) | the same |
