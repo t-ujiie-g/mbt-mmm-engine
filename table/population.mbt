@@ -15,16 +15,7 @@ priv struct GeoGroups(Map[String, String])
 fn GeoGroups::from_pairs(
   pairs : Array[(String, String)],
 ) -> GeoGroups raise PrepareError {
-  let target : Map[String, String] = Map([])
-  for pair in pairs {
-    if pair.1 == "" {
-      raise refuse(BlankGeo)
-    }
-    if !target.contains(pair.0) {
-      target.set(pair.0, pair.1)
-    }
-  }
-  GeoGroups(target)
+  GeoGroups(targets_of(pairs, blank=BlankGeo))
 }
 
 ///|

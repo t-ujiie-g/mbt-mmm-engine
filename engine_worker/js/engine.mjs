@@ -585,6 +585,7 @@ export function unpackPreparedGeo(bytesOf) {
     geos: u.strings(),
     population: u.f64s(),
     ignored_population: u.strings(),
+    ignored_population_count: u.i32(),
     absent_geos: u.list((a) => ({ source: a.string(), geos: a.strings() })),
   };
   const nationalOnly = u.i32s();

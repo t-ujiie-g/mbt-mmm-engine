@@ -149,6 +149,7 @@ export interface PreparedGeo {
   geos: string[];
   population: number[];
   ignored_population: string[];
+  ignored_population_count: number;
   absent_geos: { source: string; geos: string[] }[];
   table: unknown;
 }

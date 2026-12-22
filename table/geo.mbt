@@ -11,14 +11,14 @@ pub(all) struct GeoSpec {
 }
 
 ///|
-/// The table of a project with a `geo` column. The series of `table` hold `G` rows of `T` values geo
-/// by geo, or `T` values for a national one; for the table of the country `geos` and `population`
-/// are empty. `absent_geos`: per source, the geos of the project it has no row of, zero activity
-/// there; `national_only`: the positions of the channels of a geo model without a series per geo.
+/// The table of a project with a `geo` column (FORMATS.md "Geography", "The prepared table"): each
+/// series of `table` holds `G` rows of `T` values, or `T` values for a national one; `geos` is empty
+/// for a national table. `ignored_population` holds the first `MAX_REPORTED_ROWS`.
 pub struct PreparedGeo {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  ignored_population_count : Int32
   absent_geos : Array[(String, Array[String])]
   national_only : Array[Int32]
   table : Prepared
@@ -80,17 +80,20 @@ pub fn prepare_geo(
     })
   })
   let starts = common_starts(geos, specs, period)
-  let table = geo_table(spec.spec, geos, specs, files, used, starts, period)
-  let national_only = []
-  for c, channel in table.channels {
-    if channel.media.length() == starts.length() {
-      national_only.push(c)
-    }
-  }
+  let (table, national_only) = geo_table(
+    spec.spec,
+    geos,
+    specs,
+    files,
+    used,
+    starts,
+    period,
+  )
   {
     geos,
     population,
-    ignored_population: people.ignored,
+    ignored_population: first_reported(people.ignored),
+    ignored_population_count: people.ignored.length(),
     absent_geos,
     national_only,
     table,
@@ -116,14 +119,15 @@ fn of_country(
   people : People?,
   absent_geos : Array[(String, Array[String])],
 ) -> PreparedGeo {
-  let ignored_population = match people {
+  let ignored = match people {
     Some(people) => people.ignored
     None => []
   }
   {
     geos: [],
     population: [],
-    ignored_population,
+    ignored_population: first_reported(ignored),
+    ignored_population_count: ignored.length(),
     absent_geos,
     national_only: [],
     table,
@@ -156,18 +160,6 @@ fn geo_sources(
 /// The source of the name with a `geo` column, or `None` for a national one.
 fn find_file(files : Array[GeoSource], name : String) -> GeoSource? {
   files.iter().find_first(file => file.source.name == name)
-}
-
-///|
-/// The names without repeats, in the order they first appear.
-fn distinct_names(names : Iter[String]) -> Array[String] {
-  let out : Array[String] = []
-  for name in names {
-    if !out.contains(name) {
-      out.push(name)
-    }
-  }
-  out
 }
 
 ///|
@@ -332,180 +324,4 @@ fn common_starts(
     raise refuse(TooFewPeriods)
   }
   every
-}
-
-///|
-/// The table of a geo model on the kept periods (`_geo_table` in `prepare_reference.py`): the series
-/// of `specs`, the project of each geo, one geo after the other, and the national ones once.
-fn geo_table(
-  spec : Spec,
-  geos : Array[String],
-  specs : Array[Spec],
-  files : Array[GeoSource],
-  used : Array[Source],
-  starts : Array[Int32],
-  period : Granularity,
-) -> Prepared raise PrepareError {
-  let kpi = specs.mapi((g, one) => {
-    let source = the_kpi(one.sources)
-    in_geo(geos[g], () => {
-      finite(source.name, starts, to_periods(source, starts, period, false))
-    })
-  })
-  // The KPI of the country must be a number too.
-  let _ = summed_over_geos(used[0].name, starts, kpi)
-  let kept = []
-  let left_out = []
-  for channel in spec.channels {
-    let per_geo = [..channel.spend, ..variable_names(channel)]
-      .iter()
-      .any(name => find_file(files, name) is Some(_))
-    let rows = if per_geo {
-      specs.mapi((g, one) => {
-        in_geo(geos[g], () => channel_series(one, channel, starts, period))
-      })
-    } else {
-      [channel_series(spec, channel, starts, period)]
-    }
-    let shared_spend = has_shared_spend(channel, files)
-    match geo_channel(spec, channel, starts, rows, shared_spend~) {
-      Some(prepared) => {
-        let projects = if per_geo {
-          specs.mapi((g, one) => (Some(geos[g]), one))
-        } else {
-          [(None, spec)]
-        }
-        kept.push({ channel, prepared, projects, })
-      }
-      None => left_out.push(channel.name)
-    }
-  }
-  let (channels, history) = with_history(spec, kept, starts, period)
-  let controls : Array[PreparedControl] = spec.controls.map(control => {
-    let values = if find_file(files, control.source) is Some(_) {
-      specs
-      .mapi((g, one) => {
-        in_geo(geos[g], () => control_series(one, control, starts, period))
-      })
-      .flatten()
-    } else {
-      control_series(spec, control, starts, period)
-    }
-    { name: control.source, values, }
-  })
-  controls.push_iter(interval_controls(spec, starts, period).iter())
-  {
-    period,
-    periods_per_year: period.periods_per_year(),
-    starts,
-    kpi: kpi.flatten(),
-    channels,
-    controls,
-    left_out,
-    dropped_days: dropped_days(used, starts, period, history),
-    spread: spread(used, period),
-    overlap_days: overlaps(spec),
-  }
-}
-
-///|
-/// A channel of a geo model from its series per geo, or its one national series. What is said of it
-/// (left out, its flags and reports) is read from the sum over the geos. With `shared_spend` each
-/// of `rows` holds the national spend whole: it is reported on as its file gives it, then allocated.
-fn geo_channel(
-  spec : Spec,
-  channel : ChannelSpec,
-  starts : Array[Int32],
-  rows : Array[ChannelSeries],
-  shared_spend~ : Bool,
-) -> PreparedChannel? raise PrepareError {
-  let spend = rows.map(series => series.spend)
-  let media = rows.map(series => series.media)
-  let national : ChannelSeries = {
-    spend: if shared_spend {
-      spend[0]
-    } else {
-      summed_over_geos(channel.name, starts, spend)
-    },
-    media: summed_over_geos(channel.name, starts, media),
-    frequency: None,
-  }
-  guard describe_channel(spec, channel, starts, national) is Some(described) else {
-    return None
-  }
-  Some({
-    ..described,
-    spend: if shared_spend {
-      allocated(channel.name, spend[0], rows.map(media_units))
-    } else {
-      spend.flatten()
-    },
-    media: media.flatten(),
-    frequency: if rows[0].frequency is Some(_) {
-      Some(rows.filter_map(series => series.frequency).flatten())
-    } else {
-      None
-    },
-  })
-}
-
-///|
-/// The media a channel's spend buys in each period: its variable, or its reach times its frequency.
-fn media_units(series : ChannelSeries) -> Array[Double] {
-  match series.frequency {
-    Some(frequency) => series.media.mapi((t, reach) => reach * frequency[t])
-    None => series.media
-  }
-}
-
-///|
-/// A national spend given to the geos, in layout order (`_allocated` in `prepare_reference.py`):
-/// that of each period in proportion to the geos' media `units` in it, or in a period of none by
-/// their shares of the units of all periods.
-fn allocated(
-  name : String,
-  spend : Array[Double],
-  units : Array[Array[Double]],
-) -> Array[Double] raise PrepareError {
-  let of_period = Array::make(spend.length(), 0.0)
-  let of_geo = Array::make(units.length(), 0.0)
-  let mut every = 0.0
-  for g, row in units {
-    for t, value in row {
-      of_period[t] += value
-      of_geo[g] += value
-    }
-    every += of_geo[g]
-  }
-  guard every.is_finite() && every > 0.0 else {
-    raise refuse(TooLarge, source=name)
-  }
-  units
-  .mapi((g, row) => {
-    row.mapi((t, value) => {
-      let share = if of_period[t] > 0.0 {
-        value / of_period[t]
-      } else {
-        of_geo[g] / every
-      }
-      spend[t] * share
-    })
-  })
-  .flatten()
-}
-
-///|
-/// The sum over the geos in each period, refused with the name where it passes the largest double.
-fn summed_over_geos(
-  name : String,
-  starts : Array[Int32],
-  rows : Array[Array[Double]],
-) -> Array[Double] raise PrepareError {
-  let total = rows[0].copy()
-  for row in rows[1:] {
-    for t, value in row {
-      total[t] += value
-    }
-  }
-  finite(name, starts, total)
 }

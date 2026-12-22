@@ -113,6 +113,7 @@ pub fn prepare_geo() -> Int32 {
   write_strings(w, prepared.geos)
   w.f64s(prepared.population)
   write_strings(w, prepared.ignored_population)
+  w.i32(prepared.ignored_population_count)
   w.i32(prepared.absent_geos.length())
   for absent in prepared.absent_geos {
     w.string(absent.0)

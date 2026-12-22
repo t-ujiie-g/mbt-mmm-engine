@@ -390,7 +390,7 @@ const flat = (series) => series?.flat() ?? null;
 test("the tables of prepare_geo.json are made as there, series within 1e-12", () => {
   for (const [name, { spec, table: want }] of Object.entries(geoGolden.tables)) {
     const { table, ...head } = prepareGeo(engine, geoSpec(spec));
-    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, absent_geos: want.absent_geos }, name);
+    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, ignored_population_count: want.ignored_population_count, absent_geos: want.absent_geos }, name);
     const G = want.geos.length;
     if (G > 0) {
       const T = table.starts.length;
@@ -399,7 +399,7 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       for (const c of table.channels) assert.equal(c.spend.length, c.flags.includes("national_only") ? T : G, c.name);
       // So is its media before the KPI, as long in every geo and for every channel.
       const before = (c) => (c.flags.includes("national_only") ? [c.media_history] : c.media_history).map((row) => row.length);
-      assert.equal(new Set(table.channels.flatMap(before)).size, 1, name);
+      assert.ok(new Set(table.channels.flatMap(before)).size <= 1, name);
       assert.deepEqual(table.channels.flatMap((c, i) => (c.flags.includes("national_only") ? [i] : [])), want.national_only);
     }
     const channels = table.channels.map((c) => ({

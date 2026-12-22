@@ -10,10 +10,6 @@ pub const DAYS_PER_YEAR : Double = 365.25
 
 pub const DELIMITER_LINES : Int32 = 10
 
-pub const FIRST_DAY : Int32 = -25567
-
-pub const LAST_DAY : Int32 = 84370
-
 pub const MAX_CELLS : Int32 = 10000000
 
 pub const MAX_COLUMNS : Int32 = 500
@@ -42,10 +38,6 @@ pub const SEARCH : String = "search"
 
 pub const WEEKS_PER_YEAR : Double = 52.17857142857143
 
-pub fn civil_from_days(Int32) -> (Int32, Int32, Int32)
-
-pub fn days_from_civil(Int32, Int32, Int32) -> Int32
-
 pub let demand_kinds : ReadOnlyArray[String]
 
 pub fn detect_granularity(Array[DateKind], Array[Int32]) -> Granularity raise PrepareError
@@ -53,8 +45,6 @@ pub fn detect_granularity(Array[DateKind], Array[Int32]) -> Granularity raise Pr
 pub fn format_day(Int32) -> String
 
 pub fn group_keys(Array[String], Array[(String, String)]) -> Array[String] raise PrepareError
-
-pub fn normalise(String) -> String
 
 pub fn prepare(Spec) -> Prepared raise PrepareError
 
@@ -77,8 +67,6 @@ pub fn split_geos(Array[Int32], Array[String], Array[String], Array[Double?]) ->
 pub fn split_sum(Array[Int32], Array[String], Array[Double?]) -> (Array[String], Array[Int32], Array[Array[Double]]) raise PrepareError
 
 pub fn split_values(Array[String], Array[Double?]) -> (Array[String], Array[Double]) raise PrepareError
-
-pub fn weekday(Int32) -> Int32
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -285,6 +273,7 @@ pub struct PreparedGeo {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  ignored_population_count : Int32
   absent_geos : Array[(String, Array[String])]
   national_only : Array[Int32]
   table : Prepared

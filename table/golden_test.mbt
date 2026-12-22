@@ -1,12 +1,5 @@
 ///|
 #derive(FromJson)
-priv struct NormaliseCase {
-  text : String
-  out : String
-}
-
-///|
-#derive(FromJson)
 priv struct NumberCase {
   text : String
   bits : String?
@@ -25,18 +18,6 @@ priv struct DateCase {
 
 ///|
 #derive(FromJson)
-priv struct CalendarCase {
-  day : Int32
-  year : Int32
-  month : Int32
-  day_of_month : Int32
-  weekday : Int32
-  days_in_month : Int32
-  text : String
-}
-
-///|
-#derive(FromJson)
 priv struct CellsLimits {
   min_year : Int32
   max_year : Int32
@@ -46,10 +27,8 @@ priv struct CellsLimits {
 #derive(FromJson)
 priv struct CellsGolden {
   limits : CellsLimits
-  normalise : Array[NormaliseCase]
   numbers : Array[NumberCase]
   dates : Array[DateCase]
-  calendar : Array[CalendarCase]
 }
 
 ///|
@@ -75,13 +54,6 @@ test "hex_bits writes the bits as text.json does" {
   assert_eq(hex_bits(0.0), "0000000000000000")
   assert_eq(hex_bits(7.0), "401c000000000000")
   assert_eq(hex_bits(-0.0), "8000000000000000")
-}
-
-///|
-test "normalise gives the text of every case of text.json" {
-  for case in cells_golden().normalise {
-    assert_eq(@table.normalise(case.text), case.out)
-  }
 }
 
 ///|
@@ -115,40 +87,10 @@ test "read_date gives the kind and day, or the refusal, of every case of text.js
 }
 
 ///|
-test "the calendar gives every case of text.json" {
-  for case in cells_golden().calendar {
-    assert_eq(
-      @table.civil_from_days(case.day),
-      (case.year, case.month, case.day_of_month),
-    )
-    assert_eq(
-      @table.days_from_civil(case.year, case.month, case.day_of_month),
-      case.day,
-    )
-    assert_eq(@table.weekday(case.day), case.weekday)
-    // The month of the day has `days_in_month` days: its last day is that many days after its
-    // first, and the next day starts a month.
-    let first = @table.days_from_civil(case.year, case.month, 1)
-    let last = first + case.days_in_month - 1
-    assert_eq(
-      @table.civil_from_days(last),
-      (case.year, case.month, case.days_in_month),
-    )
-    assert_eq(@table.civil_from_days(last + 1).2, 1)
-    assert_eq(@table.format_day(case.day), case.text)
-  }
-}
-
-///|
 test "the limits of text.json are the constants" {
   let limits = cells_golden().limits
   assert_eq(
     (limits.min_year, limits.max_year),
     (@table.MIN_YEAR, @table.MAX_YEAR),
   )
-}
-
-///|
-test "normalise leaves the full-width characters it does not know" {
-  assert_eq(@table.normalise("：ー＝"), "：ー＝")
 }
