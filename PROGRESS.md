@@ -349,7 +349,7 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 | `tv` | 144 | 31（22%） | 13（9%） | 1.9 / 2.8 |
 
 - **地域モデルが良くなるのは、地域ごとに動く媒体だけ**。`flights` の外れは 34% から 9% になる。`proportional` と `tv` は良くならず、区間だけが狭くなる。
-- **`tv` の外れは地域が増えるほど増える**：2・3・5・10 地域で 36 媒体中 2・7・10・12（全国モデルは 1・5・3・4）。推定の中央値はほぼ合っていて（ずれの中央値 16%、全国モデル 13%）、区間が狭すぎる。全地域に共通の誤差や季節のずれを、モデルが地域の数だけの独立な情報と数えるためと考えられるが、共通の誤差を除いた試行は回しておらず、確かめていない。
+- **`tv` の外れは地域が増えるほど増える**：2・3・5・10 地域で 36 媒体中 2・7・10・12（全国モデルは 1・5・3・4）。推定の中央値はほぼ合っていて（ずれの中央値 16%、全国モデル 13%）、区間が狭すぎる。全地域に共通の誤差を、モデルが地域の数だけの独立な情報と数えるためという仮説は、**主な原因としては外れた**。`steady`・10 地域・104 週の 20 試行を、共通の誤差がある場合と、同じ大きさの誤差を地域ごとに独立にした場合で回した（`geo_labels_noise_shared.json`、`geo_labels_noise_own.json`）。`tv` の外れはどちらも 20 のうち 8 で、ずれを事後分布の幅で割った値の二乗平均平方根だけが 2.1 から 1.5 に下がる（区間が正しければ 1）。同じ試行の全国モデルも 5 と 8 外れる。区間（対数の sd の中央値 0.11）が、効き方をモデルの形に当てはめたときのずれ（0.2 ほど）より狭い。飽和・アドストック・季節・傾向のどれが効いているかは分けていない。
 
 ### 規則の候補
 
@@ -433,7 +433,7 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 - **`high` の外れ 15% の基準**：この難しい試行では、同じデータの全国モデルより悪くないことを条件にする。`high` が外れやすいこと（全国モデルも 30%）は残る問題で、季節の割合のしきい値 0.4 の見直しを別の作業にする。
 - **`geo_47`**：サンプラーの既定は変えない。収束しなければ `not_converged` がラベルを下げる。
 
-再現：`node bench/decisions/geo_labels.mjs --seeds 3`、`geo_labels_report.mjs`、`geo_convergence.mjs`（COMMANDS.md）。結果は `bench/results/geo_labels.json`、`geo_labels_default_sampler.json`、`geo_labels_eta_0_5.json`、`geo_labels_eta_0_1.json`、`geo_labels_rules.json`、`geo_convergence.json`。
+再現：`node bench/decisions/geo_labels.mjs --seeds 3`、`geo_labels.mjs --seeds 10 --noise shared`（`own`）、`geo_labels_report.mjs`、`geo_convergence.mjs`（COMMANDS.md）。結果は `bench/results/geo_labels.json`、`geo_labels_default_sampler.json`、`geo_labels_eta_0_5.json`、`geo_labels_eta_0_1.json`、`geo_labels_rules.json`、`geo_convergence.json`。
 
 ## 地域モデルの仕様で決めたこと（2026-12-22、ユーザー判断。実装はこれから）
 

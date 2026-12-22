@@ -38,10 +38,11 @@ LEVEL = 100.0
 MAX_SEEDS = 50
 
 
-def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int) -> dict:
+def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared_noise: bool = True) -> dict:
     """One trial: a KPI per geo and four channels, two bought per geo, one spread by population
     exactly, and one national. Against the model: the geos' effects are not log-normal and lean on
-    size, their saturation, season and trend differ, the noise is autocorrelated and partly shared."""
+    size, their saturation, season and trend differ, the noise is autocorrelated and partly shared
+    (without `shared_noise` each geo's own is as large as the two together)."""
     assert 0 <= seed < MAX_SEEDS
     spec = KINDS[kind]
     key = [20261222, list(KINDS).index(kind), list(EFFECTS).index(effect), n_geos, weeks, seed]
@@ -104,7 +105,12 @@ def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int) -> dic
     share = EFFECTS[effect]
     contrib *= share / (1.0 - share) * base.sum() / contrib.sum()
     own = 0.04 * LEVEL * (pops.max() / pops) ** 0.25
-    shocks = _autoregressive(rng, (n_geos, weeks), 0.3) * own[:, None] + 0.025 * LEVEL * _autoregressive(rng, (1, weeks), 0.3)
+    common = 0.025 * LEVEL
+    shocks = _autoregressive(rng, (n_geos, weeks), 0.3)
+    if shared_noise:
+        shocks = shocks * own[:, None] + common * _autoregressive(rng, (1, weeks), 0.3)
+    else:
+        shocks = shocks * np.sqrt(own**2 + common**2)[:, None]
     kpi = np.round(base + contrib.sum(axis=2) + shocks * pops[:, None], 2)
 
     rounded = [np.round(spend[c], 2).tolist() if c in spend else np.round(national_tv, 2).tolist() for c in CHANNELS]
@@ -190,7 +196,7 @@ def pooled_calendar_share(xp: np.ndarray, year: float) -> float:
     return 1.0 - (rest / (n_geos * (t - p))) / (total / (n_geos * (t - 1)))
 
 
-def geo_trials(seeds: range, geos=GEOS, weeks=WEEKS) -> list[dict]:
+def geo_trials(seeds: range, geos=GEOS, weeks=WEEKS, shared_noise=True) -> list[dict]:
     """Every kind, effect, number of geos and length, the seeds outermost, so that the runs made
     so far always cover the whole design."""
-    return [geo_trial(k, f, g, t, s) for s in seeds for k in KINDS for f in EFFECTS for t in weeks for g in geos]
+    return [geo_trial(k, f, g, t, s, shared_noise) for s in seeds for k in KINDS for f in EFFECTS for t in weeks for g in geos]

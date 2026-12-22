@@ -3,6 +3,7 @@
 // stopped run goes on where it was; the tables are made by geo_labels_report.mjs.
 //   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K]
 //   node bench/decisions/geo_labels.mjs --seeds N --eta-sd X --out DIR   (10 geos, 104 weeks, eta ~ HalfNormal(X))
+//   node bench/decisions/geo_labels.mjs --seeds N --noise shared|own   (steady, 10 geos, 104 weeks)
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
@@ -94,15 +95,17 @@ else {
   // Another prior on eta is another engine, built from a copy of the tree.
   const etaSd = option("--eta-sd", null);
   const etaName = `geo_labels_eta_${String(etaSd).replace(".", "_")}`;
+  // The noise partly common to the geos, as in every other run, or each geo's own.
+  const noise = option("--noise", null, String);
   let wasm;
   if (etaSd !== null) {
     wasm = join(option("--out", null, String), `${etaName}.wasm`);
     writeFileSync(wasm, buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", `ETA_SD : Double = ${etaSd}`), ENGINE));
   }
-  const file = join(root, "bench/results", `${etaSd !== null ? etaName : flag("--default-sampler") ? "geo_labels_default_sampler" : "geo_labels"}.json`);
+  const file = join(root, "bench/results", `${etaSd !== null ? etaName : noise !== null ? `geo_labels_noise_${noise}` : flag("--default-sampler") ? "geo_labels_default_sampler" : "geo_labels"}.json`);
   const kept = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { measured: new Date().toISOString().slice(0, 10), engine_commit: engineCommit(), sampler: { ...sampler, seed: SEED }, runs: [] };
   const have = new Set(kept.runs.map((r) => r.name));
-  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1)).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name) && (etaSd === null || (t.geos === 10 && t.weeks === 104)));
+  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1), ...(noise === "own" ? ["--own-noise"] : [])).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name) && ((etaSd === null && noise === null) || (t.geos === 10 && t.weeks === 104)) && (noise === null || t.kind === "steady"));
   console.log(`${wanted.length} trials to run, ${have.size} kept`);
   if (wanted.length > 0) {
     await runAll(

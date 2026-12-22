@@ -236,7 +236,7 @@ def curves(args) -> list:
 
 
 def geo(args) -> list:
-    return geo_trials.geo_trials(range(args.first, args.first + args.count))
+    return geo_trials.geo_trials(range(args.first, args.first + args.count), shared_noise=not args.own_noise)
 
 
 def geo_47_truth(_args) -> list:
@@ -274,7 +274,7 @@ def main() -> None:
     )
     command("peaks", peaks, **{"--first": {"type": int, "default": 0}, "--count": {"type": int}})
     command("curves", curves, **{"runs": {}, "--multipliers": numbers, "--months": {"nargs": "+", "type": int}})
-    command("geo", geo, **{"--first": {"type": int, "default": 0}, "--count": {"type": int, "required": True}})
+    command("geo", geo, **{"--first": {"type": int, "default": 0}, "--count": {"type": int, "required": True}, "--own-noise": {"action": "store_true"}})
     command("geo-47-truth", geo_47_truth)
     command("label-rule", label_rule)
     args = parser.parse_args()
