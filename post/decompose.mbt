@@ -10,7 +10,7 @@ pub struct Decomposition {
 /// The total contribution of channel `channel` over the data, in KPI units:
 /// its effect times its effect scale.
 pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
-  self.effect[channel] * self.source.scales.effect_scale[channel]
+  self.effect[channel] * self.source.spec.effect_scale[channel]
 }
 
 ///|
@@ -27,14 +27,14 @@ fn Draw::shape_of(
 ) -> Unit {
   let alpha = self.alpha[channel]
   let ec = self.ec[channel]
-  let max_lag = self.source.scales.max_lag
+  let max_lag = self.source.spec.max_lag
   let n = out.length()
   let a = FixedArray::make(n, 0.0)
   let h = FixedArray::make(n, 0.0)
   let reached = FixedArray::make(x[0].length(), 0.0)
   out.fill(0.0)
   for p, weight in self.weights[channel] {
-    if self.source.scales.is_rf[channel] {
+    if self.source.spec.is_rf[channel] {
       @transform.frequency_hill(
         f[p],
         log_f[p],
@@ -89,7 +89,7 @@ fn Draw::baseline(
   controls : Array[Array[FixedArray[Double]]],
   n : Int32,
 ) -> FixedArray[Double] {
-  let { y_std, y_mean, .. } = self.source.scales
+  let { y_std, y_mean, .. } = self.source.spec
   let kc = controls.length()
   FixedArray::makei(n, s => {
     let mut common = 0.0
@@ -132,7 +132,7 @@ pub fn Draw::decompose(self : Draw) -> Decomposition {
 fn Draw::adstocked(self : Draw, channel : Int32) -> Array[FixedArray[Double]] {
   self.source.media[channel].map(x => {
     let a = FixedArray::make(self.source.n_times, 0.0)
-    @transform.adstock(x, self.alpha[channel], self.source.scales.max_lag, a)
+    @transform.adstock(x, self.alpha[channel], self.source.spec.max_lag, a)
     a
   })
 }
@@ -185,7 +185,7 @@ pub fn Draw::response_curve(
   channel : Int32,
   multipliers : FixedArray[Double],
 ) -> FixedArray[Double] {
-  if self.source.scales.is_rf[channel] {
+  if self.source.spec.is_rf[channel] {
     let total = self.channel_total(channel)
     return FixedArray::makei(multipliers.length(), k => total * multipliers[k])
   }
@@ -201,10 +201,10 @@ pub fn Draw::response_curve(
 /// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2` for a media channel, the total for
 /// reach and frequency (its marginal ROI is its ROI). NaN for a channel without spend.
 pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
-  let scales = self.source.scales
-  let spend = scales.spend_total[channel]
+  let spec = self.source.spec
+  let spend = spec.spend_total[channel]
   guard spend > 0.0 else { return @double.not_a_number }
-  let slope = if scales.is_rf[channel] {
+  let slope = if spec.is_rf[channel] {
     self.channel_total(channel)
   } else {
     let series = self.adstocked(channel)
@@ -220,5 +220,5 @@ pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
     }
     self.beta(channel, series) * sum
   }
-  slope * scales.kpi_value / spend
+  slope * spec.kpi_value / spend
 }

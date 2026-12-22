@@ -31,9 +31,9 @@ test "the prior of a group matches group_prior.json" {
     group=FixedArray::from_array(golden.group),
   )
   assert_eq(data.n_params(), golden.n_params)
-  assert_eq(data.pools.length(), golden.pooled.length())
+  assert_eq(data.spec.pools.length(), golden.pooled.length())
   for g, members in golden.pooled {
-    assert_eq(data.pools[g], FixedArray::from_array(members))
+    assert_eq(data.spec.pools[g], FixedArray::from_array(members))
   }
   let work = @model.Workspace::new(data)
   let grad = FixedArray::make(data.n_params(), 0.0)
@@ -50,7 +50,7 @@ test "the prior of a group matches group_prior.json" {
 test "a group pools only its channels with an ROI, and nothing at rho 0" {
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let pools = (rho : Double, group : FixedArray[Int32]) => {
-    dataset.model(grouped_config(dataset, rho), group~).pools
+    dataset.model(grouped_config(dataset, rho), group~).spec.pools
   }
   assert_eq(pools(0.0, [0, 0, 0, 0]).length(), 0)
   assert_eq(pools(0.5, [0, 0, 0, 0]), [[0, 1, 2]])
@@ -59,9 +59,9 @@ test "a group pools only its channels with an ROI, and nothing at rho 0" {
   // However large the numbers: only those used are visited.
   assert_eq(pools(0.5, [2147483646, -1, 2147483646, 2147483646]), [[0, 2]])
   let plain = dataset.model(grouped_config(dataset, 0.0))
-  assert_eq(plain.pool_of, [-1, -1, -1, -1])
+  assert_eq(plain.spec.pool_of, [-1, -1, -1, -1])
   let grouped = dataset.model(grouped_config(dataset, 0.5), group=[1, -1, 1, 1])
-  assert_eq(grouped.pool_of, [0, -1, 0, -1])
+  assert_eq(grouped.spec.pool_of, [0, -1, 0, -1])
 }
 
 ///|
@@ -131,5 +131,5 @@ test "the builders refuse a rho outside [0, 1) and groups that do not fit" {
     assert_true(b is Err(@model.Group))
   }
   let (a, _) = build([0, 0, -1], 0.5)
-  assert_true(a is Ok(data) && data.pools.length() == 1)
+  assert_true(a is Ok(data) && data.spec.pools.length() == 1)
 }

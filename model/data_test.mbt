@@ -70,10 +70,10 @@ test "build_model_data scales the KPI and media and keeps the spend totals" {
     2,
   )
   assert_eq(data.y, [-1.0, 1.0])
-  assert_eq((data.y_mean, data.y_std), (2.0, 1.0))
+  assert_eq((data.spec.y_mean, data.spec.y_std), (2.0, 1.0))
   assert_eq(data.media, [[0.0, 1.0], [0.5, 1.5]])
-  assert_eq(data.spend_total, [8.0, 8.0])
-  assert_eq(data.max_lag, 2)
+  assert_eq(data.spec.spend_total, [8.0, 8.0])
+  assert_eq(data.spec.max_lag, 2)
   assert_eq(data.n_params(), 8)
 }
 

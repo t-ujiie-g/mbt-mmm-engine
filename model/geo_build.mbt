@@ -301,8 +301,8 @@ fn several_geos(
     let which = Base(base.length() + k)
     geo_control(control, which, population, t, per_capita=inputs.per_capita[k])
   })
-  let columns = [..base, ..controls]
-  check_settings(settings, n_times=t, n_base=columns.length())
+  let n_base = base.length() + controls.length()
+  check_settings(settings, n_times=t, n_base~)
   check_channels(settings.channels, media, frequency)
   let total_population = @num.sum(population)
   let (y, y_mean, y_std) = scaled_kpi(
@@ -321,33 +321,34 @@ fn several_geos(
     scaled_media.push(scaled)
     media_median[i] = median
   }
-  let scaled : Scaled = {
-    y,
+  let scales : Scales = {
     y_mean,
     y_std,
-    media: scaled_media,
     media_median,
     history: used,
     spend_total: FixedArray::makei(c, i => @num.sum(spend[i])),
     kpi_total: @num.sum(kpi_flat),
   }
-  let model = describe(scaled, columns, frequency, settings)
-  check_effects(model)
+  let spec = describe(scales, settings, n_base~)
+  check_effects(spec)
   let per_piece = (series : Array[FixedArray[Double]]) => {
     series.mapi((i, values) => cut(values, if national[i] { 1 } else { n_geos }))
   }
+  let frequency = per_piece(frequency)
   {
-    model,
+    spec,
     population: population.copy(),
     total_population,
     national,
     baseline_geo: most_populous(population),
-    n_shared: base.length(),
     sigma_per_geo,
     y: cut(y, n_geos),
     media: per_piece(scaled_media),
-    frequency: per_piece(model.frequency),
-    log_frequency: per_piece(model.log_frequency),
+    frequency,
+    log_frequency: frequency.map(pieces => {
+      pieces.map(f => @transform.log_frequency(f))
+    }),
+    shared: base,
     controls: controls.map(values => cut(values, n_geos)),
   }
 }

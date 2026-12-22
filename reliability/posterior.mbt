@@ -14,12 +14,12 @@ pub struct PosteriorFlags {
 /// The prior variance of each channel's effect coordinate: `roi_sd^2` for
 /// `log_roi`, and `trigamma(share_a) + trigamma(share_b)` for the logit of a
 /// share.
-fn effect_prior_variance(data : @model.ModelData) -> FixedArray[Double] {
-  FixedArray::makei(data.n_channels(), i => {
-    if data.is_share[i] {
-      @num.trigamma(data.share_a[i]) + @num.trigamma(data.share_b[i])
+fn effect_prior_variance(spec : @model.ModelSpec) -> FixedArray[Double] {
+  FixedArray::makei(spec.n_channels(), i => {
+    if spec.is_share[i] {
+      @num.trigamma(spec.share_a[i]) + @num.trigamma(spec.share_b[i])
     } else {
-      data.roi_sd[i] * data.roi_sd[i]
+      spec.roi_sd[i] * spec.roi_sd[i]
     }
   })
 }
@@ -30,7 +30,7 @@ fn effect_prior_variance(data : @model.ModelData) -> FixedArray[Double] {
 /// `NotConverged`.
 pub fn posterior_flags(
   chains : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  spec : @model.ModelSpec,
   channel : Int32,
 ) -> PosteriorFlags {
   let size = chains.fold(init=0, (n, chain) => n + chain.length())
@@ -49,9 +49,9 @@ pub fn posterior_flags(
     squares += d * d
   }
   let variance = squares / size.to_double()
-  let contraction = 1.0 - variance / effect_prior_variance(data)[channel]
+  let contraction = 1.0 - variance / effect_prior_variance(spec)[channel]
   let summary = @post.summarize(flat)
-  let interval_ratio = if data.is_share[channel] {
+  let interval_ratio = if spec.is_share[channel] {
     @num.sigmoid(summary.q95) / @num.sigmoid(summary.q05)
   } else {
     @num.exp(summary.q95 - summary.q05)

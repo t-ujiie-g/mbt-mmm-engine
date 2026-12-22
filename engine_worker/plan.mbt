@@ -14,9 +14,9 @@ fn plan_length(b : Built, horizon : Int32) -> Int64 {
 /// the KPI of each channel, of the baseline, expected and predicted.
 fn plan_fits(b : Built, horizon : Int32) -> Bool {
   let n_draws = pooled.length().to_int64() * pooled[0].length().to_int64()
-  let data = b.scales()
-  let per_period = data.n_base().to_int64() +
-    n_draws * (data.n_channels() + 3).to_int64()
+  let spec = b.model.spec()
+  let per_period = spec.n_base().to_int64() +
+    n_draws * (spec.n_channels() + 3).to_int64()
   horizon.to_int64() <= MAX_WORKING_VALUES / per_period
 }
 

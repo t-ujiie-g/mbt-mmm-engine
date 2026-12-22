@@ -71,7 +71,7 @@ fn period_channel(
       spent += spend[i][s]
     }
   }
-  guard spent > 0.0 && source.scales.spend_total[i] > 0.0 else { return None }
+  guard spent > 0.0 && source.spec.spend_total[i] > 0.0 else { return None }
   let mut largest = 0.0
   let mut seen = 0.0
   for s, v in source.variable(i) {
@@ -136,7 +136,7 @@ fn period_draw(
   d : Int32,
 ) -> Unit {
   let source = draw.source
-  let { max_lag, kpi_value, is_rf, .. } = source.scales
+  let { max_lag, kpi_value, is_rf, .. } = source.spec
   let inside = w.inside
   let n = inside.length()
   let total = draw.channel_total(i)
@@ -231,7 +231,7 @@ pub fn period_curves(
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
   let k = multipliers.length()
-  let w = PeriodScratch::new(inside, source.scales.history)
+  let w = PeriodScratch::new(inside, source.spec.history)
   let read = draws.map(theta => source.draw(theta))
   let out = []
   for i in 0..<source.n_channels() {
@@ -273,7 +273,7 @@ pub fn period_trial(
   }
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
-  let w = PeriodScratch::new(inside, source.scales.history)
+  let w = PeriodScratch::new(inside, source.spec.history)
   let read = draws.map(theta => source.draw(theta))
   let totals = FixedArray::make(n, 0.0)
   let mut present = 0.0

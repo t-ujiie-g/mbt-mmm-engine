@@ -7,6 +7,15 @@ pub(all) enum Model {
 }
 
 ///|
+/// What the model has in common with one of the other kind.
+pub fn Model::spec(self : Model) -> ModelSpec {
+  match self {
+    National(data) => data.spec
+    Geo(data) => data.spec
+  }
+}
+
+///|
 /// The length of the model's parameter vector.
 pub fn Model::n_params(self : Model) -> Int32 {
   match self {

@@ -5,46 +5,50 @@ test "the model of a described dataset is what channels.json records, within 1e-
     let data = channel_model_data(dataset, expected.config)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
-    assert_eq(data.rf_channels.length(), expected.n_rf)
+    assert_eq(data.spec.rf_channels.length(), expected.n_rf)
     assert_eq(data.n_base(), expected.base_columns.length())
     assert_eq(data.n_params(), expected.n_params)
-    assert_eq(data.kpi_value, expected.kpi_value)
-    assert_true(@num.within(data.kpi_total, expected.kpi_total, 1.0e-12))
-    assert_true(@num.within(data.y_mean, expected.kpi_mean, 1.0e-12))
-    assert_true(@num.within(data.y_std, expected.kpi_std, 1.0e-12))
+    assert_eq(data.spec.kpi_value, expected.kpi_value)
+    assert_true(@num.within(data.spec.kpi_total, expected.kpi_total, 1.0e-12))
+    assert_true(@num.within(data.spec.y_mean, expected.kpi_mean, 1.0e-12))
+    assert_true(@num.within(data.spec.y_std, expected.kpi_std, 1.0e-12))
     assert_true(
-      @testdata.all_within(data.spend_total, expected.spend_total, 1.0e-12),
+      @testdata.all_within(data.spec.spend_total, expected.spend_total, 1.0e-12),
     )
     assert_true(
-      @testdata.all_within(data.effect_scale, expected.effect_scale, 1.0e-12),
+      @testdata.all_within(
+        data.spec.effect_scale,
+        expected.effect_scale,
+        1.0e-12,
+      ),
     )
     assert_true(
-      @testdata.all_within(data.ec_log_norm, expected.ec_log_norm, 1.0e-12),
+      @testdata.all_within(data.spec.ec_log_norm, expected.ec_log_norm, 1.0e-12),
     )
     let mut slopes = 0
     for i, channel in expected.channels {
-      assert_eq(data.is_rf[i], channel.variable == "reach_frequency")
-      assert_eq(data.is_share[i], channel.effect == "share")
-      if data.is_rf[i] {
-        assert_eq(data.slope_index[i], slopes)
-        assert_eq(data.rf_channels[slopes], i)
+      assert_eq(data.spec.is_rf[i], channel.variable == "reach_frequency")
+      assert_eq(data.spec.is_share[i], channel.effect == "share")
+      if data.spec.is_rf[i] {
+        assert_eq(data.spec.slope_index[i], slopes)
+        assert_eq(data.spec.rf_channels[slopes], i)
         assert_eq(data.frequency[i], dataset.frequency[i])
         slopes += 1
       } else {
-        assert_eq(data.slope_index[i], -1)
+        assert_eq(data.spec.slope_index[i], -1)
         assert_eq(data.frequency[i].length(), 0)
       }
       let priors = channel.priors
-      assert_true(@num.within(data.roi_mu[i], priors.roi_mu, 1.0e-12))
-      assert_true(@num.within(data.roi_sd[i], priors.roi_sd, 1.0e-12))
-      assert_true(@num.within(data.share_a[i], priors.share_a, 1.0e-12))
-      assert_true(@num.within(data.share_b[i], priors.share_b, 1.0e-12))
-      assert_true(@num.within(data.alpha_a[i], priors.alpha_a, 1.0e-12))
-      assert_true(@num.within(data.alpha_b[i], priors.alpha_b, 1.0e-12))
-      assert_true(@num.within(data.ec_mu[i], priors.ec_mu, 1.0e-12))
-      assert_true(@num.within(data.ec_sd[i], priors.ec_sd, 1.0e-12))
-      assert_true(@num.within(data.slope_mu[i], priors.slope_mu, 1.0e-12))
-      assert_true(@num.within(data.slope_sd[i], priors.slope_sd, 1.0e-12))
+      assert_true(@num.within(data.spec.roi_mu[i], priors.roi_mu, 1.0e-12))
+      assert_true(@num.within(data.spec.roi_sd[i], priors.roi_sd, 1.0e-12))
+      assert_true(@num.within(data.spec.share_a[i], priors.share_a, 1.0e-12))
+      assert_true(@num.within(data.spec.share_b[i], priors.share_b, 1.0e-12))
+      assert_true(@num.within(data.spec.alpha_a[i], priors.alpha_a, 1.0e-12))
+      assert_true(@num.within(data.spec.alpha_b[i], priors.alpha_b, 1.0e-12))
+      assert_true(@num.within(data.spec.ec_mu[i], priors.ec_mu, 1.0e-12))
+      assert_true(@num.within(data.spec.ec_sd[i], priors.ec_sd, 1.0e-12))
+      assert_true(@num.within(data.spec.slope_mu[i], priors.slope_mu, 1.0e-12))
+      assert_true(@num.within(data.spec.slope_sd[i], priors.slope_sd, 1.0e-12))
       let median = expected.media_medians[i]
       for s, value in dataset.media[i] {
         assert_true(@num.within(data.media[i][s], value / median, 1.0e-12))
@@ -96,7 +100,7 @@ test "constrain matches channels.json within 1e-12, with no ROI for a channel wi
           _ => {
             assert_true(roi is Null)
             assert_true(params.roi[i].is_nan())
-            assert_eq(data.spend_total[i], 0.0)
+            assert_eq(data.spec.spend_total[i], 0.0)
           }
         }
       }
@@ -131,25 +135,26 @@ test "quick_start matches quick_channels.json and is the centre of each prior" {
     }
     let params = @model.constrain(start, data)
     for i in 0..<data.n_channels() {
-      if data.is_share[i] {
-        let mean = data.share_a[i] / (data.share_a[i] + data.share_b[i])
+      if data.spec.is_share[i] {
+        let mean = data.spec.share_a[i] /
+          (data.spec.share_a[i] + data.spec.share_b[i])
         assert_true(@num.within(params.effect[i], mean, 1.0e-14))
       } else {
         assert_true(
-          @num.within(params.effect[i], @num.exp(data.roi_mu[i]), 1.0e-15),
+          @num.within(params.effect[i], @num.exp(data.spec.roi_mu[i]), 1.0e-15),
         )
       }
       assert_eq(params.alpha[i], 0.5)
-      if data.is_rf[i] {
-        let excess = @num.exp(data.ec_mu[i])
+      if data.spec.is_rf[i] {
+        let excess = @num.exp(data.spec.ec_mu[i])
         assert_true(
           @num.within(params.ec[i], @model.RF_EC_SHIFT + excess, 1.0e-15),
         )
         assert_true(
-          @num.within(params.slope[i], @num.exp(data.slope_mu[i]), 1.0e-15),
+          @num.within(params.slope[i], @num.exp(data.spec.slope_mu[i]), 1.0e-15),
         )
       } else {
-        assert_true(@num.within(params.ec[i], data.ec_mu[i], 1.0e-15))
+        assert_true(@num.within(params.ec[i], data.spec.ec_mu[i], 1.0e-15))
       }
     }
     assert_eq(params.b, FixedArray::make(data.n_base(), 0.0))
@@ -215,7 +220,7 @@ test "channels described as the default give the bits of the model of spend alon
       dataset.spend.map(_ => @model.Channel::new()),
       media=dataset.spend,
     )
-    assert_eq(described.rf_channels.length(), 0)
+    assert_eq(described.spec.rf_channels.length(), 0)
     assert_eq(described.n_params(), plain.n_params())
     assert_eq(start_of(National(described)), start_of(National(plain)))
     let work = @model.Workspace::new(plain)
@@ -242,22 +247,22 @@ test "the model of spend alone has the default priors and their constants" {
   let data = dataset.fixture_model()
   let c = data.n_channels()
   let all = (value : Double) => FixedArray::make(c, value)
-  assert_eq(data.is_rf, FixedArray::make(c, false))
-  assert_eq(data.is_share, FixedArray::make(c, false))
-  assert_eq(data.rf_channels.length(), 0)
-  assert_eq(data.kpi_value, 1.0)
-  assert_eq(data.kpi_total, @num.sum(dataset.kpi))
-  assert_eq(data.effect_scale, data.spend_total)
-  assert_eq(data.roi_mu, all(@model.ROI_MU))
-  assert_eq(data.roi_sd, all(@model.ROI_SD))
-  assert_eq(data.alpha_a, all(@model.ALPHA_A))
-  assert_eq(data.alpha_b, all(@model.ALPHA_B))
-  assert_eq(data.ec_mu, all(@model.EC_MU))
-  assert_eq(data.ec_sd, all(@model.EC_SD))
-  assert_eq(data.alpha_log_beta, all(0.0))
-  assert_eq(data.ec_log_norm, all(@model.EC_LOG_NORM))
-  assert_eq(data.log_roi_sd, all(@num.log(@model.ROI_SD)))
-  assert_eq(data.log_ec_sd, all(@num.log(@model.EC_SD)))
+  assert_eq(data.spec.is_rf, FixedArray::make(c, false))
+  assert_eq(data.spec.is_share, FixedArray::make(c, false))
+  assert_eq(data.spec.rf_channels.length(), 0)
+  assert_eq(data.spec.kpi_value, 1.0)
+  assert_eq(data.spec.kpi_total, @num.sum(dataset.kpi))
+  assert_eq(data.spec.effect_scale, data.spec.spend_total)
+  assert_eq(data.spec.roi_mu, all(@model.ROI_MU))
+  assert_eq(data.spec.roi_sd, all(@model.ROI_SD))
+  assert_eq(data.spec.alpha_a, all(@model.ALPHA_A))
+  assert_eq(data.spec.alpha_b, all(@model.ALPHA_B))
+  assert_eq(data.spec.ec_mu, all(@model.EC_MU))
+  assert_eq(data.spec.ec_sd, all(@model.EC_SD))
+  assert_eq(data.spec.alpha_log_beta, all(0.0))
+  assert_eq(data.spec.ec_log_norm, all(@model.EC_LOG_NORM))
+  assert_eq(data.spec.log_roi_sd, all(@num.log(@model.ROI_SD)))
+  assert_eq(data.spec.log_ec_sd, all(@num.log(@model.EC_SD)))
 }
 
 ///|
@@ -284,9 +289,11 @@ test "an ROI and the share it amounts to describe the same contribution" {
   for point in expected.points {
     let params = @model.constrain(point.theta, by_roi)
     for i in 0..<by_roi.n_channels() {
-      if by_roi.spend_total[i] > 0.0 {
-        let from_roi = params.roi[i] * by_roi.spend_total[i] / by_roi.kpi_value
-        let from_share = params.share[i] * by_roi.kpi_total
+      if by_roi.spec.spend_total[i] > 0.0 {
+        let from_roi = params.roi[i] *
+          by_roi.spec.spend_total[i] /
+          by_roi.spec.kpi_value
+        let from_share = params.share[i] * by_roi.spec.kpi_total
         assert_true(@num.within(from_roi, from_share, 1.0e-14))
       }
     }
@@ -329,13 +336,13 @@ test "kpi_value turns an ROI in currency into units of the KPI" {
     )
   }
   let data = build(4.0)
-  assert_eq(data.kpi_value, 4.0)
-  assert_eq(data.kpi_total, 40.0)
-  assert_eq(data.effect_scale, [2.0])
+  assert_eq(data.spec.kpi_value, 4.0)
+  assert_eq(data.spec.kpi_total, 40.0)
+  assert_eq(data.spec.effect_scale, [2.0])
   let params = @model.constrain([@num.log(3.0), 0.0, 0.0, 0.0, 0.0], data)
   assert_true(@num.within(params.roi[0], 3.0, 1.0e-15))
   assert_true(@num.within(params.share[0], 3.0 * 8.0 / 4.0 / 40.0, 1.0e-15))
-  assert_eq(build(1.0).effect_scale, [8.0])
+  assert_eq(build(1.0).spec.effect_scale, [8.0])
 }
 
 ///|
@@ -447,18 +454,34 @@ test "priors set per channel change the log density by their own densities" {
     let params = @model.constrain(theta, model) catch { _ => panic() }
     let mut total = 0.0
     for i in 0..<c {
-      total += if model.is_share[i] {
-        beta(params.effect[i], model.share_a[i], model.share_b[i])
+      total += if model.spec.is_share[i] {
+        beta(params.effect[i], model.spec.share_a[i], model.spec.share_b[i])
       } else {
-        normal(theta[i], model.roi_mu[i], model.roi_sd[i])
+        normal(theta[i], model.spec.roi_mu[i], model.spec.roi_sd[i])
       }
-      total += beta(params.alpha[i], model.alpha_a[i], model.alpha_b[i])
-      if model.is_rf[i] {
-        let j = model.slope_index[i]
-        total += normal(theta[2 * c + i], model.ec_mu[i], model.ec_sd[i])
-        total += normal(theta[3 * c + j], model.slope_mu[i], model.slope_sd[i])
+      total += beta(
+        params.alpha[i],
+        model.spec.alpha_a[i],
+        model.spec.alpha_b[i],
+      )
+      if model.spec.is_rf[i] {
+        let j = model.spec.slope_index[i]
+        total += normal(
+          theta[2 * c + i],
+          model.spec.ec_mu[i],
+          model.spec.ec_sd[i],
+        )
+        total += normal(
+          theta[3 * c + j],
+          model.spec.slope_mu[i],
+          model.spec.slope_sd[i],
+        )
       } else {
-        total += truncated(params.ec[i], model.ec_mu[i], model.ec_sd[i])
+        total += truncated(
+          params.ec[i],
+          model.spec.ec_mu[i],
+          model.spec.ec_sd[i],
+        )
       }
     }
     total

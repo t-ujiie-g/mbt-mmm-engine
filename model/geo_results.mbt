@@ -10,9 +10,9 @@ pub fn geo_baseline(
   let t = data.n_times()
   let mean = Array::makei(data.n_geos(), _ => FixedArray::make(t, 0.0))
   geo_baseline_into(theta, data, FixedArray::make(t, 0.0), mean)
-  let m = data.model
+  let spec = data.spec
   FixedArray::makei(data.n_geos() * t, at => {
-    (mean[at / t][at % t] * m.y_std + m.y_mean) * data.population[at / t]
+    (mean[at / t][at % t] * spec.y_std + spec.y_mean) * data.population[at / t]
   })
 }
 
@@ -29,10 +29,10 @@ pub fn geo_contributions(
   ignore(
     geo_logp_and_grad(theta, data, work, FixedArray::make(data.n_params(), 0.0)),
   )
-  let m = data.model
+  let spec = data.spec
   let t = data.n_times()
   Array::makei(data.n_channels(), i => {
-    let total = channel_effect(m, i, theta[i]) * m.effect_scale[i]
+    let total = channel_effect(spec, i, theta[i]) * spec.effect_scale[i]
     let w = work.w[i]
     let big_d = work.big_d[i]
     FixedArray::makei(data.n_geos() * t, at => {

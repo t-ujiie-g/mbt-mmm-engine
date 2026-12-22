@@ -51,5 +51,5 @@ test "quick_estimate returns its start when the density is not finite" {
   assert_true(found.stop is LineSearch)
   assert_eq(found.iterations, 0)
   assert_eq(found.evaluations, 1 + QUICK_MAX_HALVINGS)
-  assert_eq(found.theta, quick_start(data))
+  assert_eq(found.theta, quick_start(data.spec, data.n_params()))
 }

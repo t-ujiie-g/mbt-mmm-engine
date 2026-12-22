@@ -199,7 +199,7 @@ test "next_move keeps its weights finite over a long plan" {
     FixedArray::make(periods, entry.future_base[0][j])
   })
   let media = Array::makei(data.n_channels(), i => {
-    FixedArray::make(periods, data.media_median[i] * 3.0)
+    FixedArray::make(periods, data.spec.media_median[i] * 3.0)
   })
   let got = @post.next_move(
     entry.draws[:60].to_owned(),

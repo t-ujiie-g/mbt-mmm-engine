@@ -8,7 +8,7 @@ pub fn pooled_roi(
   members : Array[Int32],
 ) -> Summary raise @model.ParamsError {
   let source = Source::new(model)
-  let { spend_total, kpi_value, .. } = source.scales
+  let { spend_total, kpi_value, .. } = source.spec
   let paid = members.filter(c => spend_total[c] > 0.0)
   if paid.is_empty() {
     return Summary::missing()

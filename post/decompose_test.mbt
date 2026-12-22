@@ -85,12 +85,12 @@ test "contributions sum to the channel total, which is ROI times spend in KPI un
           @num.within(@num.sum(parts.contributions[i]), total, 1.0e-12),
         )
         assert_true(
-          @num.within(params.share[i] * data.kpi_total, total, 1.0e-12),
+          @num.within(params.share[i] * data.spec.kpi_total, total, 1.0e-12),
         )
-        if data.spend_total[i] > 0.0 {
+        if data.spec.spend_total[i] > 0.0 {
           assert_true(
             @num.within(
-              params.roi[i] * data.spend_total[i] / data.kpi_value,
+              params.roi[i] * data.spec.spend_total[i] / data.spec.kpi_value,
               total,
               1.0e-12,
             ),
@@ -128,7 +128,7 @@ test "baseline plus contributions is the fit the log density is computed from" {
       for s in 0..<data.n_times() {
         let fit = parts.baseline[s] +
           parts.contributions.fold(init=0.0, (sum, series) => sum + series[s])
-        let scaled = (fit - data.y_mean) / data.y_std
+        let scaled = (fit - data.spec.y_mean) / data.spec.y_std
         pull += (data.y[s] - scaled) * data.base[j][s]
       }
       let prior = -params.b[j] / (@model.COEF_SD * @model.COEF_SD)
@@ -157,13 +157,13 @@ test "marginal_roi is the slope of the response curve at 1, in value per spend" 
     let params = @model.constrain(expected.draws[1], data)
     let draw = national_draw(expected.draws[1], data)
     for i in 0..<data.n_channels() {
-      guard data.spend_total[i] > 0.0 else { continue }
+      guard data.spec.spend_total[i] > 0.0 else { continue }
       let h = 1.0e-5
       let curve = draw.response_curve(i, [1.0 - h, 1.0 + h])
       let slope = (curve[1] - curve[0]) / (2.0 * h)
-      let expected_roi = slope * data.kpi_value / data.spend_total[i]
+      let expected_roi = slope * data.spec.kpi_value / data.spec.spend_total[i]
       assert_true(@num.within(draw.marginal_roi(i), expected_roi, 1.0e-7))
-      if data.is_rf[i] {
+      if data.spec.is_rf[i] {
         assert_true(@num.within(draw.marginal_roi(i), params.roi[i], 1.0e-12))
       }
     }
@@ -192,7 +192,7 @@ test "without carry-over two periods of the same reach and frequency contribute 
     media: copied(dataset.media),
     frequency: copied(dataset.frequency),
   }.model({ ..to_config(expected.config), max_lag: 0, })
-  assert_true(data.is_rf[rf] && data.media[rf][0] > 0.0)
+  assert_true(data.spec.is_rf[rf] && data.media[rf][0] > 0.0)
   let parts = national_draw(expected.draws[0], data).decompose()
   assert_true(
     @num.within(parts.contributions[rf][0], parts.contributions[rf][t], 1.0e-12),
@@ -206,12 +206,12 @@ test "marginal_roi is in currency per currency whatever a unit of the KPI is wor
   let config = to_config(expected.config)
   let unit = dataset.model(config)
   let valued = { ..dataset, kpi_value: Some(4.0), }.model(config)
-  assert_eq(valued.kpi_value, 4.0)
+  assert_eq(valued.spec.kpi_value, 4.0)
   let theta = expected.draws[0]
   let at_unit = national_draw(theta, unit)
   let at_value = national_draw(theta, valued)
   for i in 0..<unit.n_channels() {
-    guard unit.spend_total[i] > 0.0 else { continue }
+    guard unit.spec.spend_total[i] > 0.0 else { continue }
     assert_true(
       @num.within(at_value.marginal_roi(i), at_unit.marginal_roi(i), 1.0e-12),
     )

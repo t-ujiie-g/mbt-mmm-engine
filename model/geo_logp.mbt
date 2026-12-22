@@ -40,7 +40,7 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
   let t = data.n_times()
   let c = data.n_channels()
   let series = () => FixedArray::make(t, 0.0)
-  let scratch = () => FixedArray::make(data.model.history + t, 0.0)
+  let scratch = () => FixedArray::make(data.spec.history + t, 0.0)
   let per_geo = () => Array::makei(n_geos, _ => series())
   let per_piece = (i : Int32) => {
     Array::makei(data.media[i].length(), _ => series())
@@ -57,8 +57,8 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
     h: per_channel(),
     dh_alpha: per_channel(),
     dh_ec: per_channel(),
-    dh_slope: Array::makei(data.model.n_rf(), j => {
-      per_piece(data.model.rf_channels[j])
+    dh_slope: Array::makei(data.spec.n_rf(), j => {
+      per_piece(data.spec.rf_channels[j])
     }),
     big_h: Array::makei(c, i => FixedArray::make(data.media[i].length(), 0.0)),
     w: Array::makei(c, _ => FixedArray::make(n_geos, 0.0)),
@@ -67,7 +67,7 @@ pub fn GeoWorkspace::new(data : GeoData) -> GeoWorkspace {
     pull_geo: FixedArray::make(n_geos, 0.0),
     u: FixedArray::make(n_geos * data.n_controls(), 0.0),
     ss: FixedArray::make(data.n_sigma(), 0.0),
-    pulls: Pulls::new(data.model),
+    pulls: Pulls::new(data.spec),
   }
 }
 
@@ -81,14 +81,13 @@ fn geo_baseline_into(
   shared : FixedArray[Double],
   mean : Array[FixedArray[Double]],
 ) -> Unit {
-  let base = data.model.base
-  let first_b = data.model.first_b()
-  let ks = data.n_shared
+  let first_b = data.spec.first_b()
+  let ks = data.shared.length()
   let kc = data.n_controls()
   let t = data.n_times()
   shared.fill(0.0)
   for j in 0..<ks {
-    let column = base[j]
+    let column = data.shared[j]
     let b = theta[first_b + j]
     for s in 0..<t {
       shared[s] += b * column[s]
@@ -152,11 +151,11 @@ pub fn geo_logp_and_grad(
   work : GeoWorkspace,
   grad : FixedArray[Double],
 ) -> Double {
-  let m = data.model
-  let c = m.n_channels()
+  let spec = data.spec
+  let c = spec.n_channels()
   let n_geos = data.n_geos()
   let t = data.n_times()
-  let ks = data.n_shared
+  let ks = data.shared.length()
   let kc = data.n_controls()
   let first_eta = data.first_eta()
   let first_z = data.first_z()
@@ -165,9 +164,9 @@ pub fn geo_logp_and_grad(
   geo_baseline_into(theta, data, work.shared, work.mean)
   for i in 0..<c {
     let alpha = @num.sigmoid(theta[c + i])
-    let ec = channel_ec(m, i, theta[2 * c + i])
-    let j = m.slope_index[i]
-    let rf = m.is_rf[i]
+    let ec = channel_ec(spec, i, theta[2 * c + i])
+    let j = spec.slope_index[i]
+    let rf = spec.is_rf[i]
     let slope = if rf { @num.exp(theta[3 * c + j]) } else { 1.0 }
     let big_h = work.big_h[i]
     for p in 0..<data.media[i].length() {
@@ -179,7 +178,7 @@ pub fn geo_logp_and_grad(
         alpha,
         ec,
         slope,
-        m.max_lag,
+        spec.max_lag,
         work.a,
         work.da,
         work.ds,
@@ -202,7 +201,9 @@ pub fn geo_logp_and_grad(
       big_d += pop[g] * w[g] * big_h[data.piece(i, g)]
     }
     work.big_d[i] = big_d
-    let gain = channel_effect(m, i, theta[i]) * m.effect_scale[i] / m.y_std
+    let gain = channel_effect(spec, i, theta[i]) *
+      spec.effect_scale[i] /
+      spec.y_std
     for g in 0..<n_geos {
       let h = work.h[i][data.piece(i, g)]
       let weight = w[g]
@@ -232,7 +233,9 @@ pub fn geo_logp_and_grad(
   }
   let pulls = work.pulls
   for i in 0..<c {
-    let gain = channel_effect(m, i, theta[i]) * m.effect_scale[i] / m.y_std
+    let gain = channel_effect(spec, i, theta[i]) *
+      spec.effect_scale[i] /
+      spec.y_std
     let eta = @num.exp(theta[first_eta + i])
     let w = work.w[i]
     let big_d = work.big_d[i]
@@ -258,13 +261,13 @@ pub fn geo_logp_and_grad(
     grad[first_eta + i] = eta * spread - eta * eta / (ETA_SD * ETA_SD) + 1.0
     pulls.alpha[i] = gain * shape_pull(data, work, i, work.dh_alpha[i], a0)
     pulls.ec[i] = gain * shape_pull(data, work, i, work.dh_ec[i], a0)
-    if m.is_rf[i] {
-      let j = m.slope_index[i]
+    if spec.is_rf[i] {
+      let j = spec.slope_index[i]
       pulls.slope[j] = gain * shape_pull(data, work, i, work.dh_slope[j], a0)
     }
   }
   for j in 0..<ks {
-    pulls.base[j] = @num.dot(m.base[j], work.rbar)
+    pulls.base[j] = @num.dot(data.shared[j], work.rbar)
   }
   for k in 0..<kc {
     let mut total = 0.0
@@ -275,7 +278,7 @@ pub fn geo_logp_and_grad(
     }
     pulls.base[ks + k] = total
   }
-  let mut lp = prior_terms(theta, m, pulls, grad)
+  let mut lp = prior_terms(theta, spec, pulls, grad)
   let first_sigma = data.first_sigma()
   let n = (if data.sigma_per_geo { t } else { n_geos * t }).to_double()
   for at in 0..<data.n_sigma() {

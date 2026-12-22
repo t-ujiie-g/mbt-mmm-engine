@@ -4,7 +4,7 @@
 /// `history` periods before the KPI. The national model reads as one geo of population 1.
 struct Source {
   model : @model.Model
-  scales : @model.ModelData
+  spec : @model.ModelSpec
   n_times : Int32
   population : FixedArray[Double]
   shared : Array[FixedArray[Double]]
@@ -22,7 +22,7 @@ pub fn Source::new(model : @model.Model) -> Source {
       let one = (series : Array[FixedArray[Double]]) => series.map(x => [x])
       {
         model,
-        scales: data,
+        spec: data.spec,
         n_times: data.n_times(),
         population: [1.0],
         shared: data.base,
@@ -35,10 +35,10 @@ pub fn Source::new(model : @model.Model) -> Source {
     Geo(data) =>
       {
         model,
-        scales: data.model,
+        spec: data.spec,
         n_times: data.n_times(),
         population: data.population,
-        shared: Array::makei(data.n_shared, j => data.model.base[j]),
+        shared: data.shared,
         controls: data.controls,
         media: data.media,
         frequency: data.frequency,
@@ -64,11 +64,11 @@ fn Source::is_nationwide(self : Source, i : Int32) -> Bool {
 /// over the geos of its scaled variable times the population.
 fn Source::variable(self : Source, i : Int32) -> FixedArray[Double] {
   if self.is_nationwide(i) {
-    return self.scales.in_periods(self.media[i][0])
+    return self.spec.in_periods(self.media[i][0])
   }
   let out = FixedArray::make(self.n_times, 0.0)
   for g, series in self.media[i] {
-    let x = self.scales.in_periods(series)
+    let x = self.spec.in_periods(series)
     for t in 0..<self.n_times {
       out[t] += self.population[g] * x[t]
     }
@@ -85,7 +85,7 @@ fn Source::per_capita(self : Source, i : Int32) -> FixedArray[Double] {
     return [1.0 / @num.sum(self.population)]
   }
   let sums = FixedArray::makei(self.population.length(), g => {
-    @num.sum(self.scales.in_periods(self.media[i][g]))
+    @num.sum(self.spec.in_periods(self.media[i][g]))
   })
   let total = @num.dot(self.population, sums)
   sums.map(sum => sum / total)
@@ -130,7 +130,7 @@ pub fn Source::draw(
         b: p.b,
         tau: [0.0],
         gamma: [],
-        noise: [p.sigma * data.y_std],
+        noise: [p.sigma * data.spec.y_std],
         weights: Array::make(data.n_channels(), [1.0]),
       }
     }
@@ -155,7 +155,7 @@ pub fn Source::draw(
         tau: p.tau,
         gamma: p.gamma,
         noise: FixedArray::makei(data.n_geos(), g => {
-          sigma(g) * data.model.y_std * data.population[g]
+          sigma(g) * data.spec.y_std * data.population[g]
         }),
         weights: Array::makei(data.n_channels(), i => geo_weights(p, data, i)),
       }

@@ -208,7 +208,9 @@ test "reallocate at the present budget does no worse than the present spend" {
   for entry in reallocation_cases() {
     let (data, dataset) = entry
     let got = @post.reallocate(dataset.draws, National(data))
-    assert_true(@num.within(got.budget, @num.sum(data.spend_total), 1.0e-12))
+    assert_true(
+      @num.within(got.budget, @num.sum(data.spec.spend_total), 1.0e-12),
+    )
     assert_true(got.uplift.mean >= 0.0)
     // With no room to move, nothing moves.
     let still = @post.reallocate(
@@ -227,7 +229,7 @@ test "reallocate at the present budget does no worse than the present spend" {
 ///|
 test "reallocate's bounds follow the budget: half the budget moves each channel about half its spend" {
   let (data, dataset) = reallocation_cases()[0]
-  let present = @num.sum(data.spend_total)
+  let present = @num.sum(data.spec.spend_total)
   let got = @post.reallocate(
     dataset.draws,
     National(data),
@@ -236,7 +238,7 @@ test "reallocate's bounds follow the budget: half the budget moves each channel 
   assert_eq(got.budget, 0.5 * present)
   let lower = 1.0 - @post.REALLOCATION_RANGE
   let upper = 1.0 + @post.REALLOCATION_RANGE
-  for i, spend in data.spend_total {
+  for i, spend in data.spec.spend_total {
     let scaled = 0.5 * spend
     assert_true(got.spend_after[i] >= lower * scaled)
     assert_true(got.spend_after[i] <= upper * scaled)
@@ -252,7 +254,7 @@ test "reallocate's bounds follow the budget: half the budget moves each channel 
 ///|
 test "reallocate brings a budget its bounds leave out to the nearer end and takes no step" {
   let (data, dataset) = reallocation_cases()[0]
-  let present = @num.sum(data.spend_total)
+  let present = @num.sum(data.spec.spend_total)
   let c = data.n_channels()
   let got = @post.reallocate(
     dataset.draws,
@@ -262,12 +264,12 @@ test "reallocate brings a budget its bounds leave out to the nearer end and take
     upper=FixedArray::make(c, 1.5),
   )
   let mut low_total = 0.0
-  for spend in data.spend_total {
+  for spend in data.spec.spend_total {
     low_total += 1.2 * (1.0 * spend)
   }
   assert_eq(got.budget, low_total)
   assert_eq(got.steps_taken, FixedArray::make(c, 0))
-  for i, spend in data.spend_total {
+  for i, spend in data.spec.spend_total {
     assert_eq(got.spend_after[i], 1.2 * spend)
   }
 }
@@ -289,7 +291,7 @@ test "reallocate's ROI after is in currency per currency for a KPI with a value"
     upper=held,
   )
   for i in 0..<c {
-    guard data.spend_total[i] > 0.0 else { continue }
+    guard data.spec.spend_total[i] > 0.0 else { continue }
     let roi = @post.summarize(
       FixedArray::makei(entry.draws.length(), d => {
         @model.constrain(entry.draws[d], data).roi[i]

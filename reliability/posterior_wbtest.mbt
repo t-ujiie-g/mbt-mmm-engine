@@ -8,9 +8,9 @@ fn mixed_model() -> @model.ModelData raise {
 ///|
 test "effect_prior_variance: roi_sd squared, or the variance of a Beta share's logit" {
   let data = mixed_model()
-  let got = effect_prior_variance(data)
+  let got = effect_prior_variance(data.spec)
   for i in 0..<data.n_channels() {
-    if data.is_share[i] {
+    if data.spec.is_share[i] {
       assert_true(
         @num.within(
           got[i],
@@ -19,7 +19,7 @@ test "effect_prior_variance: roi_sd squared, or the variance of a Beta share's l
         ),
       )
     } else {
-      assert_eq(got[i], data.roi_sd[i] * data.roi_sd[i])
+      assert_eq(got[i], data.spec.roi_sd[i] * data.spec.roi_sd[i])
     }
   }
 }

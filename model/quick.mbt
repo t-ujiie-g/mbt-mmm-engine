@@ -53,24 +53,24 @@ pub struct QuickEstimate {
 }
 
 ///|
-/// Where the quick estimate starts: the centre of each prior on the
-/// unconstrained scale; for the `ec` of a media channel, `ec_mu` kept inside
-/// its range.
-fn quick_start(data : ModelData) -> FixedArray[Double] {
-  let c = data.n_channels()
-  let start = FixedArray::make(data.n_params(), 0.0)
+/// Where the quick estimate starts: the centre of each channel's priors on the
+/// unconstrained scale (for the `ec` of a media channel, `ec_mu` kept inside its
+/// range) and 0 for every other of the `n_params` coordinates.
+fn quick_start(spec : ModelSpec, n_params : Int32) -> FixedArray[Double] {
+  let c = spec.n_channels()
+  let start = FixedArray::make(n_params, 0.0)
   for i in 0..<c {
-    start[i] = if data.is_share[i] {
-      @num.log(data.share_a[i]) - @num.log(data.share_b[i])
+    start[i] = if spec.is_share[i] {
+      @num.log(spec.share_a[i]) - @num.log(spec.share_b[i])
     } else {
-      data.roi_mu[i]
+      spec.roi_mu[i]
     }
-    start[c + i] = @num.log(data.alpha_a[i]) - @num.log(data.alpha_b[i])
-    if data.is_rf[i] {
-      start[2 * c + i] = data.ec_mu[i]
-      start[3 * c + data.slope_index[i]] = data.slope_mu[i]
+    start[c + i] = @num.log(spec.alpha_a[i]) - @num.log(spec.alpha_b[i])
+    if spec.is_rf[i] {
+      start[2 * c + i] = spec.ec_mu[i]
+      start[3 * c + spec.slope_index[i]] = spec.slope_mu[i]
     } else {
-      let share = (data.ec_mu[i] - EC_LO) / (EC_HI - EC_LO)
+      let share = (spec.ec_mu[i] - EC_LO) / (EC_HI - EC_LO)
       start[2 * c + i] = logit(
         @num.clamp(share, EC_START_INSET, 1.0 - EC_START_INSET),
       )
@@ -147,7 +147,7 @@ pub fn quick_estimate(
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
 ) -> QuickEstimate {
   let work = Workspace::new(data)
-  maximize(quick_start(data), max_iterations, (x, g) => {
+  maximize(quick_start(data.spec, data.n_params()), max_iterations, (x, g) => {
     logp_and_grad(x, data, work, g)
   })
 }
@@ -261,29 +261,15 @@ fn maximize(
 }
 
 ///|
-/// Where the quick estimate of a geo model starts: `quick_start` of its
-/// channels and baseline, then every `log_sigma` and the hierarchy's blocks at
-/// 0 (MODEL.md "Geography", "Quick estimate and sampler").
-fn geo_quick_start(data : GeoData) -> FixedArray[Double] {
-  let national = quick_start(data.model)
-  FixedArray::makei(data.n_params(), at => {
-    if at < data.first_sigma() {
-      national[at]
-    } else {
-      0.0
-    }
-  })
-}
-
-///|
 /// The posterior mode of a geo model on the unconstrained scale, by the L-BFGS
-/// of `quick_estimate` from `geo_quick_start`.
+/// of `quick_estimate` from the same start (MODEL.md "Geography", "Quick estimate
+/// and sampler").
 fn geo_quick_estimate(
   data : GeoData,
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
 ) -> QuickEstimate {
   let work = GeoWorkspace::new(data)
-  maximize(geo_quick_start(data), max_iterations, (x, g) => {
+  maximize(quick_start(data.spec, data.n_params()), max_iterations, (x, g) => {
     geo_logp_and_grad(x, data, work, g)
   })
 }

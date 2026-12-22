@@ -28,7 +28,7 @@ pub fn geo_constrain(
   data : GeoData,
 ) -> GeoParams raise ParamsError {
   check_length(theta, data.n_params())
-  let channels = channel_params(theta, data.model)
+  let channels = channel_params(theta, data.spec)
   let n_geos = data.n_geos()
   let c = data.n_channels()
   let kc = data.n_controls()
@@ -58,7 +58,7 @@ pub fn geo_constrain(
     xi,
     dev,
     gamma: FixedArray::makei(n_geos * kc, at => {
-      channels.b[data.n_shared + at % kc] + xi[at % kc] * dev[at]
+      channels.b[data.shared.length() + at % kc] + xi[at % kc] * dev[at]
     }),
   }
 }
@@ -71,7 +71,9 @@ pub fn geo_unconstrain(
   params : GeoParams,
   data : GeoData,
 ) -> FixedArray[Double] {
-  let national = unconstrain(
+  let theta = FixedArray::make(data.n_params(), 0.0)
+  write_channel_params(
+    theta,
     {
       effect: params.effect,
       roi: params.roi,
@@ -82,15 +84,11 @@ pub fn geo_unconstrain(
       b: params.b,
       sigma: 1.0,
     },
-    data.model,
+    data.spec,
   )
   let n_geos = data.n_geos()
   let c = data.n_channels()
   let kc = data.n_controls()
-  let theta = FixedArray::make(data.n_params(), 0.0)
-  for at in 0..<data.first_sigma() {
-    theta[at] = national[at]
-  }
   for at, sigma in params.sigma {
     theta[data.first_sigma() + at] = @num.log(sigma)
   }
