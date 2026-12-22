@@ -19,8 +19,6 @@ pub const REALLOCATION_RANGE : Double = 0.3
 
 pub const REALLOCATION_STEPS : Int32 = 1000
 
-pub fn baseline_share(FixedArray[Double], FixedArray[Double]) -> Double
-
 pub fn check_windows(Int32, Int32, Array[(Int32, Int32)], Double) -> Array[Int32] raise PlanError
 
 pub fn event_effect(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], FixedArray[Double], Array[(Int32, Int32)], UInt64, frequency? : Array[FixedArray[Double]]) -> Array[EventEffect] raise
@@ -32,8 +30,6 @@ pub fn fit_metrics(FixedArray[Double], FixedArray[Double]) -> FitMetrics raise F
 pub fn fitted(Array[FixedArray[Double]], @model.Model) -> FixedArray[Double] raise
 
 pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], noise_seed? : UInt64) -> Forecast raise
-
-pub fn future_base_design(Int32, @model.Config, Int32, Array[FixedArray[Double]], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
 pub fn geo_future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 

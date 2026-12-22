@@ -16,8 +16,8 @@ pub struct SpanResults {
 
 ///|
 /// The `SpanResults` of each of `ranges` (first period, number of periods) of `kpi` and `spend`, as
-/// the data has them, summed over the geos for a model of geos (MODEL.md "Results over a span"). Raises `Segment` for a span that is empty
-/// or reaches outside the data.
+/// the data has them, summed over the geos for a model of geos (MODEL.md "Results over a span").
+/// Raises `Segment` for a span that is empty or reaches outside the data.
 pub fn spans(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

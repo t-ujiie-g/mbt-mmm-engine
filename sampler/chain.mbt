@@ -65,10 +65,9 @@ pub suberror StartError {
 }
 
 ///|
-/// The chain `chain` (from 0) of a run with `seed` on `model`, national or of
-/// geos, started from the posterior mode `mode` moved by `SAMPLER_START_JITTER`
-/// at most in each coordinate (MODEL.md "Sampler", "Start"). Raises unless
-/// `mode` has one value a parameter.
+/// The chain `chain` (from 0) of a run with `seed` on `model`, started from the
+/// posterior mode `mode` moved by `SAMPLER_START_JITTER` at most in each
+/// coordinate (MODEL.md "Sampler", "Start").
 pub fn Chain::new(
   model : @model.Model,
   mode : FixedArray[Double],

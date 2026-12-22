@@ -89,6 +89,25 @@ test "the median media is scaled by is the one forecast.json reads" {
 }
 
 ///|
+/// The future baseline of a national model, each control one series for the
+/// country.
+fn future_base_design(
+  n_times : Int32,
+  config : @model.Config,
+  horizon : Int32,
+  controls : Array[FixedArray[Double]],
+  planned : Array[FixedArray[Double]?],
+) -> (Array[FixedArray[Double]], Array[Int32]) raise @post.PlanError {
+  @post.geo_future_base_design(
+    n_times,
+    config,
+    horizon,
+    controls.map(values => Nationwide(values)),
+    planned,
+  )
+}
+
+///|
 test "future_base_design matches forecast.json within 1e-12, controls assumed as there" {
   for case_ in forecast_cases() {
     let (data, history, entry) = case_
@@ -98,7 +117,7 @@ test "future_base_design matches forecast.json within 1e-12, controls assumed as
         None => Array::make(history.controls.length(), None)
       }
       let horizon = want.future_base.length()
-      let (base, assumed) = @post.future_base_design(
+      let (base, assumed) = future_base_design(
         data.n_times(),
         to_config(entry.config),
         horizon,
@@ -336,7 +355,7 @@ test "future_base_design: the trend at its last knot, controls at their mean unl
     [1.0, 3.0, 1.0, 3.0],
     [5.0, 5.0, 5.0, 5.0],
   ]
-  let (base, assumed) = @post.future_base_design(4, config, 2, controls, [
+  let (base, assumed) = future_base_design(4, config, 2, controls, [
     None,
     Some([7.0, 5.0]),
   ])
@@ -352,11 +371,11 @@ test "future_base_design: the trend at its last knot, controls at their mean unl
   // A constant history gives 0 whatever is planned.
   assert_eq(base[6], [0.0, 0.0])
   // Mean 2 and standard deviation 1: 4 is 2 standard deviations above.
-  let (planned_base, _) = @post.future_base_design(4, config, 1, controls, [
+  let (planned_base, _) = future_base_design(4, config, 1, controls, [
     Some([4.0]),
   ])
   assert_eq(planned_base[5], [2.0])
-  let (_, everything) = @post.future_base_design(4, config, 1, controls, [])
+  let (_, everything) = future_base_design(4, config, 1, controls, [])
   assert_eq(everything, [0, 1])
 }
 
@@ -366,7 +385,7 @@ test "future_base_design refuses a negative horizon and a plan with no control" 
   let controls = [FixedArray::makei(10, s => s.to_double())]
   let refused = (horizon : Int32, plan : Array[FixedArray[Double]?]) => {
     try {
-      let _ = @post.future_base_design(10, config, horizon, controls, plan)
+      let _ = future_base_design(10, config, horizon, controls, plan)
       "accepted"
     } catch {
       Horizon(horizon~) => "horizon \{horizon}"
@@ -385,7 +404,7 @@ test "future_base_design refuses a control's plan of the wrong length or not fin
   let controls = [FixedArray::makei(10, s => s.to_double())]
   for plan in [FixedArray::make(2, 1.0), [1.0, @double.infinity, 1.0]] {
     let raised = try {
-      let _ = @post.future_base_design(10, config, 3, controls, [Some(plan)])
+      let _ = future_base_design(10, config, 3, controls, [Some(plan)])
       false
     } catch {
       ControlPlan(control=0) => true
@@ -414,7 +433,7 @@ test "future_base_design standardises a control far from 0 around its mean" {
     level + 0.2,
     level,
   ]
-  let (base, _) = @post.future_base_design(4, config, 1, [history], [
+  let (base, _) = future_base_design(4, config, 1, [history], [
     Some([level + 0.5]),
   ])
   // In exact arithmetic on these doubles; the standard deviation as a
