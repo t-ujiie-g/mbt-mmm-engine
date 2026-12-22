@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 from diagnostics_reference import ess_bulk, rhat
+from geo_reference import GeoData
 from model_reference import ModelData
 from num_reference import sigmoid, sum_from_first, trigamma
 
@@ -21,6 +22,8 @@ MIN_CONTRACTION = 0.2
 INTERVAL_MEDIUM, INTERVAL_LOW = 3.0, 6.0
 MAX_RHAT = 1.01
 MIN_ESS = 400.0
+# A channel of a geo model whose `local_share` is below this has `no_geo_variation`.
+MIN_LOCAL_SHARE = 0.05
 # Divergent transitions after the warm-up, as a share of the draws kept, from which every channel
 # is labelled low; any divergent transition keeps every channel from high.
 MAX_DIVERGENT_SHARE = 0.01
@@ -193,6 +196,11 @@ def calendar_share(x, periods_per_year: float) -> float:
     return 1.0 - (ssr / (t - p)) / (sst / (t - 1))
 
 
+def level_of_points(points: float) -> str:
+    """The data level the data points per effect give."""
+    return "low" if points < RATIO_LOW else ("medium" if points < RATIO_HIGH else "high")
+
+
 def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
     """Flags that depend on the inputs alone (MODEL.md "Reliability labels"), from each channel's
     variable (T x C) as the data has it; `kpi` and `periods_per_year` give the calendar shares."""
@@ -201,7 +209,6 @@ def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) 
     kpi_share = calendar_share(kpi, periods_per_year)
     unchecked = t < 2 * int(math.floor(periods_per_year))
     ratio = t / (c + n_base)
-    level = "low" if ratio < RATIO_LOW else ("medium" if ratio < RATIO_HIGH else "high")
     corr = np.corrcoef(spend, rowvar=False) if c > 1 else np.ones((1, 1))
     channels = []
     for i in range(c):
@@ -238,10 +245,38 @@ def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) 
         )
     return {
         "points_per_effect": ratio,
-        "data_level": level,
+        "data_level": level_of_points(ratio),
         "kpi_calendar_share": kpi_share,
         "channels": channels,
     }
+
+
+def local_share(x: np.ndarray) -> float:
+    """How much of the variation over time within the geos of `x` (G x T, per capita) the geos do not
+    share: 0 when they all move alike, and when nothing varies."""
+    since_first = x - x[:, :1]  # so that a constant series varies by exactly 0
+    within = since_first - since_first.mean(axis=1, keepdims=True)
+    apart = within - within.mean(axis=0, keepdims=True)
+    varies = float((within**2).sum())
+    return float((apart**2).sum()) / varies if varies > 0.0 else 0.0
+
+
+def geo_data_flags(flags: dict, data: GeoData) -> dict:
+    """`data_flags` of the country's series made those of a geo model (MODEL.md "Reliability labels
+    of a geo model"): each channel gets `local_share`, `points_per_effect` and `data_level`, and the
+    run takes the points of the channel that has the most."""
+    pop = data.population
+    effective = float(pop.sum()) ** 2 / float((pop**2).sum())
+    channels = []
+    for i, channel in enumerate(flags["channels"]):
+        share = 0.0 if data.national[i] else local_share(data.media[:, i].reshape(data.n_geos, data.n_times))
+        points = flags["points_per_effect"] * (1.0 + (effective - 1.0) * share)
+        flat = ["no_geo_variation"] if share < MIN_LOCAL_SHARE else []
+        channels.append(
+            {**channel, "flags": channel["flags"] + flat, "local_share": share, "points_per_effect": points, "data_level": level_of_points(points)}
+        )
+    most = max((c["points_per_effect"] for c in channels), default=flags["points_per_effect"])
+    return {**flags, "points_per_effect": most, "data_level": level_of_points(most), "channels": channels}
 
 
 def control_correlations(kpi, controls) -> list[float]:
@@ -379,7 +414,7 @@ def baseline_flags(share_median: float) -> list[str]:
 
 
 def label(data_level: str, flags: list[str]) -> str:
-    """One label per channel from the data level and the union of its flags: from the data, from
+    """One label per channel from the data level (a geo model's channel has its own) and the union of its flags: from the data, from
     its preparation (`reported_outcome`, `no_search_volume`, `demand_harvesting`, `reported_kpi`),
     from its posterior, from its effect and from the run (the baseline's included)."""
     if data_level == "low" or any(f in LOW_FLAGS for f in flags):

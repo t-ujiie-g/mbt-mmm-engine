@@ -347,6 +347,7 @@ function readSummary(out, multipliers, T = dataset.kpi.length, C = dataset.spend
     variation: out[k++],
     max_correlation: out[k++],
     max_correlation_with: out[k++],
+    points_per_effect: out[k++],
   }));
   assert.equal(k, out.length);
   return { baseline, contributions, channels, run, baseline_share, reliability };
@@ -395,6 +396,7 @@ const FLAGS = [
   "negative_baseline",
   "trades_off",
   "kpi_like_control",
+  "no_geo_variation",
 ];
 const flagWord = (flags) => flags.reduce((word, flag) => word | (1 << FLAGS.indexOf(flag)), 0);
 // MODEL.md "Reliability labels": LOW_FLAGS of the reference.
@@ -1288,7 +1290,7 @@ test("a plan of a geo model is the country's: the forecasts of geo_results.json,
   assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [[0, H]], seed: 1 }), { code: "input" });
 });
 
-test("a geo model runs from its series to its summary, whose reliability reads the country's series by the national rules", () => {
+test("a geo model runs from its series to its summary, whose reliability reads the country's series and what the geos add", () => {
   const { d, model } = geoSmall();
   const T = d.kpi[0].length;
   const C = d.channels.length;
@@ -1311,10 +1313,14 @@ test("a geo model runs from its series to its summary, whose reliability reads t
     assert.ok(within(c.roi.mean, rois.reduce((a, b) => a + b) / rois.length, 1e-12));
   });
 
-  // T over the channels and the baseline's columns, not the G T points of the geos.
+  // The points of each channel, those of the country for the national one, and the run's the most.
+  const golden = readGolden("geo_results.json").geo_small.data_flags;
+  found.channels.forEach((c, i) => assert.ok(within(c.reliability.points_per_effect, golden.channels[i].points_per_effect, 1e-9)));
   const columns = model.config.n_knots + 2 * model.config.fourier_order + d.controls.length;
-  assert.equal(found.run.points_per_effect, T / (C + columns));
-  assert.equal(found.run.data_level, "medium");
+  assert.equal(found.channels[2].reliability.points_per_effect, T / (C + columns));
+  assert.equal(found.run.points_per_effect, Math.max(...found.channels.map((c) => c.reliability.points_per_effect)));
+  assert.equal(found.run.data_level, golden.data_level);
+  assert.deepEqual(found.channels.map((c) => c.reliability.flags.includes("no_geo_variation")), [false, false, true]);
   assert.equal(found.run.draws, 2 * settings.draws);
   const kpi = nationalSeries(d.kpi);
   const kpiLike = glue.controlCorrelations(engine, kpi, d.controls.map(nationalSeries)).flatMap((c, k) => (c.kpiLike ? [k] : []));

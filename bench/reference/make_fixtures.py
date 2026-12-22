@@ -1834,6 +1834,13 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
     }
 
 
+def geo_data_flags(dataset: dict, data: geo.GeoData) -> dict:
+    """reliability.geo_data_flags() of a geo dataset, its flags read on the country's series."""
+    variable = np.column_stack([geo_post.national_series(x) for x in dataset["media"]])
+    country = reliability.data_flags(variable, data.n_base, geo_post.national_series(dataset["kpi"]), dataset["config"]["period"])
+    return reliability.geo_data_flags(country, data)
+
+
 def geo_results_golden(dataset: dict) -> dict:
     """What post reports for a geo model, over GEO_RESULTS_DRAWS points of a dataset of
     GEO_DATASETS (MODEL.md "Results of a geo model")."""
@@ -1887,6 +1894,7 @@ def geo_results_golden(dataset: dict) -> dict:
             **geo_forecast_case("sigma_per_geo", dataset, per_geo, per_geo_draws, planned, GEO_NOISE_SEED),
         },
         "fit": geo_fit_case(rng, dataset, data, draws),
+        "data_flags": geo_data_flags(dataset, data),
     }
     return nan_to_none(golden)
 

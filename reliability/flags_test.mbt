@@ -68,12 +68,15 @@ test "every flag and level has the name MODEL.md gives it" {
     DemandHarvesting,
     ReportedKpi,
     NegativeBaseline,
+    KpiLikeControl,
+    NoGeoVariation,
   ]
   assert_eq(flags.map(flag => flag.name()), [
     "few_active_periods", "low_variation", "collinear", "reported_outcome", "no_search_volume",
     "prior_dominated", "wide_interval", "moderate_interval", "not_converged", "divergent_transitions",
     "many_divergent_transitions", "seasonal_overlap", "season_unchecked", "small_effect",
-    "demand_harvesting", "reported_kpi", "negative_baseline",
+    "demand_harvesting", "reported_kpi", "negative_baseline", "kpi_like_control",
+    "no_geo_variation",
   ])
   let levels : Array[@reliability.Level] = [High, Medium, Low]
   assert_eq(levels.map(level => level.name()), ["high", "medium", "low"])
@@ -94,6 +97,7 @@ test "the thresholds of the labels are MODEL.md's" {
   assert_eq(@reliability.MAX_DIVERGENT_SHARE, 0.01)
   assert_eq(@reliability.SEASON_OVERLAP, 0.4)
   assert_eq(@reliability.MIN_EFFECT_SHARE, 0.02)
+  assert_eq(@reliability.MIN_LOCAL_SHARE, 0.05)
 }
 
 ///|

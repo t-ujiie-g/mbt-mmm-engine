@@ -26,6 +26,7 @@ export const FLAGS = [
   "negative_baseline",
   "trades_off",
   "kpi_like_control",
+  "no_geo_variation",
 ];
 export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
 // The flag `prepareGeo` gives a channel without a series per geo (FORMATS.md "Geography"). It is not
@@ -355,6 +356,7 @@ export function summarise(e, chains, multipliers, T, C) {
       variation: r.one(),
       max_correlation: r.one(),
       max_correlation_with: r.one(),
+      points_per_effect: r.one(),
     };
   });
   if (!r.end()) throw new Error("engine: the summary is longer than its layout");

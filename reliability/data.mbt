@@ -4,6 +4,8 @@
 /// `max_correlation_with` that channel (-1 when there is none or every correlation is NaN).
 pub struct ChannelData {
   flags : Array[Flag]
+  points_per_effect : Double
+  data_level : Level
   active_periods : Int32
   variation : Double
   max_correlation : Double
@@ -12,8 +14,8 @@ pub struct ChannelData {
 }
 
 ///|
-/// What the inputs say: the data points per effect `T / (C + K)`, the data
-/// level it gives, the calendar share of the KPI, and each channel.
+/// What the inputs say: the data points per effect and the data level they give, those of the
+/// channel that has the most, the calendar share of the KPI, and each channel.
 pub struct DataFlags {
   points_per_effect : Double
   data_level : Level
@@ -86,6 +88,18 @@ fn correlations(
 }
 
 ///|
+/// The data level the data points per effect give.
+fn level_of_points(points : Double) -> Level {
+  if points < RATIO_LOW {
+    Low
+  } else if points < RATIO_HIGH {
+    Medium
+  } else {
+    High
+  }
+}
+
+///|
 /// The flags that depend on the inputs alone (MODEL.md "Reliability labels"): `variable` is each
 /// channel's variable as the data has it, `n_base` the baseline's columns, `kpi` and
 /// `periods_per_year` the calendar. A comparison with NaN raises no flag.
@@ -100,19 +114,13 @@ pub fn data_flags(
   let kpi_share = calendar_share(kpi, periods_per_year)
   let unchecked = t < 2 * periods_in_year(periods_per_year)
   let ratio = t.to_double() / (c + n_base).to_double()
-  let data_level : Level = if ratio < RATIO_LOW {
-    Low
-  } else if ratio < RATIO_HIGH {
-    Medium
-  } else {
-    High
-  }
   let corr = correlations(variable)
   let channels = Array::makei(c, i => {
     channel_data(
       variable[i],
       i,
       corr[i],
+      ratio,
       kpi_share,
       unchecked,
       periods_per_year,
@@ -120,7 +128,7 @@ pub fn data_flags(
   })
   {
     points_per_effect: ratio,
-    data_level,
+    data_level: level_of_points(ratio),
     kpi_calendar_share: kpi_share,
     channels,
   }
@@ -132,6 +140,7 @@ fn channel_data(
   x : FixedArray[Double],
   i : Int32,
   corr : FixedArray[Double],
+  points_per_effect : Double,
   kpi_share : Double,
   unchecked : Bool,
   periods_per_year : Double,
@@ -177,6 +186,8 @@ fn channel_data(
   }
   {
     flags,
+    points_per_effect,
+    data_level: level_of_points(points_per_effect),
     active_periods: active,
     variation,
     max_correlation: strongest,

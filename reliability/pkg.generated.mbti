@@ -37,6 +37,8 @@ pub const MIN_EFFECT_SHARE : Double = 0.02
 
 pub const MIN_ESS : Double = 400.0
 
+pub const MIN_LOCAL_SHARE : Double = 0.05
+
 pub const MIN_VARIATION : Double = 0.2
 
 pub const NEXT_MOVE_ESS_SHARE : Double = 0.4
@@ -65,6 +67,8 @@ pub fn effect_flags(Double) -> Array[Flag]
 
 pub fn event_label(Int32, Double, Array[(Double, Double)], kpi_like? : Bool) -> EventLabel
 
+pub fn geo_data_flags(DataFlags, @model.GeoData) -> DataFlags
+
 pub fn kpi_like_controls(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Int32]
 
 pub fn label(Level, Array[Flag]) -> Level
@@ -88,6 +92,8 @@ pub fn trade_offs(Array[FixedArray[Double]], FixedArray[Int32]) -> Array[TradeOf
 // Types and methods
 pub struct ChannelData {
   flags : Array[Flag]
+  points_per_effect : Double
+  data_level : Level
   active_periods : Int32
   variation : Double
   max_correlation : Double
@@ -139,6 +145,7 @@ pub(all) enum Flag {
   NegativeBaseline
   TradesOff
   KpiLikeControl
+  NoGeoVariation
 }
 pub fn Flag::name(Self) -> String
 

@@ -26,7 +26,7 @@ function channel(name: string, label: Level, roi: number): ChannelResults {
     share: s(0.1),
     marginal_roi: s(roi / 2),
     response_curve: [s(1)],
-    reliability: { label, flags: [], contraction: 0.5, interval_ratio: 2, rhat: 1, ess_bulk: 1000, active_periods: 3, variation: 0.5, max_correlation: 0.1, max_correlation_with: 0 },
+    reliability: { label, flags: [], contraction: 0.5, interval_ratio: 2, rhat: 1, ess_bulk: 1000, active_periods: 3, variation: 0.5, max_correlation: 0.1, max_correlation_with: 0, points_per_effect: 20 },
   };
 }
 

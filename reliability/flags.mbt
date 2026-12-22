@@ -64,6 +64,11 @@ pub const SEASON_OVERLAP : Double = 0.4
 pub const MIN_EFFECT_SHARE : Double = 0.02
 
 ///|
+/// A channel of a geo model whose variation over time the geos share but for less than this has
+/// `no_geo_variation` (MODEL.md "Reliability labels of a geo model").
+pub const MIN_LOCAL_SHARE : Double = 0.05
+
+///|
 /// A reliability label, and the level of the data.
 #derive(Eq, Debug)
 pub(all) enum Level {
@@ -107,6 +112,7 @@ pub(all) enum Flag {
   NegativeBaseline
   TradesOff
   KpiLikeControl
+  NoGeoVariation
 }
 
 ///|
@@ -133,6 +139,7 @@ pub fn Flag::name(self : Flag) -> String {
     NegativeBaseline => "negative_baseline"
     TradesOff => "trades_off"
     KpiLikeControl => "kpi_like_control"
+    NoGeoVariation => "no_geo_variation"
   }
 }
 
