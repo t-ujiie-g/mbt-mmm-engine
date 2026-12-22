@@ -60,7 +60,7 @@ fn period_set(
 /// when its variable is 0 in every period of the set); None when it has no
 /// spend in the set or at all.
 fn period_channel(
-  data : @model.ModelData,
+  source : Source,
   spend : Array[FixedArray[Double]],
   inside : FixedArray[Bool],
   i : Int32,
@@ -71,10 +71,10 @@ fn period_channel(
       spent += spend[i][s]
     }
   }
-  guard spent > 0.0 && data.spend_total[i] > 0.0 else { return None }
+  guard spent > 0.0 && source.scales.spend_total[i] > 0.0 else { return None }
   let mut largest = 0.0
   let mut seen = 0.0
-  for s, v in data.media[i] {
+  for s, v in source.variable(i) {
     if v > largest {
       largest = v
     }
@@ -115,10 +115,9 @@ fn PeriodScratch::new(t : Int32) -> PeriodScratch {
 ///|
 /// At one draw, channel `i`'s curve and next unit's return at each of `multipliers`, written at
 /// `d`. The shape is written out here because `shape_of` allocates, and this runs for every draw,
-/// channel and multiplier.
+/// channel, geo and multiplier.
 fn period_draw(
-  params : @model.Params,
-  data : @model.ModelData,
+  draw : Draw,
   i : Int32,
   inside : FixedArray[Bool],
   spent : Double,
@@ -128,93 +127,112 @@ fn period_draw(
   marginals : Array[FixedArray[Double]],
   d : Int32,
 ) -> Unit {
+  let source = draw.source
+  let { max_lag, kpi_value, is_rf, .. } = source.scales
   let t = inside.length()
-  let x = data.media[i]
-  let total = channel_total(params, data, i)
-  let alpha = params.alpha[i]
-  let ec = params.ec[i]
-  if data.is_rf[i] {
-    @transform.frequency_hill(
-      data.frequency[i],
-      data.log_frequency[i],
-      ec,
-      params.slope[i],
-      w.g,
-    )
-    for s in 0..<t {
-      w.scaled[s] = x[s] * w.g[s]
+  let total = draw.channel_total(i)
+  let alpha = draw.alpha[i]
+  let ec = draw.ec[i]
+  let mut big = 0.0
+  if is_rf[i] {
+    let mut reached = 0.0
+    for p, weight in draw.weights[i] {
+      let x = source.media[i][p]
+      @transform.frequency_hill(
+        source.frequency[i][p],
+        source.log_frequency[i][p],
+        ec,
+        draw.slope[i],
+        w.g,
+      )
+      for s in 0..<t {
+        w.scaled[s] = x[s] * w.g[s]
+      }
+      @transform.adstock(w.scaled, alpha, max_lag, w.a)
+      big += weight * @num.sum(w.a)
+      for s in 0..<t {
+        w.scaled[s] = if inside[s] { x[s] * w.g[s] } else { 0.0 }
+      }
+      @transform.adstock(w.scaled, alpha, max_lag, w.a_in)
+      reached += weight * @num.sum(w.a_in)
     }
-    @transform.adstock(w.scaled, alpha, data.max_lag, w.a)
-    let big = @num.sum(w.a)
-    for s in 0..<t {
-      w.scaled[s] = if inside[s] { x[s] * w.g[s] } else { 0.0 }
-    }
-    @transform.adstock(w.scaled, alpha, data.max_lag, w.a_in)
-    let reached = @num.sum(w.a_in)
     for j, m in multipliers {
       curves[j][d] = total * m * reached / big
-      marginals[j][d] = total * reached / big * data.kpi_value / spent
+      marginals[j][d] = total * reached / big * kpi_value / spent
     }
     return
   }
-  for s in 0..<t {
-    w.held[s] = if inside[s] { 0.0 } else { x[s] }
-    w.part[s] = if inside[s] { x[s] } else { 0.0 }
+  let mut zero = 0.0
+  // Until the last loop `curves` and `marginals` hold the sums over the series.
+  for j in 0..<multipliers.length() {
+    curves[j][d] = 0.0
+    marginals[j][d] = 0.0
   }
-  @transform.adstock(x, alpha, data.max_lag, w.full)
-  let big = saturated_sum(w.full, 1.0, ec)
-  @transform.adstock(w.held, alpha, data.max_lag, w.a_out)
-  @transform.adstock(w.part, alpha, data.max_lag, w.a_in)
-  let zero = saturated_sum(w.a_out, 1.0, ec)
-  for j, m in multipliers {
-    let a = if m == 1.0 {
-      w.full
-    } else {
-      for s in 0..<t {
-        w.scaled[s] = if inside[s] { m * x[s] } else { x[s] }
-      }
-      @transform.adstock(w.scaled, alpha, data.max_lag, w.a)
-      w.a
-    }
-    let at = if m == 1.0 { big } else { saturated_sum(a, 1.0, ec) }
-    curves[j][d] = total * (at - zero) / big
-    let mut slope = 0.0
+  for p, weight in draw.weights[i] {
+    let x = source.media[i][p]
     for s in 0..<t {
-      let den = a[s] + ec
-      slope += ec * w.a_in[s] / (den * den)
+      w.held[s] = if inside[s] { 0.0 } else { x[s] }
+      w.part[s] = if inside[s] { x[s] } else { 0.0 }
     }
-    marginals[j][d] = total * slope / big * data.kpi_value / spent
+    @transform.adstock(x, alpha, max_lag, w.full)
+    @transform.adstock(w.held, alpha, max_lag, w.a_out)
+    @transform.adstock(w.part, alpha, max_lag, w.a_in)
+    let present = saturated_sum(w.full, 1.0, ec)
+    big += weight * present
+    zero += weight * saturated_sum(w.a_out, 1.0, ec)
+    for j, m in multipliers {
+      let a = if m == 1.0 {
+        w.full
+      } else {
+        for s in 0..<t {
+          w.scaled[s] = if inside[s] { m * x[s] } else { x[s] }
+        }
+        @transform.adstock(w.scaled, alpha, max_lag, w.a)
+        w.a
+      }
+      curves[j][d] += weight *
+        (if m == 1.0 { present } else { saturated_sum(a, 1.0, ec) })
+      let mut slope = 0.0
+      for s in 0..<t {
+        let den = a[s] + ec
+        slope += ec * w.a_in[s] / (den * den)
+      }
+      marginals[j][d] += weight * slope
+    }
+  }
+  for j in 0..<multipliers.length() {
+    curves[j][d] = total * (curves[j][d] - zero) / big
+    marginals[j][d] = total * marginals[j][d] / big * kpi_value / spent
   }
 }
 
 ///|
 /// The `PeriodCurve` of each channel with spend in the set `periods` (MODEL.md "Response curves
-/// over periods"): its variable times `m` in the set against 0 there. `spend` is each channel's
-/// spend as the data has it. Raises `PeriodSet` (-1 for an empty set) and `Multiplier`.
+/// over periods"): its variable times `m` in the set against 0 there. `spend` is each channel's spend
+/// in the country, as the data has it. Raises `PeriodSet` (-1 for an empty set) and `Multiplier`.
 pub fn period_curves(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
   spend : Array[FixedArray[Double]],
   periods : Array[Int32],
   multipliers : FixedArray[Double],
 ) -> Array[PeriodCurve] raise {
-  let t = data.n_times()
+  let source = Source::new(model)
+  let t = source.n_times
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
   let k = multipliers.length()
   let w = PeriodScratch::new(t)
-  let params = constrained(draws, data)
+  let read = draws.map(theta => source.draw(theta))
   let out = []
-  for i in 0..<data.n_channels() {
-    guard period_channel(data, spend, inside, i) is Some((spent, boundary)) else {
+  for i in 0..<source.n_channels() {
+    guard period_channel(source, spend, inside, i) is Some((spent, boundary)) else {
       continue
     }
     let curves = Array::makei(k, _ => FixedArray::make(n, 0.0))
     let marginals = Array::makei(k, _ => FixedArray::make(n, 0.0))
-    for d, p in params {
-      period_draw(
-        p, data, i, inside, spent, multipliers, w, curves, marginals, d,
-      )
+    for d, draw in read {
+      period_draw(draw, i, inside, spent, multipliers, w, curves, marginals, d)
     }
     out.push({
       channel: i,
@@ -233,26 +251,27 @@ pub fn period_curves(
 /// `MultiplierCount`.
 pub fn period_trial(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
   spend : Array[FixedArray[Double]],
   periods : Array[Int32],
   multipliers : FixedArray[Double],
 ) -> PeriodTrial raise {
-  let t = data.n_times()
-  let c = data.n_channels()
+  let source = Source::new(model)
+  let t = source.n_times
+  let c = source.n_channels()
   guard multipliers.length() == c else {
     raise MultiplierCount(expected=c, got=multipliers.length())
   }
   let inside = period_set(t, periods, multipliers)
   let n = draws.length()
   let w = PeriodScratch::new(t)
-  let params = constrained(draws, data)
+  let read = draws.map(theta => source.draw(theta))
   let totals = FixedArray::make(n, 0.0)
   let mut present = 0.0
   let mut tried = 0.0
   let channels = []
   for i in 0..<c {
-    guard period_channel(data, spend, inside, i) is Some((spent, boundary)) else {
+    guard period_channel(source, spend, inside, i) is Some((spent, boundary)) else {
       continue
     }
     let m = multipliers[i]
@@ -261,8 +280,8 @@ pub fn period_trial(
     let at : FixedArray[Double] = [1.0, m]
     let curves = Array::makei(2, _ => FixedArray::make(n, 0.0))
     let marginals = Array::makei(2, _ => FixedArray::make(n, 0.0))
-    for d, p in params {
-      period_draw(p, data, i, inside, spent, at, w, curves, marginals, d)
+    for d, draw in read {
+      period_draw(draw, i, inside, spent, at, w, curves, marginals, d)
     }
     let change = FixedArray::makei(n, d => curves[1][d] - curves[0][d])
     for d in 0..<n {
@@ -279,17 +298,4 @@ pub fn period_trial(
     })
   }
   { channels, total: summarize(totals), spend: present, tried, }
-}
-
-///|
-/// The parameters of each of `draws`, constrained once for every channel.
-fn constrained(
-  draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
-) -> Array[@model.Params] raise {
-  let out = []
-  for theta in draws {
-    out.push(@model.constrain(theta, data))
-  }
-  out
 }

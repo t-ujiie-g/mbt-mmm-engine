@@ -54,3 +54,29 @@ pub fn future_base_design(
   }
   (base, assumed)
 }
+
+///|
+/// `future_base_design` for the controls of a model of geos: a plan holds one series for the
+/// country, so it can plan a national control only, and one with a series per geo stays at its mean
+/// (MODEL.md "Results of a geo model"); a plan for it raises `ControlPlan`.
+pub fn geo_future_base_design(
+  n_times : Int32,
+  config : @model.Config,
+  horizon : Int32,
+  controls : Array[@model.GeoSeries],
+  planned : Array[FixedArray[Double]?],
+) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError {
+  let histories : Array[FixedArray[Double]] = []
+  for j, control in controls {
+    match control {
+      Nationwide(history) => histories.push(history)
+      PerGeo(_) => {
+        guard !(planned.get(j) is Some(Some(_))) else {
+          raise ControlPlan(control=j)
+        }
+        histories.push([])
+      }
+    }
+  }
+  future_base_design(n_times, config, horizon, histories, planned)
+}

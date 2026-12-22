@@ -21,9 +21,9 @@ let pooled_labels : Array[@reliability.Level] = []
 /// Returns the number of chains pooled, or `ERROR_INPUT`.
 #export_name("mmm_pool_chain")
 pub fn pool_chain(divergent : Int32) -> Int32 {
-  guard inputs.data is Some(data) && divergent >= 0 else { return ERROR_INPUT }
+  guard built.val is Some(b) && divergent >= 0 else { return ERROR_INPUT }
   let values = @wasmio.input_f64s()
-  let p = data.n_params()
+  let p = b.model.n_params()
   guard values.length() > 0 && values.length() % p == 0 else {
     return ERROR_INPUT
   }
@@ -55,14 +55,10 @@ fn pooled_draws() -> Array[FixedArray[Double]] {
 /// exports". Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_summarise")
 pub fn summarise() -> Int32 {
-  guard inputs.data is Some(data) &&
-    inputs.config is Some(config) &&
-    pooled.length() > 0 else {
-    return ERROR_INPUT
-  }
+  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
   let multipliers = @wasmio.input_f64s()
   let all_draws = pooled_draws()
-  let results = @post.results(all_draws, data, multipliers) catch {
+  let results = @post.results(all_draws, b.model, multipliers) catch {
     _ => return ERROR_INPUT
   }
   let out : Array[Double] = []
@@ -77,18 +73,21 @@ pub fn summarise() -> Int32 {
     put(out, channel.marginal_roi)
     channel.response_curve.each(s => put(out, s))
   }
+  let data = b.scales()
   let c = data.n_channels()
+  // Of the country, by the national rules (MODEL.md "Reliability labels of a geo model").
+  let controls = b.controls.map(series => series.national())
   let inputs_flags = @reliability.data_flags(
-    inputs.media,
+    b.media,
     data.n_base(),
-    inputs.kpi,
-    config.period,
+    b.kpi,
+    b.config.period,
   )
-  let kpi_like = @reliability.kpi_like_controls(inputs.kpi, inputs.controls)
+  let kpi_like = @reliability.kpi_like_controls(b.kpi, controls)
   let run_flags = [
     ..@reliability.run_flags(pooled_divergent.val, all_draws.length()),
     ..@reliability.baseline_flags(results.baseline_share.q50),
-    ..@reliability.control_flags(inputs.kpi, inputs.controls),
+    ..@reliability.control_flags(b.kpi, controls),
   ]
   pooled_labels.clear()
   out.push(level_code(inputs_flags.data_level))
@@ -135,13 +134,13 @@ pub fn summarise() -> Int32 {
 /// of FORMATS.md "Engine exports"; returns their number, or `ERROR_INPUT`.
 #export_name("mmm_layers")
 pub fn layers() -> Int32 {
-  guard inputs.data is Some(data) &&
+  guard built.val is Some(b) &&
     pooled.length() > 0 &&
-    pooled_labels.length() == data.n_channels() else {
+    pooled_labels.length() == b.media.length() else {
     return ERROR_INPUT
   }
   let values = @wasmio.input_f64s()
-  let c = data.n_channels()
+  let c = b.media.length()
   guard values.length() == c else { return ERROR_INPUT }
   let group_of = FixedArray::make(c, -1)
   let mut groups = 0
@@ -159,17 +158,17 @@ pub fn layers() -> Int32 {
   let out : Array[Double] = []
   for g in 0..<groups {
     let members = Array::makei(c, i => i).filter(i => group_of[i] == g)
-    let pooled_roi = @post.pooled_roi(all_draws, data, members) catch {
+    let pooled_roi = @post.pooled_roi(all_draws, b.model, members) catch {
       _ => return ERROR_INPUT
     }
     put(out, pooled_roi)
   }
   let everyone = Array::makei(c, i => i)
-  let all_roi = @post.pooled_roi(all_draws, data, everyone) catch {
+  let all_roi = @post.pooled_roi(all_draws, b.model, everyone) catch {
     _ => return ERROR_INPUT
   }
   put(out, all_roi)
-  let paid = everyone.filter(i => data.spend_total[i] > 0.0)
+  let paid = everyone.filter(i => b.scales().spend_total[i] > 0.0)
   out.push(level_code(@reliability.lowest(paid.map(i => pooled_labels[i]))))
   let effect = Array::makei(c, i => {
     FixedArray::makei(all_draws.length(), d => all_draws[d][i])

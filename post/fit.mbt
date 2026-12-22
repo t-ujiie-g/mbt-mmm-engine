@@ -30,16 +30,17 @@ pub fn holdout_length(n_times : Int32) -> Int32 {
 
 ///|
 /// In each period the mean over the unconstrained `draws` of the expected
-/// KPI, baseline plus contributions. Raises when a draw does not have
-/// `data.n_params()` values.
+/// KPI of the country, baseline plus contributions. Raises when a draw does not
+/// have `model.n_params()` values.
 pub fn fitted(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
 ) -> FixedArray[Double] raise {
-  let t = data.n_times()
+  let source = Source::new(model)
+  let t = source.n_times
   let fits = Array::makei(t, _ => FixedArray::make(draws.length(), 0.0))
   for d, theta in draws {
-    let parts = decompose(@model.constrain(theta, data), data)
+    let parts = source.draw(theta).decompose()
     for s in 0..<t {
       let mut fit = parts.baseline[s]
       for series in parts.contributions {

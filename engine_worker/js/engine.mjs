@@ -308,7 +308,7 @@ export function pool(e, chains) {
 }
 
 // Pools the draws of every chain and summarises them with the response curves at `multipliers`
-// (MODEL.md "Results", "Reliability labels").
+// (MODEL.md "Results", "Reliability labels"); those of the country for a geo model.
 export function summarise(e, chains, multipliers, T, C) {
   pool(e, chains);
   writeInput(e, multipliers);
@@ -554,7 +554,8 @@ function planValues(K, C, { horizon, controls, media, frequency }) {
 }
 
 // The KPI over the periods of a plan (npm's `Plan`) after the data, from the pooled draws of a
-// model of `K` controls and `C` channels (MODEL.md "Forecast").
+// model of `K` controls and `C` channels (MODEL.md "Forecast"). A geo model's plan is the country's;
+// it cannot plan a control with a series per geo (null, its mean).
 export function forecast(e, K, C, { horizon, controls, media, frequency = null, noiseSeed = null }) {
   const H = horizon;
   writePlan(e, K, C, { horizon, controls, media, frequency });
@@ -583,6 +584,7 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
 
 // How much the interval of each channel's effect would narrow if the periods of a plan (as
 // `forecast` takes it, with the `seed` of the KPIs simulated) were observed (MODEL.md "Next move").
+// Not of a geo model, which the engine refuses.
 export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }) {
   writePlan(e, K, C, { horizon, controls, media, frequency });
   const [high, low] = seedHalves(seed);

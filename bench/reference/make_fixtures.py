@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 import diagnostics_reference as diagnostics
+import geo_post_reference as geo_post
 import geo_reference as geo
 import model_reference as model
 import num_reference as num
@@ -104,6 +105,7 @@ EMBEDDED = [
     "period_curves.json",
     "geo.json",
     "quick_geo.json",
+    "geo_results.json",
     "geo_small",
     "geo_skewed",
 ]
@@ -1756,6 +1758,138 @@ def quick_geo_golden(dataset: dict) -> dict:
     }
 
 
+# geo_results.json: points standing in for draws, and what is asked of them. Nine draws put the 5%
+# and 95% quantiles between two draws, on either side of halfway.
+GEO_RESULTS_SEED = 21
+GEO_RESULTS_DRAWS = 9
+GEO_SPANS = ((0, 104), (8, 6), (30, 13), (103, 1))
+GEO_PERIOD_SETS = (("whole", list(range(104))), ("weeks", list(range(60, 64))), ("apart", [8, 9, 10, 47, 48, 90]))
+GEO_PERIOD_MULTIPLIERS = (0.0, 0.5, 1.0, 2.5)
+GEO_TRIAL = (0.5, 2.0, 1.0, 3.0)
+GEO_HORIZON = 8
+GEO_NOISE_SEED = 20261222
+
+
+def geo_national_plan(dataset: dict, first: int) -> tuple[np.ndarray, np.ndarray]:
+    """The country's variable and frequency (each periods x C) of a geo dataset from period `first`,
+    as a plan gives them: the sum over the geos, and the mean of the geos' frequencies weighted by
+    their reach (0 where nobody is reached, or without a frequency)."""
+    media, frequency = [], []
+    for x, f in zip(dataset["media"], dataset["frequency"]):
+        total = geo_post.national_series(x)
+        shown = np.zeros(total.size) if f is None else geo_post.national_series(x * f)
+        media.append(total[first:])
+        frequency.append(np.divide(shown, total, out=np.zeros(total.size), where=total > 0.0)[first:])
+    return np.column_stack(media), np.column_stack(frequency)
+
+
+def geo_head(dataset: dict, n: int) -> dict:
+    """The geo dataset cut to its first n periods in every geo."""
+    cut = lambda x: None if x is None else np.asarray(x)[..., :n]  # noqa: E731
+    out = {**dataset, "dates": dataset["dates"][:n], "kpi": cut(dataset["kpi"])}
+    out["controls"] = {k: cut(v) for k, v in dataset["controls"].items()}
+    out.update({key: [cut(x) for x in dataset[key]] for key in ("spend", "media", "frequency")})
+    return out
+
+
+def geo_forecast_case(name: str, dataset: dict, data: geo.GeoData, draws: np.ndarray, planned: list, seed: int | None) -> dict:
+    """post.forecast() of a geo model over GEO_HORIZON periods: the country's last periods times
+    FORECAST_SCALE, with the controls `planned` (None at their mean)."""
+    media, frequency = geo_national_plan(dataset, data.n_times - GEO_HORIZON)
+    media = media * FORECAST_SCALE
+    controls = list(dataset["controls"].values())
+    base, assumed = post.future_base_design(data.n_times, dataset["config"], GEO_HORIZON, controls, planned)
+    case = {"name": name, "media": media, "frequency": frequency, "future_base": base, "assumed": assumed}
+    case["controls_future"] = planned
+    case["noise_seed"] = seed
+    return {**case, **post.forecast(draws, data, base, media, frequency, seed)}
+
+
+def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, draws: np.ndarray) -> dict:
+    """fit_golden() for a geo dataset: the metrics are of the country's series, the holdout the last
+    periods of every geo, forecast from the country's actual media and national controls."""
+    kpi = geo_post.national_series(dataset["kpi"])
+    in_sample = post.fitted(draws, data)
+    h = post.holdout_length(data.n_times)
+    n = data.n_times - h
+    train = synthetic.geo_model_data(geo_head(dataset, n))
+    train_draws = np.array([geo_theta_near_start(rng, train) for _ in range(GEO_RESULTS_DRAWS)])
+    controls = [np.asarray(v) for v in dataset["controls"].values()]
+    planned = [v[n:] if v.ndim == 1 else None for v in controls]
+    base, _ = post.future_base_design(n, dataset["config"], h, [v[..., :n] for v in controls], planned)
+    media, frequency = geo_national_plan(dataset, n)
+    held = post.forecast(train_draws, train, base, media, frequency)["expected"]["mean"]
+    return {
+        "fitted": in_sample,
+        "in_sample": post.fit_metrics(kpi, in_sample),
+        "holdout": {
+            "length": h,
+            "draws": train_draws,
+            "media": media,
+            "frequency": frequency,
+            "fitted": held,
+            "metrics": post.fit_metrics(kpi[n:], held),
+        },
+    }
+
+
+def geo_results_golden(dataset: dict) -> dict:
+    """What post reports for a geo model, over GEO_RESULTS_DRAWS points of a dataset of
+    GEO_DATASETS (MODEL.md "Results of a geo model")."""
+    rng = np.random.default_rng(GEO_RESULTS_SEED)
+    data = synthetic.geo_model_data(dataset)
+    c = data.n_channels
+    draws = np.array([geo_theta_near_start(rng, data) for _ in range(GEO_RESULTS_DRAWS)])
+    kpi = geo_post.national_series(dataset["kpi"])
+    spend = np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
+    present = float(data.spend_total.sum())
+    controls = [np.asarray(v) for v in dataset["controls"].values()]
+    planned = [v[-GEO_HORIZON:] if v.ndim == 1 else None for v in controls]
+    per_geo = synthetic.geo_model_data(dataset, sigma_per_geo=True)
+    per_geo_draws = np.array([geo_theta_near_start(rng, per_geo) for _ in range(GEO_RESULTS_DRAWS)])
+    trial = GEO_TRIAL[:c]
+    golden = {
+        "config": dataset["config"],
+        "draws": draws,
+        "kpi": kpi,
+        "spend": spend,
+        "multipliers": MULTIPLIERS,
+        "results": post.results(draws, data, np.array(MULTIPLIERS)),
+        "pooled_roi": [{"members": m, "roi": post.pooled_roi(draws, data, m)} for m in ([0, 2], list(range(c)))],
+        "spans": post.spans(draws, data, kpi, spend, list(GEO_SPANS)),
+        "period_multipliers": list(GEO_PERIOD_MULTIPLIERS),
+        "period_sets": [
+            {
+                "name": name,
+                "periods": periods,
+                "channels": post.period_curves(draws, data, spend, periods, GEO_PERIOD_MULTIPLIERS),
+                "trial": {"multipliers": list(trial), **post.period_trial(draws, data, spend, periods, trial)},
+            }
+            for name, periods in GEO_PERIOD_SETS
+        ],
+        "reallocation": [
+            {"name": "defaults", **post.reallocate(draws, data)},
+            {
+                "name": "wider",
+                "budget_asked": 1.2 * present,
+                "lower": np.full(c, 0.5),
+                "upper": np.full(c, 1.5),
+                **post.reallocate(draws, data, 1.2 * present, np.full(c, 0.5), np.full(c, 1.5)),
+            },
+        ],
+        "forecast": [
+            geo_forecast_case("controls_at_mean", dataset, data, draws, [None] * len(controls), None),
+            geo_forecast_case("controls_planned", dataset, data, draws, planned, GEO_NOISE_SEED),
+        ],
+        "forecast_sigma_per_geo": {
+            "draws": per_geo_draws,
+            **geo_forecast_case("sigma_per_geo", dataset, per_geo, per_geo_draws, planned, GEO_NOISE_SEED),
+        },
+        "fit": geo_fit_case(rng, dataset, data, draws),
+    }
+    return nan_to_none(golden)
+
+
 def timed_geo_description(dataset: dict) -> dict:
     """What a measurement needs to build the model of a dataset of TIMED_GEO_DATASETS, with the
     keys of an entry of geo.json."""
@@ -1790,6 +1924,7 @@ def write_geo(posterior: bool) -> None:
     datasets = [write_geo_exactly(make()) for make in GEO_DATASETS]
     dump("geo.json", {d["name"]: geo_golden(d) for d in datasets})
     dump("quick_geo.json", {d["name"]: quick_geo_golden(d) for d in datasets})
+    dump("geo_results.json", {d["name"]: geo_results_golden(d) for d in datasets})
     if posterior:
         dump("posterior_geo.json", {d["name"]: geo_posterior_golden(d) for d in datasets})
 

@@ -9,105 +9,162 @@ pub struct Decomposition {
 ///|
 /// The total contribution of channel `channel` over the data, in KPI units:
 /// its effect times its effect scale.
-pub fn channel_total(
-  params : @model.Params,
-  data : @model.ModelData,
-  channel : Int32,
-) -> Double {
-  params.effect[channel] * data.effect_scale[channel]
+pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
+  self.effect[channel] * self.source.scales.effect_scale[channel]
 }
 
 ///|
-/// The shape of channel `channel` over time, before it is divided by its sum (MODEL.md "Media
-/// transforms"), for its variable `x` and, for reach and frequency, its frequency `f` and `log f`,
-/// written into `out`: `hill(adstock(x))`, or `adstock(x * hill(f))` for reach and frequency.
-fn shape_of(
-  params : @model.Params,
-  data : @model.ModelData,
+/// The shape of channel `channel` for the variable `x` and, for reach and frequency, the frequency
+/// `f` and `log f` of each of its series, into `out`: the weighted sum over the series of
+/// `hill(adstock(x))` or `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo model").
+fn Draw::shape_of(
+  self : Draw,
   channel : Int32,
-  x : FixedArray[Double],
-  f : FixedArray[Double],
-  log_f : FixedArray[Double],
+  x : Array[FixedArray[Double]],
+  f : Array[FixedArray[Double]],
+  log_f : Array[FixedArray[Double]],
   out : FixedArray[Double],
 ) -> Unit {
-  let alpha = params.alpha[channel]
-  let ec = params.ec[channel]
-  let a = FixedArray::make(x.length(), 0.0)
-  if data.is_rf[channel] {
-    @transform.frequency_hill(f, log_f, ec, params.slope[channel], a)
-    for s in 0..<x.length() {
-      a[s] = x[s] * a[s]
+  let alpha = self.alpha[channel]
+  let ec = self.ec[channel]
+  let max_lag = self.source.scales.max_lag
+  let n = out.length()
+  let a = FixedArray::make(n, 0.0)
+  let h = FixedArray::make(n, 0.0)
+  out.fill(0.0)
+  for p, weight in self.weights[channel] {
+    if self.source.scales.is_rf[channel] {
+      @transform.frequency_hill(f[p], log_f[p], ec, self.slope[channel], a)
+      for s in 0..<n {
+        a[s] = x[p][s] * a[s]
+      }
+      @transform.adstock(a, alpha, max_lag, h)
+    } else {
+      @transform.adstock(x[p], alpha, max_lag, a)
+      @transform.hill(a, ec, h)
     }
-    @transform.adstock(a, alpha, data.max_lag, out)
+    for s in 0..<n {
+      out[s] += weight * h[s]
+    }
+  }
+}
+
+///|
+/// The shape of channel `channel` when the variable of its series is `x`, at
+/// the data's frequency, written into `out`.
+fn Draw::shape_with(
+  self : Draw,
+  channel : Int32,
+  x : Array[FixedArray[Double]],
+  out : FixedArray[Double],
+) -> Unit {
+  let source = self.source
+  if source.scales.is_rf[channel] {
+    self.shape_of(
+      channel,
+      x,
+      source.frequency[channel],
+      source.log_frequency[channel],
+      out,
+    )
   } else {
-    @transform.adstock(x, alpha, data.max_lag, a)
-    @transform.hill(a, ec, out)
+    self.shape_of(channel, x, [], [], out)
   }
 }
 
 ///|
 /// The shape of channel `channel` over the data, written into `out`.
-fn channel_shape(
-  params : @model.Params,
-  data : @model.ModelData,
+fn Draw::channel_shape(
+  self : Draw,
   channel : Int32,
   out : FixedArray[Double],
 ) -> Unit {
-  let (f, log_f) = if data.is_rf[channel] {
-    (data.frequency[channel], data.log_frequency[channel])
-  } else {
-    ([], [])
-  }
-  shape_of(params, data, channel, data.media[channel], f, log_f, out)
+  self.shape_with(channel, self.source.media[channel], out)
 }
 
 ///|
-/// The decomposition at the parameters `params` of a model of `data`:
-/// `baseline[t] = (base b)[t] sd(y) + mean(y)` and
-/// `contribution[t, c] = total[c] h[t, c] / sum_t h[t, c]`.
-pub fn decompose(
-  params : @model.Params,
-  data : @model.ModelData,
-) -> Decomposition {
-  let t = data.n_times()
-  let baseline = FixedArray::make(t, 0.0)
-  for s in 0..<t {
-    let mut fit = 0.0
-    for j, column in data.base {
-      fit += column[s] * params.b[j]
+/// The baseline of the country in `n` periods, in KPI units, for the columns `shared` by the geos
+/// and `controls`, control by geo (MODEL.md "Results of a geo model"). A national model has every
+/// column in `shared`, which makes it `(base b)[t] sd(y) + mean(y)`.
+fn Draw::baseline(
+  self : Draw,
+  shared : Array[FixedArray[Double]],
+  controls : Array[Array[FixedArray[Double]]],
+  n : Int32,
+) -> FixedArray[Double] {
+  let { y_std, y_mean, .. } = self.source.scales
+  let kc = controls.length()
+  FixedArray::makei(n, s => {
+    let mut common = 0.0
+    for j, column in shared {
+      common += column[s] * self.b[j]
     }
-    baseline[s] = fit * data.y_std + data.y_mean
-  }
-  let contributions = Array::makei(data.n_channels(), channel => {
+    let mut sum = 0.0
+    for g, pop in self.source.population {
+      let mut fit = common + self.tau[g]
+      for k, control in controls {
+        fit += control[g][s] * self.gamma[g * kc + k]
+      }
+      sum += (fit * y_std + y_mean) * pop
+    }
+    sum
+  })
+}
+
+///|
+/// The decomposition of the draw: `baseline` and
+/// `contribution[t, c] = total[c] h[t, c] / sum_t h[t, c]`.
+pub fn Draw::decompose(self : Draw) -> Decomposition {
+  let source = self.source
+  let t = source.n_times
+  let contributions = Array::makei(source.n_channels(), channel => {
     let h = FixedArray::make(t, 0.0)
-    channel_shape(params, data, channel, h)
+    self.channel_shape(channel, h)
     let total = @num.sum(h)
-    let gain = channel_total(params, data, channel)
+    let gain = self.channel_total(channel)
     for s in 0..<t {
       h[s] = gain * h[s] / total
     }
     h
   })
-  { baseline, contributions, }
+  { baseline: self.baseline(source.shared, source.controls, t), contributions, }
 }
 
 ///|
-/// The adstocked variable of a media channel and `beta = total / sum_t hill`,
-/// the factor that turns its saturated series into KPI units.
-fn media_scale(
-  params : @model.Params,
-  data : @model.ModelData,
+/// The adstocked variable of each series of a media channel.
+fn Draw::adstocked(self : Draw, channel : Int32) -> Array[FixedArray[Double]] {
+  self.source.media[channel].map(x => {
+    let a = FixedArray::make(x.length(), 0.0)
+    @transform.adstock(x, self.alpha[channel], self.source.scales.max_lag, a)
+    a
+  })
+}
+
+///|
+/// `sum_t hill(m a[t], ec)` of each series `a` of a media channel, summed with
+/// their weights.
+fn Draw::saturated(
+  self : Draw,
   channel : Int32,
-) -> (FixedArray[Double], Double) {
-  let a = FixedArray::make(data.n_times(), 0.0)
-  @transform.adstock(
-    data.media[channel],
-    params.alpha[channel],
-    data.max_lag,
-    a,
-  )
-  let saturated = saturated_sum(a, 1.0, params.ec[channel])
-  (a, channel_total(params, data, channel) / saturated)
+  a : Array[FixedArray[Double]],
+  m : Double,
+) -> Double {
+  let mut sum = 0.0
+  for p, weight in self.weights[channel] {
+    sum += weight * saturated_sum(a[p], m, self.ec[channel])
+  }
+  sum
+}
+
+///|
+/// `beta = total / sum_t hill` of a media channel whose adstocked series are `a`, the factor that
+/// turns its saturated series into KPI units.
+fn Draw::beta(
+  self : Draw,
+  channel : Int32,
+  a : Array[FixedArray[Double]],
+) -> Double {
+  self.channel_total(channel) / self.saturated(channel, a, 1.0)
 }
 
 ///|
@@ -123,23 +180,22 @@ fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
 }
 
 ///|
-/// The total contribution of a channel if its variable in every period were multiplied by each of
-/// `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media channel, the
+/// The total contribution of a channel if its variable in every period (and geo) were multiplied by
+/// each of `multipliers` (MODEL.md "Results"): `beta sum_t hill(m a[t], ec)` for a media channel, the
 /// straight line `m total` for reach and frequency (the reach multiplied at the data's frequency).
-pub fn response_curve(
-  params : @model.Params,
-  data : @model.ModelData,
+pub fn Draw::response_curve(
+  self : Draw,
   channel : Int32,
   multipliers : FixedArray[Double],
 ) -> FixedArray[Double] {
-  if data.is_rf[channel] {
-    let total = channel_total(params, data, channel)
+  if self.source.scales.is_rf[channel] {
+    let total = self.channel_total(channel)
     return FixedArray::makei(multipliers.length(), k => total * multipliers[k])
   }
-  let (a, beta) = media_scale(params, data, channel)
-  let ec = params.ec[channel]
+  let a = self.adstocked(channel)
+  let beta = self.beta(channel, a)
   FixedArray::makei(multipliers.length(), k => {
-    beta * saturated_sum(a, multipliers[k], ec)
+    beta * self.saturated(channel, a, multipliers[k])
   })
 }
 
@@ -147,24 +203,25 @@ pub fn response_curve(
 /// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
 /// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2` for a media channel, the total for
 /// reach and frequency (its marginal ROI is its ROI). NaN for a channel without spend.
-pub fn marginal_roi(
-  params : @model.Params,
-  data : @model.ModelData,
-  channel : Int32,
-) -> Double {
-  let spend = data.spend_total[channel]
+pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
+  let scales = self.source.scales
+  let spend = scales.spend_total[channel]
   guard spend > 0.0 else { return @double.not_a_number }
-  let slope = if data.is_rf[channel] {
-    channel_total(params, data, channel)
+  let slope = if scales.is_rf[channel] {
+    self.channel_total(channel)
   } else {
-    let (a, beta) = media_scale(params, data, channel)
-    let ec = params.ec[channel]
+    let series = self.adstocked(channel)
+    let ec = self.ec[channel]
     let mut sum = 0.0
-    for x in a {
-      let den = x + ec
-      sum += x * ec / (den * den)
+    for p, weight in self.weights[channel] {
+      let mut part = 0.0
+      for x in series[p] {
+        let den = x + ec
+        part += x * ec / (den * den)
+      }
+      sum += weight * part
     }
-    beta * sum
+    self.beta(channel, series) * sum
   }
-  slope * data.kpi_value / spend
+  slope * scales.kpi_value / spend
 }

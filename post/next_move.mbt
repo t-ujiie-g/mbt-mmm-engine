@@ -73,7 +73,7 @@ fn weighted_log_width(
 
 ///|
 /// The `NextMove` of a plan given as for `forecast`, from the unconstrained `draws` of a model of
-/// `data` (MODEL.md "Next move"); `seed` drives the `replications` KPIs simulated for it.
+/// `data`, never of geos (MODEL.md "Next move", "Results of a geo model"); `seed` drives the `replications` KPIs simulated for it.
 pub fn next_move(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,
@@ -87,22 +87,21 @@ pub fn next_move(
   let n = draws.length()
   guard n > 0 else { raise NoDraws }
   guard replications >= 1 else { raise Replications(replications~) }
+  let source = Source::new(National(data))
   let c = data.n_channels()
   let t = data.n_times()
-  let scaled = Array::makei(c, i => {
-    FixedArray::makei(horizon, h => media[i][h] / data.media_median[i])
-  })
+  let scaled = source.plan(media)
   let means = Array::makei(n, _ => FixedArray::make(horizon, 0.0))
   let noise = FixedArray::make(n, 0.0)
   let log_totals = Array::makei(c, _ => FixedArray::make(n, 0.0))
   for d, theta in draws {
-    let params = @model.constrain(theta, data)
+    let draw = source.draw(theta)
     let channels = Array::makei(horizon, _ => FixedArray::make(c, 0.0))
     for i in 0..<c {
       let frequency_i = if data.is_rf[i] { frequency[i] } else { [] }
-      let shape = extended_shape(params, data, i, scaled[i], frequency_i)
+      let shape = draw.extended_shape(i, scaled[i], frequency_i)
       let past = @num.sum(FixedArray::makei(t, s => shape[s]))
-      let total = channel_total(params, data, i)
+      let total = draw.channel_total(i)
       log_totals[i][d] = @num.log(total)
       for h in 0..<horizon {
         channels[h][i] = total * shape[t + h] / past
@@ -111,11 +110,11 @@ pub fn next_move(
     for h in 0..<horizon {
       let mut fit = 0.0
       for j, column in future_base {
-        fit += column[h] * params.b[j]
+        fit += column[h] * draw.b[j]
       }
       means[d][h] = fit * data.y_std + data.y_mean + @num.sum(channels[h])
     }
-    noise[d] = params.sigma * data.y_std
+    noise[d] = draw.noise[0]
   }
   let orders = log_totals.map(ascending)
   let equal = FixedArray::make(n, 1.0 / n.to_double())

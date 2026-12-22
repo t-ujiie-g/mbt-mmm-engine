@@ -93,6 +93,7 @@ pub fn event_effect(
   noise_seed : UInt64,
   frequency~ : Array[FixedArray[Double]] = [],
 ) -> Array[EventEffect] raise {
+  let source = Source::new(National(data))
   let c = data.n_channels()
   let horizon = check_plan(data, future_base, media, frequency)
   guard actual.length() == horizon && actual.iter().all(v => v.is_finite()) else {
@@ -105,17 +106,15 @@ pub fn event_effect(
     }
   }
   let n = draws.length()
-  let scaled = Array::makei(c, i => {
-    FixedArray::makei(horizon, h => media[i][h] / data.media_median[i])
-  })
+  let scaled = source.plan(media)
   let rng = @num.Rng::new(noise_seed, chain=0)
   let baselines = Array::makei(segments.length(), _ => FixedArray::make(n, 0.0))
   let expected = FixedArray::make(horizon, 0.0)
   let predicted = FixedArray::make(horizon, 0.0)
   for d, theta in draws {
-    let params = @model.constrain(theta, data)
-    let (baseline, parts) = plan_parts(
-      params, data, future_base, scaled, frequency, horizon,
+    let draw = source.draw(theta)
+    let (baseline, parts) = draw.plan_parts(
+      future_base, scaled, frequency, horizon,
     )
     for h in 0..<horizon {
       expected[h] = baseline[h]
@@ -125,7 +124,7 @@ pub fn event_effect(
         expected[h] += parts[i][h]
       }
     }
-    let noise = params.sigma * data.y_std
+    let noise = draw.noise[0]
     for h in 0..<horizon {
       predicted[h] = expected[h] + noise * rng.normal()
     }

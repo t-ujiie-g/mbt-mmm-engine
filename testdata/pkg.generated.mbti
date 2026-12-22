@@ -31,6 +31,8 @@ pub let forecast_golden : String
 
 pub let geo_golden : String
 
+pub let geo_results_golden : String
+
 pub let geo_skewed_fixture : String
 
 pub let geo_small_fixture : String
@@ -117,7 +119,8 @@ pub(all) struct GeoDataset {
   controls : Array[@model.GeoSeries]
 }
 pub fn GeoDataset::channels(Self) -> Array[@model.Channel]
-pub fn GeoDataset::model(Self, channels? : Array[@model.Channel], sigma_per_geo? : Bool) -> @model.Model raise
+pub fn GeoDataset::head(Self, Int32) -> Self
+pub fn GeoDataset::model(Self, config? : @model.Config, channels? : Array[@model.Channel], sigma_per_geo? : Bool) -> @model.Model raise
 pub fn GeoDataset::parse(String) -> Self raise
 
 // Type aliases

@@ -4,16 +4,16 @@
 ///|
 /// The number of f64s of a plan of `horizon` periods, in 64 bits so that a
 /// large `horizon` does not wrap.
-fn plan_length(data : @model.ModelData, horizon : Int32) -> Int64 {
-  let k = inputs.controls.length().to_int64()
-  (k + 2L * data.n_channels().to_int64()) * horizon.to_int64() + k
+fn plan_length(b : Built, horizon : Int32) -> Int64 {
+  let k = b.controls.length().to_int64()
+  (k + 2L * b.media.length().to_int64()) * horizon.to_int64() + k
 }
 
 ///|
 /// The plan of `horizon` periods in `values` (FORMATS.md "Engine exports",
 /// `mmm_forecast`), or None when it does not have that layout.
 fn plan_input(
-  data : @model.ModelData,
+  b : Built,
   horizon : Int32,
   values : FixedArray[Double],
 ) -> (
@@ -21,11 +21,11 @@ fn plan_input(
   Array[FixedArray[Double]],
   Array[FixedArray[Double]],
 )? {
-  guard values.length().to_int64() == plan_length(data, horizon) else {
+  guard values.length().to_int64() == plan_length(b, horizon) else {
     return None
   }
-  let k = inputs.controls.length()
-  let c = data.n_channels()
+  let k = b.controls.length()
+  let c = b.media.length()
   let series = (start : Int32) => {
     FixedArray::makei(horizon, h => values[start + h])
   }
@@ -48,6 +48,23 @@ fn plan_input(
 }
 
 ///|
+/// The baseline columns of the `horizon` periods after the data with the
+/// `planned` controls, and the controls assumed at their mean.
+fn Built::future_base(
+  self : Built,
+  horizon : Int32,
+  planned : Array[FixedArray[Double]?],
+) -> (Array[FixedArray[Double]], Array[Int32]) raise @post.PlanError {
+  @post.geo_future_base_design(
+    self.kpi.length(),
+    self.config,
+    horizon,
+    self.controls,
+    planned,
+  )
+}
+
+///|
 /// The KPI over the `horizon` periods of the plan in the input, from the pooled
 /// draws (MODEL.md "Forecast"); with `with_noise` 1 the predicted KPI is drawn
 /// with `seed_of(noise_high, noise_low)`. Returns the number of f64s, or `ERROR_*`.
@@ -58,34 +75,27 @@ pub fn forecast(
   noise_high : Int32,
   noise_low : Int32,
 ) -> Int32 {
-  guard inputs.data is Some(data) &&
-    inputs.config is Some(config) &&
+  guard built.val is Some(b) &&
     pooled.length() > 0 &&
     horizon >= 1 &&
     with_noise is (0 | 1) else {
     return ERROR_INPUT
   }
-  guard plan_input(data, horizon, @wasmio.input_f64s())
+  guard plan_input(b, horizon, @wasmio.input_f64s())
     is Some((planned, media, frequency)) else {
     return ERROR_INPUT
   }
-  let k = inputs.controls.length()
+  let k = b.controls.length()
   let noise_seed = if with_noise == 1 {
     Some(seed_of(noise_high, noise_low))
   } else {
     None
   }
   let found = try {
-    let (base, assumed) = @post.future_base_design(
-      data.n_times(),
-      config,
-      horizon,
-      inputs.controls,
-      planned,
-    )
+    let (base, assumed) = b.future_base(horizon, planned)
     let found = @post.forecast(
       pooled_draws(),
-      data,
+      b.model,
       base,
       media,
       frequency~,
@@ -125,30 +135,24 @@ pub fn forecast(
 }
 
 ///|
-/// How much each channel's interval would narrow if the plan in the input were
-/// observed (MODEL.md "Next move"), simulated with `seed_of(seed_high,
-/// seed_low)`. Returns the number of f64s, or a negative `ERROR_*`.
+/// How much each channel's interval would narrow if the plan in the input were observed (MODEL.md
+/// "Next move"), simulated with `seed_of(seed_high, seed_low)`; national models only (`ERROR_INPUT`
+/// for one of geos). Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_next_move")
 pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 {
-  guard inputs.data is Some(data) &&
-    inputs.config is Some(config) &&
+  guard built.val is Some(b) &&
+    b.national() is Some(data) &&
     pooled.length() > 0 &&
     horizon >= 1 else {
     return ERROR_INPUT
   }
-  guard plan_input(data, horizon, @wasmio.input_f64s())
+  guard plan_input(b, horizon, @wasmio.input_f64s())
     is Some((planned, media, frequency)) else {
     return ERROR_INPUT
   }
   let seed = seed_of(seed_high, seed_low)
   let found = try {
-    let (base, _) = @post.future_base_design(
-      data.n_times(),
-      config,
-      horizon,
-      inputs.controls,
-      planned,
-    )
+    let (base, _) = b.future_base(horizon, planned)
     @post.next_move(pooled_draws(), data, base, media, frequency~, seed~)
   } catch {
     @post.Horizon(..)
@@ -163,7 +167,7 @@ pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 
     found.draws,
     data.n_times(),
     horizon,
-    config.period,
+    b.config.period,
   )
   let mut bits = 0
   for flag in flags {

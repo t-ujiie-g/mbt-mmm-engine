@@ -16,17 +16,18 @@ pub struct SpanResults {
 
 ///|
 /// The `SpanResults` of each of `ranges` (first period, number of periods) of `kpi` and `spend`, as
-/// the data has them (MODEL.md "Results over a span"). Raises `Segment` for a span that is empty
+/// the data has them, summed over the geos for a model of geos (MODEL.md "Results over a span"). Raises `Segment` for a span that is empty
 /// or reaches outside the data.
 pub fn spans(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
   ranges : Array[(Int32, Int32)],
 ) -> Array[SpanResults] raise {
-  let t = data.n_times()
-  let c = data.n_channels()
+  let source = Source::new(model)
+  let t = source.n_times
+  let c = source.n_channels()
   for span in ranges {
     let (first, days) = span
     guard days >= 1 && first >= 0 && days <= t - first else {
@@ -51,35 +52,32 @@ pub fn spans(
   let masked = Array::makei(c, i => {
     ranges.map(span => {
       let (first, days) = span
-      FixedArray::makei(t, s => {
-        if s >= first && s < first + days {
-          0.0
-        } else {
-          data.media[i][s]
-        }
+      source.media[i].map(x => {
+        FixedArray::makei(t, s => {
+          if s >= first && s < first + days {
+            0.0
+          } else {
+            x[s]
+          }
+        })
       })
     })
   })
   for d, theta in draws {
-    let params = @model.constrain(theta, data)
-    let parts = decompose(params, data)
+    let draw = source.draw(theta)
+    let parts = draw.decompose()
     for j, span in ranges {
       let (first, days) = span
       baselines[j][d] = sum_over(parts.baseline, first, first + days)
     }
     for i in 0..<c {
-      channel_shape(params, data, i, h)
+      draw.channel_shape(i, h)
       let big = sum_over(h, 0, t)
-      let total = channel_total(params, data, i)
-      let (f, log_f) = if data.is_rf[i] {
-        (data.frequency[i], data.log_frequency[i])
-      } else {
-        ([], [])
-      }
+      let total = draw.channel_total(i)
       for j, span in ranges {
         let (first, days) = span
         within[j][i][d] = sum_over(parts.contributions[i], first, first + days)
-        shape_of(params, data, i, masked[i][j], f, log_f, held)
+        draw.shape_with(i, masked[i][j], held)
         activity[j][i][d] = total * (big - sum_over(held, 0, t)) / big
       }
     }
@@ -102,7 +100,7 @@ pub fn spans(
         summarize(
           FixedArray::makei(n, d => {
             if spent[i] > 0.0 {
-              activity[j][i][d] * data.kpi_value / spent[i]
+              activity[j][i][d] * source.scales.kpi_value / spent[i]
             } else {
               @double.not_a_number
             }

@@ -81,7 +81,7 @@ fn run_case(
     Some(budget) =>
       @post.reallocate(
         dataset.draws,
-        data,
+        National(data),
         budget~,
         lower?=case_.lower,
         upper?=case_.upper,
@@ -89,7 +89,7 @@ fn run_case(
     None =>
       @post.reallocate(
         dataset.draws,
-        data,
+        National(data),
         lower?=case_.lower,
         upper?=case_.upper,
       )
@@ -207,13 +207,13 @@ test "reallocate gives out the budget within a step per channel and keeps every 
 test "reallocate at the present budget does no worse than the present spend" {
   for entry in reallocation_cases() {
     let (data, dataset) = entry
-    let got = @post.reallocate(dataset.draws, data)
+    let got = @post.reallocate(dataset.draws, National(data))
     assert_true(@num.within(got.budget, @num.sum(data.spend_total), 1.0e-12))
     assert_true(got.uplift.mean >= 0.0)
     // With no room to move, nothing moves.
     let still = @post.reallocate(
       dataset.draws,
-      data,
+      National(data),
       lower=FixedArray::make(data.n_channels(), 1.0),
       upper=FixedArray::make(data.n_channels(), 1.0),
     )
@@ -228,7 +228,11 @@ test "reallocate at the present budget does no worse than the present spend" {
 test "reallocate's bounds follow the budget: half the budget moves each channel about half its spend" {
   let (data, dataset) = reallocation_cases()[0]
   let present = @num.sum(data.spend_total)
-  let got = @post.reallocate(dataset.draws, data, budget=0.5 * present)
+  let got = @post.reallocate(
+    dataset.draws,
+    National(data),
+    budget=0.5 * present,
+  )
   assert_eq(got.budget, 0.5 * present)
   let lower = 1.0 - @post.REALLOCATION_RANGE
   let upper = 1.0 + @post.REALLOCATION_RANGE
@@ -237,7 +241,7 @@ test "reallocate's bounds follow the budget: half the budget moves each channel 
     assert_true(got.spend_after[i] >= lower * scaled)
     assert_true(got.spend_after[i] <= upper * scaled)
   }
-  let zero = @post.reallocate(dataset.draws, data, budget=0.0)
+  let zero = @post.reallocate(dataset.draws, National(data), budget=0.0)
   assert_eq(zero.budget, 0.0)
   assert_eq(zero.steps_taken, FixedArray::make(data.n_channels(), 0))
   for spend in zero.spend_after {
@@ -252,7 +256,7 @@ test "reallocate brings a budget its bounds leave out to the nearer end and take
   let c = data.n_channels()
   let got = @post.reallocate(
     dataset.draws,
-    data,
+    National(data),
     budget=present,
     lower=FixedArray::make(c, 1.2),
     upper=FixedArray::make(c, 1.5),
@@ -278,7 +282,12 @@ test "reallocate's ROI after is in currency per currency for a KPI with a value"
   let data = { ..dataset, kpi_value: Some(4.0), }.model(to_config(entry.config))
   let c = data.n_channels()
   let held = FixedArray::make(c, 1.0)
-  let got = @post.reallocate(entry.draws, data, lower=held, upper=held)
+  let got = @post.reallocate(
+    entry.draws,
+    National(data),
+    lower=held,
+    upper=held,
+  )
   for i in 0..<c {
     guard data.spend_total[i] > 0.0 else { continue }
     let roi = @post.summarize(
@@ -295,7 +304,7 @@ test "reallocate's ROI after is in currency per currency for a KPI with a value"
 test "reallocate raises on bounds that are not one per channel" {
   let (data, dataset) = reallocation_cases()[0]
   let raised = try {
-    let _ = @post.reallocate(dataset.draws, data, lower=[0.5])
+    let _ = @post.reallocate(dataset.draws, National(data), lower=[0.5])
     None
   } catch {
     @post.BoundsLength(expected~, got~) => Some((expected, got))
@@ -321,7 +330,14 @@ test "reallocate refuses bounds, a budget or steps it cannot use" {
     steps : Int32,
   ) => {
     try {
-      let _ = @post.reallocate(draws, data, lower~, upper~, budget?, steps~)
+      let _ = @post.reallocate(
+        draws,
+        National(data),
+        lower~,
+        upper~,
+        budget?,
+        steps~,
+      )
       "accepted"
     } catch {
       @post.BoundsLength(..) => "length"

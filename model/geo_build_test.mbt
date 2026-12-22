@@ -349,3 +349,11 @@ test "a point where sigma underflows or overflows has a log density that is not 
     assert_false(@model.geo_logp_and_grad(theta, data, work, grad).is_finite())
   }
 }
+
+///|
+test "the national series of a geo series is the sum over the geos, or the series itself" {
+  let per_geo : @model.GeoSeries = PerGeo([[1.0, 2.0], [0.5, 0.0], [3.0, 4.0]])
+  assert_eq(per_geo.national(), [4.5, 6.0])
+  assert_eq(@model.GeoSeries::Nationwide([1.0, 2.0]).national(), [1.0, 2.0])
+  assert_eq(@model.GeoSeries::PerGeo([]).national(), [])
+}

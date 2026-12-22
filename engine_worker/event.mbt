@@ -2,8 +2,8 @@
 // an event"): its effect, its check windows, its label and the pace before it.
 
 ///|
-/// The effect of an event from the pooled draws: the input is its plan, the
-/// actual KPI, then the segments; the KPI is drawn with `seed_of(seed_high,
+/// The effect of an event from the pooled draws of a national model (`ERROR_INPUT` for one of geos):
+/// the input is its plan, the actual KPI, then the segments; the KPI is drawn with `seed_of(seed_high,
 /// seed_low)`. Returns the number of f64s written, or a negative `ERROR_*`.
 #export_name("mmm_event_effect")
 pub fn event_effect(
@@ -12,21 +12,21 @@ pub fn event_effect(
   seed_high : Int32,
   seed_low : Int32,
 ) -> Int32 {
-  guard inputs.data is Some(data) &&
-    inputs.config is Some(config) &&
+  guard built.val is Some(b) &&
+    b.national() is Some(data) &&
     pooled.length() > 0 &&
     horizon >= 1 &&
     segments >= 1 else {
     return ERROR_INPUT
   }
   let values = @wasmio.input_f64s()
-  let plan = plan_length(data, horizon)
+  let plan = plan_length(b, horizon)
   guard values.length().to_int64() ==
     plan + horizon.to_int64() + 2L * segments.to_int64() else {
     return ERROR_INPUT
   }
   let n = plan.to_int()
-  guard plan_input(data, horizon, FixedArray::makei(n, i => values[i]))
+  guard plan_input(b, horizon, FixedArray::makei(n, i => values[i]))
     is Some((planned, media, frequency)) else {
     return ERROR_INPUT
   }
@@ -34,13 +34,7 @@ pub fn event_effect(
   guard pairs_of(values, n + horizon) is Some(parts) else { return ERROR_INPUT }
   let seed = seed_of(seed_high, seed_low)
   let found = try {
-    let (base, _) = @post.future_base_design(
-      data.n_times(),
-      config,
-      horizon,
-      inputs.controls,
-      planned,
-    )
+    let (base, _) = b.future_base(horizon, planned)
     @post.event_effect(
       pooled_draws(),
       data,

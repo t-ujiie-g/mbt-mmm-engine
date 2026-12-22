@@ -1,5 +1,6 @@
 """Reference of the package `post`: the numbers derived from the posterior draws, in KPI units
-(MODEL.md, from "Results" to "Model comparison")."""
+(MODEL.md, from "Results" to "Model comparison"). For a model of several geos what a draw gives is
+computed by geo_post_reference.py (MODEL.md "Results of a geo model") and summarised here."""
 
 from __future__ import annotations
 
@@ -7,7 +8,9 @@ import math
 
 import numpy as np
 
-from model_reference import ModelData, constrain
+import geo_post_reference as geo_post
+from geo_reference import GeoData, constrain
+from model_reference import ModelData
 from num_reference import Rng, sum_from_first
 from transform_reference import adstock, first_weekday, frequency_hill, hill, weekday_design
 
@@ -32,6 +35,8 @@ def media_shapes(
 
 def decompose(theta: np.ndarray, data: ModelData) -> tuple[np.ndarray, np.ndarray]:
     """Baseline (T) and per-channel contributions (T x C) in KPI units; they sum to the fit."""
+    if isinstance(data, GeoData):
+        return geo_post.decompose(theta, data)
     p = constrain(theta, data)
     h = media_shapes(data, p["alpha"], p["ec"], p["slope"])
     contrib = p["effect"] * data.effect_scale * h / h.sum(axis=0)
@@ -45,6 +50,8 @@ def response_curve(
     """Incremental KPI of one channel when its variable in every period is scaled by each
     multiplier. For reach and frequency it is the reach that is scaled, at the frequency of
     the data, so the curve is a straight line."""
+    if isinstance(data, GeoData):
+        return geo_post.response_curve(theta, data, channel, multipliers)
     p = constrain(theta, data)
     total = p["effect"][channel] * data.effect_scale[channel]
     multipliers = np.asarray(multipliers, dtype=np.float64)
@@ -63,7 +70,9 @@ def marginal_roi(theta: np.ndarray, data: ModelData, channel: int) -> float:
         return math.nan
     p = constrain(theta, data)
     total = p["effect"][channel] * data.effect_scale[channel]
-    if data.is_rf[channel]:
+    if isinstance(data, GeoData):
+        slope = geo_post.curve_slope(p, data, channel)
+    elif data.is_rf[channel]:
         slope = total
     else:
         a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag)
@@ -130,10 +139,25 @@ def results(draws: np.ndarray, data: ModelData, multipliers: np.ndarray) -> dict
     }
 
 
+def _held_sums(p: dict, data: ModelData, i: int, first: int, end: int) -> tuple[float, float]:
+    """`H[i]`, the sum of channel `i`'s shape over the periods, and `H_P[i]`, that with its variable
+    at 0 in the periods `first` to `end` (MODEL.md "Results over a span")."""
+    if isinstance(data, GeoData):
+        return geo_post.held_sums(p, data, i, first, end)
+    h = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i])
+    x = data.media[:, i].copy()
+    x[first:end] = 0.0
+    if data.is_rf[i]:
+        hp = adstock(x * frequency_hill(data.frequency[:, i], p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag)
+    else:
+        hp = hill(adstock(x, p["alpha"][i], data.max_lag), p["ec"][i])
+    return sum_from_first(list(h)), sum_from_first(list(hp))
+
+
 def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int, int]]) -> list[dict]:
     """What the run says about each span (first period, number of periods) of the data (MODEL.md
     "Results over a span"), summarised over the unconstrained draws: `kpi` and `spend` (T x C)
-    are the data's, unscaled."""
+    are the data's, unscaled; for a geo model those of the country (geo_post.national_series)."""
     draws = np.asarray(draws, dtype=np.float64)
     kpi = np.asarray(kpi, dtype=np.float64)
     spend_all = np.asarray(spend, dtype=np.float64).reshape(data.n_times, data.n_channels)
@@ -146,19 +170,12 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
         p = constrain(theta, data)
         baseline, contrib = decompose(theta, data)
         total = p["effect"] * data.effect_scale
-        h = media_shapes(data, p["alpha"], p["ec"], p["slope"])
         for j, (first, periods) in enumerate(ranges):
             end = first + periods
             within = np.array([sum_from_first(list(contrib[first:end, i])) for i in range(c)])
             activity = np.empty(c)
             for i in range(c):
-                x = data.media[:, i].copy()
-                x[first:end] = 0.0
-                if data.is_rf[i]:
-                    hp = adstock(x * frequency_hill(data.frequency[:, i], p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag)
-                else:
-                    hp = hill(adstock(x, p["alpha"][i], data.max_lag), p["ec"][i])
-                big, small = sum_from_first(list(h[:, i])), sum_from_first(list(hp))
+                big, small = _held_sums(p, data, i, first, end)
                 activity[i] = total[i] * (big - small) / big
             spent = np.array([sum_from_first(list(spend_all[first:end, i])) for i in range(c)])
             kpi_span = sum_from_first(list(kpi[first:end]))
@@ -208,7 +225,7 @@ def _period_channel(data: ModelData, spend_all: np.ndarray, inside: np.ndarray, 
     spent = sum_from_first([float(spend_all[p, i]) for p in np.flatnonzero(inside)])
     if not (spent > 0.0 and data.spend_total[i] > 0.0):
         return None
-    x = data.media[:, i]
+    x = geo_post.national_variable(data, i) if isinstance(data, GeoData) else data.media[:, i]
     seen = float(x[inside].max())
     return spent, (float(x.max()) / seen if seen > 0.0 else math.inf)
 
@@ -216,6 +233,9 @@ def _period_channel(data: ModelData, spend_all: np.ndarray, inside: np.ndarray, 
 def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray, spent: float, multipliers) -> tuple[list[float], list[float]]:
     """At one draw, channel `i`'s curve over the set and its next unit's return at each multiplier."""
     p = constrain(theta, data)
+    if isinstance(data, GeoData):
+        curve, slopes = geo_post.period_draw(p, data, i, inside, multipliers)
+        return curve, [s * data.kpi_value / spent for s in slopes]
     total = p["effect"][i] * data.effect_scale[i]
     alpha, ec = p["alpha"][i], p["ec"][i]
     x = data.media[:, i]
@@ -417,7 +437,8 @@ def reallocate(
         """Channel i's spend after k steps."""
         return low[i] + k * step
 
-    curves = {i: _Curves(draws, data, i) for i in moving}
+    curves_of = geo_post.Curves if isinstance(data, GeoData) else _Curves
+    curves = {i: curves_of(draws, data, i) for i in moving}
     current = {i: curves[i].values(at(i, 0) / spend[i]) for i in moving}
 
     def gain(i: int) -> float:
@@ -470,7 +491,7 @@ def future_base_design(
 ) -> tuple[np.ndarray, list[int]]:
     """The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the rows
     (horizon x K) and the controls assumed at their mean, including any past the end of
-    `planned`."""
+    `planned`. A control of a geo model with a series per geo (G x T) can only be at its mean."""
     if horizon < 0:
         raise ValueError("the horizon is negative")
     if len(planned) > len(controls):
@@ -491,6 +512,8 @@ def future_base_design(
             cols.append(np.zeros((horizon, 1)))
             continue
         history = np.asarray(history, dtype=np.float64)
+        if history.ndim != 1:
+            raise ValueError(f"control {j} has a series per geo: a plan for the country cannot hold it")
         future = np.asarray(future, dtype=np.float64)
         if future.shape != (horizon,) or not np.all(np.isfinite(future)):
             raise ValueError(f"the plan of control {j} is not {horizon} finite numbers")
@@ -506,6 +529,8 @@ def plan_parts(
     """The baseline (H) and each channel's contribution (H x C) over the periods of a plan, in KPI
     units, under the constrained parameters `p`: `scaled` (H x C) is the planned variable over
     the channel's median (MODEL.md "Forecast")."""
+    if isinstance(data, GeoData):
+        return geo_post.plan_parts(p, data, future_base, scaled, frequency)
     horizon, c = future_base.shape[0], data.n_channels
     baseline = future_base @ p["b"] * data.y_std + data.y_mean
     contrib = np.empty((horizon, c))
@@ -540,6 +565,20 @@ def check_plan(
     return frequency
 
 
+def _noise_scales(p: dict, data: ModelData) -> list[float]:
+    """The standard deviation of the observation noise in KPI units, `sigma sd(y)`: one, or one per
+    geo of a geo model."""
+    if isinstance(data, GeoData):
+        return [float(v) for v in geo_post.noise_scales(p, data)]
+    return [float(p["sigma"][0]) * data.y_std]
+
+
+def _national_only(data: ModelData, what: str) -> None:
+    """Raises for a geo model, which `what` does not take (MODEL.md "Results of a geo model")."""
+    if isinstance(data, GeoData):
+        raise ValueError(f"{what} is of a national model")
+
+
 def forecast(
     draws: np.ndarray,
     data: ModelData,
@@ -567,8 +606,11 @@ def forecast(
         contributions.append(contrib)
         expected.append(fit)
         if rng is not None:
-            noise = float(p["sigma"][0]) * data.y_std
-            predicted.append(np.array([fit[h] + noise * rng.normal() for h in range(horizon)]))
+            drawn = fit.copy()
+            for noise in _noise_scales(p, data):
+                for h in range(horizon):
+                    drawn[h] += noise * rng.normal()
+            predicted.append(drawn)
     contributions = np.array(contributions)
     expected = np.array(expected)
     out = {
@@ -632,6 +674,7 @@ def event_effect(
     """The multiplier and the uplift of each segment (first day, number of days) of the plan
     (MODEL.md "Evaluation of an event"): per draw the predicted KPI as forecast() draws it, summed
     over the segment's days, against the `actual` KPI of those days. Summarised over the draws."""
+    _national_only(data, "the evaluation of an event")
     draws = np.asarray(draws, dtype=np.float64)
     future_base = np.asarray(future_base, dtype=np.float64)
     media = np.asarray(media, dtype=np.float64)
@@ -730,6 +773,7 @@ def next_move(
     """How much the interval of each channel's effect would narrow if the plan's periods were
     observed (MODEL.md "Next move"): per channel the mean over the replications of the ratio of
     the weighted log width after to the width before, and the median effective draws."""
+    _national_only(data, "a next move")
     draws = np.asarray(draws, dtype=np.float64)
     future_base = np.asarray(future_base, dtype=np.float64)
     media = np.asarray(media, dtype=np.float64)
