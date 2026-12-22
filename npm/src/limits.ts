@@ -49,5 +49,7 @@ export const LIMITS = {
   kpiLikeCorrelation: 0.95,
   /** The change of an event's multiplier, with a control at its usual level, from which the control moved with the event. */
   eventUsualChange: 0.05,
+  /** The most geos of a geo model, after the mapping (FORMATS.md "Geography"). */
+  maxGeos: 50,
 } as const;
 

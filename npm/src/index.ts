@@ -3,10 +3,12 @@
 import { WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
+import { GeoModelError, isGeoModel } from "./geo.ts";
 import { chainsOf, labelsOf, plain, planMessage } from "./model.ts";
-import type { ResultFile, ResultLevel, ResultSource } from "./result.ts";
+import type { GeoResultSource, ResultFile, ResultLevel, ResultSource } from "./result.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
+  AnyModel,
   Chain,
   CsvFile,
   DateColumn,
@@ -14,6 +16,10 @@ import type {
   EventOptions,
   Fit,
   Forecast,
+  GeoColumn,
+  GeoPreparation,
+  GeoSpec,
+  GeoSplit,
   Holdout,
   Model,
   NextMove,
@@ -55,6 +61,7 @@ export {
   RESULT_LEVELS,
   RESULT_VERSION,
   type ChannelAmounts,
+  type GeoResultSource,
   type ResultChannel,
   type ResultFile,
   type ResultLevel,
@@ -65,6 +72,7 @@ export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MA
 
 export { EFFECTS, GRANULARITIES, VARIABLES } from "./names.ts";
 export { modelOf, monthSpans } from "./model.ts";
+export { GeoModelError, isGeoModel, isGeoTable, nationalFrequency, nationalSeries } from "./geo.ts";
 export { movedWithEvent } from "./event.ts";
 export { groupModel, layered, mediaModel, nextMoveLabel, type Grouping, type Layered, type LayeredGroup, type LayeredMedium } from "./layers.ts";
 export { LIMITS } from "./limits.ts";
@@ -159,8 +167,29 @@ export class Engine {
     return this.#worker().call("prepare", { spec });
   }
 
+  /** The geos of column `column` of the file read last, and the geo of each of its data rows. */
+  readGeos(column: number): Promise<GeoColumn> {
+    return this.#worker().call("readGeos", { column });
+  }
+
+  /**
+   * As `split`, for a file with a geo column `geoColumn`: per name its rows, one per day and geo.
+   * Each of `series` goes into a source of `prepareGeo` as it is.
+   */
+  splitGeos(column: number, geoColumn: number, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<GeoSplit> {
+    return this.#worker().call("splitGeos", { column, geoColumn, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
+  }
+
+  /**
+   * The table from sources with a geo column (FORMATS.md "Geography"): that of a geo model, or a
+   * national one for `country` or a KPI of one geo. `modelOf` makes the model of either.
+   */
+  prepareGeo(spec: GeoSpec): Promise<GeoPreparation> {
+    return this.#worker().call("prepareGeo", { spec: { ...spec, population: spec.population ?? { geos: [], values: [] }, groups: spec.groups ?? [] } });
+  }
+
   /** The quick estimate, the mode of the model (MODEL.md "Quick estimate"), unconstrained. */
-  quick(model: Model): Promise<Float64Array> {
+  quick(model: AnyModel): Promise<Float64Array> {
     return this.#worker().call("quick", { model: plain(model) });
   }
 
@@ -168,7 +197,7 @@ export class Engine {
    * The quick estimate with each channel's contribution, ROI and share at the mode: a first
    * answer in milliseconds, without interval or reliability label, which a run replaces.
    */
-  quickResults(model: Model): Promise<QuickResults> {
+  quickResults(model: AnyModel): Promise<QuickResults> {
     return this.#worker().call("quickResults", { model: plain(model) });
   }
 
@@ -177,7 +206,7 @@ export class Engine {
    * `result` gives the run; `cancel()` or `signal` stops every chain at once, and `result` rejects
    * with `CancelledError`.
    */
-  sample(model: Model, options: SampleOptions): Sampling {
+  sample(model: AnyModel, options: SampleOptions): Sampling {
     const settings = samplerSettings(options);
     const multipliers = settings.multipliers;
     const message = plain(model);
@@ -302,12 +331,12 @@ export class Engine {
    * The spend of each channel that gives the most KPI for a budget, over the draws of `run` of
    * `model` (MODEL.md "Budget reallocation").
    */
-  reallocate(model: Model, run: Pick<Run, "chains">, options: ReallocationOptions = {}): Promise<Reallocation> {
+  reallocate(model: AnyModel, run: Pick<Run, "chains">, options: ReallocationOptions = {}): Promise<Reallocation> {
     return this.#worker().call("reallocate", { model: plain(model), chains: chainsOf(run), options });
   }
 
   /** The KPI expected over the periods of `plan`, after the data (MODEL.md "Forecast"). */
-  forecast(model: Model, run: Pick<Run, "chains">, plan: Plan): Promise<Forecast> {
+  forecast(model: AnyModel, run: Pick<Run, "chains">, plan: Plan): Promise<Forecast> {
     const message = { ...planMessage(plan), noiseSeed: plan.noiseSeed ?? null };
     return this.#worker().call("forecast", { model: plain(model), chains: chainsOf(run), plan: message });
   }
@@ -315,16 +344,18 @@ export class Engine {
   /**
    * For each of `plans`, how much the interval of each channel's effect in `run` would narrow if the
    * plan's periods were observed (MODEL.md "Next move"). Label a channel's prediction `nextMoveLabel`.
+   * Rejects with `GeoModelError` for a geo model, whose next move is not offered.
    */
   nextMoves(model: Model, run: Pick<Run, "chains">, plans: NextMovePlan[]): Promise<NextMove[]> {
+    if (isGeoModel(model)) return Promise.reject(new GeoModelError("nextMoves", "it is not offered for one"));
     const messages = plans.map((plan) => ({ ...planMessage(plan), seed: plan.seed }));
     return this.#worker().call("nextMoves", { model: plain(model), chains: chainsOf(run), plans: messages });
   }
 
   /**
-   * What an event of a model of days brought, against a fit on the days before it, with a label
-   * from its check windows (MODEL.md "Evaluation of an event"; `EventOptions`). Each fit is a full
-   * run of the sampler, so this takes a few times as long as one run.
+   * What an event of a model of days brought against a fit on the days before it, with a label from its check
+   * windows (MODEL.md "Evaluation of an event"). Each fit is a full run, so this takes a few times as long as one.
+   * Rejects with `GeoModelError` for a geo model: sum its files to the country (`GeoSpec.country`, `daily`).
    */
   evaluateEvent(model: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
     const engine = { call: <T>(op: string, args: object) => this.#worker().call<T>(op, args), sample: (m: Model, o: SampleOptions) => this.sample(m, o).result };
@@ -335,7 +366,7 @@ export class Engine {
    * What `run` says about each of `spans` of the periods of `model` (MODEL.md "Results over a
    * span"), each channel with its label in the run.
    */
-  async spans(model: Model, run: Pick<Run, "chains" | "results">, spans: Span[]): Promise<SpanResults[]> {
+  async spans(model: AnyModel, run: Pick<Run, "chains" | "results">, spans: Span[]): Promise<SpanResults[]> {
     const found: { kpi: number; spend: number[]; baseline: SpanResults["baseline"]; channels: Omit<SpanResults["channels"][number], "label">[] }[] = await this.#worker().call("spans", {
       model: plain(model),
       chains: chainsOf(run),
@@ -350,7 +381,7 @@ export class Engine {
    * each of `multipliers`, with its label in `run` (MODEL.md "Response curves over periods"). Two
    * sets changed at once are one call with both, never two curves added.
    */
-  async periodCurves(model: Model, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
+  async periodCurves(model: AnyModel, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
     const found: Omit<PeriodCurve, "label">[] = await this.#worker().call("periodCurves", {
       model: plain(model),
       chains: chainsOf(run),
@@ -366,7 +397,7 @@ export class Engine {
    * amount over the present one), with each channel's label in `run` (MODEL.md "Response curves
    * over periods", "Trying amounts").
    */
-  async periodTrial(model: Model, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
+  async periodTrial(model: AnyModel, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
     const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#worker().call("periodTrial", {
       model: plain(model),
       chains: chainsOf(run),
@@ -378,7 +409,7 @@ export class Engine {
   }
 
   /** How well `run` fits the data of `model` (MODEL.md "Model comparison"). */
-  fit(model: Model, run: Pick<Run, "chains">): Promise<Fit> {
+  fit(model: AnyModel, run: Pick<Run, "chains">): Promise<Fit> {
     return this.#worker().call("fit", { model: plain(model), chains: chainsOf(run) });
   }
 
@@ -387,7 +418,7 @@ export class Engine {
    * baseline of the whole. Null when they cannot make a model; the comparison then has the fit in
    * the sample alone.
    */
-  holdout(model: Model): Promise<Holdout | null> {
+  holdout<M extends AnyModel>(model: M): Promise<Holdout<M> | null> {
     return this.#worker().call("holdout", { model: plain(model) });
   }
 
@@ -395,7 +426,7 @@ export class Engine {
    * How well `run`, a run of `holdout.model`, predicts the periods `model` holds out, from their
    * actual media, frequency and controls.
    */
-  holdoutFit(model: Model, holdout: Holdout, run: Pick<Run, "chains">): Promise<Fit> {
+  holdoutFit<M extends AnyModel>(model: M, holdout: Holdout<M>, run: Pick<Run, "chains">): Promise<Fit> {
     const message = { length: holdout.length, model: plain(holdout.model) };
     return this.#worker().call("holdoutFit", { model: plain(model), holdout: message, chains: chainsOf(run) });
   }
@@ -404,7 +435,7 @@ export class Engine {
    * The result file of a run at `level` (FORMATS.md "Result file"): `index` by default, which
    * holds nothing from which the KPI could be worked back. Show `resultFileText` of it before saving.
    */
-  resultFile(source: ResultSource, level: ResultLevel = "index"): Promise<ResultFile> {
+  resultFile(source: ResultSource | GeoResultSource, level: ResultLevel = "index"): Promise<ResultFile> {
     return this.#worker().call("resultFile", { source: { ...source, model: plain(source.model) }, level });
   }
 

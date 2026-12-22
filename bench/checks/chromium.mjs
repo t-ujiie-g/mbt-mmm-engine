@@ -11,6 +11,7 @@ import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import { resultFile, resultFileText } from "../../npm/src/result.ts";
 import { samplerSettings } from "../../npm/src/settings.ts";
+import { checkGeo } from "./chromium_geo.mjs";
 
 buildPackage();
 const dist = join(root, "npm/dist");
@@ -24,6 +25,7 @@ const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-sr
 const FILES = {
   "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>loading</title><script type="module" src="/page.js"></script>'],
   "/page.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_page.js"))],
+  "/geo.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_geo_page.js"))],
   "/dist/index.js": ["text/javascript", readFileSync(join(dist, "index.js"))],
   "/dist/worker.js": ["text/javascript", readFileSync(join(dist, "worker.js"))],
   "/dist/engine.wasm": ["application/wasm", readFileSync(join(dist, "engine.wasm"))],
@@ -243,6 +245,9 @@ try {
   assert.ok(refused.split.names.length >= 2);
   assert.ok(refused.split.series.every((n) => n === refused.split.days));
   console.log("refusals reach the page as EngineError with their code and detail");
+
+  await checkGeo(page, await instantiate(readFileSync(join(dist, "engine.wasm"))));
+  console.log("the files of geo_small to the results of the country: identical to Node, nothing of a geo in the result files");
 
   // A model of days: a daily event trial prepared, and its event evaluated with its check windows.
   const trial = JSON.parse(readFileSync(join(root, "bench/fixtures/synthetic/event_base_large_0.json"), "utf8"));

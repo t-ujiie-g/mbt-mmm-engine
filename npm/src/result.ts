@@ -2,7 +2,8 @@
 // at the `index` level every number is a ratio of the run's own summaries, so the KPI cannot be
 // worked back from it.
 import type { SamplerSettings } from "./settings.ts";
-import type { Effect, Flag, Granularity, Level, Model, PreparedTable, Priors, Config, Reliability, Results, Summary, Variable } from "./types.ts";
+import { nationalSeries, periodsOf } from "./geo.ts";
+import type { Effect, Flag, GeoModel, Granularity, Level, Model, PreparedGeoTable, PreparedTable, Priors, Config, Reliability, Results, Summary, Variable } from "./types.ts";
 import { isIsoDay, isoDay } from "./days.ts";
 import { CURRENCY_KPI_VALUE, EFFECTS, GRANULARITIES, LEVELS, VARIABLES } from "./names.ts";
 import { ENGINE_VERSION } from "./version.ts";
@@ -73,16 +74,22 @@ export interface ResultSource {
   table?: PreparedTable | null;
 }
 
+/** What a result file of a geo model is made from. The file holds the country's results and nothing of a geo. */
+export interface GeoResultSource extends Omit<ResultSource, "model" | "table"> {
+  model: GeoModel;
+  table?: PreparedGeoTable | null;
+}
+
 const sum = (values: ArrayLike<number>) => Array.from(values).reduce((a, b) => a + b, 0);
 const scaled = (s: Summary, by: number): Summary => ({ mean: s.mean * by, q05: s.q05 * by, q50: s.q50 * by, q95: s.q95 * by });
 
 /** The result file of a run at `level`. */
-export function resultFile(source: ResultSource, level: ResultLevel): ResultFile {
+export function resultFile(source: ResultSource | GeoResultSource, level: ResultLevel): ResultFile {
   const { model, results, table } = source;
   if (!RESULT_LEVELS.includes(level)) throw new RangeError("mbt-mmm: a result file is at the index or the amounts level");
   const C = model.channels.length;
   if (results.channels.length !== C) throw new RangeError("mbt-mmm: the results are not of this model");
-  const spend = model.channels.map((c) => sum(c.spend));
+  const spend = model.channels.map((c) => sum(nationalSeries(c.spend)));
   // The spend-weighted mean of the mean ROI, over the channels with spend.
   const withSpend = spend.map((s, i) => [s, i] as const).filter(([s]) => s > 0);
   const meanRoi = sum(withSpend.map(([s, i]) => s * results.channels[i].roi.mean)) / sum(withSpend.map(([s]) => s));
@@ -97,7 +104,7 @@ export function resultFile(source: ResultSource, level: ResultLevel): ResultFile
       granularity: table?.period ?? null,
       first: starts.length > 0 ? isoDay(starts[0]) : null,
       last: starts.length > 0 ? isoDay(starts[starts.length - 1]) : null,
-      count: model.kpi.length,
+      count: periodsOf(model),
     },
     settings: { sampler: { ...source.sampler, multipliers: [...source.sampler.multipliers] }, config: model.config ?? null },
     run: { data_level: results.run.data_level, points_per_effect: results.run.points_per_effect, divergent: results.run.divergent, draws: results.run.draws, flags: [...results.run.flags] },

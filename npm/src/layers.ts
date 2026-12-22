@@ -1,7 +1,8 @@
 // The layers of an analysis (MODEL.md "Layers"): a run of the media and a run of their groups,
 // read together. The rules are MODEL.md's; nothing here computes over draws.
-import type { Flag, Level, Model, ModelChannel, NextMove, Results, Summary } from "./types.ts";
-import { LEVELS } from "./names.ts";
+import { isGeoModel, isPerGeo, mapRows, sumOfSeries } from "./geo.ts";
+import type { AnyModel, Flag, GeoModelChannel, Level, NextMove, Results, Summary } from "./types.ts";
+import { LEVELS, NATIONAL_ONLY } from "./names.ts";
 
 /** Which group each channel of a model of the media belongs to, and the groups' names. */
 export interface Grouping {
@@ -68,32 +69,32 @@ function check(grouping: Grouping, channels: number): void {
  * The model of the media with each channel given its group, for its run (`Engine.sample`). The
  * groups are its own: a channel in no group keeps none.
  */
-export function mediaModel(model: Model, grouping: Grouping): Model {
+export function mediaModel<M extends AnyModel>(model: M, grouping: Grouping): M {
   check(grouping, model.channels.length);
   return { ...model, channels: model.channels.map((c, i) => (grouping.groupOf[i] < 0 ? withoutGroup(c) : { ...c, group: grouping.groupOf[i] })) };
 }
 
-function withoutGroup(c: ModelChannel): ModelChannel {
+function withoutGroup(c: GeoModelChannel): GeoModelChannel {
   const { group: _, ...rest } = c;
   return rest;
 }
 
 /**
- * The model of the groups (MODEL.md "Layers"): one channel per group, its spend and variable the
- * sum of its media's spend, after them the channels in no group. A group takes its media's input
+ * The model of the groups (MODEL.md "Layers"): one channel per group, its spend and variable the sum of its
+ * media's spend (in each geo, for a geo model), then the channels in no group. A group takes its media's input
  * flags and the default priors: make the prior of a count KPI again (`Engine.paidTotalPrior`).
  */
-export function groupModel(model: Model, grouping: Grouping): Model {
+export function groupModel<M extends AnyModel>(model: M, grouping: Grouping): M {
   check(grouping, model.channels.length);
-  const T = model.kpi.length;
-  const groups: ModelChannel[] = grouping.names.map((name, g) => {
-    const members = model.channels.filter((_, i) => grouping.groupOf[i] === g);
-    const spend = new Array<number>(T).fill(0);
-    for (const m of members) for (let t = 0; t < T; t++) spend[t] += m.spend[t];
-    const flags = [...new Set(members.flatMap((m) => m.flags ?? []))];
-    return { name, variable: "media", effect: "roi", spend, media: spend.slice(), frequency: null, flags };
+  const channels: GeoModelChannel[] = model.channels;
+  const population = isGeoModel(model) ? model.population : [];
+  const groups: GeoModelChannel[] = grouping.names.map((name, g) => {
+    const members = channels.filter((_, i) => grouping.groupOf[i] === g);
+    const spend = sumOfSeries(members.map((m) => m.spend), population);
+    const flags = [...new Set(members.flatMap((m) => m.flags ?? []))].filter((flag) => flag !== NATIONAL_ONLY || !isPerGeo(spend));
+    return { name, variable: "media", effect: "roi", spend, media: mapRows(spend, (row) => Array.from(row)), frequency: null, flags };
   });
-  const alone = model.channels.filter((_, i) => grouping.groupOf[i] < 0).map(withoutGroup);
+  const alone = channels.filter((_, i) => grouping.groupOf[i] < 0).map(withoutGroup);
   return { ...model, channels: [...groups, ...alone] };
 }
 

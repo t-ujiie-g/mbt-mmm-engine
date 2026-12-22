@@ -1,6 +1,7 @@
 // Models from prepared tables, cut to periods, and as the worker takes them: plain arrays.
 import { isoMonth, weekdayOf } from "./days.ts";
-import type { Level, Model, Plan, PreparedTable, Run, Span } from "./types.ts";
+import { isGeoTable, isPerGeo, mapRows, nationalFrequency, nationalSeries, periodsOf } from "./geo.ts";
+import type { AnyModel, GeoModel, GeoSeries, Level, Model, Plan, PreparedGeoTable, PreparedTable, Run, Span } from "./types.ts";
 
 /** The months of a prepared table as spans, in order: a week falls in the month of its Monday. */
 export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
@@ -15,8 +16,11 @@ export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
 }
 
 /** The model of a prepared table, every channel with the defaults of MODEL.md; a table of days with the weekday of its first day. */
-export function modelOf(table: PreparedTable, options: { kpiValue?: number } = {}): Model {
-  return {
+export function modelOf(table: PreparedTable, options?: { kpiValue?: number }): Model;
+export function modelOf(table: PreparedGeoTable, options?: { kpiValue?: number }): GeoModel;
+export function modelOf(table: PreparedTable | PreparedGeoTable, options?: { kpiValue?: number }): AnyModel;
+export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiValue?: number } = {}): AnyModel {
+  const model = {
     kpi: table.kpi,
     controls: table.controls.map((c) => c.values),
     channels: table.channels.map((c) => ({
@@ -32,27 +36,40 @@ export function modelOf(table: PreparedTable, options: { kpiValue?: number } = {
     kpiValue: options.kpiValue,
     ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
   };
+  return (isGeoTable(table) ? { ...model, population: table.population } : model) as AnyModel;
 }
 
-const slice = (values: ArrayLike<number>, from: number, to?: number) => Array.from(values).slice(from, to);
-
 /** The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain arrays. */
-export function sliceModel(model: Model, from: number, to?: number): Model {
+export function sliceModel<M extends AnyModel>(model: M, from: number, to?: number): M {
+  const slice = (series: GeoSeries) => mapRows(series, (row) => Array.from(row).slice(from, to));
   return {
     ...model,
-    kpi: slice(model.kpi, from, to),
-    controls: model.controls.map((c) => slice(c, from, to)),
+    kpi: slice(model.kpi),
+    controls: model.controls.map(slice),
     channels: model.channels.map((c) => ({
       ...c,
-      spend: slice(c.spend, from, to),
-      media: slice(c.media, from, to),
-      frequency: c.frequency === null ? null : slice(c.frequency, from, to),
+      spend: slice(c.spend),
+      media: slice(c.media),
+      frequency: c.frequency === null ? null : slice(c.frequency),
     })),
   };
 }
 
 /** `model` with plain arrays, for a message. */
-export const plain = (model: Model): Model => sliceModel(model, 0);
+export const plain = <M extends AnyModel>(model: M): M => sliceModel(model, 0);
+
+/**
+ * The periods of `model` as the plan of a forecast, that of the country for a geo model, which
+ * leaves a control with a row per geo at its mean (MODEL.md "Results of a geo model").
+ */
+export function actualPlan(model: AnyModel) {
+  return {
+    horizon: periodsOf(model),
+    controls: model.controls.map((c: GeoSeries) => (isPerGeo(c) ? null : Array.from(c))),
+    media: model.channels.map((c) => nationalSeries(c.media)),
+    frequency: model.channels.map((c) => (c.frequency === null ? null : nationalFrequency(c.media, c.frequency))),
+  };
+}
 
 /** A plan as the worker takes it: plain arrays. */
 export function planMessage(plan: Omit<Plan, "noiseSeed">) {
