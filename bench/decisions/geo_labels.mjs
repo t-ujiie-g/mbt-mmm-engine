@@ -1,7 +1,7 @@
 // Rules of the reliability labels of a geo model, on geo trials whose national ROIs are known
 // (geo_trials.py), each also run summed to the country. Every trial is kept as it ends, so a
 // stopped run goes on where it was; the tables are made by geo_labels_report.mjs.
-//   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler]
+//   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K]
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
@@ -91,7 +91,7 @@ else {
   const file = join(root, "bench/results", `geo_labels${flag("--default-sampler") ? "_default_sampler" : ""}.json`);
   const kept = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { measured: new Date().toISOString().slice(0, 10), engine_commit: engineCommit(), sampler: { ...sampler, seed: SEED }, runs: [] };
   const have = new Set(kept.runs.map((r) => r.name));
-  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1)).filter((t) => !have.has(t.name));
+  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1)).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name));
   console.log(`${wanted.length} trials to run, ${have.size} kept`);
   if (wanted.length > 0) {
     await runAll(
