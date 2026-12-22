@@ -27,6 +27,19 @@ pub(all) enum GeoSeries {
 }
 
 ///|
+/// The series of the country: the sum over the geos in each period, from the
+/// first geo, or the national series itself.
+pub fn GeoSeries::national(self : GeoSeries) -> FixedArray[Double] {
+  match self {
+    Nationwide(values) => values
+    PerGeo(rows) =>
+      FixedArray::makei(if rows.is_empty() { 0 } else { rows[0].length() }, t => {
+        rows.fold(init=0.0, (sum, row) => sum + row[t])
+      })
+  }
+}
+
+///|
 /// Inputs a geo model cannot be built from besides `DataError`, `ChannelError`
 /// and `ScaleError` (MODEL.md "Input errors of a geo model"): the number of
 /// geos, the population, a channel with series both per geo and national.

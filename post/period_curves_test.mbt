@@ -73,7 +73,7 @@ test "period_curves matches period_curves.json within 1e-10" {
     for set in entry.sets {
       let got = @post.period_curves(
         entry.draws,
-        data,
+        National(data),
         dataset.spend,
         set.periods,
         entry.multipliers,
@@ -105,27 +105,23 @@ test "over every period a draw's curve is its response curve and its marginal RO
   let data = dataset.model(to_config(entry.config))
   let t = data.n_times()
   let theta = entry.draws[0]
-  let params = @model.constrain(theta, data)
+  let draw = national_draw(theta, data)
   let ms : FixedArray[Double] = [0.0, 1.0, 2.0]
   let got = @post.period_curves(
     [theta],
-    data,
+    National(data),
     dataset.spend,
     Array::makei(t, s => s),
     ms,
   )
   assert_true(got.length() >= 1)
   for c in got {
-    let curve = @post.response_curve(params, data, c.channel, ms)
+    let curve = draw.response_curve(c.channel, ms)
     assert_eq(c.curve[0].q50, 0.0)
     assert_true(@num.within(c.curve[1].q50, curve[1], 1.0e-10))
     assert_true(@num.within(c.curve[2].q50, curve[2], 1.0e-10))
     assert_true(
-      @num.within(
-        c.marginal[1].q50,
-        @post.marginal_roi(params, data, c.channel),
-        1.0e-10,
-      ),
+      @num.within(c.marginal[1].q50, draw.marginal_roi(c.channel), 1.0e-10),
     )
     assert_eq(c.boundary, 1.0)
   }
@@ -158,32 +154,36 @@ test "over every period the curve follows a KPI with a value per unit and a vari
     }),
   }.model(to_config(entry.config))
   let theta = entry.draws[0]
-  let params = @model.constrain(theta, data)
+  let draw = national_draw(theta, data)
   let ms : FixedArray[Double] = [1.0, 2.0]
   let got = @post.period_curves(
     [theta],
-    data,
+    National(data),
     dataset.spend,
     Array::makei(t, s => s),
     ms,
   )
   assert_true(got.iter().any(c => data.is_rf[c.channel]))
   for c in got {
-    let curve = @post.response_curve(params, data, c.channel, ms)
+    let curve = draw.response_curve(c.channel, ms)
     assert_true(@num.within(c.curve[0].q50, curve[0], 1.0e-10))
     assert_true(@num.within(c.curve[1].q50, curve[1], 1.0e-10))
     assert_true(
-      @num.within(
-        c.marginal[0].q50,
-        @post.marginal_roi(params, data, c.channel),
-        1.0e-10,
-      ),
+      @num.within(c.marginal[0].q50, draw.marginal_roi(c.channel), 1.0e-10),
     )
   }
   // A set without the first period leaves what it was on air then out.
   let later = Array::makei(t - 1, s => s + 1)
-  let rest = @post.period_curves([theta], data, dataset.spend, later, [1.0])
-  let span = @post.spans([theta], data, dataset.kpi, dataset.spend, [(1, t - 1)])[0]
+  let rest = @post.period_curves(
+    [theta],
+    National(data),
+    dataset.spend,
+    later,
+    [1.0],
+  )
+  let span = @post.spans([theta], National(data), dataset.kpi, dataset.spend, [
+      (1, t - 1),
+    ])[0]
   for c in rest {
     assert_true(
       @num.within(c.curve[0].q50, span.activity[c.channel].q50, 1.0e-10),
@@ -202,14 +202,18 @@ test "at 1 a run of periods gives the activity of the span, and a reach and freq
   let ms : FixedArray[Double] = [0.0, 1.0, 2.0, 3.0]
   let got = @post.period_curves(
     entry.draws,
-    data,
+    National(data),
     dataset.spend,
     [60, 61, 62, 63],
     ms,
   )
-  let span = @post.spans(entry.draws, data, dataset.kpi, dataset.spend, [
-      (60, 4),
-    ])[0]
+  let span = @post.spans(
+      entry.draws,
+      National(data),
+      dataset.kpi,
+      dataset.spend,
+      [(60, 4)],
+    )[0]
   let mut lines = 0
   for c in got {
     assert_true(
@@ -241,14 +245,16 @@ test "period_curves refuses an empty set, a period outside the data and a bad mu
   for case_ in [([], -1), ([0, -1], -1), ([t], t)] {
     let (periods, bad) = case_
     let got = Ok(
-      @post.period_curves(draws, data, dataset.spend, periods, [1.0]),
+      @post.period_curves(draws, National(data), dataset.spend, periods, [1.0]),
     ) catch {
       e => Err(e)
     }
     assert_true(got is Err(@post.PeriodSet(period=p)) && p == bad)
   }
   for m in [-0.5, @double.not_a_number, @double.infinity] {
-    let got = Ok(@post.period_curves(draws, data, dataset.spend, [1, 2], [m])) catch {
+    let got = Ok(
+      @post.period_curves(draws, National(data), dataset.spend, [1, 2], [m]),
+    ) catch {
       e => Err(e)
     }
     assert_true(got is Err(@post.Multiplier(..)))
@@ -272,7 +278,7 @@ test "period_trial matches period_curves.json within 1e-10" {
     for trial in entry.trials {
       let got = @post.period_trial(
         entry.draws,
-        data,
+        National(data),
         dataset.spend,
         trial.periods,
         trial.multipliers,
@@ -311,7 +317,7 @@ test "a trial at the present spend changes nothing, and its total is the changes
   let periods = [60, 61, 62, 63]
   let same = @post.period_trial(
     entry.draws,
-    data,
+    National(data),
     dataset.spend,
     periods,
     FixedArray::make(c, 1.0),
@@ -323,7 +329,7 @@ test "a trial at the present spend changes nothing, and its total is the changes
   let ms = FixedArray::makei(c, i => 0.5 + i.to_double())
   let one = @post.period_trial(
     entry.draws[:1].to_owned(),
-    data,
+    National(data),
     dataset.spend,
     periods,
     ms,
@@ -333,14 +339,22 @@ test "a trial at the present spend changes nothing, and its total is the changes
     added += ch.change.q50
   }
   assert_true(@num.within(one.total.q50, added, 1.0e-12))
-  let many = @post.period_trial(entry.draws, data, dataset.spend, periods, ms)
+  let many = @post.period_trial(
+    entry.draws,
+    National(data),
+    dataset.spend,
+    periods,
+    ms,
+  )
   let mut means = 0.0
   for ch in many.channels {
     means += ch.change.mean
   }
   assert_true(@num.within(many.total.mean, means, 1.0e-9))
   let wrong = Ok(
-    @post.period_trial(entry.draws, data, dataset.spend, periods, [1.0]),
+    @post.period_trial(entry.draws, National(data), dataset.spend, periods, [
+      1.0,
+    ]),
   ) catch {
     e => Err(e)
   }
@@ -348,7 +362,7 @@ test "a trial at the present spend changes nothing, and its total is the changes
   let bad = Ok(
     @post.period_trial(
       entry.draws,
-      data,
+      National(data),
       dataset.spend,
       periods,
       FixedArray::make(c, -1.0),
@@ -368,10 +382,16 @@ test "a period twice counts once, a set without the variable never ends, and a c
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let data = dataset.model(to_config(entry.config))
   let ms : FixedArray[Double] = [0.0, 1.0, 2.0]
-  let once = @post.period_curves(entry.draws, data, dataset.spend, [60, 61], ms)
+  let once = @post.period_curves(
+    entry.draws,
+    National(data),
+    dataset.spend,
+    [60, 61],
+    ms,
+  )
   let twice = @post.period_curves(
     entry.draws,
-    data,
+    National(data),
     dataset.spend,
     [61, 60, 61],
     ms,
@@ -401,10 +421,13 @@ test "a period twice counts once, a set without the variable never ends, and a c
         }
       })
     })
-    let got = @post.period_curves(entry.draws, data, spend, [quiet], ms).filter(x => {
-        x.channel == i
-      },
-    )
+    let got = @post.period_curves(
+      entry.draws,
+      National(data),
+      spend,
+      [quiet],
+      ms,
+    ).filter(x => x.channel == i)
     assert_eq(got[0].boundary, @double.infinity)
     assert_eq(got[0].curve[2].mean, 0.0)
   }
@@ -414,7 +437,7 @@ test "a period twice counts once, a set without the variable never ends, and a c
   let ms5 = FixedArray::makei(c, k => if free.contains(k) { 5.0 } else { 1.0 })
   let trial = @post.period_trial(
     entry.draws,
-    data,
+    National(data),
     dataset.spend,
     [60, 61],
     ms5,

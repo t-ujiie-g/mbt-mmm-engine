@@ -91,7 +91,7 @@ test "a forecast of a model of days continues its weekdays, with and without its
     }
     let got = @post.forecast(
       want.draws,
-      data,
+      National(data),
       future,
       want.media,
       noise_seed=want.noise_seed.to_uint64(),

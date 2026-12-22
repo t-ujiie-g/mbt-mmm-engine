@@ -21,11 +21,7 @@ pub const REALLOCATION_STEPS : Int32 = 1000
 
 pub fn baseline_share(FixedArray[Double], FixedArray[Double]) -> Double
 
-pub fn channel_total(@model.Params, @model.ModelData, Int32) -> Double
-
 pub fn check_windows(Int32, Int32, Array[(Int32, Int32)], Double) -> Array[Int32] raise PlanError
-
-pub fn decompose(@model.Params, @model.ModelData) -> Decomposition
 
 pub fn event_effect(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], FixedArray[Double], Array[(Int32, Int32)], UInt64, frequency? : Array[FixedArray[Double]]) -> Array[EventEffect] raise
 
@@ -33,31 +29,29 @@ pub fn event_pace(FixedArray[Double], Int32) -> Double
 
 pub fn fit_metrics(FixedArray[Double], FixedArray[Double]) -> FitMetrics raise FitError
 
-pub fn fitted(Array[FixedArray[Double]], @model.ModelData) -> FixedArray[Double] raise
+pub fn fitted(Array[FixedArray[Double]], @model.Model) -> FixedArray[Double] raise
 
-pub fn forecast(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], noise_seed? : UInt64) -> Forecast raise
+pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], noise_seed? : UInt64) -> Forecast raise
 
 pub fn future_base_design(Int32, @model.Config, Int32, Array[FixedArray[Double]], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
-pub fn holdout_length(Int32) -> Int32
+pub fn geo_future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
-pub fn marginal_roi(@model.Params, @model.ModelData, Int32) -> Double
+pub fn holdout_length(Int32) -> Int32
 
 pub fn next_move(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], seed~ : UInt64, replications? : Int32) -> NextMove raise
 
-pub fn period_curves(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> Array[PeriodCurve] raise
+pub fn period_curves(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> Array[PeriodCurve] raise
 
-pub fn period_trial(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> PeriodTrial raise
+pub fn period_trial(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Int32], FixedArray[Double]) -> PeriodTrial raise
 
-pub fn pooled_roi(Array[FixedArray[Double]], @model.ModelData, Array[Int32]) -> Summary raise @model.ParamsError
+pub fn pooled_roi(Array[FixedArray[Double]], @model.Model, Array[Int32]) -> Summary raise @model.ParamsError
 
-pub fn reallocate(Array[FixedArray[Double]], @model.ModelData, budget? : Double, lower? : FixedArray[Double], upper? : FixedArray[Double], steps? : Int32) -> Reallocation raise
+pub fn reallocate(Array[FixedArray[Double]], @model.Model, budget? : Double, lower? : FixedArray[Double], upper? : FixedArray[Double], steps? : Int32) -> Reallocation raise
 
-pub fn response_curve(@model.Params, @model.ModelData, Int32, FixedArray[Double]) -> FixedArray[Double]
+pub fn results(Array[FixedArray[Double]], @model.Model, FixedArray[Double]) -> Results raise @model.ParamsError
 
-pub fn results(Array[FixedArray[Double]], @model.ModelData, FixedArray[Double]) -> Results raise @model.ParamsError
-
-pub fn spans(Array[FixedArray[Double]], @model.ModelData, FixedArray[Double], Array[FixedArray[Double]], Array[(Int32, Int32)]) -> Array[SpanResults] raise
+pub fn spans(Array[FixedArray[Double]], @model.Model, FixedArray[Double], Array[FixedArray[Double]], Array[(Int32, Int32)]) -> Array[SpanResults] raise
 
 pub fn summarize(FixedArray[Double]) -> Summary
 
@@ -102,6 +96,12 @@ pub struct Decomposition {
   baseline : FixedArray[Double]
   contributions : Array[FixedArray[Double]]
 }
+
+type Draw
+pub fn Draw::channel_total(Self, Int32) -> Double
+pub fn Draw::decompose(Self) -> Decomposition
+pub fn Draw::marginal_roi(Self, Int32) -> Double
+pub fn Draw::response_curve(Self, Int32, FixedArray[Double]) -> FixedArray[Double]
 
 pub struct EventEffect {
   first : Int32
@@ -181,6 +181,10 @@ pub struct Results {
   baseline_share : Summary
   channels : Array[ChannelResults]
 }
+
+type Source
+pub fn Source::draw(Self, FixedArray[Double]) -> Draw raise @model.ParamsError
+pub fn Source::new(@model.Model) -> Self
 
 pub struct SpanResults {
   first : Int32

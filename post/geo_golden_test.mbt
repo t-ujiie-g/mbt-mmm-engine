@@ -1,0 +1,545 @@
+///|
+#derive(FromJson)
+priv struct GeoSpan {
+  first : Int32
+  periods : Int32
+  kpi : Double
+  spend : Array[Double]
+  baseline : GoldenSummary
+  contribution : GoldenSummary
+  activity : GoldenSummary
+  roi : GoldenSummary
+  share : GoldenSummary
+}
+
+///|
+#derive(FromJson)
+priv struct GeoCurve {
+  channel : Int32
+  spend : Double
+  boundary : Double
+  curve : GoldenSummary
+  marginal : GoldenSummary
+}
+
+///|
+#derive(FromJson)
+priv struct GeoTrialChannel {
+  channel : Int32
+  spend : Double
+  boundary : Double
+  multiplier : Double
+  curve : GoldenSummary
+  change : GoldenSummary
+  marginal : GoldenSummary
+}
+
+///|
+#derive(FromJson)
+priv struct GeoTrial {
+  multipliers : FixedArray[Double]
+  channels : Array[GeoTrialChannel]
+  total : GoldenSummary
+  spend : Double
+  tried : Double
+}
+
+///|
+#derive(FromJson)
+priv struct GeoPeriodSet {
+  name : String
+  periods : Array[Int32]
+  channels : Array[GeoCurve]
+  trial : GeoTrial
+}
+
+///|
+#derive(FromJson)
+priv struct GeoReallocation {
+  name : String
+  budget_asked : Double?
+  lower : FixedArray[Double]?
+  upper : FixedArray[Double]?
+  budget : Double
+  spend_before : Array[Double]
+  spend_after : Array[Double]
+  steps_taken : Array[Int32]
+  contribution_before : GoldenSummary
+  contribution_after : GoldenSummary
+  roi_after : GoldenSummary
+  total_before : GoldenSummary
+  total_after : GoldenSummary
+  uplift : GoldenSummary
+}
+
+///|
+/// A forecast's plan, one row per period, and what it gives.
+#derive(FromJson)
+priv struct GeoForecast {
+  name : String
+  media : Array[Array[Double]]
+  frequency : Array[Array[Double]]
+  future_base : Array[Array[Double]]
+  assumed : Array[Int32]
+  controls_future : Array[Json]
+  noise_seed : Json
+  baseline : GoldenSummary
+  contributions : GoldenSummary
+  expected : GoldenSummary
+  predicted : GoldenSummary?
+  channel_totals : GoldenSummary
+  uplift : GoldenSummary
+  expected_total : GoldenSummary
+  predicted_total : GoldenSummary?
+}
+
+///|
+#derive(FromJson)
+priv struct GeoPooled {
+  members : Array[Int32]
+  roi : GoldenSummary
+}
+
+///|
+#derive(FromJson)
+priv struct GeoHoldout {
+  length : Int32
+  draws : Array[FixedArray[Double]]
+  media : Array[Array[Double]]
+  frequency : Array[Array[Double]]
+  fitted : Array[Double]
+  metrics : GoldenMetrics
+}
+
+///|
+#derive(FromJson)
+priv struct GeoFit {
+  fitted : Array[Double]
+  in_sample : GoldenMetrics
+  holdout : GeoHoldout
+}
+
+///|
+#derive(FromJson)
+priv struct GeoRun {
+  baseline : GoldenSummary
+  contributions : GoldenSummary
+  baseline_share : GoldenSummary
+  contribution : GoldenSummary
+  roi : GoldenSummary
+  share : GoldenSummary
+  marginal_roi : GoldenSummary
+  response_curves : GoldenSummary
+}
+
+///|
+/// What geo_results.json holds for a dataset; `forecast_sigma_per_geo` is read
+/// twice, once for its draws.
+#derive(FromJson)
+priv struct GeoCase {
+  config : GoldenConfig
+  draws : Array[FixedArray[Double]]
+  kpi : Array[Double]
+  spend : Array[Array[Double]]
+  multipliers : FixedArray[Double]
+  results : GeoRun
+  pooled_roi : Array[GeoPooled]
+  spans : Array[GeoSpan]
+  period_multipliers : FixedArray[Double]
+  period_sets : Array[GeoPeriodSet]
+  reallocation : Array[GeoReallocation]
+  forecast : Array[GeoForecast]
+  forecast_sigma_per_geo : Json
+  fit : GeoFit
+}
+
+///|
+#derive(FromJson)
+priv struct GeoResultsGolden {
+  geo_small : GeoCase
+  geo_skewed : GeoCase
+}
+
+///|
+#derive(FromJson)
+priv struct GeoDraws {
+  draws : Array[FixedArray[Double]]
+}
+
+///|
+/// Each geo dataset with its entry of geo_results.json.
+fn geo_cases() -> Array[(@testdata.GeoDataset, GeoCase)] raise {
+  let golden : GeoResultsGolden = @json.from_json(
+    @json.parse(@testdata.geo_results_golden),
+  )
+  [
+    (@testdata.GeoDataset::parse(@testdata.geo_small_fixture), golden.geo_small),
+    (
+      @testdata.GeoDataset::parse(@testdata.geo_skewed_fixture),
+      golden.geo_skewed,
+    ),
+  ]
+}
+
+///|
+/// The KPI of the country.
+fn country_kpi(dataset : @testdata.GeoDataset) -> FixedArray[Double] {
+  @model.GeoSeries::PerGeo(dataset.kpi).national()
+}
+
+///|
+/// Each channel's spend in the country.
+fn country_spend(dataset : @testdata.GeoDataset) -> Array[FixedArray[Double]] {
+  dataset.spend.map(series => series.national())
+}
+
+///|
+/// Column `i` of the rows of a golden.
+fn column(values : Array[Array[Double]], i : Int32) -> FixedArray[Double] {
+  FixedArray::from_array(rows(values, i))
+}
+
+///|
+/// Whether every summary of `got` is that of `expected` at its index.
+fn summaries_close(
+  got : Array[@post.Summary],
+  expected : GoldenSummary,
+  tolerance : Double,
+) -> Bool raise {
+  guard expected.mean is Array(values) && values.length() == got.length() else {
+    return false
+  }
+  for i, summary in got {
+    guard summary_close(summary, expected, v => item(v, i), tolerance) else {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Whether `got`, a list of summaries per channel, is `expected`, a list per
+/// period of a value per channel.
+fn by_period_close(
+  got : Array[Array[@post.Summary]],
+  expected : GoldenSummary,
+  tolerance : Double,
+) -> Bool raise {
+  for i, series in got {
+    for t, summary in series {
+      guard summary_close(
+        summary,
+        expected,
+        v => item(item(v, t), i),
+        tolerance,
+      ) else {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
+test "the results of a geo model match geo_results.json within 1e-10" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let model = dataset.model()
+    let got = @post.results(golden.draws, model, golden.multipliers)
+    let want = golden.results
+    assert_eq(got.baseline.length(), dataset.kpi[0].length())
+    assert_eq(got.contributions.length(), dataset.spend.length())
+    assert_true(summaries_close(got.baseline, want.baseline, 1.0e-10))
+    assert_true(by_period_close(got.contributions, want.contributions, 1.0e-10))
+    assert_true(
+      summary_close(got.baseline_share, want.baseline_share, whole, 1.0e-10),
+    )
+    let each = (value : (@post.ChannelResults) -> @post.Summary) => {
+      got.channels.map(value)
+    }
+    assert_true(
+      summaries_close(each(c => c.contribution), want.contribution, 1.0e-10),
+    )
+    assert_true(summaries_close(each(c => c.roi), want.roi, 1.0e-10))
+    assert_true(summaries_close(each(c => c.share), want.share, 1.0e-10))
+    assert_true(
+      summaries_close(each(c => c.marginal_roi), want.marginal_roi, 1.0e-10),
+    )
+    for i, channel in got.channels {
+      for k, summary in channel.response_curve {
+        assert_true(
+          summary_close(
+            summary,
+            want.response_curves,
+            v => item(item(v, i), k),
+            1.0e-10,
+          ),
+        )
+      }
+    }
+    for pooled in golden.pooled_roi {
+      let roi = @post.pooled_roi(golden.draws, model, pooled.members)
+      assert_true(summary_close(roi, pooled.roi, whole, 1.0e-10))
+    }
+  }
+}
+
+///|
+test "the spans of a geo model match geo_results.json within 1e-10, KPI and spend within 1e-12" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let kpi = country_kpi(dataset)
+    let spend = country_spend(dataset)
+    assert_true(all_close(kpi, golden.kpi, 1.0e-12))
+    for i, series in spend {
+      assert_true(all_close(series, rows(golden.spend, i), 1.0e-12))
+    }
+    let got = @post.spans(
+      golden.draws,
+      dataset.model(),
+      kpi,
+      spend,
+      golden.spans.map(s => (s.first, s.periods)),
+    )
+    assert_eq(got.length(), golden.spans.length())
+    for j, want in golden.spans {
+      let found = got[j]
+      assert_eq((found.first, found.periods), (want.first, want.periods))
+      assert_true(@num.within(found.kpi, want.kpi, 1.0e-12))
+      assert_true(all_close(found.spend, want.spend, 1.0e-12))
+      assert_true(summary_close(found.baseline, want.baseline, whole, 1.0e-10))
+      assert_true(
+        summaries_close(found.contribution, want.contribution, 1.0e-10),
+      )
+      assert_true(summaries_close(found.activity, want.activity, 1.0e-10))
+      assert_true(summaries_close(found.roi, want.roi, 1.0e-10))
+      assert_true(summaries_close(found.share, want.share, 1.0e-10))
+    }
+  }
+}
+
+///|
+test "the period curves and trials of a geo model match geo_results.json within 1e-10, spend within 1e-12" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let model = dataset.model()
+    let spend = country_spend(dataset)
+    for set in golden.period_sets {
+      let got = @post.period_curves(
+        golden.draws,
+        model,
+        spend,
+        set.periods,
+        golden.period_multipliers,
+      )
+      assert_eq(got.length(), set.channels.length(), msg=set.name)
+      for j, want in set.channels {
+        let found = got[j]
+        assert_eq(found.channel, want.channel)
+        assert_true(@num.within(found.spend, want.spend, 1.0e-12))
+        assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
+        assert_true(summaries_close(found.curve, want.curve, 1.0e-10))
+        assert_true(summaries_close(found.marginal, want.marginal, 1.0e-10))
+      }
+      let trial = @post.period_trial(
+        golden.draws,
+        model,
+        spend,
+        set.periods,
+        set.trial.multipliers,
+      )
+      assert_eq(trial.channels.length(), set.trial.channels.length())
+      for j, want in set.trial.channels {
+        let found = trial.channels[j]
+        assert_eq(
+          (found.channel, found.multiplier),
+          (want.channel, want.multiplier),
+        )
+        assert_true(@num.within(found.spend, want.spend, 1.0e-12))
+        assert_true(@num.within(found.boundary, want.boundary, 1.0e-12))
+        assert_true(summary_close(found.curve, want.curve, whole, 1.0e-10))
+        assert_true(summary_close(found.change, want.change, whole, 1.0e-10))
+        assert_true(
+          summary_close(found.marginal, want.marginal, whole, 1.0e-10),
+        )
+      }
+      assert_true(summary_close(trial.total, set.trial.total, whole, 1.0e-10))
+      assert_true(@num.within(trial.spend, set.trial.spend, 1.0e-12))
+      assert_true(@num.within(trial.tried, set.trial.tried, 1.0e-12))
+    }
+  }
+}
+
+///|
+test "the reallocation of a geo model matches geo_results.json: steps equal, spend within 1e-12, summaries within 1e-10" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let model = dataset.model()
+    assert_eq(golden.reallocation.map(r => r.name), ["defaults", "wider"])
+    for want in golden.reallocation {
+      let got = @post.reallocate(
+        golden.draws,
+        model,
+        budget?=want.budget_asked,
+        lower?=want.lower,
+        upper?=want.upper,
+      )
+      assert_eq(got.steps_taken, FixedArray::from_array(want.steps_taken))
+      assert_true(@num.within(got.budget, want.budget, 1.0e-12))
+      assert_true(all_close(got.spend_before, want.spend_before, 1.0e-12))
+      assert_true(all_close(got.spend_after, want.spend_after, 1.0e-12))
+      assert_true(
+        summaries_close(
+          got.contribution_before,
+          want.contribution_before,
+          1.0e-10,
+        ),
+      )
+      assert_true(
+        summaries_close(
+          got.contribution_after,
+          want.contribution_after,
+          1.0e-10,
+        ),
+      )
+      assert_true(summaries_close(got.roi_after, want.roi_after, 1.0e-10))
+      assert_true(
+        summary_close(got.total_before, want.total_before, whole, 1.0e-10),
+      )
+      assert_true(
+        summary_close(got.total_after, want.total_after, whole, 1.0e-10),
+      )
+      assert_true(summary_close(got.uplift, want.uplift, whole, 1.0e-10))
+    }
+  }
+}
+
+///|
+/// Checks the forecast of the plan of `want` against it: the baseline columns
+/// within 1e-12, the summaries within 1e-10.
+fn check_forecast(
+  want : GeoForecast,
+  draws : Array[FixedArray[Double]],
+  dataset : @testdata.GeoDataset,
+  config : GoldenConfig,
+  sigma_per_geo~ : Bool,
+) -> Unit raise {
+  let c = dataset.spend.length()
+  let planned : Array[FixedArray[Double]?] = want.controls_future.map(series => {
+    if series is Null {
+      None
+    } else {
+      Some(@json.from_json(series))
+    }
+  })
+  let (base, assumed) = @post.geo_future_base_design(
+    dataset.kpi[0].length(),
+    to_config(config),
+    want.media.length(),
+    dataset.controls,
+    planned,
+  )
+  assert_eq(assumed, want.assumed)
+  for j, series in base {
+    assert_true(all_close(series, rows(want.future_base, j), 1.0e-12))
+  }
+  let noise_seed : UInt64? = match want.noise_seed {
+    Number(seed, ..) => Some(seed.to_uint64())
+    _ => None
+  }
+  let got = @post.forecast(
+    draws,
+    dataset.model(sigma_per_geo~),
+    base,
+    Array::makei(c, i => column(want.media, i)),
+    frequency=Array::makei(c, i => column(want.frequency, i)),
+    noise_seed?,
+  )
+  assert_true(summaries_close(got.baseline, want.baseline, 1.0e-10))
+  assert_true(by_period_close(got.contributions, want.contributions, 1.0e-10))
+  assert_true(summaries_close(got.expected, want.expected, 1.0e-10))
+  assert_true(summaries_close(got.channel_totals, want.channel_totals, 1.0e-10))
+  assert_true(summary_close(got.uplift, want.uplift, whole, 1.0e-10))
+  assert_true(
+    summary_close(got.expected_total, want.expected_total, whole, 1.0e-10),
+  )
+  match (got.predicted, got.predicted_total) {
+    (Some(predicted), Some(total)) => {
+      assert_true(summaries_close(predicted, want.predicted.unwrap(), 1.0e-10))
+      assert_true(
+        summary_close(total, want.predicted_total.unwrap(), whole, 1.0e-10),
+      )
+    }
+    (None, None) => assert_true(want.predicted is None && noise_seed is None)
+    _ => fail("the predicted KPI and its total go together")
+  }
+}
+
+///|
+test "the forecasts of a geo model match geo_results.json, with one sigma and with one per geo" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    assert_eq(golden.forecast.map(f => f.name), [
+      "controls_at_mean", "controls_planned",
+    ])
+    for want in golden.forecast {
+      check_forecast(
+        want,
+        golden.draws,
+        dataset,
+        golden.config,
+        sigma_per_geo=false,
+      )
+    }
+    let want : GeoForecast = @json.from_json(golden.forecast_sigma_per_geo)
+    let kept : GeoDraws = @json.from_json(golden.forecast_sigma_per_geo)
+    check_forecast(want, kept.draws, dataset, golden.config, sigma_per_geo=true)
+  }
+}
+
+///|
+test "the fit of a geo model and its holdout match geo_results.json within 1e-10" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let kpi = country_kpi(dataset)
+    let fitted = @post.fitted(golden.draws, dataset.model())
+    assert_true(all_close(fitted, golden.fit.fitted, 1.0e-10))
+    assert_true(
+      metrics_close(
+        @post.fit_metrics(kpi, fitted),
+        golden.fit.in_sample,
+        1.0e-10,
+      ),
+    )
+    let want = golden.fit.holdout
+    let t = kpi.length()
+    let h = @post.holdout_length(t)
+    assert_eq(h, want.length)
+    let train = dataset.head(t - h)
+    let planned : Array[FixedArray[Double]?] = dataset.controls.map(series => {
+      match series {
+        Nationwide(values) => Some(after(values, t - h))
+        PerGeo(_) => None
+      }
+    })
+    let (base, _) = @post.geo_future_base_design(
+      t - h,
+      to_config(golden.config),
+      h,
+      train.controls,
+      planned,
+    )
+    let c = dataset.spend.length()
+    let forecast = @post.forecast(
+      want.draws,
+      train.model(config=to_config(golden.config)),
+      base,
+      Array::makei(c, i => column(want.media, i)),
+      frequency=Array::makei(c, i => column(want.frequency, i)),
+    )
+    let held = FixedArray::makei(h, k => forecast.expected[k].mean)
+    assert_true(all_close(held, want.fitted, 1.0e-10))
+    let metrics = @post.fit_metrics(after(kpi, t - h), held)
+    assert_true(metrics_close(metrics, want.metrics, 1.0e-10))
+  }
+}

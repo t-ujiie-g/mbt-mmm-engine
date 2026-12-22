@@ -42,7 +42,7 @@ test "spans matches spans.json within 1e-10" {
     let data = dataset.model(to_config(entry.config))
     let got = @post.spans(
       entry.draws,
-      data,
+      National(data),
       dataset.kpi,
       dataset.spend,
       entry.spans.map(s => (s.first, s.periods)),
@@ -87,7 +87,7 @@ test "spans refuses a span that is empty or outside the data" {
     let got = Ok(
       @post.spans(
         golden.weekly_3ch.draws[:1].to_owned(),
-        data,
+        National(data),
         dataset.kpi,
         dataset.spend,
         [span],
@@ -110,10 +110,13 @@ test "spans reads a span of one period, and its ROI is in currency per currency 
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let data = { ..dataset, kpi_value: Some(4.0), }.model(to_config(entry.config))
   let t = data.n_times()
-  let got = @post.spans(entry.draws, data, dataset.kpi, dataset.spend, [
-    (t - 1, 1),
-    (0, t),
-  ])
+  let got = @post.spans(
+    entry.draws,
+    National(data),
+    dataset.kpi,
+    dataset.spend,
+    [(t - 1, 1), (0, t)],
+  )
   assert_eq(
     (got[0].first, got[0].periods, got[0].kpi),
     (t - 1, 1, dataset.kpi[t - 1]),

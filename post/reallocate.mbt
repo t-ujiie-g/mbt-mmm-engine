@@ -36,48 +36,49 @@ pub struct Reallocation {
 }
 
 ///|
-/// One channel's response curve in every draw, kept in the form a step
-/// needs: for a media channel its adstocked variable, `ec` and `beta`; for
-/// reach and frequency only its total (`beta`), the curve being `m total`.
+/// One channel's response curve in every draw, kept in the form a step needs: for a media channel
+/// `beta` and its adstocked variable, but not with a series per geo, which `values` computes again
+/// (too much memory); for reach and frequency its total (`beta`), the curve being `m total`.
 priv struct Curves {
+  draws : Array[Draw]
+  channel : Int32
   rf : Bool
-  adstocked : Array[FixedArray[Double]]
-  ec : FixedArray[Double]
+  adstocked : Array[Array[FixedArray[Double]]]
   beta : FixedArray[Double]
 }
 
 ///|
-fn Curves::new(
-  params : Array[@model.Params],
-  data : @model.ModelData,
-  channel : Int32,
-) -> Curves {
-  let rf = data.is_rf[channel]
-  let n = params.length()
-  let ec = FixedArray::make(n, 0.0)
-  let beta = FixedArray::make(n, 0.0)
-  let adstocked : Array[FixedArray[Double]] = []
-  for d, p in params {
+fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves {
+  let rf = source.scales.is_rf[channel]
+  let adstocked = []
+  let beta = FixedArray::makei(draws.length(), d => {
+    let draw = draws[d]
     if rf {
-      beta[d] = channel_total(p, data, channel)
+      draw.channel_total(channel)
     } else {
-      let (a, scale) = media_scale(p, data, channel)
-      adstocked.push(a)
-      ec[d] = p.ec[channel]
-      beta[d] = scale
+      let a = draw.adstocked(channel)
+      if source.is_nationwide(channel) {
+        adstocked.push(a)
+      }
+      draw.beta(channel, a)
     }
-  }
-  { rf, adstocked, ec, beta, }
+  })
+  { draws, channel, rf, adstocked, beta, }
 }
 
 ///|
 /// The curve at multiplier `m` in each draw, written into `out`.
 fn Curves::values(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
-  for d in 0..<out.length() {
-    if self.rf {
-      out[d] = self.beta[d] * m
+  for d, draw in self.draws {
+    out[d] = if self.rf {
+      self.beta[d] * m
     } else {
-      out[d] = self.beta[d] * saturated_sum(self.adstocked[d], m, self.ec[d])
+      let a = if self.adstocked.is_empty() {
+        draw.adstocked(self.channel)
+      } else {
+        self.adstocked[d]
+      }
+      self.beta[d] * draw.saturated(self.channel, a, m)
     }
   }
 }
@@ -112,19 +113,20 @@ fn check_reallocation(
 /// its present spend scaled to the budget, in `steps` equal steps (MODEL.md "Budget reallocation").
 pub fn reallocate(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
   budget? : Double,
   lower? : FixedArray[Double],
   upper? : FixedArray[Double],
   steps~ : Int32 = REALLOCATION_STEPS,
 ) -> Reallocation raise {
-  let c = data.n_channels()
+  let source = Source::new(model)
+  let { spend_total: spend, kpi_value, .. } = source.scales
+  let c = source.n_channels()
   let n = draws.length()
   let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
   let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
   check_reallocation(c, lower, upper, budget, steps)
-  let params = draws.map(theta => @model.constrain(theta, data))
-  let spend = data.spend_total
+  let read = draws.map(theta => source.draw(theta))
   let moving = Array::makei(c, i => i).filter(i => spend[i] > 0.0)
   let mut present = 0.0
   for i in moving {
@@ -153,7 +155,7 @@ pub fn reallocate(
   let at = (i : Int32, k : Int32) => low[i] + k.to_double() * step
   let curves : Array[Curves?] = Array::makei(c, i => {
     if spend[i] > 0.0 {
-      Some(Curves::new(params, data, i))
+      Some(Curves::new(source, read, i))
     } else {
       None
     }
@@ -210,7 +212,7 @@ pub fn reallocate(
     }
   })
   let before = Array::makei(c, i => {
-    FixedArray::makei(n, d => channel_total(params[d], data, i))
+    FixedArray::makei(n, d => read[d].channel_total(i))
   })
   let after = Array::makei(c, i => {
     if spend[i] > 0.0 {
@@ -222,7 +224,7 @@ pub fn reallocate(
   let roi_after = Array::makei(c, i => {
     FixedArray::makei(n, d => {
       if spend_after[i] > 0.0 {
-        after[i][d] * data.kpi_value / spend_after[i]
+        after[i][d] * kpi_value / spend_after[i]
       } else {
         @double.not_a_number
       }

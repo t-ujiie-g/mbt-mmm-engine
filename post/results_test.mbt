@@ -2,8 +2,12 @@
 test "results match results.json within 1e-10, NaN where it has null" {
   for case_ in results_cases() {
     let (data, expected) = case_
-    let got = @post.results(expected.draws, data, expected.multipliers)
-    let first = @model.constrain(expected.draws[0], data)
+    let got = @post.results(
+      expected.draws,
+      National(data),
+      expected.multipliers,
+    )
+    let first = national_draw(expected.draws[0], data)
     let t = data.n_times()
     let c = data.n_channels()
     assert_eq(got.baseline.length(), t)
@@ -62,7 +66,7 @@ test "results match results.json within 1e-10, NaN where it has null" {
       }
       assert_true(
         close(
-          @post.marginal_roi(first, data, i),
+          first.marginal_roi(i),
           number(expected.marginal_roi_first[i]),
           1.0e-10,
         ),
@@ -76,7 +80,7 @@ test "results raises on a draw of the wrong length" {
   let (data, expected) = results_cases()[0]
   let short = [expected.draws[0], FixedArray::make(3, 0.0)]
   let raised = try {
-    let _ = @post.results(short, data, expected.multipliers)
+    let _ = @post.results(short, National(data), expected.multipliers)
     false
   } catch {
     ThetaLength(..) => true
@@ -87,7 +91,7 @@ test "results raises on a draw of the wrong length" {
 ///|
 test "results of no draw are NaN, with the shape of the data" {
   let (data, expected) = results_cases()[1]
-  let got = @post.results([], data, expected.multipliers)
+  let got = @post.results([], National(data), expected.multipliers)
   assert_eq(got.baseline.length(), data.n_times())
   assert_true(got.baseline[0].mean.is_nan())
   assert_true(got.channels[0].roi.q50.is_nan())
@@ -105,7 +109,7 @@ test "the baseline share is the baseline over baseline and contributions" {
 ///|
 test "results give every point of a response curve, the first included" {
   let (data, expected) = results_cases()[1]
-  let got = @post.results(expected.draws, data, [1.0, 0.0])
+  let got = @post.results(expected.draws, National(data), [1.0, 0.0])
   for channel in got.channels {
     // At a multiplier of 1 the curve is the channel's total contribution.
     let at_one = channel.response_curve[0]

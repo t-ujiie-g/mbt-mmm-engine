@@ -2,17 +2,15 @@
 // "Model comparison").
 
 ///|
-/// Writes the mean expected KPI of the pooled draws in each period, then the
+/// Writes the mean expected KPI (the country's) of the pooled draws in each period, then the
 /// fit metrics (MODEL.md "Model comparison"). Returns their number, or
 /// `ERROR_INPUT`.
 #export_name("mmm_fit")
 pub fn fit() -> Int32 {
-  guard inputs.data is Some(data) && pooled.length() > 0 else {
-    return ERROR_INPUT
-  }
+  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
   let found = try {
-    let fitted = @post.fitted(pooled_draws(), data)
-    (fitted, @post.fit_metrics(inputs.kpi, fitted))
+    let fitted = @post.fitted(pooled_draws(), b.model)
+    (fitted, @post.fit_metrics(b.kpi, fitted))
   } catch {
     _ => return ERROR_INPUT
   }

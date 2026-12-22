@@ -1189,9 +1189,182 @@ test("a geo model built through the glue is that of the engine called directly: 
   }
   assert.equal(got.divergent, benchEngine.bench_sampler_divergent(chain));
   assert.equal(got.step, benchEngine.bench_sampler_step(chain));
-  // The results of a geo model are not those of the national exports (step 2-6).
-  writeInput(engine, got.draws);
+});
+
+// The series of the country: the sum over the geos in each period, or a national series itself.
+const nationalSeries = (series) =>
+  typeof series[0] === "number" ? Array.from(series) : series[0].map((_, t) => series.reduce((sum, row) => sum + row[t], 0));
+
+// Builds geo_small through the glue and pools the draws of its entry of geo_results.json.
+function poolGeo() {
+  const { d, model } = geoSmall();
+  const golden = readGolden("geo_results.json").geo_small;
+  const n = glue.buildGeo(engine, model);
+  glue.pool(engine, [{ draws: golden.draws.flat(), divergent: 0 }]);
+  return { d, golden, n, T: d.kpi[0].length, C: d.channels.length, K: d.controls.length };
+}
+
+test("the results of a geo model over the draws of geo_results.json are geo_results.json within 1e-10", () => {
+  const { golden, T, C } = poolGeo();
+  const same = (got, want, at, what) => assert.ok(closeSummary(got, want, at, 1e-10), what);
+  const found = glue.summarise(engine, [], golden.multipliers, T, C);
+  const want = golden.results;
+  found.baseline.forEach((s, t) => same(s, want.baseline, (v) => v[t], `baseline ${t}`));
+  found.contributions.forEach((series, i) => series.forEach((s, t) => same(s, want.contributions, (v) => v[t][i], `contribution ${i} ${t}`)));
+  same(found.baseline_share, want.baseline_share, (v) => v, "baseline share");
+  found.channels.forEach((c, i) => {
+    for (const key of ["contribution", "roi", "share", "marginal_roi"]) same(c[key], want[key], (v) => v[i], `${key} ${i}`);
+    c.response_curve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k], `curve ${i} ${k}`));
+  });
+
+  const layers = glue.layers(engine, [0, 1, 0], C);
+  golden.pooled_roi.forEach(({ members, roi }) => same(members.length === C ? layers.all.roi : layers.groups[0], roi, (v) => v, `pooled ${members}`));
+
+  glue.spans(engine, C, golden.spans.map((s) => [s.first, s.periods])).forEach((got, j) => {
+    const span = golden.spans[j];
+    assert.ok(within(got.kpi, span.kpi, 1e-12) && got.spend.every((v, i) => within(v, span.spend[i], 1e-12)));
+    same(got.baseline, span.baseline, (v) => v, `span ${j}`);
+    got.channels.forEach((c, i) => {
+      for (const key of ["contribution", "activity", "roi", "share"]) same(c[key], span[key], (v) => v[i], `span ${j} ${key} ${i}`);
+    });
+  });
+
+  for (const set of golden.period_sets) {
+    glue.periodCurves(engine, set.periods, golden.period_multipliers).forEach((got, j) => {
+      const curve = set.channels[j];
+      assert.equal(got.channel, curve.channel);
+      assert.ok(within(got.spend, curve.spend, 1e-12) && within(got.boundary, curve.boundary, 1e-12));
+      got.curve.forEach((s, k) => same(s, curve.curve, (v) => v[k], `${set.name} curve`));
+      got.marginal.forEach((s, k) => same(s, curve.marginal, (v) => v[k], `${set.name} marginal`));
+    });
+    const trial = glue.periodTrial(engine, set.periods, set.trial.multipliers);
+    trial.channels.forEach((got, j) => {
+      for (const key of ["curve", "change", "marginal"]) same(got[key], set.trial.channels[j][key], (v) => v, `${set.name} trial ${key}`);
+    });
+    same(trial.total, set.trial.total, (v) => v, `${set.name} trial`);
+  }
+
+  for (const want of golden.reallocation) {
+    const got = glue.reallocate(engine, C, { budget: want.budget_asked, lower: want.lower, upper: want.upper });
+    assert.deepEqual(got.channels.map((c) => c.steps), want.steps_taken);
+    got.channels.forEach((c, i) => {
+      assert.ok(within(c.spend_after, want.spend_after[i], 1e-12));
+      for (const key of ["contribution_before", "contribution_after", "roi_after"]) same(c[key], want[key], (v) => v[i], `${want.name} ${key} ${i}`);
+    });
+    same(got.uplift, want.uplift, (v) => v, `${want.name} uplift`);
+  }
+
+  const fit = glue.fit(engine, T);
+  fit.fitted.forEach((v, t) => assert.ok(within(v, golden.fit.fitted[t], 1e-10)));
+  for (const key of ["r2", "mape", "wmape"]) assert.ok(within(fit.metrics[key], golden.fit.in_sample[key], 1e-10), key);
+});
+
+test("a plan of a geo model is the country's: the forecasts of geo_results.json, and what is refused", () => {
+  const { golden, C, K } = poolGeo();
+  const columns = (rows) => Array.from({ length: C }, (_, i) => rows.map((row) => row[i]));
+  const planOf = (want) => ({ horizon: want.media.length, controls: want.controls_future, media: columns(want.media), frequency: columns(want.frequency) });
+  for (const want of golden.forecast) {
+    const got = glue.forecast(engine, K, C, { ...planOf(want), noiseSeed: want.noise_seed });
+    assert.deepEqual(got.assumed, want.controls_future.map((_, k) => want.assumed.includes(k)));
+    const same = (s, key, at) => assert.ok(closeSummary(s, want[key], at, 1e-10), `${want.name} ${key}`);
+    got.baseline.forEach((s, h) => same(s, "baseline", (v) => v[h]));
+    got.contributions.forEach((series, i) => series.forEach((s, h) => same(s, "contributions", (v) => v[h][i])));
+    got.expected.forEach((s, h) => same(s, "expected", (v) => v[h]));
+    got.channel_totals.forEach((s, i) => same(s, "channel_totals", (v) => v[i]));
+    same(got.uplift, "uplift", (v) => v);
+    same(got.expected_total, "expected_total", (v) => v);
+    if (want.noise_seed === null) assert.equal(got.predicted, null);
+    else {
+      got.predicted.forEach((s, h) => same(s, "predicted", (v) => v[h]));
+      same(got.predicted_total, "predicted_total", (v) => v);
+    }
+  }
+  const plan = planOf(golden.forecast[0]);
+  const H = plan.horizon;
+  // A control with a series per geo cannot be planned for the country (geo_small's first control).
+  assert.throws(() => glue.forecast(engine, K, C, { ...plan, controls: [new Array(H).fill(15), null] }), { code: "plan" });
+  // The next move and the evaluation of an event are of a national model.
+  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, seed: 1 }), { code: "input" });
+  assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [[0, H]], seed: 1 }), { code: "input" });
+});
+
+test("a geo model runs from its series to its summary, whose reliability reads the country's series by the national rules", () => {
+  const { d, model } = geoSmall();
+  const T = d.kpi[0].length;
+  const C = d.channels.length;
+  const flagged = { ...model, channels: model.channels.map((c, i) => ({ ...c, flags: i === 0 ? ["no_search_volume"] : [] })) };
+  const n = glue.buildGeo(engine, flagged);
+  const settings = { seed: 20261222, warmup: 20, draws: 6, targetAccept: 0.9 };
+  const chains = [0, 1].map((chain) => glue.chain(engine, { ...settings, chain }));
+  const found = glue.summarise(engine, chains, [1], T, C);
+  // Each mean over the draws: baseline plus contributions is the fit, and a channel's periods add up.
+  const { fitted } = glue.fit(engine, T);
+  for (let t = 0; t < T; t++) {
+    const sum = found.contributions.reduce((v, series) => v + series[t].mean, found.baseline[t].mean);
+    assert.ok(within(fitted[t], sum, 1e-12));
+  }
+  found.channels.forEach((c, i) => {
+    const total = found.contributions[i].reduce((v, s) => v + s.mean, 0);
+    assert.ok(within(c.contribution.mean, total, 1e-12) && within(c.response_curve[0].mean, total, 1e-12));
+    // The ROI is the draws' first coordinates, exp(log_roi).
+    const rois = chains.flatMap(({ draws }) => Array.from({ length: settings.draws }, (_, k) => Math.exp(draws[k * n + i])));
+    assert.ok(within(c.roi.mean, rois.reduce((a, b) => a + b) / rois.length, 1e-12));
+  });
+
+  // T over the channels and the baseline's columns, not the G T points of the geos.
+  const columns = model.config.n_knots + 2 * model.config.fourier_order + d.controls.length;
+  assert.equal(found.run.points_per_effect, T / (C + columns));
+  assert.equal(found.run.data_level, "medium");
+  assert.equal(found.run.draws, 2 * settings.draws);
+  const kpi = nationalSeries(d.kpi);
+  const kpiLike = glue.controlCorrelations(engine, kpi, d.controls.map(nationalSeries)).flatMap((c, k) => (c.kpiLike ? [k] : []));
+  assert.deepEqual(found.run.kpi_like_controls, kpiLike);
+  // The rules of the inputs, read by a national model of the country's series.
+  const country = { ...flagged, kpi, controls: d.controls.map(nationalSeries) };
+  country.channels = flagged.channels.map((c) => ({ ...c, spend: nationalSeries(c.spend), media: nationalSeries(c.media), frequency: null }));
+  const p = glue.build(engine, country);
+  const national = glue.summarise(engine, [{ draws: new Float64Array(4 * p), divergent: 0 }], [1], T, C);
+  const fromInputs = ["few_active_periods", "low_variation", "collinear", "no_search_volume", "seasonal_overlap", "season_unchecked"];
+  found.channels.forEach(({ reliability: got }, i) => {
+    const want = national.channels[i].reliability;
+    for (const key of ["active_periods", "variation", "max_correlation", "max_correlation_with"]) assert.equal(got[key], want[key], `${key} ${i}`);
+    const kept = (flags) => flags.filter((f) => fromInputs.includes(f));
+    assert.deepEqual(kept(got.flags), kept(want.flags));
+    // Twelve draws have not converged, which makes any label low.
+    assert.ok(got.flags.includes("not_converged") && got.label === "low");
+  });
+  assert.ok(found.channels[0].reliability.flags.includes("no_search_volume"));
+});
+
+test("the exports after a run refuse a geo model's inputs of the wrong length, and a model that is gone", () => {
+  const { d, golden, n, T, C } = poolGeo();
+  // Draws of another length, or of another number than the chain pooled before.
+  writeInput(engine, golden.draws.flat().slice(1));
   assert.equal(engine.mmm_pool_chain(0), ERROR_INPUT);
+  writeInput(engine, golden.draws[0]);
+  assert.equal(engine.mmm_pool_chain(0), ERROR_INPUT);
+  writeInput(engine, golden.draws.flat());
+  assert.equal(engine.mmm_pool_chain(-1), ERROR_INPUT);
+  // The layers need the summary's labels, and one group per channel.
+  writeInput(engine, new Array(C).fill(-1));
+  assert.equal(engine.mmm_layers(), ERROR_INPUT);
+  glue.summarise(engine, [], [1], T, C);
+  writeInput(engine, new Array(C + 1).fill(-1));
+  assert.equal(engine.mmm_layers(), ERROR_INPUT);
+  // A span and a set count the periods of a geo, not the values of every geo.
+  assert.throws(() => glue.spans(engine, C, [[T, 1]]), { code: "plan" });
+  assert.throws(() => glue.periodCurves(engine, [T], [1]), { code: "plan" });
+  assert.throws(() => glue.periodTrial(engine, [0], new Array(C + 1).fill(1)), { code: "input" });
+  writeInput(engine, new Array(2 * C - 1).fill(1));
+  assert.equal(engine.mmm_reallocate(NaN, 10), ERROR_INPUT);
+  writeInput(engine, new Array(5).fill(0));
+  assert.equal(engine.mmm_forecast(1, 0, 0, 0), ERROR_INPUT);
+  assert.equal(n, golden.draws[0].length);
+  // A series pushed after the build drops the model and its draws.
+  writeInput(engine, d.population);
+  assert.equal(engine.mmm_set_population(), d.population.length);
+  writeInput(engine, [1]);
+  assert.equal(engine.mmm_summarise(), ERROR_INPUT);
   assert.equal(engine.mmm_fit(), ERROR_INPUT);
 });
 

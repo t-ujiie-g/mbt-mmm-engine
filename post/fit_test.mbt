@@ -100,7 +100,7 @@ fn fit_cases() -> Array[(Split, FitEntry)] raise {
 test "fitted and the in-sample metrics match fit.json within 1e-10" {
   for case_ in fit_cases() {
     let (split, want) = case_
-    let got = @post.fitted(want.draws, split.whole)
+    let got = @post.fitted(want.draws, National(split.whole))
     assert_true(all_close(got, want.fitted, 1.0e-10))
     let metrics = @post.fit_metrics(split.dataset.kpi, got)
     assert_true(metrics_close(metrics, want.in_sample, 1.0e-10))
@@ -126,7 +126,7 @@ test "the holdout, refitted on the earlier periods and forecast from the actual 
     assert_eq(assumed, [])
     let forecast = @post.forecast(
       want.holdout.draws,
-      split.train,
+      National(split.train),
       base,
       split.dataset.media.map(v => after(v, n)),
       frequency=split.dataset.frequency.map(v => after(v, n)),
@@ -185,11 +185,8 @@ test "fit_metrics raises on series of different lengths" {
 ///|
 test "fitted is the mean of baseline plus contributions, and raises on a short draw" {
   let (split, want) = fit_cases()[0]
-  let one = @post.fitted([want.draws[0]], split.whole)
-  let parts = @post.decompose(
-    @model.constrain(want.draws[0], split.whole),
-    split.whole,
-  )
+  let one = @post.fitted([want.draws[0]], National(split.whole))
+  let parts = national_draw(want.draws[0], split.whole).decompose()
   for s in 0..<split.whole.n_times() {
     let sum = parts.contributions.fold(init=parts.baseline[s], (a, c) => {
       a + c[s]
@@ -197,7 +194,7 @@ test "fitted is the mean of baseline plus contributions, and raises on a short d
     assert_true(@num.within(one[s], sum, 1.0e-12))
   }
   let raised = try {
-    let _ = @post.fitted([FixedArray::make(2, 0.0)], split.whole)
+    let _ = @post.fitted([FixedArray::make(2, 0.0)], National(split.whole))
     false
   } catch {
     @model.ThetaLength(..) => true

@@ -8,13 +8,11 @@
 /// of f64s written, or a negative `ERROR_*`.
 #export_name("mmm_spans")
 pub fn spans() -> Int32 {
-  guard inputs.data is Some(data) && pooled.length() > 0 else {
-    return ERROR_INPUT
-  }
+  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
   guard pairs_of(@wasmio.input_f64s(), 0) is Some(parts) && parts.length() > 0 else {
     return ERROR_INPUT
   }
-  let found = @post.spans(pooled_draws(), data, inputs.kpi, inputs.spend, parts) catch {
+  let found = @post.spans(pooled_draws(), b.model, b.kpi, b.spend, parts) catch {
     @post.Segment(..) => return ERROR_PLAN
     _ => return ERROR_INPUT
   }
@@ -25,7 +23,7 @@ pub fn spans() -> Int32 {
     out.push(span.kpi)
     push_all(out, span.spend)
     put(out, span.baseline)
-    for i in 0..<data.n_channels() {
+    for i in 0..<b.media.length() {
       put(out, span.contribution[i])
       put(out, span.activity[i])
       put(out, span.roi[i])
@@ -41,9 +39,7 @@ pub fn spans() -> Int32 {
 /// curves over periods"). Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_period_curves")
 pub fn period_curves(periods : Int32) -> Int32 {
-  guard inputs.data is Some(data) && pooled.length() > 0 else {
-    return ERROR_INPUT
-  }
+  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
   let values = @wasmio.input_f64s()
   guard periods >= 0 && periods <= values.length() else { return ERROR_INPUT }
   guard whole_ints(values, periods) is Some(set) else { return ERROR_INPUT }
@@ -52,8 +48,8 @@ pub fn period_curves(periods : Int32) -> Int32 {
   })
   let found = @post.period_curves(
     pooled_draws(),
-    data,
-    inputs.spend,
+    b.model,
+    b.spend,
     set,
     multipliers,
   ) catch {
@@ -79,21 +75,17 @@ pub fn period_curves(periods : Int32) -> Int32 {
 /// number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_period_trial")
 pub fn period_trial(periods : Int32) -> Int32 {
-  guard inputs.data is Some(data) && pooled.length() > 0 else {
-    return ERROR_INPUT
-  }
+  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
   let values = @wasmio.input_f64s()
-  guard periods >= 0 && values.length() - periods == data.n_channels() else {
+  guard periods >= 0 && values.length() - periods == b.media.length() else {
     return ERROR_INPUT
   }
   guard whole_ints(values, periods) is Some(set) else { return ERROR_INPUT }
-  let multipliers = FixedArray::makei(data.n_channels(), k => {
-    values[periods + k]
-  })
+  let multipliers = FixedArray::makei(b.media.length(), k => values[periods + k])
   let found = @post.period_trial(
     pooled_draws(),
-    data,
-    inputs.spend,
+    b.model,
+    b.spend,
     set,
     multipliers,
   ) catch {

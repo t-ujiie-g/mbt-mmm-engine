@@ -54,7 +54,11 @@ test "pooled_roi matches layers.json within 1e-10, NaN where it has null" {
   for case_ in pooled_cases() {
     let (data, dataset) = case_
     for expected in dataset.cases {
-      let got = @post.pooled_roi(dataset.draws, data, expected.members)
+      let got = @post.pooled_roi(
+        dataset.draws,
+        National(data),
+        expected.members,
+      )
       assert_true(close(got.mean, number(expected.mean), 1.0e-10))
       assert_true(close(got.q05, number(expected.q05), 1.0e-10))
       assert_true(close(got.q50, number(expected.q50), 1.0e-10))
@@ -66,9 +70,9 @@ test "pooled_roi matches layers.json within 1e-10, NaN where it has null" {
 ///|
 test "the pooled roi of one channel is its roi" {
   let (data, dataset) = pooled_cases()[0]
-  let results = @post.results(dataset.draws, data, [1.0])
+  let results = @post.results(dataset.draws, National(data), [1.0])
   for c in 0..<data.n_channels() {
-    let got = @post.pooled_roi(dataset.draws, data, [c])
+    let got = @post.pooled_roi(dataset.draws, National(data), [c])
     assert_true(@num.within(got.q50, results.channels[c].roi.q50, 1.0e-12))
     assert_true(@num.within(got.mean, results.channels[c].roi.mean, 1.0e-12))
   }
@@ -79,7 +83,7 @@ test "pooled_roi raises on a draw of the wrong length" {
   let (data, dataset) = pooled_cases()[0]
   let short = [dataset.draws[0], FixedArray::make(3, 0.0)]
   let raised = try {
-    let _ = @post.pooled_roi(short, data, [0])
+    let _ = @post.pooled_roi(short, National(data), [0])
     false
   } catch {
     ThetaLength(..) => true
@@ -90,7 +94,7 @@ test "pooled_roi raises on a draw of the wrong length" {
 ///|
 test "no member with spend gives a missing summary" {
   let (data, dataset) = pooled_cases()[0]
-  assert_true(@post.pooled_roi(dataset.draws, data, []).q50.is_nan())
+  assert_true(@post.pooled_roi(dataset.draws, National(data), []).q50.is_nan())
 }
 
 ///|
@@ -100,10 +104,10 @@ test "the pooled roi is in value per spend when a unit of the KPI is worth more 
     ..@testdata.Dataset::parse(@testdata.weekly_mixed_fixture),
     kpi_value: Some(4.0),
   }.model(to_config(dataset.config))
-  let results = @post.results(dataset.draws, valued, [1.0])
+  let results = @post.results(dataset.draws, National(valued), [1.0])
   for c in 0..<valued.n_channels() {
     guard valued.spend_total[c] > 0.0 else { continue }
-    let got = @post.pooled_roi(dataset.draws, valued, [c])
+    let got = @post.pooled_roi(dataset.draws, National(valued), [c])
     assert_true(@num.within(got.q50, results.channels[c].roi.q50, 1.0e-12))
   }
 }

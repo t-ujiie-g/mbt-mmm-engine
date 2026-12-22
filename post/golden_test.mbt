@@ -198,3 +198,12 @@ fn item(value : Json, i : Int32) -> Json raise {
   }
   values[i]
 }
+
+///|
+/// The draw at `theta` of the national model `data`.
+fn national_draw(
+  theta : FixedArray[Double],
+  data : @model.ModelData,
+) -> @post.Draw raise {
+  @post.Source::new(National(data)).draw(theta)
+}

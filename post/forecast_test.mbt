@@ -127,7 +127,7 @@ test "forecast matches forecast.json within 1e-10" {
       let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
       let got = @post.forecast(
         entry.draws,
-        data,
+        National(data),
         base,
         media,
         frequency~,
@@ -197,7 +197,7 @@ test "expected is baseline plus contributions, and the totals add up, in each dr
   let want = entry.cases[0]
   let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
   for theta in entry.draws[:3] {
-    let got = @post.forecast([theta], data, base, media, frequency~)
+    let got = @post.forecast([theta], National(data), base, media, frequency~)
     let mut total = 0.0
     let mut uplift = 0.0
     for h, expected in got.expected {
@@ -229,7 +229,7 @@ test "with no planned spend only the carryover remains, and it fades" {
   let horizon = 30
   let base = Array::makei(data.n_base(), _ => FixedArray::make(horizon, 0.0))
   let none = Array::makei(c, _ => FixedArray::make(horizon, 0.0))
-  let got = @post.forecast([entry.draws[0]], data, base, none)
+  let got = @post.forecast([entry.draws[0]], National(data), base, none)
   for i in 0..<c {
     let series = got.contributions[i]
     let last = data.media[i][data.n_times() - 1]
@@ -249,7 +249,7 @@ test "the same noise seed gives the same predicted KPI, another seed another" {
   let want = entry.cases[0]
   let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
   let run = (seed : UInt64) => {
-    @post.forecast(entry.draws, data, base, media, noise_seed=seed).predicted_total.unwrap().mean
+    @post.forecast(entry.draws, National(data), base, media, noise_seed=seed).predicted_total.unwrap().mean
   }
   assert_eq(run(1), run(1))
   assert_true(run(1) != run(2))
@@ -269,7 +269,7 @@ test "forecast refuses a plan it cannot use" {
     frequency : Array[FixedArray[Double]],
   ) => {
     try {
-      let _ = @post.forecast(draws, data, base, media, frequency~)
+      let _ = @post.forecast(draws, National(data), base, media, frequency~)
       "accepted"
     } catch {
       @post.MediaPlan(channel~) => "media \{channel}"
@@ -445,7 +445,7 @@ test "forecast of a model with a single baseline column" {
   })
   let got = @post.forecast(
     [theta],
-    data,
+    National(data),
     [FixedArray::make(horizon, 1.0)],
     media,
   )

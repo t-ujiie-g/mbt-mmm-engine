@@ -41,17 +41,18 @@ pub fn baseline_share(
 }
 
 ///|
-/// The results of the unconstrained `draws` of a model of `data`, with the
-/// response curves at `multipliers`. Raises when a draw does not have
-/// `data.n_params()` values.
+/// The results of the unconstrained `draws` of `model`, with the response curves at `multipliers`;
+/// those of the country for a model of geos (MODEL.md "Results of a geo model"). Raises when a draw
+/// does not have `model.n_params()` values.
 pub fn results(
   draws : Array[FixedArray[Double]],
-  data : @model.ModelData,
+  model : @model.Model,
   multipliers : FixedArray[Double],
 ) -> Results raise @model.ParamsError {
   let n = draws.length()
-  let t = data.n_times()
-  let c = data.n_channels()
+  let source = Source::new(model)
+  let t = source.n_times
+  let c = source.n_channels()
   let m = multipliers.length()
   let per_draw = () => FixedArray::make(n, 0.0)
   let baseline = Array::makei(t, _ => per_draw())
@@ -64,8 +65,8 @@ pub fn results(
   let baseline_shares = per_draw()
   let draw_totals = FixedArray::make(c, 0.0)
   for d, theta in draws {
-    let params = @model.constrain(theta, data)
-    let parts = decompose(params, data)
+    let draw = source.draw(theta)
+    let parts = draw.decompose()
     for s in 0..<t {
       baseline[s][d] = parts.baseline[s]
     }
@@ -73,12 +74,12 @@ pub fn results(
       for s in 0..<t {
         contributions[i][s][d] = parts.contributions[i][s]
       }
-      totals[i][d] = channel_total(params, data, i)
+      totals[i][d] = draw.channel_total(i)
       draw_totals[i] = totals[i][d]
-      rois[i][d] = params.roi[i]
-      shares[i][d] = params.share[i]
-      marginals[i][d] = marginal_roi(params, data, i)
-      let curve = response_curve(params, data, i, multipliers)
+      rois[i][d] = draw.roi[i]
+      shares[i][d] = draw.share[i]
+      marginals[i][d] = draw.marginal_roi(i)
+      let curve = draw.response_curve(i, multipliers)
       for k in 0..<m {
         curves[i][k][d] = curve[k]
       }

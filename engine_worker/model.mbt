@@ -2,7 +2,7 @@
 // "Channels", "Baseline").
 
 ///|
-/// The dataset the host has pushed and the model built from it.
+/// The dataset the host has pushed.
 priv struct Inputs {
   mut kpi : FixedArray[Double]
   controls : Array[FixedArray[Double]]
@@ -12,8 +12,6 @@ priv struct Inputs {
   channels : Array[@model.Channel]
   input_flags : Array[Array[@reliability.Flag]]
   mut group : FixedArray[Int32]
-  mut config : @model.Config?
-  mut data : @model.ModelData?
 }
 
 ///|
@@ -26,8 +24,42 @@ let inputs : Inputs = {
   channels: [],
   input_flags: [],
   group: [],
-  config: None,
-  data: None,
+}
+
+///|
+/// The model `mmm_build` made, national or of geos, with what the exports after it read of the
+/// dataset: the KPI and each channel's spend and variable, for a geo dataset those of the country
+/// (summed over the geos), and the controls as they were pushed.
+priv struct Built {
+  model : @model.Model
+  config : @model.Config
+  kpi : FixedArray[Double]
+  spend : Array[FixedArray[Double]]
+  media : Array[FixedArray[Double]]
+  controls : Array[@model.GeoSeries]
+}
+
+///|
+let built : Ref[Built?] = Ref(None)
+
+///|
+/// The model's description of its channels, their scales and totals, which a
+/// model of geos shares with the national one.
+fn Built::scales(self : Built) -> @model.ModelData {
+  match self.model {
+    National(data) => data
+    Geo(data) => data.model
+  }
+}
+
+///|
+/// The built model when it is national: what the exports that take no model of
+/// geos read (MODEL.md "Results of a geo model").
+fn Built::national(self : Built) -> @model.ModelData? {
+  match self.model {
+    National(data) => Some(data)
+    Geo(_) => None
+  }
 }
 
 ///|
@@ -78,20 +110,8 @@ pub fn set_groups() -> Int32 {
 /// Drops the model and its runs: a series pushed after `mmm_build` would
 /// otherwise sit beside a model without it.
 fn forget_model() -> Unit {
-  inputs.config = None
-  inputs.data = None
-  geo_inputs.data = None
+  built.val = None
   forget_runs()
-}
-
-///|
-/// The built model, national or of geos.
-fn built_model() -> @model.Model? {
-  match (inputs.data, geo_inputs.data) {
-    (Some(data), _) => Some(National(data))
-    (None, Some(data)) => Some(Geo(data))
-    (None, None) => None
-  }
 }
 
 ///|
@@ -187,10 +207,9 @@ fn build_error_code(error : Error) -> Int32 {
 }
 
 ///|
-/// Builds the model of the pushed dataset, national or of geos (MODEL.md
-/// "Baseline", "Priors", "Geography"); NaN
-/// for `season_sd`, `season_power` or `group_rho` takes its default. Returns
-/// the number of parameters, or a negative `ERROR_*` (FORMATS.md "Engine exports").
+/// Builds the model of the pushed dataset, national or of geos (MODEL.md "Baseline", "Priors",
+/// "Geography"); NaN for `season_sd`, `season_power` or `group_rho` takes its default. Returns the
+/// number of parameters, or a negative `ERROR_*` (FORMATS.md "Engine exports").
 #export_name("mmm_build")
 pub fn build(
   n_knots : Int32,
@@ -256,8 +275,14 @@ pub fn build(
   ) catch {
     error => return build_error_code(error)
   }
-  inputs.config = Some(config)
-  inputs.data = Some(data)
+  built.val = Some({
+    model: National(data),
+    config,
+    kpi: inputs.kpi,
+    spend: inputs.spend.copy(),
+    media: inputs.media.copy(),
+    controls: inputs.controls.map(series => Nationwide(series)),
+  })
   data.n_params()
 }
 

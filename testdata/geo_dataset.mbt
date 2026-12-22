@@ -87,16 +87,17 @@ pub fn GeoDataset::channels(self : GeoDataset) -> Array[@model.Channel] {
 }
 
 ///|
-/// The model of the geo dataset as the reference builds it
-/// (`synthetic.geo_model_data`): the baseline of `fixture_config`, its own
-/// channels unless `channels` replaces them, one `sigma` unless asked per geo.
+/// The model of the geo dataset as the reference builds it (`synthetic.geo_model_data`): the baseline
+/// of `fixture_config` unless `config` replaces it, its own channels unless `channels` does, one
+/// `sigma` unless asked per geo.
 pub fn GeoDataset::model(
   self : GeoDataset,
+  config? : @model.Config,
   channels? : Array[@model.Channel],
   sigma_per_geo~ : Bool = false,
 ) -> @model.Model raise {
   let n_times = self.kpi[0].length()
-  let config = fixture_config(n_times, weeks_per_year)
+  let config = config.unwrap_or(fixture_config(n_times, weeks_per_year))
   let base = @model.base_design(n_times, config, [])
   @model.build_geo_model(
     self.kpi,
@@ -113,4 +114,24 @@ pub fn GeoDataset::model(
     group_rho=config.group_rho,
     sigma_per_geo~,
   )
+}
+
+///|
+/// The geo dataset cut to the first `n` periods of every geo.
+pub fn GeoDataset::head(self : GeoDataset, n : Int32) -> GeoDataset {
+  let first = (row : FixedArray[Double]) => FixedArray::makei(n, t => row[t])
+  let cut = (series : @model.GeoSeries) => {
+    match series {
+      PerGeo(rows) => @model.GeoSeries::PerGeo(rows.map(first))
+      Nationwide(values) => Nationwide(first(values))
+    }
+  }
+  {
+    ..self,
+    kpi: self.kpi.map(first),
+    spend: self.spend.map(cut),
+    media: self.media.map(cut),
+    frequency: self.frequency.map(series => series.map(cut)),
+    controls: self.controls.map(cut),
+  }
 }

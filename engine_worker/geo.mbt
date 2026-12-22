@@ -12,7 +12,6 @@ priv struct GeoInputs {
   spend : Array[@model.GeoSeries]
   media : Array[@model.GeoSeries]
   frequency : Array[@model.GeoSeries]
-  mut data : @model.GeoData?
 }
 
 ///|
@@ -23,7 +22,6 @@ let geo_inputs : GeoInputs = {
   spend: [],
   media: [],
   frequency: [],
-  data: None,
 }
 
 ///|
@@ -35,7 +33,6 @@ fn forget_geo_inputs() -> Unit {
   geo_inputs.spend.clear()
   geo_inputs.media.clear()
   geo_inputs.frequency.clear()
-  geo_inputs.data = None
 }
 
 ///|
@@ -188,8 +185,13 @@ fn build_geo(config : @model.Config, kpi_value : Double) -> Int32 {
   ) catch {
     error => return build_error_code(error)
   }
-  guard model is Geo(data) else { return ERROR_INPUT }
-  inputs.config = Some(config)
-  geo_inputs.data = Some(data)
-  data.n_params()
+  built.val = Some({
+    model,
+    config,
+    kpi: @model.GeoSeries::PerGeo(geo_inputs.kpi).national(),
+    spend: geo_inputs.spend.map(series => series.national()),
+    media: geo_inputs.media.map(series => series.national()),
+    controls: geo_inputs.controls.copy(),
+  })
+  model.n_params()
 }

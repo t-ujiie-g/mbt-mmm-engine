@@ -122,7 +122,9 @@ export function reallocate(
   C: number,
   options?: { budget?: number | null; lower?: number[] | null; upper?: number[] | null; steps?: number | null },
 ): { channels: { name?: string }[] };
+// The plan of a geo model is the country's: one series per channel, a control per geo at null.
 export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }): { expected: Summary[] };
+// `nextMove` and `eventEffect` take a national model only.
 export function nextMove(e: Exports, K: number, C: number, plan: PlanValues & { seed: number }): unknown;
 export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Pair[]; seed: number }): unknown;
 export function eventPace(e: Exports, series: Series, start: number): number;

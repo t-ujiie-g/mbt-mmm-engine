@@ -249,6 +249,7 @@ pub(all) enum GeoSeries {
   PerGeo(Array[FixedArray[Double]])
   Nationwide(FixedArray[Double])
 }
+pub fn GeoSeries::national(Self) -> FixedArray[Double]
 
 type GeoWorkspace
 pub fn GeoWorkspace::new(GeoData) -> Self

@@ -26,8 +26,8 @@ test "decompose and response_curve match decompose.json within 1e-10" {
     max_lag: @model.MAX_LAG,
   }
   let data = spend_model(config)
-  let params = @model.constrain(golden.theta, data)
-  let parts = @post.decompose(params, data)
+  let draw = national_draw(golden.theta, data)
+  let parts = draw.decompose()
   assert_true(all_close(parts.baseline, golden.baseline, 1.0e-10))
   for i in 0..<data.n_channels() {
     assert_true(
@@ -40,7 +40,7 @@ test "decompose and response_curve match decompose.json within 1e-10" {
         1.0e-10,
       ),
     )
-    let curve = @post.response_curve(params, data, i, golden.multipliers)
+    let curve = draw.response_curve(i, golden.multipliers)
     assert_true(all_close(curve, golden.response_curves[i], 1.0e-10))
   }
 }
@@ -51,8 +51,8 @@ test "decompose and response_curve match channels.json within 1e-10, for every k
     let (data, expected) = case_
     let want = expected.decomposition
     let theta = expected.points[want.point].theta
-    let params = @model.constrain(theta, data)
-    let parts = @post.decompose(params, data)
+    let draw = national_draw(theta, data)
+    let parts = draw.decompose()
     assert_true(all_close(parts.baseline, want.baseline, 1.0e-10))
     for i in 0..<data.n_channels() {
       assert_true(
@@ -65,7 +65,7 @@ test "decompose and response_curve match channels.json within 1e-10, for every k
           1.0e-10,
         ),
       )
-      let curve = @post.response_curve(params, data, i, want.multipliers)
+      let curve = draw.response_curve(i, want.multipliers)
       assert_true(all_close(curve, want.response_curves[i], 1.0e-10))
     }
   }
@@ -77,9 +77,10 @@ test "contributions sum to the channel total, which is ROI times spend in KPI un
     let (data, expected) = case_
     for theta in expected.draws {
       let params = @model.constrain(theta, data)
-      let parts = @post.decompose(params, data)
+      let draw = national_draw(theta, data)
+      let parts = draw.decompose()
       for i in 0..<data.n_channels() {
-        let total = @post.channel_total(params, data, i)
+        let total = draw.channel_total(i)
         assert_true(
           @num.within(@num.sum(parts.contributions[i]), total, 1.0e-12),
         )
@@ -96,7 +97,7 @@ test "contributions sum to the channel total, which is ROI times spend in KPI un
           )
         } else {
           assert_true(params.roi[i].is_nan())
-          assert_true(@post.marginal_roi(params, data, i).is_nan())
+          assert_true(draw.marginal_roi(i).is_nan())
         }
       }
     }
@@ -109,7 +110,8 @@ test "baseline plus contributions is the fit the log density is computed from" {
     let (data, expected) = case_
     let theta = expected.draws[0]
     let params = @model.constrain(theta, data)
-    let parts = @post.decompose(params, data)
+    let draw = national_draw(theta, data)
+    let parts = draw.decompose()
     // With sigma at 1 the residuals are the gradient of the log density in
     // the baseline coefficients, less their prior: fit[t] - y[t] in units of
     // the scaled KPI.
@@ -139,13 +141,11 @@ test "baseline plus contributions is the fit the log density is computed from" {
 test "a response curve is 0 at no spend and the channel total at the spend of the data" {
   for case_ in results_cases() {
     let (data, expected) = case_
-    let params = @model.constrain(expected.draws[0], data)
+    let draw = national_draw(expected.draws[0], data)
     for i in 0..<data.n_channels() {
-      let curve = @post.response_curve(params, data, i, [0.0, 1.0])
+      let curve = draw.response_curve(i, [0.0, 1.0])
       assert_eq(curve[0], 0.0)
-      assert_true(
-        @num.within(curve[1], @post.channel_total(params, data, i), 1.0e-12),
-      )
+      assert_true(@num.within(curve[1], draw.channel_total(i), 1.0e-12))
     }
   }
 }
@@ -155,23 +155,16 @@ test "marginal_roi is the slope of the response curve at 1, in value per spend" 
   for case_ in results_cases() {
     let (data, expected) = case_
     let params = @model.constrain(expected.draws[1], data)
+    let draw = national_draw(expected.draws[1], data)
     for i in 0..<data.n_channels() {
       guard data.spend_total[i] > 0.0 else { continue }
       let h = 1.0e-5
-      let curve = @post.response_curve(params, data, i, [1.0 - h, 1.0 + h])
+      let curve = draw.response_curve(i, [1.0 - h, 1.0 + h])
       let slope = (curve[1] - curve[0]) / (2.0 * h)
       let expected_roi = slope * data.kpi_value / data.spend_total[i]
-      assert_true(
-        @num.within(@post.marginal_roi(params, data, i), expected_roi, 1.0e-7),
-      )
+      assert_true(@num.within(draw.marginal_roi(i), expected_roi, 1.0e-7))
       if data.is_rf[i] {
-        assert_true(
-          @num.within(
-            @post.marginal_roi(params, data, i),
-            params.roi[i],
-            1.0e-12,
-          ),
-        )
+        assert_true(@num.within(draw.marginal_roi(i), params.roi[i], 1.0e-12))
       }
     }
   }
@@ -200,7 +193,7 @@ test "without carry-over two periods of the same reach and frequency contribute 
     frequency: copied(dataset.frequency),
   }.model({ ..to_config(expected.config), max_lag: 0, })
   assert_true(data.is_rf[rf] && data.media[rf][0] > 0.0)
-  let parts = @post.decompose(@model.constrain(expected.draws[0], data), data)
+  let parts = national_draw(expected.draws[0], data).decompose()
   assert_true(
     @num.within(parts.contributions[rf][0], parts.contributions[rf][t], 1.0e-12),
   )
@@ -215,16 +208,12 @@ test "marginal_roi is in currency per currency whatever a unit of the KPI is wor
   let valued = { ..dataset, kpi_value: Some(4.0), }.model(config)
   assert_eq(valued.kpi_value, 4.0)
   let theta = expected.draws[0]
-  let at_unit = @model.constrain(theta, unit)
-  let at_value = @model.constrain(theta, valued)
+  let at_unit = national_draw(theta, unit)
+  let at_value = national_draw(theta, valued)
   for i in 0..<unit.n_channels() {
     guard unit.spend_total[i] > 0.0 else { continue }
     assert_true(
-      @num.within(
-        @post.marginal_roi(at_value, valued, i),
-        @post.marginal_roi(at_unit, unit, i),
-        1.0e-12,
-      ),
+      @num.within(at_value.marginal_roi(i), at_unit.marginal_roi(i), 1.0e-12),
     )
   }
 }

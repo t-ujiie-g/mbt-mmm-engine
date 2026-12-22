@@ -35,7 +35,7 @@ fn forget_runs() -> Unit {
 /// number, or a negative `ERROR_*` without a model.
 #export_name("mmm_quick")
 pub fn quick() -> Int32 {
-  guard built_model() is Some(model) else { return ERROR_INPUT }
+  guard built.val is Some({ model, .. }) else { return ERROR_INPUT }
   let found = model.quick_estimate().theta
   mode.val = Some(found)
   written(found)
@@ -53,7 +53,7 @@ pub fn chain_start(
   draws : Int32,
   target_accept : Double,
 ) -> Int32 {
-  guard built_model() is Some(model) &&
+  guard built.val is Some({ model, .. }) &&
     chain >= 0 &&
     warmup >= 0 &&
     draws >= 1 &&
