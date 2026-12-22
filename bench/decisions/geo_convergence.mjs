@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
 import { flag, option } from "../lib/args.mjs";
 import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
-import { WEEKS_PER_YEAR, buildEntry, buildEntryWith, fixtureConfig, loadDataset, readDescription, readGeoDataset, root } from "../lib/harness.mjs";
+import { WEEKS_PER_YEAR, buildEntry, buildEntryWith, fixtureConfig, loadDataset, readDescription, readGeoDataset, replaced } from "../lib/harness.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { CHAINS, POSTERIOR_SEED } from "../lib/sampler_measure.mjs";
 import { quantile, sum } from "../lib/stats.mjs";
@@ -29,13 +29,6 @@ const SETTINGS = {
 };
 const TARGET = 0.99;
 const short = (x) => Number(x.toPrecision(5));
-
-const read = (path) => readFileSync(join(root, path), "utf8");
-function replaced(path, from, to) {
-  const text = read(path);
-  if (text.split(from).length !== 2) throw new Error(`${path}: the text to replace is not there once`);
-  return { [path]: text.replace(from, to) };
-}
 
 // The places of the blocks in the vector of a geo model (MODEL.md "Parameter vector").
 function layout(dataset) {

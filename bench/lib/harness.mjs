@@ -17,13 +17,14 @@ export const DESCRIBED = ["weekly_mixed", "weekly_count"];
 const WASM = "_build/wasm-gc/release/build/bench/entry/entry.wasm";
 const PORT = 8377;
 
-export function buildEntry(dir = root) {
+export function buildEntry(dir = root, wasm = WASM) {
   execFileSync("moon", ["build", "--target", "wasm-gc", "--release"], { cwd: dir, stdio: "pipe" });
-  return readFileSync(join(dir, WASM));
+  return readFileSync(join(dir, wasm));
 }
 
-// Builds the entry in a copy of the tree with some files replaced, leaving the working tree alone.
-export function buildEntryWith(replacements) {
+// Builds the entry (or the module `wasm` of the build) in a copy of the tree with some files
+// replaced, leaving the working tree alone.
+export function buildEntryWith(replacements, wasm = WASM) {
   const dir = mkdtempSync(join(tmpdir(), "mbt-mmm-bench-"));
   try {
     const listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
@@ -32,10 +33,17 @@ export function buildEntryWith(replacements) {
     });
     for (const file of listed.trim().split("\n")) cpSync(join(root, file), join(dir, file));
     for (const [file, text] of Object.entries(replacements)) writeFileSync(join(dir, file), text);
-    return buildEntry(dir);
+    return buildEntry(dir, wasm);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+// The replacement of `from`, which `path` holds once, by `to`, for buildEntryWith.
+export function replaced(path, from, to) {
+  const text = readFileSync(join(root, path), "utf8");
+  if (text.split(from).length !== 2) throw new Error(`${path}: the text to replace is not there once`);
+  return { [path]: text.replace(from, to) };
 }
 
 export function readGolden(name) {

@@ -2,11 +2,13 @@
 // (geo_trials.py), each also run summed to the country. Every trial is kept as it ends, so a
 // stopped run goes on where it was; the tables are made by geo_labels_report.mjs.
 //   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K]
+//   node bench/decisions/geo_labels.mjs --seeds N --eta-sd X --out DIR   (10 geos, 104 weeks, eta ~ HalfNormal(X))
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
 import { flag, option } from "../lib/args.mjs";
 import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
+import { buildEntryWith, replaced } from "../lib/harness.mjs";
 import { engineCommit } from "../lib/results.mjs";
 import { root } from "../lib/repo.mjs";
 import { quantile, sum } from "../lib/stats.mjs";
@@ -16,6 +18,7 @@ import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 // Half the default warm-up and draws; --default-sampler checks on some trials that the labels hold.
 const SHORT_SAMPLER = { ...DEFAULT_SAMPLER, warmup: 500, draws: 1000 };
+const ENGINE = "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm";
 const short = (x) => Number(x.toPrecision(5));
 const quantiles = (values) => {
   const sorted = Float64Array.from(values).sort();
@@ -88,10 +91,18 @@ if (!isMainThread) answerJobs(runTrial);
 else {
   checkDiagnostics();
   const sampler = flag("--default-sampler") ? DEFAULT_SAMPLER : SHORT_SAMPLER;
-  const file = join(root, "bench/results", `geo_labels${flag("--default-sampler") ? "_default_sampler" : ""}.json`);
+  // Another prior on eta is another engine, built from a copy of the tree.
+  const etaSd = option("--eta-sd", null);
+  const etaName = `geo_labels_eta_${String(etaSd).replace(".", "_")}`;
+  let wasm;
+  if (etaSd !== null) {
+    wasm = join(option("--out", null, String), `${etaName}.wasm`);
+    writeFileSync(wasm, buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", `ETA_SD : Double = ${etaSd}`), ENGINE));
+  }
+  const file = join(root, "bench/results", `${etaSd !== null ? etaName : flag("--default-sampler") ? "geo_labels_default_sampler" : "geo_labels"}.json`);
   const kept = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { measured: new Date().toISOString().slice(0, 10), engine_commit: engineCommit(), sampler: { ...sampler, seed: SEED }, runs: [] };
   const have = new Set(kept.runs.map((r) => r.name));
-  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1)).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name));
+  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1)).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name) && (etaSd === null || (t.geos === 10 && t.weeks === 104)));
   console.log(`${wanted.length} trials to run, ${have.size} kept`);
   if (wanted.length > 0) {
     await runAll(
@@ -104,7 +115,7 @@ else {
         renameSync(`${file}.tmp`, file);
         console.log(`${progress} ${result.name}: geo rhat ${result.geo.run.max_rhat} ess ${result.geo.run.min_ess_bulk} div ${result.geo.run.divergent}`);
       },
-      { sampler },
+      { sampler, wasm },
     );
   }
 }

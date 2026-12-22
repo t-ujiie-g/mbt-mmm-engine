@@ -90,9 +90,9 @@ export function judged(truth, { q05, q50, q95 }) {
 
 // Builds npm/ and runs every job through `script` (the caller, whose worker side calls
 // answerJobs), one job at a time per thread; results in the order of the jobs. The worker side
-// reads `options` as `workerData.options`.
+// reads `options` as `workerData.options`; `options.wasm` is another engine to run them on.
 export function runAll(script, jobs, report, options = null) {
-  const wasm = buildPackage();
+  const wasm = options?.wasm ?? buildPackage();
   const done = new Array(jobs.length);
   let next = 0;
   let finished = 0;

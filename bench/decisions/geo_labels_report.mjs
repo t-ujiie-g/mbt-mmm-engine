@@ -39,6 +39,7 @@ const CANDIDATES = {
     national: "the flags of the inputs read on the national series",
     per_geo: "the same thresholds on the per-capita series pooled within the geos",
     local: "read on the national series, but not raised for a channel whose local_share is at least 0.5",
+    local_variation: "read on the national series, but low_variation not raised for such a channel (added after the results of the others were seen)",
   },
 };
 
@@ -57,7 +58,8 @@ function inputFlags(t, i, reading) {
   if (reading === "local" && c.local_share >= LOCAL) return [];
   const flags = [];
   if ((geo ? c.geo_active_periods : c.active_periods) < T.min_active_periods) flags.push("few_active_periods");
-  if ((geo ? c.geo_variation : c.variation) < T.min_variation) flags.push("low_variation");
+  const varies = reading === "local_variation" && c.local_share >= LOCAL;
+  if ((geo ? c.geo_variation : c.variation) < T.min_variation && !varies) flags.push("low_variation");
   if ((geo ? c.geo_max_correlation : c.max_correlation) > T.max_correlation) flags.push("collinear");
   const kpi = geo ? t.inputs.geo_kpi_calendar_share : t.inputs.kpi_calendar_share;
   if ((geo ? c.geo_calendar_share : c.calendar_share) >= T.season_overlap && kpi >= T.season_overlap) flags.push("seasonal_overlap");
@@ -140,15 +142,15 @@ function scored(labelled) {
       if (keep(r.label) && r.missed) c[0]++;
       perTrial.set(r.trial, c);
     }
-    return { n: kept.length, missed, share: share(missed, kept.length), wilson_95: wilson(missed, kept.length), by_trial_95: byTrial([...perTrial.values()]), wrong: kept.filter((r) => r.wrong).length };
+    return { n: kept.length, missed, share: share(missed, kept.length), wilson_95: wilson(missed, kept.length), by_trial_95: byTrial([...perTrial.values()]), wrong: kept.filter((r) => r.wrong).length, off_by_a_quarter: kept.filter((r) => Math.abs(Math.exp(r.off) - 1) > 0.25).length };
   };
   const base = rates(labelled);
   const right = labelled.filter((r) => r.right);
   return { channels: base.channels, labels: base.labels, high: among((l) => l === "high"), high_or_medium: among((l) => l !== "low"), low: among((l) => l === "low"), right: right.length, right_not_high: right.filter((r) => r.label !== "high").length, right_low: right.filter((r) => r.label === "low").length };
 }
-const labelledGeo = (r, keep = () => true) => rows.filter(keep).map((x) => ({ trial: x.t.name, label: geoLabel(x.t, x.i, r), missed: x.geo.missed, wrong: x.geo.wrong, right: x.geo.right }));
+const labelledGeo = (r, keep = () => true) => rows.filter(keep).map((x) => ({ trial: x.t.name, label: geoLabel(x.t, x.i, r), off: x.geo.off, missed: x.geo.missed, wrong: x.geo.wrong, right: x.geo.right }));
 const labelledNational = (keep = () => true, volume = true) =>
-  rows.filter(keep).map((x) => ({ trial: x.t.name, label: volume ? x.national.engine_label : rule.label("high", x.national.engine_flags), missed: x.national.missed, wrong: x.national.wrong, right: x.national.right }));
+  rows.filter(keep).map((x) => ({ trial: x.t.name, label: volume ? x.national.engine_label : rule.label("high", x.national.engine_flags), off: x.national.off, missed: x.national.missed, wrong: x.national.wrong, right: x.national.right }));
 
 const combinations = [];
 for (const volume of Object.keys(CANDIDATES.volume)) for (const national_only of Object.keys(CANDIDATES.national_only)) for (const few_geos of Object.keys(CANDIDATES.few_geos)) for (const inputs of Object.keys(CANDIDATES.inputs)) combinations.push({ rule: { volume, national_only, few_geos, inputs }, ...scored(labelledGeo({ volume, national_only, few_geos, inputs })) });
@@ -180,9 +182,10 @@ const table = (keys, keep) => Object.fromEntries(keys.map((k) => [k, answers(row
 const flagged = (name) => (r) => inputFlags(r.t, r.i, "national").includes(name);
 const BINS = { none: [0, NO_LOCAL], under_half: [NO_LOCAL, LOCAL], half_or_more: [LOCAL, 1.01] };
 const byLocal = (keep) => Object.fromEntries(Object.entries(BINS).map(([k, [lo, hi]]) => [k, answers(rows.filter((r) => keep(r) && r.local_share >= lo && r.local_share < hi))]));
+// The rule every table by group is made with: the flags of the national model and nothing else.
+const reference = { volume: "none", national_only: "none", few_geos: "none", inputs: "national" };
 const resultFree = (r) => rule.label("high", r.geo.flags) !== "low";
 
-const reference = { volume: "none", national_only: "none", few_geos: "none", inputs: "national" };
 const out = {
   measured,
   engine_commit,
@@ -236,7 +239,15 @@ const out = {
     national_channels_not_converged: rows.filter((r) => r.national.flags.includes("not_converged")).length,
     national_runs_with_divergences: runs.filter((t) => t.national.run.divergent > 0).length,
   },
-  national_run: { with_volume_rule: scored(labelledNational()), without: scored(labelledNational(() => true, false)) },
+  // Among the channels the flags alone leave high or medium, those each volume rule makes low.
+  lowered_by_volume: Object.fromEntries(
+    Object.keys(CANDIDATES.volume).map((volume) => {
+      const kept = rows.filter((r) => geoLabel(r.t, r.i, reference) !== "low" && geoLabel(r.t, r.i, { ...reference, volume }) === "low");
+      const missed = kept.filter((r) => r.geo.missed).length;
+      return [volume, { channels: kept.length, missed, share: share(missed, kept.length), wilson_95: wilson(missed, kept.length), right: kept.filter((r) => r.geo.right).length }];
+    }),
+  ),
+  national_run: { with_volume_rule: scored(labelledNational()), without: scored(labelledNational(() => true, false)), without_by_geos: Object.fromEntries(GEOS.map((g) => [g, scored(labelledNational((r) => r.t.geos === g, false))])), without_by_kind: Object.fromEntries(KINDS.map((k) => [k, scored(labelledNational((r) => r.t.kind === k, false))])) },
   reference_rule: { rule: reference, by_geos: Object.fromEntries(GEOS.map((g) => [g, scored(labelledGeo(reference, (r) => r.t.geos === g))])), by_channel: Object.fromEntries(CHANNELS.map((c) => [c, scored(labelledGeo(reference, (r) => r.channel === c))])), by_weeks: Object.fromEntries(WEEKS.map((w) => [w, scored(labelledGeo(reference, (r) => r.t.weeks === w))])), by_kind: Object.fromEntries(KINDS.map((k) => [k, scored(labelledGeo(reference, (r) => r.t.kind === k))])) },
   combinations,
 };
