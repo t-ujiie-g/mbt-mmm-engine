@@ -150,14 +150,7 @@ test "read_date_column reports every cell that is not a date with its row" {
   assert_eq(read.bad_rows, [2, 3, 5, 6])
   assert_eq(read.bad_count, 4)
   assert_eq(read.kinds, [Day, Day, Day, Month, Day, Day])
-  assert_eq(read.days, [
-    @table.days_from_civil(2026, 1, 5),
-    0,
-    0,
-    @table.days_from_civil(2026, 1, 1),
-    0,
-    0,
-  ])
+  assert_eq(read.days, [day_of("2026-01-05"), 0, 0, day_of("2026-01-01"), 0, 0])
 }
 
 ///|
@@ -168,9 +161,9 @@ test "read_date_column returns mixed days and months as read" {
   )
   assert_eq(read.kinds, [Month, Day, Month])
   assert_eq(read.days, [
-    @table.days_from_civil(2026, 1, 1),
-    @table.days_from_civil(2026, 2, 1),
-    @table.days_from_civil(2026, 3, 1),
+    day_of("2026-01-01"),
+    day_of("2026-02-01"),
+    day_of("2026-03-01"),
   ])
   assert_eq(read.bad_rows, [])
   assert_eq(read.bad_count, 0)
@@ -279,9 +272,9 @@ test "a Japanese export read with read_csv" {
   let dates = @table.read_date_column(rows, 0)
   assert_eq(dates.kinds, [Day, Day, Day])
   assert_eq(dates.days, [
-    @table.days_from_civil(2026, 1, 5),
-    @table.days_from_civil(2026, 1, 12),
-    @table.days_from_civil(2026, 1, 19),
+    day_of("2026-01-05"),
+    day_of("2026-01-12"),
+    day_of("2026-01-19"),
   ])
   assert_eq(dates.bad_count, 0)
   let spend = @table.read_number_column(rows, 2)

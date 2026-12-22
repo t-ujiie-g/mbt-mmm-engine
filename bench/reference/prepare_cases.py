@@ -584,6 +584,22 @@ def two_reaches_of_a_frequency() -> dict:
     return spec
 
 
+def populations_of_a_country() -> dict:
+    """The sales of two of 25 cities beside the populations of all: more rows ignored than are named."""
+    cities = [f"市 {i}" for i in range(25)]
+    weeks = [D(2026, 3, 2) + 7 * i for i in range(8)]
+    return {
+        "sources": [geo_source("sales", "kpi", prep.WEEK, weeks, [cities[3], cities[24]], lambda i, g: wave(3 * i + g, 900.0, 71, 211))],
+        "channels": [],
+        "controls": [],
+        "intervals": [],
+        "kpi_outcome": False,
+        "population": population(cities, [1000.0 + i for i in range(25)]),
+        "groups": [],
+        "country": False,
+    }
+
+
 def without_geos() -> dict:
     """A project without a geo column: the table of `prepare`."""
     return {**weekly_sources(), "population": population([], []), "groups": [], "country": False}
@@ -606,6 +622,7 @@ GEO_TABLES = {
     "media_before_regional_sales": media_before_regional_sales,
     "country_with_national_frequency": country_with_national_frequency,
     "two_reaches_of_a_frequency": two_reaches_of_a_frequency,
+    "populations_of_a_country": populations_of_a_country,
     "without_geos": without_geos,
 }
 

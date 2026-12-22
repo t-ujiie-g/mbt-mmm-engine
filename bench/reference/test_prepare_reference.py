@@ -499,7 +499,7 @@ class Geography(unittest.TestCase):
         geos, starts = made["geos"], table["starts"]
         self.assertEqual(geos, prepare_cases.REGIONS)
         self.assertEqual(made["population"], [2600.0, 1500.0, 700.0])
-        self.assertEqual(made["ignored_population"], ["全国"])
+        self.assertEqual((made["ignored_population"], made["ignored_population_count"]), (["全国"], 1))
 
         def by_geo(name: str) -> np.ndarray:
             rows = rows_of(prepare_cases.named(spec, name))
@@ -519,6 +519,19 @@ class Geography(unittest.TestCase):
         self.assertEqual(table["left_out"], ["radio"])
         # Reports read the sum over the geos: week 2 has reach and no spend in any of them.
         self.assertEqual(video["delivery_without_spend"], [starts[2]])
+
+    def test_the_populations_ignored_are_named_up_to_a_limit_and_counted(self):
+        spec = prepare_cases.populations_of_a_country()
+        cities = spec["population"]["geos"]
+        others = [city for city in cities if city not in (cities[3], cities[24])]
+        made = prep.prepare_geo(spec)
+        self.assertEqual(made["geos"], [cities[3], cities[24]])
+        self.assertEqual((made["ignored_population"], made["ignored_population_count"]), (others[: prep.MAX_REPORTED_ROWS], 23))
+        # The table of the country reads the populations for a mean over geos, and reports the same way.
+        price = prepare_cases.geo_source("price", "control", prep.WEEK, sorted(set(spec["sources"][0]["days"])), made["geos"], lambda i, g: 100.0 + g)
+        averaged = {**spec, "sources": [*spec["sources"], price], "controls": [prepare_cases.control("price", mean=True)], "country": True}
+        made = prep.prepare_geo(averaged)
+        self.assertEqual((made["geos"], made["ignored_population"], made["ignored_population_count"]), ([], others[: prep.MAX_REPORTED_ROWS], 23))
 
     def test_prefectures_are_put_in_areas(self):
         spec = prepare_cases.prefectures_to_areas()

@@ -35,6 +35,19 @@ export interface Config {
   first_weekday?: number;
 }
 
+export interface PriorValues {
+  roi_mu: number;
+  roi_sd: number;
+  share_a: number;
+  share_b: number;
+  alpha_a: number;
+  alpha_b: number;
+  ec_mu: number;
+  ec_sd: number;
+  slope_mu: number;
+  slope_sd: number;
+}
+
 export interface ChannelValues<S> {
   variable: string;
   effect: string;
@@ -43,6 +56,8 @@ export interface ChannelValues<S> {
   frequency: S | null;
   mediaHistory?: S;
   frequencyHistory?: S | null;
+  priors?: PriorValues;
+  flags?: readonly string[];
   group?: number;
 }
 
@@ -88,7 +103,7 @@ export class EngineError extends Error {
   readonly detail: unknown;
 }
 
-export function defaultPriors(e: Exports, variable: string): Record<string, number>;
+export function defaultPriors(e: Exports, variable: string): PriorValues;
 export function priorSteps(e: Exports): unknown;
 export function roiPriorFromRange(e: Exports, low: number, high: number): unknown;
 export function roiPriorFromEstimate(e: Exports, estimate: number, standardError: number): unknown;
@@ -98,6 +113,8 @@ export function defaultConfig(e: Exports, nTimes: number, periodsPerYear: number
 export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number): unknown;
 export function controlCorrelations(e: Exports, kpi: number[], controls: number[][]): unknown;
 export function calendarShare(e: Exports, series: Series, periodsPerYear: number): number;
+export function isPerGeo(series: GeoSeries): series is Series[];
+export function rowsOf(series: GeoSeries): Series[];
 export function build(e: Exports, model: ModelValues): number;
 export function buildGeo(e: Exports, model: GeoModelValues): number;
 export function quick(e: Exports): Float64Array;
@@ -142,13 +159,13 @@ export function splitGeos(
   groups?: [string, string][],
 ): { names: string[]; series: { days: number[]; geos: GeoColumn; values: number[] }[] };
 export function packGeoSpec(spec: unknown): Uint8Array;
-export function unpackPreparedGeo(bytes: Uint8Array): PreparedGeo;
 // The table of a geo model has its series as `GeoModelValues` takes them; `geos` is empty for a
 // national table.
 export interface PreparedGeo {
   geos: string[];
   population: number[];
   ignored_population: string[];
+  ignored_population_count: number;
   absent_geos: { source: string; geos: string[] }[];
   table: unknown;
 }

@@ -7,7 +7,7 @@
 /// Returns the number of f64s, or `ERROR_INPUT`.
 #export_name("mmm_recurring_peaks")
 pub fn recurring_peaks(periods_per_year : Double) -> Int32 {
-  guard periods_per_year >= 1.0 else { return ERROR_INPUT }
+  guard is_year(periods_per_year) else { return ERROR_INPUT }
   let kpi = @wasmio.input_f64s()
   let out : Array[Double] = []
   for run in @reliability.recurring_peaks(kpi, periods_per_year) {
@@ -22,7 +22,7 @@ pub fn recurring_peaks(periods_per_year : Double) -> Int32 {
 /// "Reliability labels", `calendar_share`). Returns 1, or `ERROR_INPUT`.
 #export_name("mmm_calendar_share")
 pub fn calendar_share(periods_per_year : Double) -> Int32 {
-  guard periods_per_year >= 1.0 else { return ERROR_INPUT }
+  guard is_year(periods_per_year) else { return ERROR_INPUT }
   let x = @wasmio.input_f64s()
   written([@reliability.calendar_share(x, periods_per_year)])
 }

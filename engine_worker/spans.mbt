@@ -13,8 +13,7 @@ pub fn spans() -> Int32 {
     return ERROR_INPUT
   }
   let found = @post.spans(pooled_draws(), b.model, b.kpi, b.spend, parts) catch {
-    @post.Segment(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let out = []
   for span in found {
@@ -53,8 +52,7 @@ pub fn period_curves(periods : Int32) -> Int32 {
     set,
     multipliers,
   ) catch {
-    @post.PeriodSet(..) | @post.Multiplier(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let out = []
   for c in found {
@@ -89,8 +87,7 @@ pub fn period_trial(periods : Int32) -> Int32 {
     set,
     multipliers,
   ) catch {
-    @post.PeriodSet(..) | @post.Multiplier(..) => return ERROR_PLAN
-    _ => return ERROR_INPUT
+    error => return plan_error_code(error)
   }
   let out = []
   for c in found.channels {

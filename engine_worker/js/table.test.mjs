@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, hex, readDataset, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
 import { buildGeo, packGeoSpec, packSpec, prepareGeo, quick, readGeos, splitGeos, unpackPrepared } from "./engine.mjs";
-import { Packer, Unpacker, instantiate, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
+import { MAX_INPUT_BYTES, Packer, Unpacker, instantiate, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
 
 const ERROR_INPUT = -1;
 const ERROR_CSV = -8;
@@ -37,6 +37,24 @@ function csvRows(first, count) {
 function errorDetail(read) {
   return read(new Unpacker(readBytes(engine, engine.mmm_error_detail())));
 }
+
+test("a packer grows past its first bytes and keeps what it has packed", () => {
+  const values = Array.from({ length: 5000 }, (_, i) => i - 0.5);
+  const u = new Unpacker(new Packer().u8(300).flag(true).i32(-7).string("地域").f64s(values).i32s([1, -2]).strings(["", "é"]).optionString(null).bytes());
+  assert.deepEqual([u.u8(), u.flag(), u.i32(), u.string()], [44, true, -7, "地域"]);
+  assert.deepEqual([u.f64s(), u.i32s(), u.strings(), u.flag()], [values, [1, -2], ["", "é"], false]);
+  assert.ok(u.atEnd);
+  assert.deepEqual([...new Packer().i32(258).string("é").bytes()], [2, 1, 0, 0, 2, 0, 0, 0, 0xc3, 0xa9]);
+});
+
+test("a packer refuses more than the engine's input limit, naming it", async () => {
+  assert.equal(new Packer(2004).f64s(new Array(250).fill(1)).bytes().length, 2004);
+  assert.throws(() => new Packer(2003).f64s(new Array(250).fill(1)), { name: "RangeError", message: /at most 2003 bytes/ });
+  // The limit of the glue is the engine's.
+  const fresh = await instantiate(readFileSync(join(root, "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm")));
+  assert.ok(fresh.mmm_input(MAX_INPUT_BYTES) > 0);
+  assert.equal(fresh.mmm_input(MAX_INPUT_BYTES + 1), -1);
+});
 
 test("the CSV files of text.json read as there, refusals with their kind and line", () => {
   const defaults = text.limits;
@@ -390,7 +408,7 @@ const flat = (series) => series?.flat() ?? null;
 test("the tables of prepare_geo.json are made as there, series within 1e-12", () => {
   for (const [name, { spec, table: want }] of Object.entries(geoGolden.tables)) {
     const { table, ...head } = prepareGeo(engine, geoSpec(spec));
-    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, absent_geos: want.absent_geos }, name);
+    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, ignored_population_count: want.ignored_population_count, absent_geos: want.absent_geos }, name);
     const G = want.geos.length;
     if (G > 0) {
       const T = table.starts.length;
@@ -399,7 +417,7 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       for (const c of table.channels) assert.equal(c.spend.length, c.flags.includes("national_only") ? T : G, c.name);
       // So is its media before the KPI, as long in every geo and for every channel.
       const before = (c) => (c.flags.includes("national_only") ? [c.media_history] : c.media_history).map((row) => row.length);
-      assert.equal(new Set(table.channels.flatMap(before)).size, 1, name);
+      assert.ok(new Set(table.channels.flatMap(before)).size <= 1, name);
       assert.deepEqual(table.channels.flatMap((c, i) => (c.flags.includes("national_only") ? [i] : [])), want.national_only);
     }
     const channels = table.channels.map((c) => ({

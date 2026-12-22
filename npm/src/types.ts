@@ -726,8 +726,9 @@ export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels"
 export interface GeoPreparation {
   /** The table of a geo model, or a national one for the country or a KPI of one geo (`isGeoTable` tells). */
   table: PreparedTable | PreparedGeoTable;
-  /** The rows of the population table whose geo the project does not have. */
+  /** The rows of the population table whose geo the project does not have: the first 20, and the number of all. */
   ignored_population: string[];
+  ignored_population_count: number;
   /** Per source of a channel, the geos of the project (after `groups`) its file has no row of: they count as zero. Only sources that lack some. */
   absent_geos: { source: string; geos: string[] }[];
 }

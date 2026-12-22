@@ -201,9 +201,9 @@ export function build(e, model) {
 
 // A geo series (MODEL.md "Geography"): one series of T values that every geo reads, or one per
 // geo, in the order of the KPI's geos.
-const isNational = (series) => typeof series[0] === "number";
+export const isPerGeo = (series) => typeof series[0] === "object" && series[0] !== null;
 
-const rowsOf = (series) => (isNational(series) ? [series] : series);
+export const rowsOf = (series) => (isPerGeo(series) ? series : [series]);
 
 // The most periods of media before the KPI any of the channels comes with.
 const historyLength = (channels) =>
@@ -212,20 +212,17 @@ const historyLength = (channels) =>
 // The values of `rows`, each after its row of `history` (a geo series, or none) and the zeros in
 // front of it that make every channel's as long as `H` (FORMATS.md "Engine exports").
 function withHistory(rows, history, H) {
-  const past = rowsOf(history ?? []);
-  if (past.length !== 0 && past.length !== rows.length) {
+  const past = history?.length > 0 ? rowsOf(history) : rows.map(() => []);
+  if (past.length !== rows.length) {
     throw new RangeError(`engine: the media before the KPI has ${past.length} rows for a series of ${rows.length}`);
   }
-  return rows.flatMap((row, g) => {
-    const before = past[g] ?? [];
-    return [...new Float64Array(H - before.length), ...before, ...row];
-  });
+  return rows.flatMap((row, g) => [...new Float64Array(H - past[g].length), ...past[g], ...row]);
 }
 
 // The rows of geo series `series`, each checked to have `T` values.
 function checkedRows(series, G, T) {
   const rows = rowsOf(series);
-  if (rows.length !== (isNational(series) ? 1 : G) || rows.some((row) => row.length !== T)) {
+  if (rows.length !== (isPerGeo(series) ? G : 1) || rows.some((row) => row.length !== T)) {
     throw new RangeError(`engine: a geo series has ${G} rows of ${T} values, or one row of ${T}`);
   }
   return rows;
@@ -245,14 +242,14 @@ export function buildGeo(e, model) {
   check(e, e.mmm_set_population());
   model.controls.forEach((series, k) => {
     writeInput(e, geoValues(series, G, T));
-    check(e, e.mmm_push_geo_control(isNational(series) ? 1 : 0, model.controlsPerCapita?.[k] ? 1 : 0));
+    check(e, e.mmm_push_geo_control(isPerGeo(series) ? 0 : 1, model.controlsPerCapita?.[k] ? 1 : 0));
   });
   const H = historyLength(model.channels);
   for (const c of model.channels) {
-    const national = isNational(c.spend);
+    const national = !isPerGeo(c.spend);
     const frequency = c.frequency ?? (national ? new Float64Array(T) : Array.from({ length: G }, () => new Float64Array(T)));
     const series = [c.spend, c.media, frequency];
-    if (series.some((s) => isNational(s) !== national)) throw new RangeError("engine: a channel's series are all national or all per geo");
+    if (series.some((s) => isPerGeo(s) === national)) throw new RangeError("engine: a channel's series are all national or all per geo");
     const [spend, media, times] = series.map((s) => checkedRows(s, G, T));
     writeInput(e, [
       ...priorsOf(e, c),
@@ -485,7 +482,7 @@ export function splitGeos(e, column, geoColumn, days, values, groups = []) {
 export function splitValues(e, column, values) {
   writeBytes(e, new Packer().f64s(Array.from(values, (v) => v ?? NaN)).bytes());
   const u = new Unpacker(bytes(e, e.mmm_split_values(column)));
-  const names = u.list((s) => s.string());
+  const names = u.strings();
   return { names, totals: u.f64s() };
 }
 
@@ -579,12 +576,13 @@ function takePrepared(u) {
 
 // The packed output of mmm_prepare_geo. In the table of a geo model the KPI is one row per geo, and
 // every other series one row per geo or, when national, one series: as `buildGeo` takes them.
-export function unpackPreparedGeo(bytesOf) {
+function unpackPreparedGeo(bytesOf) {
   const u = new Unpacker(bytesOf);
   const head = {
     geos: u.strings(),
     population: u.f64s(),
     ignored_population: u.strings(),
+    ignored_population_count: u.i32(),
     absent_geos: u.list((a) => ({ source: a.string(), geos: a.strings() })),
   };
   const nationalOnly = u.i32s();

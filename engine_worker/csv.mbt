@@ -137,6 +137,16 @@ pub fn read_dates(column : Int32) -> Int32 {
 }
 
 ///|
+/// The CSV file read last, or None without one or when it lacks one of `columns`.
+fn file_with(columns : Array[Int32]) -> @table.CsvTable? {
+  guard csv.val is Some(read) &&
+    columns.iter().all(c => c >= 0 && c < read.rows[0].length()) else {
+    return None
+  }
+  Some(read)
+}
+
+///|
 /// The cells of column `column` in the data rows of a file.
 fn column_cells(read : @table.CsvTable, column : Int32) -> Array[String] {
   Array::makei(read.rows.length() - 1, row => read.rows[row + 1][column])
@@ -155,9 +165,7 @@ fn read_groups(r : @wasmio.Reader) -> Array[(String, String)] {
 /// `ERROR_PREPARE`, or `ERROR_INPUT` for input that does not match its rows.
 #export_name("mmm_split")
 pub fn split(column : Int32) -> Int32 {
-  guard csv.val is Some(read) && column >= 0 && column < read.rows[0].length() else {
-    return ERROR_INPUT
-  }
+  guard file_with([column]) is Some(read) else { return ERROR_INPUT }
   let n = read.rows.length() - 1
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
   let days = r.i32s()
@@ -189,9 +197,7 @@ pub fn split(column : Int32) -> Int32 {
 /// channels. Returns the number of bytes, `ERROR_PREPARE`, or `ERROR_INPUT`.
 #export_name("mmm_split_values")
 pub fn split_values(column : Int32) -> Int32 {
-  guard csv.val is Some(read) && column >= 0 && column < read.rows[0].length() else {
-    return ERROR_INPUT
-  }
+  guard file_with([column]) is Some(read) else { return ERROR_INPUT }
   let n = read.rows.length() - 1
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
   let values = r.f64s().map(nan_to_none)

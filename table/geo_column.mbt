@@ -4,31 +4,16 @@
 ///|
 /// The distinct geos of a `geo` column in order of appearance and the index of each row's geo
 /// among them (`read_geos` in `prepare_reference.py`). A blank geo and more than
-/// `MAX_SPLIT_VALUES` geos are refused, the count kept before anything is made per geo.
+/// `MAX_SPLIT_VALUES` geos are refused.
 pub fn read_geos(
   cells : Array[String],
 ) -> (Array[String], Array[Int32]) raise PrepareError {
-  let names : Array[String] = []
-  // Looked up only: the order comes from `names`.
-  let index : Map[String, Int32] = Map([])
-  let index_of_row = Array::make(cells.length(), 0)
-  for row, cell in cells {
-    if cell == "" {
-      raise refuse(BlankGeo)
-    }
-    index_of_row[row] = match index.get(cell) {
-      Some(at) => at
-      None => {
-        if names.length() == MAX_SPLIT_VALUES {
-          raise refuse(TooManyGeos)
-        }
-        index.set(cell, names.length())
-        names.push(cell)
-        names.length() - 1
-      }
-    }
-  }
-  (names, index_of_row)
+  index_names(
+    cells,
+    most=MAX_SPLIT_VALUES,
+    blank=BlankGeo,
+    too_many=TooManyGeos,
+  )
 }
 
 ///|
@@ -54,7 +39,7 @@ pub fn split_geos(
   if keys.length() != n || cells.length() != n || values.length() != n {
     raise refuse(BadSource)
   }
-  let (names, name_of) = split_names(keys)
+  let (names, name_of) = split_names(keys, MAX_SPLIT_CHANNELS)
   let (geos, geo_of) = read_geos(cells)
   let rows_of_name : Array[Array[Int32]] = Array::makei(names.length(), _ => [])
   for row, name in name_of {

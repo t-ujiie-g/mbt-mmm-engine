@@ -58,23 +58,3 @@ fn normalise_unit(unit : Int32) -> Int32 {
     unit
   }
 }
-
-///|
-/// A cell as numbers and dates read it (FORMATS.md "Input files", "Characters"): blanks dropped
-/// at both ends and full-width characters turned into ASCII; blanks inside the cell stay.
-pub fn normalise(text : String) -> String {
-  let cell = Cell::new(text)
-  let out = StringBuilder()
-  let end = cell.start + cell.length
-  let mut unchanged_from = cell.start
-  for i in cell.start..<end {
-    let unit = normalise_unit(text[i].to_int())
-    if unit != text[i].to_int() {
-      out.write_view(text[unchanged_from:i])
-      out.write_char(unit.unsafe_to_char())
-      unchanged_from = i + 1
-    }
-  }
-  out.write_view(text[unchanged_from:end])
-  out.to_string()
-}

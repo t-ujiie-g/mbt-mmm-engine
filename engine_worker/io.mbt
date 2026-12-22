@@ -46,7 +46,7 @@ pub const ERROR_OUTPUT : Int32 = -6
 
 ///|
 /// A plan the engine refuses: bounds or a budget of a reallocation
-/// (`@post.ReallocationError`), a forecast's plan (`@post.PlanError`).
+/// (`@post.ReallocationError`), a forecast's plan (`@post.PlanError`). `plan_error_code` gives it.
 pub const ERROR_PLAN : Int32 = -7
 
 ///|
@@ -63,6 +63,28 @@ pub const ERROR_PREPARE : Int32 = -9
 /// A national control of a geo model asked for per capita
 /// (`@model.NationalPerCapita`).
 pub const ERROR_NATIONAL_PER_CAPITA : Int32 = -10
+
+///|
+/// The code of what `@post` refuses in a plan, a span, a set of periods or a reallocation.
+fn plan_error_code(error : Error) -> Int32 {
+  match error {
+    @post.Horizon(..)
+    | @post.ControlPlan(..)
+    | @post.MediaPlan(..)
+    | @post.FrequencyPlan(..)
+    | @post.BaseColumns(..)
+    | @post.ActualKpi
+    | @post.Segment(..)
+    | @post.EventLength(..)
+    | @post.PeriodSet(..)
+    | @post.Multiplier(..)
+    | @post.BoundsLength(..)
+    | @post.Bounds(..)
+    | @post.Budget
+    | @post.Steps(..) => ERROR_PLAN
+    _ => ERROR_INPUT
+  }
+}
 
 ///|
 /// The packed detail of the last `ERROR_CSV` or `ERROR_PREPARE`.
@@ -168,6 +190,21 @@ const INT32_MIN : Double = -2147483648.0
 
 ///|
 const INT32_MAX : Double = 2147483647.0
+
+///|
+/// The most periods a year may have: the data is compared with two years, counted in an `Int32`.
+const MAX_PERIODS_PER_YEAR : Double = 1073741823.0
+
+///|
+/// Whether a year may have `periods` periods; not when it is NaN.
+fn is_year(periods : Double) -> Bool {
+  periods >= 1.0 && periods <= MAX_PERIODS_PER_YEAR
+}
+
+///|
+/// The most f64s a baseline or the draws of a plan may take, 1 GiB: computing holds copies of them,
+/// and a browser gives a wasm instance a few GiB.
+const MAX_WORKING_VALUES : Int64 = 134217728L
 
 ///|
 /// Whether `v` is a whole number that an `Int32` holds.

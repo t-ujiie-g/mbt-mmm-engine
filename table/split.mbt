@@ -17,28 +17,11 @@ pub fn split_values(
   if keys.length() != values.length() {
     raise refuse(BadSource)
   }
-  let names : Array[String] = []
-  let totals : Array[Double] = []
-  // Looked up only: the order comes from `names`.
-  let index : Map[String, Int32] = Map([])
-  for row, key in keys {
-    if key == "" {
-      raise refuse(BlankSplitValue)
-    }
-    let at = match index.get(key) {
-      Some(i) => i
-      None => {
-        if names.length() == MAX_SPLIT_VALUES {
-          raise refuse(TooManySplitValues)
-        }
-        index.set(key, names.length())
-        names.push(key)
-        totals.push(0.0)
-        names.length() - 1
-      }
-    }
-    if values[row] is Some(value) {
-      totals[at] += value
+  let (names, index_of_row) = split_names(keys, MAX_SPLIT_VALUES)
+  let totals = Array::make(names.length(), 0.0)
+  for row, value in values {
+    if value is Some(value) {
+      totals[index_of_row[row]] += value
     }
   }
   (names, totals)
@@ -52,16 +35,8 @@ pub fn group_keys(
   keys : Array[String],
   groups : Array[(String, String)],
 ) -> Array[String] raise PrepareError {
-  let target : Map[String, String] = Map([])
-  for group in groups {
-    if group.1 == "" {
-      raise refuse(BlankSplitValue)
-    }
-    if !target.contains(group.0) {
-      target.set(group.0, group.1)
-    }
-  }
-  keys.map(key => target.get(key).unwrap_or(key))
+  let targets = targets_of(groups, blank=BlankSplitValue)
+  keys.map(key => targets.get(key).unwrap_or(key))
 }
 
 ///|
@@ -76,7 +51,7 @@ pub fn split_sum(
   if days.length() != keys.length() || days.length() != values.length() {
     raise refuse(BadSource)
   }
-  let (names, index_of_row) = split_names(keys)
+  let (names, index_of_row) = split_names(keys, MAX_SPLIT_CHANNELS)
   let distinct = distinct_sorted(days)
   let series = Array::makei(names.length(), _ => {
     Array::make(distinct.length(), 0.0)
@@ -91,32 +66,11 @@ pub fn split_sum(
 }
 
 ///|
-/// The distinct values of a `split` column in order of appearance, at most `MAX_SPLIT_CHANNELS`,
-/// and the index of each row's value among them.
+/// The distinct values of a `split` column in order of appearance, at most `most`, and the index of
+/// each row's value among them.
 fn split_names(
   keys : Array[String],
+  most : Int32,
 ) -> (Array[String], Array[Int32]) raise PrepareError {
-  let names : Array[String] = []
-  let index_of_row = Array::make(keys.length(), 0)
-  for row, key in keys {
-    if key == "" {
-      raise refuse(BlankSplitValue)
-    }
-    let mut found = -1
-    for i, name in names {
-      if name == key {
-        found = i
-        break
-      }
-    }
-    if found < 0 {
-      if names.length() == MAX_SPLIT_CHANNELS {
-        raise refuse(TooManySplitValues)
-      }
-      found = names.length()
-      names.push(key)
-    }
-    index_of_row[row] = found
-  }
-  (names, index_of_row)
+  index_names(keys, most~, blank=BlankSplitValue, too_many=TooManySplitValues)
 }

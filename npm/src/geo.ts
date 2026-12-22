@@ -1,5 +1,6 @@
 // Models of several geos (MODEL.md "Geography") beside the national ones: telling the two apart, and
 // the series of the country from those of the geos. Rows are geos, in the order of the table's.
+import * as glue from "../../engine_worker/js/engine.mjs";
 import type { AnyModel, GeoModel, GeoSeries, PreparedGeoTable, PreparedTable } from "./types.ts";
 
 /** A call that takes a national model only, given a model of geos (MODEL.md "Results of a geo model"). */
@@ -14,7 +15,10 @@ export class GeoModelError extends Error {
 }
 
 /** Whether `series` has a row per geo; one series of numbers is national. */
-export const isPerGeo = (series: GeoSeries): series is ArrayLike<number>[] => typeof series[0] === "object" && series[0] !== null;
+export const isPerGeo: (series: GeoSeries) => series is ArrayLike<number>[] = glue.isPerGeo;
+
+/** The rows of `series`: one per geo, or the one of a national series. */
+export const rowsOf: (series: GeoSeries) => ArrayLike<number>[] = glue.rowsOf;
 
 /** Whether `model` is a model of geos: its KPI has a row per geo. */
 export const isGeoModel = (model: AnyModel): model is GeoModel => isPerGeo(model.kpi);
