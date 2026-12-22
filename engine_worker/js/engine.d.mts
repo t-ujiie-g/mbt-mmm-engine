@@ -62,6 +62,7 @@ export interface GeoModelValues {
 export const LEVELS: readonly string[];
 export const FLAGS: readonly string[];
 export const INPUT_FLAGS: readonly string[];
+export const NATIONAL_ONLY: string;
 export const NEXT_MOVE_FLAGS: readonly string[];
 export const EVENT_FLAGS: readonly string[];
 export const ROLES: readonly string[];
@@ -115,6 +116,32 @@ export function splitValues(e: Exports, column: number, values: (number | null)[
 export function packSpec(spec: unknown): Uint8Array;
 export function unpackPrepared(bytes: Uint8Array): unknown;
 export function prepare(e: Exports, spec: unknown): unknown;
+// The geo of each row of a source, as an index into the geos its file names.
+export interface GeoColumn {
+  names: string[];
+  index: number[];
+}
+
+export function readGeos(e: Exports, column: number): GeoColumn;
+export function splitGeos(
+  e: Exports,
+  column: number,
+  geoColumn: number,
+  days: number[],
+  values: (number | null)[],
+  groups?: [string, string][],
+): { names: string[]; series: { days: number[]; geos: GeoColumn; values: number[] }[] };
+export function packGeoSpec(spec: unknown): Uint8Array;
+export function unpackPreparedGeo(bytes: Uint8Array): PreparedGeo;
+// The table of a geo model has its series as `GeoModelValues` takes them; `geos` is empty for a
+// national table.
+export interface PreparedGeo {
+  geos: string[];
+  population: number[];
+  ignored_population: string[];
+  table: unknown;
+}
+export function prepareGeo(e: Exports, spec: unknown): PreparedGeo;
 export function limits(e: Exports): Record<string, number>;
 export function defaultReallocation(e: Exports): { range: number; steps: number };
 export function reallocate(

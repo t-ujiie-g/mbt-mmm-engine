@@ -58,15 +58,21 @@ pub fn normalise(String) -> String
 
 pub fn prepare(Spec) -> Prepared raise PrepareError
 
+pub fn prepare_geo(GeoSpec, max_geos~ : Int32) -> PreparedGeo raise PrepareError
+
 pub fn read_csv(String, delimiter? : Char, max_file_bytes? : Int32, max_rows? : Int32, max_columns? : Int32, max_field_length? : Int32, max_cells? : Int32) -> CsvTable raise CsvError
 
 pub fn read_date(String) -> (DateKind, Int32) raise DateError
 
 pub fn read_date_column(Array[Array[String]], Int32) -> DateColumn raise ColumnError
 
+pub fn read_geos(Array[String]) -> (Array[String], Array[Int32]) raise PrepareError
+
 pub fn read_number(String) -> Double? raise NumberError
 
 pub fn read_number_column(Array[Array[String]], Int32) -> NumberColumn raise ColumnError
+
+pub fn split_geos(Array[Int32], Array[String], Array[String], Array[Double?]) -> (Array[String], Array[String], Array[GeoRows]) raise PrepareError
 
 pub fn split_sum(Array[Int32], Array[String], Array[Double?]) -> (Array[String], Array[Int32], Array[Array[Double]]) raise PrepareError
 
@@ -111,10 +117,11 @@ pub suberror NumberError {
 }
 
 pub suberror PrepareError {
-  PrepareError(PrepareKind, source~ : String, days~ : Array[Int32], count~ : Int32)
+  PrepareError(PrepareKind, source~ : String, days~ : Array[Int32], count~ : Int32, geos~ : Array[String])
 }
 pub fn PrepareError::count(Self) -> Int32
 pub fn PrepareError::days(Self) -> Array[Int32]
+pub fn PrepareError::geos(Self) -> Array[String]
 pub fn PrepareError::kind(Self) -> PrepareKind
 pub fn PrepareError::source(Self) -> String
 
@@ -164,6 +171,20 @@ pub(all) enum Effect {
   Share
 }
 
+pub struct GeoRows {
+  days : Array[Int32]
+  geos : Array[Int32]
+  values : Array[Double?]
+}
+
+pub(all) struct GeoSpec {
+  spec : Spec
+  geos : Array[Array[String]?]
+  population : Population
+  groups : Array[(String, String)]
+  country : Bool
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Granularity {
   Daily
@@ -191,6 +212,11 @@ pub struct NumberColumn {
   bad_count : Int32
 }
 
+pub(all) struct Population {
+  geos : Array[String]
+  values : Array[Double?]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum PrepareKind {
   MixedDates
@@ -212,6 +238,15 @@ pub(all) enum PrepareKind {
   BadSource
   TooLarge
   NotDaily
+  BlankGeo
+  TooManyGeos
+  KpiWithoutGeo
+  UnknownGeo
+  MixedGeoChannel
+  BadPopulation
+  MissingPopulation
+  GeoPeriodsDiffer
+  ReachOverGeos
 }
 pub fn PrepareKind::name(Self) -> String
 
@@ -243,6 +278,14 @@ pub struct PreparedChannel {
 pub struct PreparedControl {
   name : String
   values : Array[Double]
+}
+
+pub struct PreparedGeo {
+  geos : Array[String]
+  population : Array[Double]
+  ignored_population : Array[String]
+  national_only : Array[Int32]
+  table : Prepared
 }
 
 #derive(Eq, @debug.Debug)

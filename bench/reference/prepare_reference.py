@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+from geo_reference import MAX_GEOS
 from table_reference import MAX_REPORTED_ROWS, MAX_YEAR, MIN_YEAR, civil_from_days, days_from_civil, weekday
 
 DAY, WEEK, MONTH = "day", "week", "month"
@@ -52,21 +53,34 @@ KINDS = (
     "too_large",
     "not_daily",
 )
+# The refusals of a project with a geo column (FORMATS.md "Geography"), besides KINDS.
+GEO_KINDS = (
+    "blank_geo",
+    "too_many_geos",
+    "kpi_without_geo",
+    "unknown_geo",
+    "mixed_geo_channel",
+    "bad_population",
+    "missing_population",
+    "geo_periods_differ",
+    "reach_over_geos",
+)
 
 
 class PrepareError(ValueError):
-    """An input the table cannot be made from: `kind` is one of KINDS, `source` the name of the
-    source, channel or interval it concerns, `days` the first MAX_REPORTED_ROWS of the days to
-    show with it and `count` the number of all of them."""
+    """An input the table cannot be made from: `kind` is one of KINDS or GEO_KINDS, `source` the name
+    of the source, channel or interval it concerns, `days` and `geos` the first MAX_REPORTED_ROWS
+    of the days and geos to show with it and `count` the number of all the days."""
 
-    def __init__(self, kind: str, source: str = "", days: list[int] | None = None):
-        assert kind in KINDS
+    def __init__(self, kind: str, source: str = "", days: list[int] | None = None, geos: list[str] | None = None):
+        assert kind in KINDS + GEO_KINDS
         super().__init__(f"{kind}: {source}" if source else kind)
         days = [] if days is None else days
         self.kind = kind
         self.source = source
         self.days = days[:MAX_REPORTED_ROWS]
         self.count = len(days)
+        self.geos = [] if geos is None else geos[:MAX_REPORTED_ROWS]
 
 
 # --- The calendar ----------------------------------------------------------------------------------
@@ -376,10 +390,10 @@ def _reach(reach: dict, frequency: dict, starts: list[int], period: str) -> tupl
     return people, times
 
 
-def prepare(spec: dict) -> dict:
-    """From the sources of a project to the model's table (FORMATS.md "Data preparation"); `spec`
-    has the fields of the packed sources of `mmm_prepare` (FORMATS.md "Engine exports"), a blank
-    cell `None` and each interval's `ranges` of days."""
+def _used_sources(spec: dict) -> tuple[dict, list[dict], list[list[dict]]]:
+    """The KPI, the sources the channels and controls name (the KPI first), and the groups that
+    bound the kept periods: each source on its own, but those joined for one channel and role
+    together. Refuses what does not make a project."""
     sources = {source["name"]: source for source in spec["sources"]}
 
     def find(name: str) -> dict:
@@ -392,8 +406,6 @@ def prepare(spec: dict) -> dict:
         raise PrepareError("no_kpi")
     kpi = kpis[0]
     used = [kpi]
-    # The coverage that bounds the kept periods: each source on its own, but the sources joined
-    # for one channel and role together.
     covered = [[kpi]]
     for channel in spec["channels"]:
         has_reach = channel["reach"] is not None
@@ -402,7 +414,7 @@ def prepare(spec: dict) -> dict:
         if not has_reach and not channel["media"] and not channel["spend"]:
             raise PrepareError("bad_channel", channel["name"])
         for role in ("spend", "media", "reach", "frequency"):
-            names = channel[role] if role in ("spend", "media") else [] if channel[role] is None else [channel[role]]
+            names = _names(channel, role)
             if len(set(names)) != len(names):
                 raise PrepareError("bad_channel", channel["name"])
             joined = []
@@ -418,80 +430,94 @@ def prepare(spec: dict) -> dict:
             raise PrepareError("bad_source", control["source"])
         used.append(find(control["source"]))
         covered.append([find(control["source"])])
-    for source in used:
-        check_source(source)
+    return kpi, used, covered
 
-    if spec.get("daily", False):
-        for source in used:
-            if source["granularity"] != DAY:
-                raise PrepareError("not_daily", source["name"])
-        period = DAY
-    else:
-        period = model_period([source["granularity"] for source in used])
+
+def _names(channel: dict, role: str) -> list[str]:
+    """The names of a channel's sources of one role."""
+    if role in ("spend", "media"):
+        return channel[role]
+    return [] if channel[role] is None else [channel[role]]
+
+
+def _period_of(spec: dict, used: list[dict]) -> str:
+    """The period of the model (FORMATS.md "Data preparation", 2)."""
+    if not spec.get("daily", False):
+        return model_period([source["granularity"] for source in used])
+    for source in used:
+        if source["granularity"] != DAY:
+            raise PrepareError("not_daily", source["name"])
+    return DAY
+
+
+def _covered_starts(covered: list[list[dict]], period: str) -> list[int]:
+    """The first days of the periods every group of sources covers."""
     first = max(_joined_coverage(sources)[0] for sources in covered)
     end = min(_joined_coverage(sources)[1] for sources in covered)
-    starts = period_starts(first, end, period) if first < end else []
-    if len(starts) < MIN_PERIODS:
-        raise PrepareError("too_few_periods")
-    last = period_end(starts[-1], period)
-    kpi_values = _finite(kpi["name"], starts, to_periods(kpi, starts, period))
+    return period_starts(first, end, period) if first < end else []
 
-    channels = []
-    left_out = []
-    for channel in spec["channels"]:
-        spend = _joined(channel["name"], [find(name) for name in channel["spend"]], starts, period)
-        frequency = None
-        if channel["reach"] is not None:
-            media, frequency = _reach(find(channel["reach"]), find(channel["frequency"]), starts, period)
-            variable = "reach_frequency"
-        else:
-            media = _joined(channel["name"], [find(name) for name in channel["media"]], starts, period) if channel["media"] else spend
-            variable = "media"
-        if all(value == 0.0 for value in media):
-            left_out.append(channel["name"])
-            continue
-        if channel["spend"] and all(value == 0.0 for value in spend):
-            raise PrepareError("spend_all_zero", channel["name"])
-        flags = []
-        if channel["outcome"]:
-            flags.append(REPORTED_OUTCOME)
-        if channel["kind"] == SEARCH and not any(control["search_volume"] for control in spec["controls"]):
-            flags.append(NO_SEARCH_VOLUME)
-        if channel["kind"] in DEMAND_KINDS:
-            flags.append(DEMAND_HARVESTING)
-        if spec["kpi_outcome"]:
-            flags.append(REPORTED_KPI)
-        paid = len(channel["spend"]) > 0
-        channels.append(
-            {
-                "name": channel["name"],
-                "variable": variable,
-                "effect": "roi" if paid else "share",
-                "spend": spend,
-                "media": media,
-                "frequency": frequency,
-                "flags": flags,
-                "delivery_without_spend": [s for s, x, c in zip(starts, media, spend) if paid and x > 0.0 and c == 0.0],
-                "spend_without_delivery": [s for s, x, c in zip(starts, media, spend) if paid and c > 0.0 and x == 0.0],
-            }
-        )
 
-    controls = [
-        {"name": control["source"], "values": _finite(control["source"], starts, to_periods(find(control["source"]), starts, period, control["mean"]))}
-        for control in spec["controls"]
-    ]
+def _channel_series(spec: dict, channel: dict, starts: list[int], period: str) -> tuple[list[float], list[float], list[float] | None]:
+    """The spend, variable and frequency of a channel in each period."""
+    sources = {source["name"]: source for source in spec["sources"]}
+    spend = _joined(channel["name"], [sources[name] for name in channel["spend"]], starts, period)
+    if channel["reach"] is not None:
+        return spend, *_reach(sources[channel["reach"]], sources[channel["frequency"]], starts, period)
+    if channel["media"]:
+        return spend, _joined(channel["name"], [sources[name] for name in channel["media"]], starts, period), None
+    return spend, spend, None
+
+
+def _described(spec: dict, channel: dict, starts: list[int], spend: list[float], media: list[float], frequency: list[float] | None) -> dict | None:
+    """A channel of the table from its series, with its flags and reports, or None when its
+    variable is 0 throughout and it is left out."""
+    if all(value == 0.0 for value in media):
+        return None
+    paid = len(channel["spend"]) > 0
+    if paid and all(value == 0.0 for value in spend):
+        raise PrepareError("spend_all_zero", channel["name"])
+    flags = []
+    if channel["outcome"]:
+        flags.append(REPORTED_OUTCOME)
+    if channel["kind"] == SEARCH and not any(control["search_volume"] for control in spec["controls"]):
+        flags.append(NO_SEARCH_VOLUME)
+    if channel["kind"] in DEMAND_KINDS:
+        flags.append(DEMAND_HARVESTING)
+    if spec["kpi_outcome"]:
+        flags.append(REPORTED_KPI)
+    return {
+        "name": channel["name"],
+        "variable": "media" if channel["reach"] is None else "reach_frequency",
+        "effect": "roi" if paid else "share",
+        "spend": spend,
+        "media": media,
+        "frequency": frequency,
+        "flags": flags,
+        "delivery_without_spend": [s for s, x, c in zip(starts, media, spend) if paid and x > 0.0 and c == 0.0],
+        "spend_without_delivery": [s for s, x, c in zip(starts, media, spend) if paid and c > 0.0 and x == 0.0],
+    }
+
+
+def _control_series(spec: dict, control: dict, starts: list[int], period: str) -> list[float]:
+    source = {source["name"]: source for source in spec["sources"]}[control["source"]]
+    return _finite(source["name"], starts, to_periods(source, starts, period, control["mean"]))
+
+
+def _interval_controls(spec: dict, starts: list[int], period: str) -> list[dict]:
+    """The periods entered on a screen, as controls."""
+    controls = []
     for interval in spec["intervals"]:
         ranges = interval_days(interval["name"], [tuple(r) for r in interval["ranges"]])
         controls.append({"name": interval["name"], "values": interval_variable(ranges, starts, period)})
+    return controls
 
+
+def _reports(spec: dict, used: list[dict], starts: list[int], period: str) -> dict:
+    """What is reported of the sources: the days dropped, the sources spread over days and the
+    days two or more joined sources cover."""
+    sources = {source["name"]: source for source in spec["sources"]}
+    last = period_end(starts[-1], period)
     return {
-        "period": period,
-        "periods_per_year": PERIODS_PER_YEAR[period],
-        "starts": starts,
-        "kpi": kpi_values,
-        "channels": channels,
-        "controls": controls,
-        "left_out": left_out,
         "dropped_days": {
             source["name"]: sum(1 for day in range(*_coverage(source)) if day < starts[0] or day >= last) for source in used
         },
@@ -500,6 +526,353 @@ def prepare(spec: dict) -> dict:
             {"channel": channel["name"], "role": role, "days": days}
             for channel in spec["channels"]
             for role in ("spend", "media")
-            if (days := overlap_days([find(name) for name in channel[role]])) > 0
+            if (days := overlap_days([sources[name] for name in channel[role]])) > 0
         ],
+    }
+
+
+def prepare(spec: dict) -> dict:
+    """From the sources of a project to the model's table (FORMATS.md "Data preparation"); `spec`
+    has the fields of the packed sources of `mmm_prepare` (FORMATS.md "Engine exports"), a blank
+    cell `None` and each interval's `ranges` of days."""
+    kpi, used, covered = _used_sources(spec)
+    for source in used:
+        check_source(source)
+    period = _period_of(spec, used)
+    starts = _covered_starts(covered, period)
+    if len(starts) < MIN_PERIODS:
+        raise PrepareError("too_few_periods")
+    kpi_values = _finite(kpi["name"], starts, to_periods(kpi, starts, period))
+    described = [_described(spec, channel, starts, *_channel_series(spec, channel, starts, period)) for channel in spec["channels"]]
+    controls = [{"name": control["source"], "values": _control_series(spec, control, starts, period)} for control in spec["controls"]]
+    return {
+        "period": period,
+        "periods_per_year": PERIODS_PER_YEAR[period],
+        "starts": starts,
+        "kpi": kpi_values,
+        "channels": [channel for channel in described if channel is not None],
+        "controls": controls + _interval_controls(spec, starts, period),
+        "left_out": [channel["name"] for channel, made in zip(spec["channels"], described) if made is None],
+        **_reports(spec, used, starts, period),
+    }
+
+
+# --- Geography -------------------------------------------------------------------------------------
+
+
+def read_geos(cells: list[str]) -> tuple[list[str], list[int]]:
+    """The distinct geos of a `geo` column in the order they first appear, counted before anything
+    is made per geo, and the index of each row's geo."""
+    names: list[str] = []
+    index: dict[str, int] = {}
+    for cell in cells:
+        if cell == "":
+            raise PrepareError("blank_geo")
+        if cell not in index:
+            if len(names) == MAX_SPLIT_VALUES:
+                raise PrepareError("too_many_geos")
+            index[cell] = len(names)
+            names.append(cell)
+    return names, [index[cell] for cell in cells]
+
+
+def split_geos(days: list[int], keys: list[str], cells: list[str], values: list[float | None]) -> tuple[list[str], list[str], list[dict]]:
+    """The long rows of a file with a `split` column (`keys`) and a `geo` column (`cells`): the
+    names, the geos, and per name its rows, one per day and geo, by day then geo, values summed in
+    file order (None when all are blank). A day without a row is a blank row of its first geo."""
+    if not len(days) == len(keys) == len(cells) == len(values):
+        raise PrepareError("bad_source")
+    names, _, _ = split_sum(days, keys, values)
+    geos, geo_of = read_geos(cells)
+    parts = []
+    for name in names:
+        rows: dict[tuple[int, int], float | None] = {}
+        for day, key, geo, value in zip(days, keys, geo_of, values):
+            if key == name:
+                before = rows.get((day, geo))
+                rows[(day, geo)] = value if before is None else before if value is None else before + value
+        first_geo = geo_of[keys.index(name)]
+        for day in set(days) - {day for day, _ in rows}:
+            rows[(day, first_geo)] = None
+        order = sorted(rows)
+        parts.append({"days": [day for day, _ in order], "geos": [geo for _, geo in order], "values": [rows[at] for at in order]})
+    return names, geos, parts
+
+
+class _Groups:
+    """The mapping of geos to the geo each is put in; the first pair of a geo counts."""
+
+    def __init__(self, pairs: list[tuple[str, str]]):
+        self.target: dict[str, str] = {}
+        for geo, target in pairs:
+            if target == "":
+                raise PrepareError("blank_geo")
+            self.target.setdefault(geo, target)
+
+    def of(self, geo: str) -> str:
+        return self.target.get(geo, geo)
+
+
+def _check_geo_rows(source: dict) -> None:
+    """Refuses a source with a geo column that cannot be read as rows, or with too many geos."""
+    check_shape(source)
+    if len(source["geos"]) != len(source["days"]):
+        raise PrepareError("bad_source", source["name"])
+    blank = [day for day, geo in zip(source["days"], source["geos"]) if geo == ""]
+    if blank:
+        raise PrepareError("blank_geo", source["name"], blank)
+    if len(set(source["geos"])) > MAX_SPLIT_VALUES:
+        raise PrepareError("too_many_geos", source["name"])
+
+
+class _Population:
+    """The population table of a project whose sources name the geos `named` (after the mapping):
+    the population of each of its rows, their sums per geo of the project, and the rows ignored."""
+
+    def __init__(self, table: dict, groups: _Groups, named: list[str]):
+        if len(table["geos"]) != len(table["values"]):
+            raise PrepareError("bad_population")
+        self.rows: dict[str, float] = {}
+        self.sums: dict[str, float] = {}
+        self.ignored: list[str] = []
+        bad = []
+        for geo, value in zip(table["geos"], table["values"]):
+            target = groups.of(geo)
+            if target not in named:
+                self.ignored.append(geo)
+            elif geo in self.rows or value is None or not math.isfinite(value) or value <= 0.0:
+                bad.append(geo)
+            else:
+                self.rows[geo] = value
+                self.sums[target] = self.sums.get(target, 0.0) + value
+        if bad or not math.isfinite(sum(self.sums.values())):
+            raise PrepareError("bad_population", geos=bad)
+
+    def of_project(self, geos: list[str]) -> list[float]:
+        """The population of each geo of the project, the sum of the geos put in it."""
+        return self._found(geos, self.sums)
+
+    def of_file(self, geos: list[str]) -> list[float]:
+        """The population of each geo as a file names it: its own row, else the sum of the geos
+        put in it (a file by area beside a table by prefecture)."""
+        return self._found(geos, {**self.sums, **self.rows})
+
+    def _found(self, geos: list[str], people: dict[str, float]) -> list[float]:
+        missing = [geo for geo in geos if geo not in people]
+        if missing:
+            raise PrepareError("missing_population", geos=missing)
+        return [people[geo] for geo in geos]
+
+
+def _join_rows(source: dict, members: list[str], mean: bool, people: _Population | None) -> dict:
+    """The rows of the geos `members` of a source as one source, one row a day: rows of a day are
+    summed in file order, or for a mean of several geos averaged with their populations."""
+    role = source["role"]
+    activity = role in ("spend", "media", "reach", "frequency")
+    summed = role in ("kpi", "spend", "media") or (role == "control" and not mean)
+    if role in ("reach", "frequency") and len(members) > 1:
+        raise PrepareError("reach_over_geos", source["name"], geos=members)
+    rows: dict[int, list[tuple[str, float | None]]] = {}
+    for day, geo, value in zip(source["days"], source["geos"], source["values"]):
+        if geo in members:
+            rows.setdefault(day, []).append((geo, value))
+    days = sorted(rows)
+    if not summed:
+        repeated = [day for day in days if len({geo for geo, _ in rows[day]}) < len(rows[day])]
+        if repeated:
+            raise PrepareError("duplicate_date", source["name"], repeated)
+    if not activity:
+        gaps = [day for day in days if len({geo for geo, _ in rows[day]}) < len(members)]
+        if gaps:
+            absent = [geo for geo in members if any(geo not in [g for g, _ in rows[day]] for day in gaps)]
+            raise PrepareError("missing_kpi" if role == "kpi" else "missing_control", source["name"], gaps, absent)
+    weight = dict(zip(members, people.of_file(members))) if mean and len(members) > 1 else None
+    values: list[float | None] = []
+    for day in days:
+        known = [(geo, value) for geo, value in rows[day] if value is not None]
+        if not known or (not activity and len(known) < len(rows[day])):
+            values.append(None)
+        elif weight is not None:
+            values.append(_total([weight[geo] * value for geo, value in known]) / _total([weight[geo] for geo, _ in known]))
+        else:
+            values.append(_total([value for _, value in known]))
+    if activity:
+        # As in a split, a date of the file at which these geos have no row is a blank one.
+        value_of = dict(zip(days, values))
+        days = sorted(set(source["days"]))
+        values = [value_of.get(day) for day in days]
+    return {**source, "geos": None, "days": days, "values": values}
+
+
+def _total(values: list[float]) -> float:
+    total = values[0]
+    for value in values[1:]:
+        total += value
+    return total
+
+
+def _in_geo(geo: str, call):
+    """What `call` gives, its refusal naming the geo."""
+    try:
+        return call()
+    except PrepareError as error:
+        named = PrepareError(error.kind, error.source, error.days, error.geos or [geo])
+        named.count = error.count
+        raise named from None
+
+
+def prepare_geo(spec: dict) -> dict:
+    """The table of a project with a geo column (FORMATS.md "Geography"): `prepare`'s `spec`, a
+    source's `geos` the geo of each row (None without the column), and `population`, `groups` and
+    `country`. `table` has `prepare`'s fields, `national_only` the positions of its channels without a
+    series per geo; `geos` is empty when the table is the country's."""
+    kpi, used, _ = _used_sources(spec)
+    per_geo = {source["name"] for source in used if source.get("geos") is not None}
+    if not per_geo:
+        return _national(prepare(spec), None)
+    groups = _Groups(spec["groups"])
+    names = [source["name"] for source in spec["sources"]]
+    for source in used:
+        if names.count(source["name"]) > 1:
+            raise PrepareError("bad_source", source["name"])
+        if source["name"] in per_geo:
+            _check_geo_rows(source)
+    # Per source its geos, and those of the project they are put in, in the order they appear.
+    raw = {source["name"]: list(dict.fromkeys(source["geos"])) for source in used if source["name"] in per_geo}
+    put_in = {name: list(dict.fromkeys(groups.of(geo) for geo in geos)) for name, geos in raw.items()}
+    means = _means(spec, per_geo)
+    geos = _project_geos(spec, kpi, used, groups, raw, put_in)
+
+    named = list(dict.fromkeys(geo for geos_of in put_in.values() for geo in geos_of))
+
+    if spec["country"] or len(geos) == 1:
+        # The country needs the populations for a mean over several geos alone.
+        averaged = any(len(raw[name]) > 1 for name in means)
+        people = _Population(spec["population"], groups, named) if averaged else None
+        joined = [_join_rows(s, raw[s["name"]], s["name"] in means, people) if s["name"] in per_geo else s for s in spec["sources"]]
+        made = prepare({**spec, "sources": joined})
+        return _national(made, people)
+
+    if len(geos) > MAX_GEOS:
+        raise PrepareError("too_many_geos", kpi["name"])
+    for channel in spec["channels"]:
+        if len({name in per_geo for role in ("spend", "media", "reach", "frequency") for name in _names(channel, role)}) > 1:
+            raise PrepareError("mixed_geo_channel", channel["name"])
+    people = _Population(spec["population"], groups, named)
+    populations = people.of_project(geos)
+    period = _period_of(spec, used)
+    for source in used:
+        if source["name"] not in per_geo:
+            check_source(source)
+
+    def spec_of(geo: str) -> dict:
+        """The project of one geo: the rows of that geo, and the national sources."""
+        sources = []
+        for source in spec["sources"]:
+            if source["name"] in per_geo:
+                members = [member for member in raw[source["name"]] if groups.of(member) == geo]
+                source = _join_rows(source, members, source["name"] in means, people)
+                check_source(source)
+            sources.append(source)
+        return {**spec, "sources": sources}
+
+    specs = [_in_geo(geo, lambda geo=geo: spec_of(geo)) for geo in geos]
+    starts = _common_starts(geos, [_covered_starts(_used_sources(one)[2], period) for one in specs])
+    table = _geo_table(spec, specs, geos, per_geo, used, starts, period)
+    national_only = [c for c, channel in enumerate(table["channels"]) if len(channel["media"]) == len(starts)]
+    return {"geos": geos, "population": populations, "ignored_population": people.ignored, "national_only": national_only, "table": table}
+
+
+def _national(table: dict, people: _Population | None) -> dict:
+    """The national table as `prepare_geo` gives it: no geos, and no channel is `national_only`."""
+    return {"geos": [], "population": [], "ignored_population": people.ignored if people else [], "national_only": [], "table": table}
+
+
+def _means(spec: dict, per_geo: set[str]) -> set[str]:
+    """The controls with a geo column that are means. One column given as a sum and as a mean is
+    refused: its rows are joined once."""
+    means = {control["source"] for control in spec["controls"] if control["mean"]} & per_geo
+    for control in spec["controls"]:
+        if control["source"] in means and not control["mean"]:
+            raise PrepareError("bad_source", control["source"])
+    return means
+
+
+def _project_geos(spec: dict, kpi: dict, used: list[dict], groups: _Groups, raw: dict, put_in: dict) -> list[str]:
+    """The geos of the project, those of the KPI; empty for the country of a KPI without a geo
+    column. Refuses a source that names another geo and a control that lacks one."""
+    if kpi["name"] not in raw:
+        if not spec["country"]:
+            raise PrepareError("kpi_without_geo", kpi["name"])
+        return []
+    geos = put_in[kpi["name"]]
+    for source in used:
+        if source["name"] not in raw:
+            continue
+        unknown = [geo for geo in raw[source["name"]] if groups.of(geo) not in geos]
+        if unknown:
+            raise PrepareError("unknown_geo", source["name"], geos=unknown)
+        absent = [geo for geo in geos if geo not in put_in[source["name"]]]
+        if absent and source["role"] == "control":
+            raise PrepareError("missing_control", source["name"], geos=absent)
+    return geos
+
+
+def _common_starts(geos: list[str], starts: list[list[int]]) -> list[int]:
+    """The kept periods, the same in every geo: otherwise the error names the periods some geos
+    keep and others do not, and the geos that lack one of them."""
+    every = sorted({start for kept in starts for start in kept})
+    differ = [start for start in every if any(start not in kept for kept in starts)]
+    if differ:
+        raise PrepareError("geo_periods_differ", days=differ, geos=[geo for geo, kept in zip(geos, starts) if len(kept) < len(every)])
+    if len(every) < MIN_PERIODS:
+        raise PrepareError("too_few_periods")
+    return every
+
+
+def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str], used: list[dict], starts: list[int], period: str) -> dict:
+    """The table of several geos: a series per geo in layout order (geo by geo), a national one as
+    one value a period; what `_described` says of a channel is read from its sum over the geos."""
+    flat = lambda rows: [value for row in rows for value in row]  # noqa: E731
+
+    def national(name: str, rows: list[list[float]]) -> list[float]:
+        return _finite(name, starts, [_total([row[t] for row in rows]) for t in range(len(starts))])
+
+    kpi_name = used[0]["name"]
+    kpi = []
+    for geo, one in zip(geos, specs):
+        source = _used_sources(one)[0]
+        kpi.append(_in_geo(geo, lambda: _finite(kpi_name, starts, to_periods(source, starts, period))))
+    national(kpi_name, kpi)
+    channels = []
+    left_out = []
+    for channel in spec["channels"]:
+        local = any(name in per_geo for role in ("spend", "media", "reach") for name in _names(channel, role))
+        if local:
+            rows = [_in_geo(geo, lambda one=one: _channel_series(one, channel, starts, period)) for geo, one in zip(geos, specs)]
+        else:
+            rows = [_channel_series(spec, channel, starts, period)]
+        spend, media, frequency = zip(*rows)
+        described = _described(spec, channel, starts, national(channel["name"], spend), national(channel["name"], media), None)
+        if described is None:
+            left_out.append(channel["name"])
+            continue
+        series = {"spend": flat(spend), "media": flat(media), "frequency": None if frequency[0] is None else flat(frequency)}
+        channels.append({**described, **series})
+    controls = []
+    for control in spec["controls"]:
+        if control["source"] in per_geo:
+            rows = [_in_geo(geo, lambda one=one: _control_series(one, control, starts, period)) for geo, one in zip(geos, specs)]
+        else:
+            rows = [_control_series(spec, control, starts, period)]
+        controls.append({"name": control["source"], "values": flat(rows)})
+    return {
+        "period": period,
+        "periods_per_year": PERIODS_PER_YEAR[period],
+        "starts": starts,
+        "kpi": flat(kpi),
+        "channels": channels,
+        "controls": controls + _interval_controls(spec, starts, period),
+        "left_out": left_out,
+        **_reports(spec, used, starts, period),
     }

@@ -2,7 +2,8 @@
 
 ///|
 /// The sources, channels, controls and intervals packed in the input
-/// (FORMATS.md "Engine exports"), or None when the packing is malformed.
+/// (FORMATS.md "Engine exports"), or None when the packing is malformed; what
+/// follows them is left to the caller.
 fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
   // The smallest packed size of each item bounds its count.
   let sources = []
@@ -37,7 +38,7 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
   })
   let kpi_outcome = r.flag()
   let daily = r.flag()
-  guard r.ok() && r.at_end() else { return None }
+  guard r.ok() else { return None }
   Some({ sources, channels, controls, intervals, kpi_outcome, daily, })
 }
 
@@ -47,11 +48,19 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
 /// malformed input.
 #export_name("mmm_prepare")
 pub fn prepare() -> Int32 {
-  guard read_spec(@wasmio.Reader::new(@wasmio.input_bytes())) is Some(spec) else {
-    return ERROR_INPUT
+  let r = @wasmio.Reader::new(@wasmio.input_bytes())
+  guard read_spec(r) is Some(spec) && r.at_end() else { return ERROR_INPUT }
+  let table = @table.prepare(spec) catch {
+    error => return refused_prepare(error)
   }
-  let p = @table.prepare(spec) catch { error => return refused_prepare(error) }
   let w = @wasmio.Writer::new()
+  write_prepared(w, table)
+  written_bytes(w.to_bytes())
+}
+
+///|
+/// Writes the prepared table packed (FORMATS.md "Engine exports").
+fn write_prepared(w : @wasmio.Writer, p : @table.Prepared) -> Unit {
   w.u8(granularity_code(p.period))
   w.f64(p.periods_per_year)
   w.i32s(p.starts)
@@ -82,20 +91,17 @@ pub fn prepare() -> Int32 {
     w.string(c.name)
     w.f64s(c.values)
   }
-  w.i32(p.left_out.length())
-  p.left_out.each(name => w.string(name))
+  write_strings(w, p.left_out)
   w.i32(p.dropped_days.length())
   for dropped in p.dropped_days {
     w.string(dropped.0)
     w.i32(dropped.1)
   }
-  w.i32(p.spread.length())
-  p.spread.each(name => w.string(name))
+  write_strings(w, p.spread)
   w.i32(p.overlap_days.length())
   for overlap in p.overlap_days {
     w.string(overlap.0)
     w.u8(role_code(overlap.1))
     w.i32(overlap.2)
   }
-  written_bytes(w.to_bytes())
 }

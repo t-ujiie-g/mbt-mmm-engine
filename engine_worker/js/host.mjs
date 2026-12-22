@@ -84,6 +84,11 @@ export class Packer {
     values.forEach((v) => this.f64(v));
     return this;
   }
+  strings(values) {
+    this.i32(values.length);
+    values.forEach((v) => this.string(v));
+    return this;
+  }
   bytes() {
     return Uint8Array.from(this.#bytes);
   }
@@ -129,5 +134,8 @@ export class Unpacker {
   }
   f64s() {
     return this.list((u) => u.f64());
+  }
+  strings() {
+    return this.list((u) => u.string());
   }
 }

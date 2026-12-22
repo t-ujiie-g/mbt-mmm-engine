@@ -98,6 +98,7 @@ EMBEDDED = [
     "weekly_count",
     "text.json",
     "prepare.json",
+    "prepare_geo.json",
     "daily.json",
     "event.json",
     "spans.json",
@@ -2307,11 +2308,50 @@ def prepare_golden() -> dict:
     }
 
 
+def prepare_geo_golden() -> dict:
+    """What prepare_reference.py makes of the sources of prepare_cases.py that have a geo column."""
+
+    def refusal(error: prep.PrepareError) -> dict:
+        return {"error": error.kind, "source": error.source, "days": error.days, "count": error.count, "geos": error.geos}
+
+    def table(spec: dict) -> dict:
+        try:
+            return {"spec": spec, "table": prep.prepare_geo(spec)}
+        except prep.PrepareError as error:
+            return {"spec": spec, **refusal(error)}
+
+    def geo_list(cells: list[str]) -> dict:
+        try:
+            names, index = prep.read_geos(cells)
+        except prep.PrepareError as error:
+            return {"cells": cells, "error": error.kind}
+        return {"cells": cells, "names": names, "index": index}
+
+    def split(case: dict) -> dict:
+        try:
+            names, geos, parts = prep.split_geos(case["days"], prep.group_keys(case["keys"], case.get("groups", [])), case["geos"], case["values"])
+        except prep.PrepareError as error:
+            return {**case, "error": error.kind}
+        return {**case, "names": names, "geo_names": geos, "parts": parts}
+
+    return {
+        "max_geos": prep.MAX_GEOS,
+        "tables": {name: table(make()) for name, make in prepare_cases.GEO_TABLES.items()},
+        "errors": {name: table(spec) for name, (_, spec) in prepare_cases.geo_errors().items()},
+        "lists": [geo_list(cells) for cells in prepare_cases.geo_lists()],
+        "splits": [split(case) for case in prepare_cases.geo_splits()],
+    }
+
+
 def main() -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
     GOLDEN.mkdir(parents=True, exist_ok=True)
     if "--prepare" in sys.argv:
         dump("prepare.json", prepare_golden())
+        write_embedded()
+        return
+    if "--prepare-geo" in sys.argv:
+        dump("prepare_geo.json", prepare_geo_golden())
         write_embedded()
         return
     if "--text" in sys.argv:

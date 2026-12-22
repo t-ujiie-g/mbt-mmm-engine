@@ -28,6 +28,9 @@ export const FLAGS = [
   "kpi_like_control",
 ];
 export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
+// The flag `prepareGeo` gives a channel without a series per geo (FORMATS.md "Geography"). It is not
+// one of INPUT_FLAGS: the engine's labels do not read it, and `buildGeo` leaves it out.
+export const NATIONAL_ONLY = "national_only";
 export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
 export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
 export const ROLES = ["kpi", "spend", "media", "reach", "frequency", "control"];
@@ -76,9 +79,16 @@ function check(e, code) {
     detail =
       name === "csv"
         ? { kind: u.string(), line: u.i32() }
-        : { kind: u.string(), source: u.string(), count: u.i32(), days: u.i32s() };
+        : prepareDetail(u);
   }
   throw new EngineError(name, detail);
+}
+
+// The detail of ERROR_PREPARE; `geos` is there only when the refusal names some.
+function prepareDetail(u) {
+  const detail = { kind: u.string(), source: u.string(), count: u.i32(), days: u.i32s() };
+  const geos = u.strings();
+  return geos.length > 0 ? { ...detail, geos } : detail;
 }
 
 const f64s = (e, code) => readOutput(e, check(e, code));
@@ -217,7 +227,8 @@ export function buildGeo(e, model) {
     const series = [c.spend, c.media, frequency];
     if (series.some((s) => isNational(s) !== national)) throw new RangeError("engine: a channel's series are all national or all per geo");
     writeInput(e, [...priorsOf(e, c), ...series.flatMap((s) => geoValues(s, G, T))]);
-    check(e, e.mmm_push_geo_channel(...channelCodes(c), national ? 1 : 0));
+    const flags = (c.flags ?? []).filter((flag) => flag !== NATIONAL_ONLY);
+    check(e, e.mmm_push_geo_channel(...channelCodes({ ...c, flags }), national ? 1 : 0));
   }
   return buildPushed(e, model, T);
 }
@@ -400,15 +411,39 @@ export function readDates(e, column) {
   return { kinds, days, ...bad, granularity: g < 0 ? null : GRANULARITIES[g] };
 }
 
+// Appends pairs of a name and the one it is put in.
+function packPairs(p, pairs) {
+  p.i32(pairs.length);
+  for (const [name, target] of pairs) p.string(name).string(target);
+  return p;
+}
+
+const packRows = (days, values, groups) => packPairs(new Packer().i32s(days).f64s(Array.from(values, (v) => v ?? NaN)), groups).bytes();
+
 // The long rows of the kept file split by its column `column`, from their days and values.
 export function split(e, column, days, values, groups = []) {
-  const p = new Packer().i32s(days).f64s(Array.from(values, (v) => v ?? NaN)).i32(groups.length);
-  for (const [value, channel] of groups) p.string(value).string(channel);
-  writeBytes(e, p.bytes());
+  writeBytes(e, packRows(days, values, groups));
   const u = new Unpacker(bytes(e, e.mmm_split(column)));
-  const names = u.list((s) => s.string());
+  const names = u.strings();
   const sortedDays = u.i32s();
   return { names, days: sortedDays, series: names.map(() => u.f64s()) };
+}
+
+// The geos of column `column` of the kept file in the order they appear, and the index of each data
+// row's geo among them: the `geos` of a source of `prepareGeo`.
+export function readGeos(e, column) {
+  const u = new Unpacker(bytes(e, e.mmm_read_geos(column)));
+  return { names: u.strings(), index: u.i32s() };
+}
+
+// The long rows of the kept file split by its column `column` and by its geo column `geoColumn`:
+// per name its rows, one per day and geo (`geos` as `readGeos` gives them, a blank value NaN).
+export function splitGeos(e, column, geoColumn, days, values, groups = []) {
+  writeBytes(e, packRows(days, values, groups));
+  const u = new Unpacker(bytes(e, e.mmm_split_geos(column, geoColumn)));
+  const names = u.strings();
+  const geos = u.strings();
+  return { names, series: names.map(() => ({ days: u.i32s(), geos: { names: geos, index: u.i32s() }, values: u.f64s() })) };
 }
 
 // The distinct values of column `column` of the file read last, with the total of `values` over each.
@@ -421,6 +456,11 @@ export function splitValues(e, column, values) {
 
 export function packSpec(spec) {
   const p = new Packer();
+  putSpec(p, spec);
+  return p.bytes();
+}
+
+function putSpec(p, spec) {
   p.i32(spec.sources.length);
   for (const s of spec.sources) {
     p.string(s.name).u8(ROLES.indexOf(s.role)).u8(GRANULARITIES.indexOf(s.granularity));
@@ -444,12 +484,36 @@ export function packSpec(spec) {
   }
   p.flag(spec.kpi_outcome === true);
   p.flag(spec.daily === true);
+}
+
+// The packed input of mmm_prepare_geo: `packSpec`'s, then the `geos` of each source (null for a file
+// without a geo column), the population table, the pairs of `groups` and `country`.
+export function packGeoSpec(spec) {
+  const p = new Packer();
+  putSpec(p, spec);
+  for (const { geos } of spec.sources) {
+    p.flag(geos != null);
+    if (geos != null) p.strings(geos.names).i32s(geos.index);
+  }
+  p.strings(spec.population.geos).f64s(Array.from(spec.population.values, (v) => v ?? NaN));
+  packPairs(p, spec.groups);
+  p.flag(spec.country === true);
   return p.bytes();
 }
 
 export function unpackPrepared(bytesOf) {
   const u = new Unpacker(bytesOf);
-  const table = {
+  const table = takePrepared(u);
+  checkEnd(u);
+  return table;
+}
+
+function checkEnd(u) {
+  if (!u.atEnd) throw new Error("engine: the prepared table is longer than its layout");
+}
+
+function takePrepared(u) {
+  return {
     period: GRANULARITIES[u.u8()],
     periods_per_year: u.f64(),
     starts: u.i32s(),
@@ -470,19 +534,52 @@ export function unpackPrepared(bytesOf) {
       spend_without_delivery: c.i32s(),
     })),
     controls: u.list((c) => ({ name: c.string(), values: c.f64s() })),
-    left_out: u.list((s) => s.string()),
+    left_out: u.strings(),
     dropped_days: u.list((d) => ({ source: d.string(), days: d.i32() })),
-    spread: u.list((s) => s.string()),
+    spread: u.strings(),
     overlap_days: u.list((o) => ({ channel: o.string(), role: o.u8() === 2 ? "media" : "spend", days: o.i32() })),
   };
-  if (!u.atEnd) throw new Error("engine: the prepared table is longer than its layout");
-  return table;
+}
+
+// The packed output of mmm_prepare_geo. In the table of a geo model the KPI is one row per geo, and
+// every other series one row per geo or, when national, one series: as `buildGeo` takes them.
+export function unpackPreparedGeo(bytesOf) {
+  const u = new Unpacker(bytesOf);
+  const head = { geos: u.strings(), population: u.f64s(), ignored_population: u.strings() };
+  const nationalOnly = u.i32s();
+  const table = takePrepared(u);
+  checkEnd(u);
+  if (head.geos.length === 0) return { ...head, table };
+  const T = table.starts.length;
+  const rows = (series) => (series === null || series.length === T ? series : head.geos.map((_, g) => series.slice(g * T, (g + 1) * T)));
+  return {
+    ...head,
+    table: {
+      ...table,
+      kpi: rows(table.kpi),
+      channels: table.channels.map((c, i) => ({
+        ...c,
+        spend: rows(c.spend),
+        media: rows(c.media),
+        frequency: rows(c.frequency),
+        flags: nationalOnly.includes(i) ? [...c.flags, NATIONAL_ONLY] : c.flags,
+      })),
+      controls: table.controls.map((c) => ({ ...c, values: rows(c.values) })),
+    },
+  };
 }
 
 // The model's table from the sources of a project (FORMATS.md "Data preparation").
 export function prepare(e, spec) {
   writeBytes(e, packSpec(spec));
   return unpackPrepared(bytes(e, e.mmm_prepare()));
+}
+
+// The table of a project with a geo column, that of a geo model or, for `country` or a single geo, the
+// national one with no `geos` (FORMATS.md "Geography").
+export function prepareGeo(e, spec) {
+  writeBytes(e, packGeoSpec(spec));
+  return unpackPreparedGeo(bytes(e, e.mmm_prepare_geo()));
 }
 
 // The engine's limits (`mmm_limits`), named as npm's LIMITS.
