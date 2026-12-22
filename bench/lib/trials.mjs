@@ -89,16 +89,17 @@ export function judged(truth, { q05, q50, q95 }) {
 }
 
 // Builds npm/ and runs every job through `script` (the caller, whose worker side calls
-// answerJobs), one job at a time per thread; results in the order of the jobs.
-export function runAll(script, jobs, report) {
-  const wasm = buildPackage();
+// answerJobs), one job at a time per thread; results in the order of the jobs. The worker side
+// reads `options` as `workerData.options`; `options.wasm` is another engine to run them on.
+export function runAll(script, jobs, report, options = null) {
+  const wasm = options?.wasm ?? buildPackage();
   const done = new Array(jobs.length);
   let next = 0;
   let finished = 0;
   return new Promise((resolve, reject) => {
     const threads = Math.min(availableParallelism(), jobs.length);
     for (let w = 0; w < threads; w++) {
-      const worker = new Worker(script, { workerData: { wasm } });
+      const worker = new Worker(script, { workerData: { wasm, options } });
       const give = () => {
         if (next >= jobs.length) return void worker.terminate();
         const index = next++;
@@ -142,9 +143,10 @@ export function rates(rows) {
 }
 
 // A channel's label from its run's data level and its flags, as the reference makes it
-// (MODEL.md "Reliability labels"), with the reference's ratio below which the data level is low.
+// (MODEL.md "Reliability labels"), with the reference's ratio below which the data level is low
+// and its thresholds of the flags.
 export function labelRule() {
-  const { low_flags: lowFlags, ratio_low: ratioLow } = trialData("label-rule");
+  const { low_flags: lowFlags, ratio_low: ratioLow, thresholds } = trialData("label-rule");
   const label = (level, flags) => (level === "low" || flags.some((f) => lowFlags.includes(f)) ? "low" : flags.length > 0 ? "medium" : "high");
-  return { label, ratioLow };
+  return { label, ratioLow, thresholds };
 }

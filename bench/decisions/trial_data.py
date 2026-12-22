@@ -14,6 +14,8 @@ from pathlib import Path
 
 import numpy as np
 
+import geo_trials
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
 import model_reference as model  # noqa: E402
@@ -233,9 +235,19 @@ def curves(args) -> list:
     return rows
 
 
+def geo(args) -> list:
+    return geo_trials.geo_trials(range(args.first, args.first + args.count), shared_noise=not args.own_noise)
+
+
+def geo_47_truth(_args) -> list:
+    """The true national ROI of each channel of the dataset geo_47."""
+    return synthetic.geo_47()["true"]["roi"]
+
+
 def label_rule(_args) -> dict:
     """What a channel's label is made from (MODEL.md "Reliability labels"), as the reference has it."""
-    return {"low_flags": list(reliability.LOW_FLAGS), "ratio_low": reliability.RATIO_LOW}
+    names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "SEASON_OVERLAP", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE")
+    return {"low_flags": list(reliability.LOW_FLAGS), "ratio_low": reliability.RATIO_LOW, "thresholds": {n.lower(): getattr(reliability, n) for n in names}}
 
 
 def main() -> None:
@@ -262,6 +274,8 @@ def main() -> None:
     )
     command("peaks", peaks, **{"--first": {"type": int, "default": 0}, "--count": {"type": int}})
     command("curves", curves, **{"runs": {}, "--multipliers": numbers, "--months": {"nargs": "+", "type": int}})
+    command("geo", geo, **{"--first": {"type": int, "default": 0}, "--count": {"type": int, "required": True}, "--own-noise": {"action": "store_true"}})
+    command("geo-47-truth", geo_47_truth)
     command("label-rule", label_rule)
     args = parser.parse_args()
     print(json.dumps(args.run(args)))
