@@ -34,9 +34,9 @@ test "a seasonal prior that shrinks with order matches season_prior.json" {
     group_rho: 0.0,
     first_weekday: @transform.NO_WEEKDAY,
   })
-  assert_eq(data.coef_sd.length(), golden.coef_sd.length())
+  assert_eq(data.spec.coef_sd.length(), golden.coef_sd.length())
   for j, sd in golden.coef_sd {
-    assert_true(@num.within(data.coef_sd[j], sd, 1.0e-15))
+    assert_true(@num.within(data.spec.coef_sd[j], sd, 1.0e-15))
   }
   let work = @model.Workspace::new(data)
   let grad = FixedArray::make(data.n_params(), 0.0)
@@ -104,7 +104,7 @@ test "the builders refuse prior widths that are not one positive number a column
     base,
     config.max_lag,
   )
-  assert_eq(plain.coef_sd, FixedArray::make(k, @model.COEF_SD))
+  assert_eq(plain.spec.coef_sd, FixedArray::make(k, @model.COEF_SD))
   for
     widths in [
       FixedArray::make(k - 1, 1.0),

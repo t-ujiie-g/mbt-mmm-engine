@@ -155,7 +155,7 @@ test "posterior_flags match reliability.json: flags identical, values within 1e-
     for i, want in expected.posterior {
       let got = @reliability.posterior_flags(
         channel_chains(expected.effect_draws, i),
-        data,
+        data.spec,
         i,
       )
       assert_eq(names(got.flags), want.flags)
@@ -180,7 +180,7 @@ test "labels match reliability.json under 0, 1 and 1% divergent transitions" {
       let labels = Array::makei(data.n_channels(), i => {
         let posterior = @reliability.posterior_flags(
           channel_chains(expected.effect_draws, i),
-          data,
+          data.spec,
           i,
         )
         let effect = @reliability.effect_flags(expected.share_q50[i])

@@ -49,7 +49,7 @@ priv struct Curves {
 
 ///|
 fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves {
-  let rf = source.scales.is_rf[channel]
+  let rf = source.spec.is_rf[channel]
   let adstocked = []
   let beta = FixedArray::makei(draws.length(), d => {
     let draw = draws[d]
@@ -120,7 +120,7 @@ pub fn reallocate(
   steps~ : Int32 = REALLOCATION_STEPS,
 ) -> Reallocation raise {
   let source = Source::new(model)
-  let { spend_total: spend, kpi_value, .. } = source.scales
+  let { spend_total: spend, kpi_value, .. } = source.spec
   let c = source.n_channels()
   let n = draws.length()
   let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))

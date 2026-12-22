@@ -84,7 +84,7 @@ pub fn next_move(
   seed~ : UInt64,
   replications~ : Int32 = NEXT_MOVE_REPLICATIONS,
 ) -> NextMove raise {
-  let horizon = check_plan(data, future_base, media, frequency)
+  let horizon = check_plan(data.spec, future_base, media, frequency)
   let n = draws.length()
   guard n > 0 else { raise NoDraws }
   guard replications >= 1 else { raise Replications(replications~) }
@@ -99,7 +99,7 @@ pub fn next_move(
     let draw = source.draw(theta)
     let channels = Array::makei(horizon, _ => FixedArray::make(c, 0.0))
     for i in 0..<c {
-      let frequency_i = if data.is_rf[i] { frequency[i] } else { [] }
+      let frequency_i = if data.spec.is_rf[i] { frequency[i] } else { [] }
       let shape = draw.extended_shape(i, scaled[i], frequency_i)
       let past = @num.sum(FixedArray::makei(t, s => shape[s]))
       let total = draw.channel_total(i)
@@ -113,7 +113,9 @@ pub fn next_move(
       for j, column in future_base {
         fit += column[h] * draw.b[j]
       }
-      means[d][h] = fit * data.y_std + data.y_mean + @num.sum(channels[h])
+      means[d][h] = fit * data.spec.y_std +
+        data.spec.y_mean +
+        @num.sum(channels[h])
     }
     noise[d] = draw.noise[0]
   }

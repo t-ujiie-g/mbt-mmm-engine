@@ -81,7 +81,7 @@ pub fn next_move_flags(Double, Int32, Int32, Int32, Double) -> Array[NextMoveFla
 
 pub fn next_move_label(Level, Array[NextMoveFlag]) -> Level
 
-pub fn posterior_flags(Array[FixedArray[Double]], @model.ModelData, Int32) -> PosteriorFlags
+pub fn posterior_flags(Array[FixedArray[Double]], @model.ModelSpec, Int32) -> PosteriorFlags
 
 pub fn recurring_peaks(FixedArray[Double], Double) -> Array[PeakRun]
 

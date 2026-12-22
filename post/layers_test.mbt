@@ -106,7 +106,7 @@ test "the pooled roi is in value per spend when a unit of the KPI is worth more 
   }.model(to_config(dataset.config))
   let results = @post.results(dataset.draws, National(valued), [1.0])
   for c in 0..<valued.n_channels() {
-    guard valued.spend_total[c] > 0.0 else { continue }
+    guard valued.spec.spend_total[c] > 0.0 else { continue }
     let got = @post.pooled_roi(dataset.draws, National(valued), [c])
     assert_true(@num.within(got.q50, results.channels[c].roi.q50, 1.0e-12))
   }

@@ -37,8 +37,8 @@ fn logit(v : Double) -> Double {
 ///|
 /// The effect of channel `i` from its unconstrained coordinate: a share from
 /// its logit, an ROI from its logarithm.
-fn channel_effect(data : ModelData, i : Int32, raw : Double) -> Double {
-  if data.is_share[i] {
+fn channel_effect(spec : ModelSpec, i : Int32, raw : Double) -> Double {
+  if spec.is_share[i] {
     @num.sigmoid(raw)
   } else {
     @num.exp(raw)
@@ -48,8 +48,8 @@ fn channel_effect(data : ModelData, i : Int32, raw : Double) -> Double {
 ///|
 /// The `ec` of channel `i` from its unconstrained coordinate (MODEL.md
 /// "Priors").
-fn channel_ec(data : ModelData, i : Int32, raw : Double) -> Double {
-  if data.is_rf[i] {
+fn channel_ec(spec : ModelSpec, i : Int32, raw : Double) -> Double {
+  if spec.is_rf[i] {
     RF_EC_SHIFT + @num.exp(raw)
   } else {
     EC_LO + (EC_HI - EC_LO) * @num.sigmoid(raw)
@@ -64,34 +64,33 @@ pub fn constrain(
   data : ModelData,
 ) -> Params raise ParamsError {
   check_length(theta, data.n_params())
-  channel_params(theta, data)
+  channel_params(theta, data.spec)
 }
 
 ///|
-/// `constrain` of a vector whose first `3 C + R + K + 1` coordinates are those
-/// of the model `data`, read without checking its length: a geo model's vector
-/// starts so.
-fn channel_params(theta : FixedArray[Double], data : ModelData) -> Params {
-  let c = data.n_channels()
-  let n_base = data.n_base()
-  let first_b = data.first_b()
-  let effect = FixedArray::makei(c, i => channel_effect(data, i, theta[i]))
-  let total = FixedArray::makei(c, i => effect[i] * data.effect_scale[i])
+/// The parameters of the channels, of the baseline and the first `sigma` of a
+/// vector of a model of `spec`, read without checking its length.
+fn channel_params(theta : FixedArray[Double], spec : ModelSpec) -> Params {
+  let c = spec.n_channels()
+  let n_base = spec.n_base()
+  let first_b = spec.first_b()
+  let effect = FixedArray::makei(c, i => channel_effect(spec, i, theta[i]))
+  let total = FixedArray::makei(c, i => effect[i] * spec.effect_scale[i])
   {
     effect,
     roi: FixedArray::makei(c, i => {
-      if data.spend_total[i] > 0.0 {
-        total[i] * data.kpi_value / data.spend_total[i]
+      if spec.spend_total[i] > 0.0 {
+        total[i] * spec.kpi_value / spec.spend_total[i]
       } else {
         @double.not_a_number
       }
     }),
-    share: FixedArray::makei(c, i => total[i] / data.kpi_total),
+    share: FixedArray::makei(c, i => total[i] / spec.kpi_total),
     alpha: FixedArray::makei(c, i => @num.sigmoid(theta[c + i])),
-    ec: FixedArray::makei(c, i => channel_ec(data, i, theta[2 * c + i])),
+    ec: FixedArray::makei(c, i => channel_ec(spec, i, theta[2 * c + i])),
     slope: FixedArray::makei(c, i => {
-      if data.is_rf[i] {
-        @num.exp(theta[3 * c + data.slope_index[i]])
+      if spec.is_rf[i] {
+        @num.exp(theta[3 * c + spec.slope_index[i]])
       } else {
         1.0
       }
@@ -105,20 +104,31 @@ fn channel_params(theta : FixedArray[Double], data : ModelData) -> Params {
 /// The parameters of the model `data` as the unconstrained vector, the inverse
 /// of `constrain`. `roi` and `share` follow from `effect` and are not read.
 pub fn unconstrain(params : Params, data : ModelData) -> FixedArray[Double] {
-  let c = data.n_channels()
-  let n_base = data.n_base()
-  let first_b = data.first_b()
   let theta = FixedArray::make(data.n_params(), 0.0)
+  write_channel_params(theta, params, data.spec)
+  theta
+}
+
+///|
+/// Writes what `channel_params` reads.
+fn write_channel_params(
+  theta : FixedArray[Double],
+  params : Params,
+  spec : ModelSpec,
+) -> Unit {
+  let c = spec.n_channels()
+  let n_base = spec.n_base()
+  let first_b = spec.first_b()
   for i in 0..<c {
-    theta[i] = if data.is_share[i] {
+    theta[i] = if spec.is_share[i] {
       logit(params.effect[i])
     } else {
       @num.log(params.effect[i])
     }
     theta[c + i] = logit(params.alpha[i])
-    if data.is_rf[i] {
+    if spec.is_rf[i] {
       theta[2 * c + i] = @num.log(params.ec[i] - RF_EC_SHIFT)
-      theta[3 * c + data.slope_index[i]] = @num.log(params.slope[i])
+      theta[3 * c + spec.slope_index[i]] = @num.log(params.slope[i])
     } else {
       theta[2 * c + i] = logit((params.ec[i] - EC_LO) / (EC_HI - EC_LO))
     }
@@ -127,5 +137,4 @@ pub fn unconstrain(params : Params, data : ModelData) -> FixedArray[Double] {
     theta[first_b + k] = params.b[k]
   }
   theta[first_b + n_base] = @num.log(params.sigma)
-  theta
 }

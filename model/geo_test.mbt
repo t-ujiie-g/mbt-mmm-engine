@@ -3,13 +3,13 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
   for case_ in geo_cases() {
     let (dataset, expected, _) = case_
     let data = geo_data(dataset)
-    let m = data.model
+    let spec = data.spec
     assert_eq(data.n_geos(), expected.n_geos)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
-    assert_eq(m.rf_channels.length(), expected.n_rf)
-    assert_eq(data.n_shared, expected.n_shared)
-    assert_eq(data.n_shared, expected.base_columns.length())
+    assert_eq(spec.rf_channels.length(), expected.n_rf)
+    assert_eq(data.shared.length(), expected.n_shared)
+    assert_eq(data.shared.length(), expected.base_columns.length())
     assert_eq(data.controls.length(), expected.n_controls)
     assert_eq(data.n_base(), expected.n_shared + expected.n_controls)
     assert_eq(data.n_params(), expected.n_params)
@@ -18,46 +18,46 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
     assert_true(
       @num.within(data.total_population, expected.total_population, 1.0e-12),
     )
-    assert_eq(m.kpi_value, expected.kpi_value)
-    assert_true(@num.within(m.kpi_total, expected.kpi_total, 1.0e-12))
-    assert_true(@num.within(m.y_mean, expected.kpi_mean, 1.0e-12))
-    assert_true(@num.within(m.y_std, expected.kpi_std, 1.0e-12))
+    assert_eq(spec.kpi_value, expected.kpi_value)
+    assert_true(@num.within(spec.kpi_total, expected.kpi_total, 1.0e-12))
+    assert_true(@num.within(spec.y_mean, expected.kpi_mean, 1.0e-12))
+    assert_true(@num.within(spec.y_std, expected.kpi_std, 1.0e-12))
     assert_true(
-      @testdata.all_within(m.spend_total, expected.spend_total, 1.0e-12),
+      @testdata.all_within(spec.spend_total, expected.spend_total, 1.0e-12),
     )
     assert_true(
-      @testdata.all_within(m.media_median, expected.media_medians, 1.0e-12),
+      @testdata.all_within(spec.media_median, expected.media_medians, 1.0e-12),
     )
     assert_true(
-      @testdata.all_within(m.effect_scale, expected.effect_scale, 1.0e-12),
+      @testdata.all_within(spec.effect_scale, expected.effect_scale, 1.0e-12),
     )
     assert_true(
-      @testdata.all_within(m.ec_log_norm, expected.ec_log_norm, 1.0e-12),
+      @testdata.all_within(spec.ec_log_norm, expected.ec_log_norm, 1.0e-12),
     )
-    assert_true(@testdata.all_within(m.coef_sd, expected.coef_sd, 1.0e-12))
+    assert_true(@testdata.all_within(spec.coef_sd, expected.coef_sd, 1.0e-12))
     for k, national in expected.control_national {
       assert_eq(dataset.controls[k] is Nationwide(_), national)
       assert_eq(data.controls[k].length(), data.n_geos())
     }
     for i, channel in expected.channels {
       assert_eq(data.national[i], channel.national)
-      assert_eq(m.is_rf[i], channel.variable == "reach_frequency")
-      assert_eq(m.is_share[i], channel.effect == "share")
+      assert_eq(spec.is_rf[i], channel.variable == "reach_frequency")
+      assert_eq(spec.is_share[i], channel.effect == "share")
       let pieces = if channel.national { 1 } else { data.n_geos() }
       assert_eq(data.media[i].length(), pieces)
-      let row = if m.is_rf[i] { data.media[i][0].length() } else { 0 }
+      let row = if spec.is_rf[i] { data.media[i][0].length() } else { 0 }
       for series in [data.frequency[i], data.log_frequency[i]] {
         assert_eq(series.map(x => x.length()), Array::make(pieces, row))
       }
       let priors = channel.priors
-      assert_true(@num.within(m.roi_mu[i], priors.roi_mu, 1.0e-12))
-      assert_true(@num.within(m.roi_sd[i], priors.roi_sd, 1.0e-12))
-      assert_true(@num.within(m.alpha_a[i], priors.alpha_a, 1.0e-12))
-      assert_true(@num.within(m.alpha_b[i], priors.alpha_b, 1.0e-12))
-      assert_true(@num.within(m.ec_mu[i], priors.ec_mu, 1.0e-12))
-      assert_true(@num.within(m.ec_sd[i], priors.ec_sd, 1.0e-12))
-      assert_true(@num.within(m.slope_mu[i], priors.slope_mu, 1.0e-12))
-      assert_true(@num.within(m.slope_sd[i], priors.slope_sd, 1.0e-12))
+      assert_true(@num.within(spec.roi_mu[i], priors.roi_mu, 1.0e-12))
+      assert_true(@num.within(spec.roi_sd[i], priors.roi_sd, 1.0e-12))
+      assert_true(@num.within(spec.alpha_a[i], priors.alpha_a, 1.0e-12))
+      assert_true(@num.within(spec.alpha_b[i], priors.alpha_b, 1.0e-12))
+      assert_true(@num.within(spec.ec_mu[i], priors.ec_mu, 1.0e-12))
+      assert_true(@num.within(spec.ec_sd[i], priors.ec_sd, 1.0e-12))
+      assert_true(@num.within(spec.slope_mu[i], priors.slope_mu, 1.0e-12))
+      assert_true(@num.within(spec.slope_sd[i], priors.slope_sd, 1.0e-12))
     }
     assert_true(
       @testdata.all_within(start_of(Geo(data)), expected.start, 1.0e-12),
@@ -93,7 +93,6 @@ test "each geo's series are its per-capita values divided by the channel's media
         let scaled = (row[s] / expected.population[g] - expected.kpi_mean) /
           expected.kpi_std
         assert_true((data.y[g][s] - scaled).abs() <= 1.0e-12)
-        assert_eq(data.model.y[g * t + s], data.y[g][s])
       }
     }
   }
@@ -199,7 +198,7 @@ test "the quick estimate of a geo model starts where quick_geo.json does, the hi
       assert_true((start[i] - value).abs() <= 1.0e-15)
     }
     let first_sigma = 3 * data.n_channels() +
-      data.model.rf_channels.length() +
+      data.spec.rf_channels.length() +
       data.n_base()
     for i in first_sigma..<start.length() {
       assert_eq(start[i], 0.0)

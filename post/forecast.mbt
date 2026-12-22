@@ -28,7 +28,7 @@ fn Source::plan(
   media : Array[FixedArray[Double]],
 ) -> Array[Array[FixedArray[Double]]] {
   Array::makei(self.n_channels(), i => {
-    let median = self.scales.media_median[i]
+    let median = self.spec.media_median[i]
     Array::from_fixed_array(self.per_capita(i)).map(share => {
       media[i].map(x => x * share / median)
     })
@@ -57,7 +57,7 @@ fn Draw::extended_shape(
     })
   }
   let x = source.media[channel].mapi((p, data) => joined(data, scaled[p]))
-  let f = if source.scales.is_rf[channel] {
+  let f = if source.spec.is_rf[channel] {
     source.frequency[channel].map(data => joined(data, frequency))
   } else {
     []
@@ -86,7 +86,7 @@ fn Draw::plan_parts(
     Array::make(source.population.length(), future_base[n_shared + k])
   })
   let contributions = Array::makei(source.n_channels(), i => {
-    let frequency_i = if source.scales.is_rf[i] { frequency[i] } else { [] }
+    let frequency_i = if source.spec.is_rf[i] { frequency[i] } else { [] }
     let shape = self.extended_shape(i, scaled[i], frequency_i)
     let past = @num.sum(FixedArray::makei(t, s => shape[s]))
     let total = self.channel_total(i)
@@ -100,13 +100,13 @@ fn Draw::plan_parts(
 /// length per baseline column of the model, and one non-negative finite value per period for each
 /// channel's variable and each reach-and-frequency channel's frequency.
 fn check_plan(
-  data : @model.ModelData,
+  spec : @model.ModelSpec,
   future_base : Array[FixedArray[Double]],
   media : Array[FixedArray[Double]],
   frequency : Array[FixedArray[Double]],
 ) -> Int32 raise PlanError {
-  let c = data.n_channels()
-  let k = data.n_base()
+  let c = spec.n_channels()
+  let k = spec.n_base()
   guard future_base.length() == k else {
     raise BaseColumns(expected=k, got=future_base.length())
   }
@@ -120,7 +120,7 @@ fn check_plan(
     guard i < media.length() && usable_plan(media[i], horizon) else {
       raise MediaPlan(channel=i)
     }
-    if data.is_rf[i] {
+    if spec.is_rf[i] {
       guard i < frequency.length() && usable_plan(frequency[i], horizon) else {
         raise FrequencyPlan(channel=i)
       }
@@ -143,7 +143,7 @@ pub fn forecast(
 ) -> Forecast raise {
   let source = Source::new(model)
   let c = source.n_channels()
-  let horizon = check_plan(source.scales, future_base, media, frequency)
+  let horizon = check_plan(source.spec, future_base, media, frequency)
   let n = draws.length()
   let scaled = source.plan(media)
   let rng = noise_seed.map(seed => @num.Rng::new(seed, chain=0))

@@ -156,15 +156,15 @@ fn check_channels(
 ///|
 /// What the effects of the channels need of the totals: a finite spend, above 0
 /// for an ROI, and a KPI total above 0 for a share.
-fn check_effects(data : ModelData) -> Unit raise {
-  for i in 0..<data.n_channels() {
-    if !data.spend_total[i].is_finite() {
+fn check_effects(spec : ModelSpec) -> Unit raise {
+  for i in 0..<spec.n_channels() {
+    if !spec.spend_total[i].is_finite() {
       raise NotFinite(Spend(i))
     }
-    if !data.is_share[i] && data.spend_total[i] <= 0.0 {
+    if !spec.is_share[i] && spec.spend_total[i] <= 0.0 {
       raise RoiWithoutSpend(channel=i)
     }
-    if data.is_share[i] && data.kpi_total <= 0.0 {
+    if spec.is_share[i] && spec.kpi_total <= 0.0 {
       raise ShareOfNoKpi(channel=i)
     }
   }

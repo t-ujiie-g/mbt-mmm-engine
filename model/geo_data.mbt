@@ -52,21 +52,21 @@ pub suberror GeoError {
 }
 
 ///|
-/// A model of `G >= 2` geos (MODEL.md "Geography"): `model` holds its series
-/// in layout order with its priors and is not a model by itself; `y`, `media`
-/// and the rest hold the series cut per geo (ARCHITECTURE.md "model").
+/// A model of `G >= 2` geos (MODEL.md "Geography"): `spec` and its scaled series,
+/// `y` per geo, a channel's per geo or one national, `shared` the baseline columns
+/// of every geo and `controls` those with a series per geo.
 pub struct GeoData {
-  model : ModelData
+  spec : ModelSpec
   population : FixedArray[Double]
   total_population : Double
   national : FixedArray[Bool]
   baseline_geo : Int32
-  n_shared : Int32
   sigma_per_geo : Bool
   y : Array[FixedArray[Double]]
   media : Array[Array[FixedArray[Double]]]
   frequency : Array[Array[FixedArray[Double]]]
   log_frequency : Array[Array[FixedArray[Double]]]
+  shared : Array[FixedArray[Double]]
   controls : Array[Array[FixedArray[Double]]]
 }
 
@@ -85,20 +85,20 @@ pub fn GeoData::n_times(self : GeoData) -> Int32 {
 ///|
 /// The number of channels, `C`.
 pub fn GeoData::n_channels(self : GeoData) -> Int32 {
-  self.model.n_channels()
+  self.spec.n_channels()
 }
 
 ///|
 /// The number of baseline columns, `K = Ks + Kc`: the shared ones, then the
 /// controls.
 pub fn GeoData::n_base(self : GeoData) -> Int32 {
-  self.model.n_base()
+  self.spec.n_base()
 }
 
 ///|
 /// The number of controls, `Kc`.
 fn GeoData::n_controls(self : GeoData) -> Int32 {
-  self.n_base() - self.n_shared
+  self.controls.length()
 }
 
 ///|
@@ -116,7 +116,7 @@ fn GeoData::n_sigma(self : GeoData) -> Int32 {
 /// "Geography", "Parameter vector"); the five functions below place the
 /// blocks after it.
 fn GeoData::first_sigma(self : GeoData) -> Int32 {
-  self.model.first_b() + self.n_base()
+  self.spec.first_sigma()
 }
 
 ///|

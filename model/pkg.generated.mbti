@@ -204,17 +204,17 @@ pub(all) enum Effect {
 }
 
 pub struct GeoData {
-  model : ModelData
+  spec : ModelSpec
   population : FixedArray[Double]
   total_population : Double
   national : FixedArray[Bool]
   baseline_geo : Int32
-  n_shared : Int32
   sigma_per_geo : Bool
   y : Array[FixedArray[Double]]
   media : Array[Array[FixedArray[Double]]]
   frequency : Array[Array[FixedArray[Double]]]
   log_frequency : Array[Array[FixedArray[Double]]]
+  shared : Array[FixedArray[Double]]
   controls : Array[Array[FixedArray[Double]]]
 }
 pub fn GeoData::n_base(Self) -> Int32
@@ -256,18 +256,28 @@ pub(all) enum Model {
 pub fn Model::density(Self) -> (FixedArray[Double], FixedArray[Double]) -> Double
 pub fn Model::n_params(Self) -> Int32
 pub fn Model::quick_estimate(Self, max_iterations? : Int32) -> QuickEstimate
+pub fn Model::spec(Self) -> ModelSpec
 
 pub struct ModelData {
+  spec : ModelSpec
   y : FixedArray[Double]
   media : Array[FixedArray[Double]]
-  media_median : FixedArray[Double]
   base : Array[FixedArray[Double]]
+  frequency : Array[FixedArray[Double]]
+  log_frequency : Array[FixedArray[Double]]
+}
+pub fn ModelData::n_base(Self) -> Int32
+pub fn ModelData::n_channels(Self) -> Int32
+pub fn ModelData::n_params(Self) -> Int32
+pub fn ModelData::n_times(Self) -> Int32
+
+pub struct ModelSpec {
+  media_median : FixedArray[Double]
   spend_total : FixedArray[Double]
   y_mean : Double
   y_std : Double
   max_lag : Int32
   history : Int32
-  frequency : Array[FixedArray[Double]]
   is_rf : FixedArray[Bool]
   is_share : FixedArray[Bool]
   kpi_total : Double
@@ -282,7 +292,6 @@ pub struct ModelData {
   ec_sd : FixedArray[Double]
   slope_mu : FixedArray[Double]
   slope_sd : FixedArray[Double]
-  log_frequency : Array[FixedArray[Double]]
   rf_channels : FixedArray[Int32]
   slope_index : FixedArray[Int32]
   effect_scale : FixedArray[Double]
@@ -300,11 +309,9 @@ pub struct ModelData {
   pool_log_norm : FixedArray[Double]
   pool_of : FixedArray[Int32]
 }
-pub fn ModelData::in_periods(Self, FixedArray[Double]) -> FixedArray[Double]
-pub fn ModelData::n_base(Self) -> Int32
-pub fn ModelData::n_channels(Self) -> Int32
-pub fn ModelData::n_params(Self) -> Int32
-pub fn ModelData::n_times(Self) -> Int32
+pub fn ModelSpec::in_periods(Self, FixedArray[Double]) -> FixedArray[Double]
+pub fn ModelSpec::n_base(Self) -> Int32
+pub fn ModelSpec::n_channels(Self) -> Int32
 
 pub(all) struct Params {
   effect : FixedArray[Double]

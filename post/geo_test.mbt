@@ -42,8 +42,8 @@ test "the contributions of a geo model sum to the ROI times the spend, its curve
       let parts = draw.decompose()
       for i, series in parts.contributions {
         let total = params.roi[i] *
-          data.model.spend_total[i] /
-          data.model.kpi_value
+          data.spec.spend_total[i] /
+          data.spec.kpi_value
         assert_true(@num.within(@num.sum(series), total, 1.0e-12))
         assert_true(@num.within(draw.channel_total(i), total, 1.0e-12))
         let h = 1.0e-5
@@ -52,8 +52,8 @@ test "the contributions of a geo model sum to the ROI times the spend, its curve
         assert_true(@num.within(curve[1], total, 1.0e-12))
         let slope = (curve[3] - curve[2]) /
           (2.0 * h) *
-          data.model.kpi_value /
-          data.model.spend_total[i]
+          data.spec.kpi_value /
+          data.spec.spend_total[i]
         assert_true(@num.within(draw.marginal_roi(i), slope, 1.0e-7))
       }
     }
@@ -169,7 +169,7 @@ test "a dataset of one geo gives the national results bit for bit" {
     dataset.spend.map(_ => @model.Channel::new()),
     media=per_geo(dataset.spend),
     controls=per_geo(dataset.controls),
-    coef_sd=national.coef_sd,
+    coef_sd=national.spec.coef_sd,
   )
   let of = (model : @model.Model) => {
     numbers(@post.results(expected.draws, model, expected.multipliers))

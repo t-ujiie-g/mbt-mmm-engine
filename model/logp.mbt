@@ -17,14 +17,14 @@ priv struct Pulls {
 }
 
 ///|
-fn Pulls::new(data : ModelData) -> Pulls {
-  let c = data.n_channels()
+fn Pulls::new(spec : ModelSpec) -> Pulls {
+  let c = spec.n_channels()
   {
     effect: FixedArray::make(c, 0.0),
     alpha: FixedArray::make(c, 0.0),
     ec: FixedArray::make(c, 0.0),
-    slope: FixedArray::make(data.n_rf(), 0.0),
-    base: FixedArray::make(data.n_base(), 0.0),
+    slope: FixedArray::make(spec.n_rf(), 0.0),
+    base: FixedArray::make(spec.n_base(), 0.0),
   }
 }
 
@@ -50,7 +50,7 @@ struct Workspace {
 pub fn Workspace::new(data : ModelData) -> Workspace {
   let t = data.n_times()
   let series = () => FixedArray::make(t, 0.0)
-  let scratch = () => FixedArray::make(data.history + t, 0.0)
+  let scratch = () => FixedArray::make(data.spec.history + t, 0.0)
   let per_channel = () => Array::makei(data.n_channels(), _ => series())
   {
     mean: series(),
@@ -61,8 +61,8 @@ pub fn Workspace::new(data : ModelData) -> Workspace {
     q: per_channel(),
     dq_dalpha: per_channel(),
     dq_dec: per_channel(),
-    dq_dslope: Array::makei(data.n_rf(), _ => series()),
-    pulls: Pulls::new(data),
+    dq_dslope: Array::makei(data.spec.n_rf(), _ => series()),
+    pulls: Pulls::new(data.spec),
   }
 }
 
@@ -132,10 +132,11 @@ pub fn logp_and_grad(
   work : Workspace,
   grad : FixedArray[Double],
 ) -> Double {
-  let c = data.n_channels()
-  let k = data.n_base()
+  let spec = data.spec
+  let c = spec.n_channels()
+  let k = spec.n_base()
   let t = data.n_times()
-  let first_b = data.first_b()
+  let first_b = spec.first_b()
   let log_sigma = theta[first_b + k]
   let sigma = @num.exp(log_sigma)
   let variance = sigma * sigma
@@ -150,15 +151,15 @@ pub fn logp_and_grad(
   }
   for i in 0..<c {
     let alpha = @num.sigmoid(theta[c + i])
-    let ec = channel_ec(data, i, theta[2 * c + i])
-    let gain = channel_effect(data, i, theta[i]) *
-      data.effect_scale[i] /
-      data.y_std
+    let ec = channel_ec(spec, i, theta[2 * c + i])
+    let gain = channel_effect(spec, i, theta[i]) *
+      spec.effect_scale[i] /
+      spec.y_std
     let q = work.q[i]
     let dq_dalpha = work.dq_dalpha[i]
     let dq_dec = work.dq_dec[i]
-    let j = data.slope_index[i]
-    let rf = data.is_rf[i]
+    let j = spec.slope_index[i]
+    let rf = spec.is_rf[i]
     let slope = if rf { @num.exp(theta[3 * c + j]) } else { 1.0 }
     let dq_dslope = if rf { work.dq_dslope[j] } else { work.ds }
     shape(
@@ -168,7 +169,7 @@ pub fn logp_and_grad(
       alpha,
       ec,
       slope,
-      data.max_lag,
+      spec.max_lag,
       work.a,
       work.da,
       work.ds,
@@ -212,21 +213,21 @@ pub fn logp_and_grad(
   }
   let pulls = work.pulls
   for i in 0..<c {
-    let gain = channel_effect(data, i, theta[i]) *
-      data.effect_scale[i] /
-      data.y_std
+    let gain = channel_effect(spec, i, theta[i]) *
+      spec.effect_scale[i] /
+      spec.y_std
     pulls.effect[i] = gain * @num.dot(r, work.q[i])
     pulls.alpha[i] = gain * @num.dot(r, work.dq_dalpha[i])
     pulls.ec[i] = gain * @num.dot(r, work.dq_dec[i])
-    if data.is_rf[i] {
-      let j = data.slope_index[i]
+    if spec.is_rf[i] {
+      let j = spec.slope_index[i]
       pulls.slope[j] = gain * @num.dot(r, work.dq_dslope[j])
     }
   }
   for j in 0..<k {
     pulls.base[j] = @num.dot(data.base[j], r)
   }
-  let mut lp = prior_terms(theta, data, pulls, grad)
+  let mut lp = prior_terms(theta, spec, pulls, grad)
   let n = t.to_double()
   lp += @num.LOG_2 -
     0.5 * variance / (SIGMA_SD * SIGMA_SD) -
@@ -247,59 +248,59 @@ pub fn logp_and_grad(
 /// (MODEL.md "Log density and gradient"; a geo model's pulls in "Geography").
 fn prior_terms(
   theta : FixedArray[Double],
-  data : ModelData,
+  spec : ModelSpec,
   pulls : Pulls,
   grad : FixedArray[Double],
 ) -> Double {
-  let c = data.n_channels()
-  let k = data.n_base()
-  let first_b = data.first_b()
+  let c = spec.n_channels()
+  let k = spec.n_base()
+  let first_b = spec.first_b()
   let mut lp = 0.0
   for i in 0..<c {
     let effect_raw = theta[i]
     let logit_alpha = theta[c + i]
     let ec_raw = theta[2 * c + i]
-    let effect = channel_effect(data, i, effect_raw)
+    let effect = channel_effect(spec, i, effect_raw)
     let alpha = @num.sigmoid(logit_alpha)
-    let ec = channel_ec(data, i, ec_raw)
+    let ec = channel_ec(spec, i, ec_raw)
     let pull = pulls.effect[i]
-    if data.is_share[i] {
-      let share_a = data.share_a[i]
-      let share_b = data.share_b[i]
+    if spec.is_share[i] {
+      let share_a = spec.share_a[i]
+      let share_b = spec.share_b[i]
       lp += share_a * log_sigmoid(effect_raw) +
         share_b * log_sigmoid(-effect_raw) -
-        data.share_log_beta[i]
+        spec.share_log_beta[i]
       grad[i] = pull * (1.0 - effect) + share_a - (share_a + share_b) * effect
     } else {
-      let roi_mu = data.roi_mu[i]
-      let roi_sd = data.roi_sd[i]
-      if data.pool_of[i] >= 0 {
+      let roi_mu = spec.roi_mu[i]
+      let roi_sd = spec.roi_sd[i]
+      if spec.pool_of[i] >= 0 {
         grad[i] = pull
       } else {
         let z_roi = (effect_raw - roi_mu) / roi_sd
-        lp += -0.5 * z_roi * z_roi - data.log_roi_sd[i] - @num.LOG_SQRT_2PI
+        lp += -0.5 * z_roi * z_roi - spec.log_roi_sd[i] - @num.LOG_SQRT_2PI
         grad[i] = pull - (effect_raw - roi_mu) / (roi_sd * roi_sd)
       }
     }
-    let alpha_a = data.alpha_a[i]
-    let alpha_b = data.alpha_b[i]
+    let alpha_a = spec.alpha_a[i]
+    let alpha_b = spec.alpha_b[i]
     lp += alpha_a * log_sigmoid(logit_alpha) +
       alpha_b * log_sigmoid(-logit_alpha) -
-      data.alpha_log_beta[i]
+      spec.alpha_log_beta[i]
     grad[c + i] = pulls.alpha[i] * alpha * (1.0 - alpha) +
       (alpha_a - (alpha_a + alpha_b) * alpha)
-    let ec_mu = data.ec_mu[i]
-    let ec_sd = data.ec_sd[i]
+    let ec_mu = spec.ec_mu[i]
+    let ec_sd = spec.ec_sd[i]
     let pull_ec = pulls.ec[i]
-    if data.is_rf[i] {
-      let j = data.slope_index[i]
+    if spec.is_rf[i] {
+      let j = spec.slope_index[i]
       let log_slope = theta[3 * c + j]
-      let slope_mu = data.slope_mu[i]
-      let slope_sd = data.slope_sd[i]
+      let slope_mu = spec.slope_mu[i]
+      let slope_sd = spec.slope_sd[i]
       let z_ec = (ec_raw - ec_mu) / ec_sd
       let z_slope = (log_slope - slope_mu) / slope_sd
-      lp += -0.5 * z_ec * z_ec - data.log_ec_sd[i] - @num.LOG_SQRT_2PI
-      lp += -0.5 * z_slope * z_slope - data.log_slope_sd[i] - @num.LOG_SQRT_2PI
+      lp += -0.5 * z_ec * z_ec - spec.log_ec_sd[i] - @num.LOG_SQRT_2PI
+      lp += -0.5 * z_slope * z_slope - spec.log_slope_sd[i] - @num.LOG_SQRT_2PI
       grad[2 * c + i] = pull_ec * (ec - RF_EC_SHIFT) -
         (ec_raw - ec_mu) / (ec_sd * ec_sd)
       grad[3 * c + j] = pulls.slope[j] * @num.exp(log_slope) -
@@ -308,9 +309,9 @@ fn prior_terms(
       let ec_frac = @num.sigmoid(ec_raw)
       let z_ec = (ec - ec_mu) / ec_sd
       lp += -0.5 * z_ec * z_ec -
-        data.log_ec_sd[i] -
+        spec.log_ec_sd[i] -
         @num.LOG_SQRT_2PI -
-        data.ec_log_norm[i] +
+        spec.ec_log_norm[i] +
         log_ec_range +
         log_sigmoid(ec_raw) +
         log_sigmoid(-ec_raw)
@@ -320,31 +321,31 @@ fn prior_terms(
     }
   }
   // The joint prior of the log ROIs of each group (MODEL.md "Groups of media").
-  for g in 0..<data.pools.length() {
-    let members = data.pools[g]
+  for g in 0..<spec.pools.length() {
+    let members = spec.pools[g]
     let mut sum_z = 0.0
     let mut sum_zz = 0.0
     for m in 0..<members.length() {
       let i = members[m]
-      let z = (theta[i] - data.roi_mu[i]) / data.roi_sd[i]
+      let z = (theta[i] - spec.roi_mu[i]) / spec.roi_sd[i]
       sum_z += z
       sum_zz += z * z
     }
-    let shrink = data.pool_shrink[g]
-    let scale = 1.0 / (1.0 - data.group_rho)
+    let shrink = spec.pool_shrink[g]
+    let scale = 1.0 / (1.0 - spec.group_rho)
     lp += -0.5 * (sum_zz - shrink * sum_z * sum_z) * scale +
-      data.pool_log_norm[g]
+      spec.pool_log_norm[g]
     for m in 0..<members.length() {
       let i = members[m]
-      let z = (theta[i] - data.roi_mu[i]) / data.roi_sd[i]
-      grad[i] -= (z - shrink * sum_z) * scale / data.roi_sd[i]
+      let z = (theta[i] - spec.roi_mu[i]) / spec.roi_sd[i]
+      grad[i] -= (z - shrink * sum_z) * scale / spec.roi_sd[i]
     }
   }
   for j in 0..<k {
     let b = theta[first_b + j]
-    let sd = data.coef_sd[j]
+    let sd = spec.coef_sd[j]
     let z = b / sd
-    lp += -0.5 * z * z - data.log_coef_sd[j] - @num.LOG_SQRT_2PI
+    lp += -0.5 * z * z - spec.log_coef_sd[j] - @num.LOG_SQRT_2PI
     grad[first_b + j] = pulls.base[j] - b / (sd * sd)
   }
   lp

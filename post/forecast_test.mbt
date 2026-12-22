@@ -84,7 +84,7 @@ fn planned(
 test "the median media is scaled by is the one forecast.json reads" {
   for case_ in forecast_cases() {
     let (data, _, entry) = case_
-    assert_true(all_close(data.media_median, entry.media_median, 1.0e-15))
+    assert_true(all_close(data.spec.media_median, entry.media_median, 1.0e-15))
   }
 }
 
@@ -257,7 +257,7 @@ test "with no planned spend only the carryover remains, and it fades" {
       assert_true(series[h].mean <= series[h - 1].mean)
     }
     // Past max_lag periods the history no longer reaches the plan.
-    assert_eq(series[data.max_lag].mean, 0.0)
+    assert_eq(series[data.spec.max_lag].mean, 0.0)
   }
 }
 
@@ -314,7 +314,7 @@ test "forecast refuses a plan it cannot use" {
       }
     })
   }
-  let rf = Array::makei(c, i => i).filter(i => data.is_rf[i])[0]
+  let rf = Array::makei(c, i => i).filter(i => data.spec.is_rf[i])[0]
   let k = data.n_base()
   assert_eq(refused(base, media, frequency), "accepted")
   assert_eq(refused(base, changed(media, 1, None), frequency), "media 1")
@@ -460,7 +460,7 @@ test "forecast of a model with a single baseline column" {
   theta[data.n_params() - 2] = 0.5
   let horizon = 3
   let media = Array::makei(data.n_channels(), i => {
-    FixedArray::make(horizon, data.media_median[i])
+    FixedArray::make(horizon, data.spec.media_median[i])
   })
   let got = @post.forecast(
     [theta],
@@ -472,7 +472,11 @@ test "forecast of a model with a single baseline column" {
   let b = @model.constrain(theta, data).b[0]
   for h in 0..<horizon {
     assert_true(
-      @num.within(got.baseline[h].mean, b * data.y_std + data.y_mean, 1.0e-12),
+      @num.within(
+        got.baseline[h].mean,
+        b * data.spec.y_std + data.spec.y_mean,
+        1.0e-12,
+      ),
     )
   }
 }

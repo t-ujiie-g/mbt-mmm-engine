@@ -73,12 +73,12 @@ pub fn summarise() -> Int32 {
     put(out, channel.marginal_roi)
     channel.response_curve.each(s => put(out, s))
   }
-  let data = b.scales()
-  let c = data.n_channels()
+  let spec = b.model.spec()
+  let c = spec.n_channels()
   let controls = b.controls.map(series => series.national())
   let country = @reliability.data_flags(
     b.media,
-    data.n_base(),
+    spec.n_base(),
     b.kpi,
     b.config.period,
   )
@@ -101,12 +101,12 @@ pub fn summarise() -> Int32 {
   out.push(kpi_like.length().to_double())
   kpi_like.each(k => out.push(k.to_double()))
   put(out, results.baseline_share)
-  out.push(b.scales().history.to_double())
+  out.push(spec.history.to_double())
   for i in 0..<c {
     let chains = pooled.map(chain => {
       FixedArray::makei(chain.length(), d => chain[d][i])
     })
-    let posterior = @reliability.posterior_flags(chains, data, i)
+    let posterior = @reliability.posterior_flags(chains, spec, i)
     let channel = inputs_flags.channels[i]
     let effect = @reliability.effect_flags(results.channels[i].share.q50)
     let flags = [
@@ -173,7 +173,7 @@ pub fn layers() -> Int32 {
     _ => return ERROR_INPUT
   }
   put(out, all_roi)
-  let paid = everyone.filter(i => b.scales().spend_total[i] > 0.0)
+  let paid = everyone.filter(i => b.model.spec().spend_total[i] > 0.0)
   out.push(level_code(@reliability.lowest(paid.map(i => pooled_labels[i]))))
   let effect = Array::makei(c, i => {
     FixedArray::makei(all_draws.length(), d => all_draws[d][i])

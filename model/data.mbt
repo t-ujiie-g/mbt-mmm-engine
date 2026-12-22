@@ -1,18 +1,14 @@
 ///|
-/// The scaled inputs of one model (MODEL.md "Inputs and scaling") and its
-/// channels, one series or prior value per channel; `frequency` is empty but for
-/// reach and frequency. `media` and `frequency` start `history` periods before the KPI.
-pub struct ModelData {
-  y : FixedArray[Double]
-  media : Array[FixedArray[Double]]
+/// What a national model and a model of geos have in common: each channel's
+/// kind, priors, scale and total, the scale of the KPI, and the constants the log
+/// density reads at every call (MODEL.md "Inputs and scaling", "Priors").
+pub struct ModelSpec {
   media_median : FixedArray[Double]
-  base : Array[FixedArray[Double]]
   spend_total : FixedArray[Double]
   y_mean : Double
   y_std : Double
   max_lag : Int32
   history : Int32
-  frequency : Array[FixedArray[Double]]
   is_rf : FixedArray[Bool]
   is_share : FixedArray[Bool]
   kpi_total : Double
@@ -27,7 +23,6 @@ pub struct ModelData {
   ec_sd : FixedArray[Double]
   slope_mu : FixedArray[Double]
   slope_sd : FixedArray[Double]
-  log_frequency : Array[FixedArray[Double]]
   rf_channels : FixedArray[Int32]
   slope_index : FixedArray[Int32]
   effect_scale : FixedArray[Double]
@@ -44,6 +39,19 @@ pub struct ModelData {
   pool_shrink : FixedArray[Double]
   pool_log_norm : FixedArray[Double]
   pool_of : FixedArray[Int32]
+}
+
+///|
+/// A national model: `spec` and its scaled series, one per channel or baseline
+/// column. `media` and `frequency` start `spec.history` periods before the KPI;
+/// `frequency` is empty but for reach and frequency.
+pub struct ModelData {
+  spec : ModelSpec
+  y : FixedArray[Double]
+  media : Array[FixedArray[Double]]
+  base : Array[FixedArray[Double]]
+  frequency : Array[FixedArray[Double]]
+  log_frequency : Array[FixedArray[Double]]
 }
 
 ///|
@@ -101,6 +109,38 @@ pub suberror DataError {
 }
 
 ///|
+/// The number of channels, `C`.
+pub fn ModelSpec::n_channels(self : ModelSpec) -> Int32 {
+  self.is_rf.length()
+}
+
+///|
+/// The number of baseline columns, `K`.
+pub fn ModelSpec::n_base(self : ModelSpec) -> Int32 {
+  self.coef_sd.length()
+}
+
+///|
+/// The number of reach-and-frequency channels, `R`.
+fn ModelSpec::n_rf(self : ModelSpec) -> Int32 {
+  self.rf_channels.length()
+}
+
+///|
+/// The place of the first baseline coefficient in the parameter vector,
+/// `3 C + R` (MODEL.md "Priors").
+fn ModelSpec::first_b(self : ModelSpec) -> Int32 {
+  3 * self.n_channels() + self.n_rf()
+}
+
+///|
+/// The place of the first `log_sigma`, `3 C + R + K`: the vectors of a national
+/// model and of a model of geos are laid out alike up to here.
+fn ModelSpec::first_sigma(self : ModelSpec) -> Int32 {
+  self.first_b() + self.n_base()
+}
+
+///|
 /// The number of periods, `T`.
 pub fn ModelData::n_times(self : ModelData) -> Int32 {
   self.y.length()
@@ -109,32 +149,19 @@ pub fn ModelData::n_times(self : ModelData) -> Int32 {
 ///|
 /// The number of channels, `C`.
 pub fn ModelData::n_channels(self : ModelData) -> Int32 {
-  self.media.length()
+  self.spec.n_channels()
 }
 
 ///|
 /// The number of baseline columns, `K`.
 pub fn ModelData::n_base(self : ModelData) -> Int32 {
-  self.base.length()
-}
-
-///|
-/// The number of reach-and-frequency channels, `R`.
-fn ModelData::n_rf(self : ModelData) -> Int32 {
-  self.rf_channels.length()
-}
-
-///|
-/// The place of the first baseline coefficient in the parameter vector,
-/// `3 C + R` (MODEL.md "Priors").
-fn ModelData::first_b(self : ModelData) -> Int32 {
-  3 * self.n_channels() + self.n_rf()
+  self.spec.n_base()
 }
 
 ///|
 /// The length of the parameter vector: `3 C + R + K + 1` (MODEL.md "Priors").
 pub fn ModelData::n_params(self : ModelData) -> Int32 {
-  self.first_b() + self.n_base() + 1
+  self.spec.first_sigma() + 1
 }
 
 ///|
@@ -240,7 +267,7 @@ pub fn build_channel_model_data(
   let settings = { channels, max_lag, kpi_value, coef_sd, group, group_rho, }
   check_inputs(inputs, settings)
   let data = assemble(inputs, settings)
-  check_effects(data)
+  check_effects(data.spec)
   data
 }
 
@@ -273,8 +300,8 @@ fn without_first(series : FixedArray[Double], n : Int32) -> FixedArray[Double] {
 ///|
 /// The values in the periods of the KPI of `series`, a variable or frequency of
 /// the model that starts `history` periods before.
-pub fn ModelData::in_periods(
-  self : ModelData,
+pub fn ModelSpec::in_periods(
+  self : ModelSpec,
   series : FixedArray[Double],
 ) -> FixedArray[Double] {
   without_first(series, self.history)
@@ -296,13 +323,11 @@ fn ec_log_norm(ec_mu : Double, ec_sd : Double) -> Double {
 }
 
 ///|
-/// The KPI and the channels' variables scaled (MODEL.md "Inputs and scaling",
-/// or "Geography" "Scaling"), with the totals the effects read.
-priv struct Scaled {
-  y : FixedArray[Double]
+/// The scales and totals of the KPI and of the channels (MODEL.md "Inputs and
+/// scaling", or "Geography" "Scaling").
+priv struct Scales {
   y_mean : Double
   y_std : Double
-  media : Array[FixedArray[Double]]
   media_median : FixedArray[Double]
   history : Int32
   spend_total : FixedArray[Double]
@@ -323,10 +348,9 @@ fn scaled_kpi(
 }
 
 ///|
-/// The model data of inputs that have been checked: scales them and computes
-/// what the log density reads at every call.
+/// The national model of inputs that have been checked.
 fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
-  let { kpi, spend, history, .. } = inputs
+  let { kpi, spend, history, base, .. } = inputs
   let (y, y_mean, y_std) = scaled_kpi(kpi)
   let media = []
   let media_median = FixedArray::make(inputs.media.length(), 0.0)
@@ -335,40 +359,38 @@ fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
     media.push(scaled)
     media_median[i] = median
   }
-  let scaled : Scaled = {
-    y,
+  let scales : Scales = {
     y_mean,
     y_std,
-    media,
     media_median,
     history,
     spend_total: FixedArray::makei(spend.length(), i => @num.sum(spend[i])),
     kpi_total: @num.sum(kpi),
   }
-  describe(scaled, inputs.base, inputs.frequency, settings)
+  let spec = describe(scales, settings, n_base=base.length())
+  let frequency : Array[FixedArray[Double]] = Array::makei(media.length(), i => {
+    if spec.is_rf[i] {
+      inputs.frequency[i]
+    } else {
+      []
+    }
+  })
+  {
+    spec,
+    y,
+    media,
+    base,
+    frequency,
+    log_frequency: frequency.map(f => @transform.log_frequency(f)),
+  }
 }
 
 ///|
-/// The model data of scaled inputs: each channel's description and priors and
-/// the constants the log density reads at every call. `frequency` is read for
-/// the reach-and-frequency channels only, each as long as its reach.
-fn describe(
-  scaled : Scaled,
-  base : Array[FixedArray[Double]],
-  frequency : Array[FixedArray[Double]],
-  settings : Settings,
-) -> ModelData {
+/// The `ModelSpec` of a model with `n_base` baseline columns, from the scales of
+/// its data and the description of its channels.
+fn describe(scales : Scales, settings : Settings, n_base~ : Int32) -> ModelSpec {
   let { channels, max_lag, kpi_value, coef_sd, group, group_rho, } = settings
-  let {
-    y,
-    y_mean,
-    y_std,
-    media: scaled_media,
-    media_median,
-    history,
-    spend_total,
-    kpi_total,
-  } = scaled
+  let { y_mean, y_std, media_median, history, spend_total, kpi_total, } = scales
   let c = channels.length()
   let is_rf = FixedArray::makei(c, i => channels[i].variable is ReachFrequency)
   let is_share = FixedArray::makei(c, i => channels[i].effect is Share)
@@ -380,13 +402,6 @@ fn describe(
       rf_list.push(i)
     }
   }
-  let rf_frequency : Array[FixedArray[Double]] = Array::makei(c, i => {
-    if is_rf[i] {
-      frequency[i]
-    } else {
-      []
-    }
-  })
   let per_channel = (read : (Priors) -> Double) => {
     FixedArray::makei(c, i => read(channels[i].priors))
   }
@@ -400,21 +415,17 @@ fn describe(
   let slope_sd = per_channel(p => p.slope_sd)
   let groups = group_prior(group, group_rho, is_share, roi_sd)
   let coef_sd = if coef_sd.length() == 0 {
-    FixedArray::make(base.length(), COEF_SD)
+    FixedArray::make(n_base, COEF_SD)
   } else {
     coef_sd.copy()
   }
   {
-    y,
-    media: scaled_media,
     media_median,
-    base,
     spend_total,
     y_mean,
     y_std,
     max_lag,
     history,
-    frequency: rf_frequency,
     is_rf,
     is_share,
     kpi_total,
@@ -429,7 +440,6 @@ fn describe(
     ec_sd,
     slope_mu: per_channel(p => p.slope_mu),
     slope_sd,
-    log_frequency: rf_frequency.map(f => @transform.log_frequency(f)),
     rf_channels: FixedArray::from_array(rf_list),
     slope_index,
     effect_scale: FixedArray::makei(c, i => {

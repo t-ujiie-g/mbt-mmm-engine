@@ -53,7 +53,7 @@ pub fn spans(
     ranges.map(span => {
       let (first, days) = span
       source.media[i].map(x => {
-        let from = source.scales.history + first
+        let from = source.spec.history + first
         FixedArray::makei(x.length(), s => {
           if s >= from && s < from + days {
             0.0
@@ -101,7 +101,7 @@ pub fn spans(
         summarize(
           FixedArray::makei(n, d => {
             if spent[i] > 0.0 {
-              activity[j][i][d] * source.scales.kpi_value / spent[i]
+              activity[j][i][d] * source.spec.kpi_value / spent[i]
             } else {
               @double.not_a_number
             }

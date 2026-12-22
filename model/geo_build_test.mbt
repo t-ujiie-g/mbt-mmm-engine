@@ -222,7 +222,7 @@ test "each channel's contributions over the geos and periods sum to its total, t
     geo_data(@testdata.GeoDataset::parse(@testdata.geo_skewed_fixture)),
   ]
   for data in models {
-    let m = data.model
+    let spec = data.spec
     for k in 0..<3 {
       let theta = near_start(data, 29L + k.to_int64())
       let params = @model.geo_constrain(theta, data)
@@ -232,11 +232,11 @@ test "each channel's contributions over the geos and periods sum to its total, t
         assert_eq(series.length(), data.n_geos() * data.n_times())
         let total = @num.sum(series)
         assert_true(
-          @num.within(total, params.effect[i] * m.effect_scale[i], 1.0e-12),
+          @num.within(total, params.effect[i] * spec.effect_scale[i], 1.0e-12),
         )
-        if m.spend_total[i] > 0.0 {
+        if spec.spend_total[i] > 0.0 {
           assert_true(
-            @num.within(total, params.roi[i] * m.spend_total[i], 1.0e-12),
+            @num.within(total, params.roi[i] * spec.spend_total[i], 1.0e-12),
           )
         } else {
           assert_true(params.roi[i].is_nan())
@@ -249,7 +249,7 @@ test "each channel's contributions over the geos and periods sum to its total, t
 ///|
 test "baseline plus contributions is each geo's fitted KPI, the mean the likelihood reads" {
   let data = own_priors_data()
-  let m = data.model
+  let spec = data.spec
   let theta = near_start(data, 31L)
   let t = data.n_times()
   let baseline = @model.geo_baseline(theta, data)
@@ -264,7 +264,7 @@ test "baseline plus contributions is each geo's fitted KPI, the mean the likelih
     for series in contributions {
       fitted += series[at]
     }
-    let mean = (fitted / data.population[g] - m.y_mean) / m.y_std
+    let mean = (fitted / data.population[g] - spec.y_mean) / spec.y_std
     let resid = data.y[g][at % t] - mean
     data.y[g][at % t] += 0.1
     let moved = @model.geo_logp_and_grad(theta, data, work, grad)
@@ -287,7 +287,8 @@ test "geo_constrain inverts geo_unconstrain and gives each geo its control coeff
   let kc = data.controls.length()
   for at, gamma in params.gamma {
     let k = at % kc
-    let want = params.b[data.n_shared + k] + params.xi[k] * params.dev[at]
+    let want = params.b[data.shared.length() + k] +
+      params.xi[k] * params.dev[at]
     assert_eq(gamma, want)
   }
   let back = @model.geo_unconstrain(params, data)
@@ -332,7 +333,7 @@ test "the sizes of a geo model count a sigma per geo when asked" {
     3 * c + 1 + one.n_base() + 1 + c + g * c + (g - 1) + kc + g * kc,
   )
   assert_eq(per_geo.n_params(), one.n_params() + g - 1)
-  assert_eq(one.n_base(), one.n_shared + kc)
+  assert_eq(one.n_base(), one.shared.length() + kc)
 }
 
 ///|

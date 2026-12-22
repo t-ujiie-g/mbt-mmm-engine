@@ -95,7 +95,7 @@ pub fn event_effect(
 ) -> Array[EventEffect] raise {
   let source = Source::new(National(data))
   let c = data.n_channels()
-  let horizon = check_plan(data, future_base, media, frequency)
+  let horizon = check_plan(data.spec, future_base, media, frequency)
   guard actual.length() == horizon && actual.iter().all(v => v.is_finite()) else {
     raise ActualKpi
   }

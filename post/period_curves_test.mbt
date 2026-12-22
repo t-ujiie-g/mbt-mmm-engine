@@ -163,7 +163,7 @@ test "over every period the curve follows a KPI with a value per unit and a vari
     Array::makei(t, s => s),
     ms,
   )
-  assert_true(got.iter().any(c => data.is_rf[c.channel]))
+  assert_true(got.iter().any(c => data.spec.is_rf[c.channel]))
   for c in got {
     let curve = draw.response_curve(c.channel, ms)
     assert_true(@num.within(c.curve[0].q50, curve[0], 1.0e-10))
@@ -221,7 +221,7 @@ test "at 1 a run of periods gives the activity of the span, and a reach and freq
     )
     let step1 = c.curve[2].mean - c.curve[1].mean
     let step2 = c.curve[3].mean - c.curve[2].mean
-    if data.is_rf[c.channel] {
+    if data.spec.is_rf[c.channel] {
       lines += 1
       assert_true(@num.within(step1, step2, 1.0e-9))
       assert_true(@num.within(c.marginal[0].mean, c.marginal[3].mean, 1.0e-12))
@@ -403,7 +403,7 @@ test "a period twice counts once, a set without the variable never ends, and a c
   }
   // Spend where the variable is 0: the spend seen never ends, and it brings nothing.
   let c = data.n_channels()
-  let paid = Array::makei(c, i => i).filter(i => data.spend_total[i] > 0.0)
+  let paid = Array::makei(c, i => i).filter(i => data.spec.spend_total[i] > 0.0)
   let i = paid[0]
   let mut quiet = -1
   for s, v in data.media[i] {
@@ -432,7 +432,9 @@ test "a period twice counts once, a set without the variable never ends, and a c
     assert_eq(got[0].curve[2].mean, 0.0)
   }
   // A channel without spend is left out of a trial, whatever its multiplier.
-  let free = Array::makei(c, k => k).filter(k => !(data.spend_total[k] > 0.0))
+  let free = Array::makei(c, k => k).filter(k => {
+    !(data.spec.spend_total[k] > 0.0)
+  })
   assert_true(free.length() >= 1)
   let ms5 = FixedArray::makei(c, k => if free.contains(k) { 5.0 } else { 1.0 })
   let trial = @post.period_trial(

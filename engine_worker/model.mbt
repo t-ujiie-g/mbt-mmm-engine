@@ -46,16 +46,6 @@ priv struct Built {
 let built : Ref[Built?] = Ref(None)
 
 ///|
-/// The model's description of its channels, their scales and totals, which a
-/// model of geos shares with the national one.
-fn Built::scales(self : Built) -> @model.ModelData {
-  match self.model {
-    National(data) => data
-    Geo(data) => data.model
-  }
-}
-
-///|
 /// The built model when it is national: what the exports that take no model of
 /// geos read (MODEL.md "Results of a geo model").
 fn Built::national(self : Built) -> @model.ModelData? {

@@ -17,23 +17,14 @@ priv struct HistoryGolden {
 }
 
 ///|
-/// The scaled inputs a model holds, of the national model or of the geos.
-fn model_data(model : @model.Model) -> @model.ModelData {
-  match model {
-    National(data) => data
-    Geo(data) => data.model
-  }
-}
-
-///|
 test "models with media before the KPI match history.json: value within 1e-10, gradient within 1e-8" {
   for case_ in @testdata.history_cases() {
     let model = case_.model
     let want : HistoryGolden = @json.from_json(case_.golden)
-    let data = model_data(model)
-    assert_eq((data.history, want.history), (@model.MAX_LAG, @model.MAX_LAG))
+    let spec = model.spec()
+    assert_eq((spec.history, want.history), (@model.MAX_LAG, @model.MAX_LAG))
     assert_true(
-      @testdata.all_within(data.media_median, want.media_medians, 1.0e-12),
+      @testdata.all_within(spec.media_median, want.media_medians, 1.0e-12),
     )
     let density = model.density()
     let grad = FixedArray::make(model.n_params(), 0.0)
@@ -124,10 +115,7 @@ test "zeros before the KPI give the model without them bit for bit" {
   ]
   for pair in pairs {
     let (without, with_zeros) = pair
-    assert_eq(
-      (model_data(without).history, model_data(with_zeros).history),
-      (0, 5),
-    )
+    assert_eq((without.spec().history, with_zeros.spec().history), (0, 5))
     let theta = without.quick_estimate(max_iterations=3).theta
     let grad = FixedArray::make(theta.length(), 0.0)
     let grad_zeros = FixedArray::make(theta.length(), 0.0)
@@ -155,9 +143,9 @@ fn build_with_history(
 ///|
 test "the model reads the last max_lag periods before the KPI and no earlier ones" {
   let data = build_with_history(dataset => dataset)
-  assert_eq(data.history, @model.MAX_LAG)
+  assert_eq(data.spec.history, @model.MAX_LAG)
   assert_eq(data.media[0].length(), @model.MAX_LAG + data.n_times())
-  assert_eq(data.in_periods(data.media[0]).length(), data.n_times())
+  assert_eq(data.spec.in_periods(data.media[0]).length(), data.n_times())
   let changed = build_with_history(dataset => {
     ..dataset,
     media: dataset.media.map(x => {
