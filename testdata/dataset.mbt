@@ -17,9 +17,8 @@ priv struct Fixture {
 }
 
 ///|
-/// A synthetic dataset, each series by column. A dataset of spend alone has
-/// no `specs` and `frequency`, its spend as its `media` and no `kpi_value`;
-/// a dataset whose channels are described has all of them. `media` and
+/// A synthetic dataset, each series by column. One of spend alone has its spend
+/// as its `media` and no `specs`, `frequency` or `kpi_value`; `media` and
 /// `frequency` start `history` periods before the KPI (`with_history`).
 pub(all) struct Dataset {
   name : String

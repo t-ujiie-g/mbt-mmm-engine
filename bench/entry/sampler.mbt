@@ -1,9 +1,7 @@
 ///|
-/// One run of the sampler on the built model; `draws[parameter][chain][draw]`
-/// are in the scale of posterior.json for a model of spend alone, and the
-/// sampler's coordinates (`unconstrained` of posterior_channels.json and
-/// posterior_geo.json) for a described or geo model. `depths` sums the tree
-/// depths of the draws after the warm-up, and `deepest` is their largest.
+/// One run of the sampler on the built model. `draws[parameter][chain][draw]`
+/// are in the scale of posterior.json for a model of spend alone, else in the
+/// sampler's coordinates; `depths` sums the tree depths after the warm-up.
 priv struct SamplerRun {
   settings : @sampler.Settings
   n_draws : Int32

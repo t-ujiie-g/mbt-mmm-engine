@@ -1,8 +1,7 @@
 ///|
-/// A synthetic dataset of several geos as its fixture holds it: the KPI per
-/// geo, each channel's series per geo or national (its frequency `None`
-/// outside reach and frequency), the controls per geo or national and which are
-/// per capita; `media` and `frequency` start `history` periods before the KPI.
+/// A synthetic dataset of several geos as its fixture holds it; the frequency
+/// of a channel is `None` outside reach and frequency, and `media` and
+/// `frequency` start `history` periods before the KPI.
 pub(all) struct GeoDataset {
   name : String
   geos : Array[String]
@@ -92,9 +91,9 @@ pub fn GeoDataset::channels(self : GeoDataset) -> Array[@model.Channel] {
 }
 
 ///|
-/// The model of the geo dataset as the reference builds it (`synthetic.geo_model_data`): the baseline
-/// of `fixture_config` unless `config` replaces it, its own channels unless `channels` does, one
-/// `sigma` unless asked per geo.
+/// The model of the geo dataset as the reference builds it
+/// (`synthetic.geo_model_data`): with the baseline of `fixture_config` and its
+/// own channels unless `config` and `channels` replace them.
 pub fn GeoDataset::model(
   self : GeoDataset,
   config? : @model.Config,
@@ -125,7 +124,7 @@ pub fn GeoDataset::model(
 
 ///|
 /// The series with each of its rows made again by `change`.
-fn each_row(
+pub fn each_row(
   series : @model.GeoSeries,
   change : (FixedArray[Double]) -> FixedArray[Double],
 ) -> @model.GeoSeries {
