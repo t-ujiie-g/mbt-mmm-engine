@@ -133,7 +133,7 @@ Tolerances are relative unless a value is 0; they allow for the last bits of `ex
 - the 5% and 95% quantiles within 0.3 standard deviations,
 - `rhat` below 1.01 and `ess_bulk` above 400.
 
-`node bench/checks/posterior.mjs` checks them on the wasm-gc build, the one the product ships, prints the largest distance per dataset and exits with 1 when a bound does not hold; CI runs it. It checks `posterior_channels.json` in the same run, with the same settings, seed and bounds: there the engine's draws are compared as the sampler draws them, coordinate by coordinate, with `unconstrained`, which is PyMC's draws mapped to those coordinates (below). It is not a `moon test`: the backends differ in the last bit of the elementary functions, so each runs another realisation of the chains, and a bound that holds on one need not hold on another. That happened with the 5% quantile of the intercept of `weekly_short`, whose posterior has a long left tail: 0.08 sd from PyMC's on wasm-gc and 0.31 on native with the same seed. Over 8 seeds on wasm-gc the largest quantile distance was 0.28 sd, so the bound of 0.3 was tight for such a tail at the 1,000 draws of that time. It was kept when the goldens were regenerated for the extended model: with the default of 2,000 draws the largest quantile distance over the five datasets is 0.17 sd. The other backends are held to the reference by `sampler.json` and by tests on normal distributions.
+`node bench/checks/posterior.mjs` checks them on the wasm-gc build, the one the product ships, prints the largest distance per dataset and exits with 1 when a bound does not hold. It takes about five minutes, so CI does not run it on a pull request: run it locally before one that changes `num`, `transform`, `model`, `sampler` or a posterior golden, and say so in its description. It checks `posterior_channels.json` in the same run, with the same settings, seed and bounds: there the engine's draws are compared as the sampler draws them, coordinate by coordinate, with `unconstrained`, which is PyMC's draws mapped to those coordinates (below). It is not a `moon test`: the backends differ in the last bit of the elementary functions, so each runs another realisation of the chains, and a bound that holds on one need not hold on another. That happened with the 5% quantile of the intercept of `weekly_short`, whose posterior has a long left tail: 0.08 sd from PyMC's on wasm-gc and 0.31 on native with the same seed. Over 8 seeds on wasm-gc the largest quantile distance was 0.28 sd, so the bound of 0.3 was tight for such a tail at the 1,000 draws of that time. It was kept when the goldens were regenerated for the extended model: with the default of 2,000 draws the largest quantile distance over the five datasets is 0.17 sd. The other backends are held to the reference by `sampler.json` and by tests on normal distributions.
 
 These bounds are **initial** (MODEL.md): with about 1,000 effective draws on each side, the Monte-Carlo error of a difference of means is about 0.045 standard deviations, so 0.2 leaves room without hiding a wrong sampler. The seed is fixed, so the test is deterministic.
 
@@ -177,7 +177,7 @@ Every script runs from the repository root, with Node 22 (which imports the Type
 
 | Folder | Holds |
 | --- | --- |
-| `bench/checks/` | the checks CI runs: `posterior.mjs` (the sampler against PyMC's posterior, "Goldens") and `chromium.mjs` with its page `chromium_page.js`, and their geo part `chromium_geo.mjs` with `chromium_geo_page.js` (the package in Chromium, "npm"). They record no time; `posterior.mjs --out` writes the machine-independent part of a check, and CI does not use it |
+| `bench/checks/` | the checks of whole runs: `posterior.mjs` (the sampler against PyMC's posterior, "Goldens"; by hand) and `chromium.mjs` with its page `chromium_page.js`, and their geo part `chromium_geo.mjs` with `chromium_geo_page.js` (the package in Chromium, "npm"). They record no time; `posterior.mjs --out` writes the machine-independent part of a check |
 | `bench/timing/` | timings, run alone on the dev machine (AGENTS.md §5): `elementary`, `quick`, `logp_geo_scale`, `table`, `sampler`, `sampler_geo`, `stages`, `plan` and `npm` (the package in Chromium) with its page `npm_page.js` |
 | `bench/decisions/` | the measurements behind a decision (a default, a rule of the labels, a method): they run the synthetic trials many times, record no time, and may run in parallel threads and in a cloud session. `trial_data.py` writes the trials as JSON for them |
 | `bench/lib/` | what the scripts share, one subject a file (below) |
@@ -244,3 +244,16 @@ They drive `bench/entry`. A dataset of spend alone is pushed series by series an
 ## Reference sources
 
 Code to port from is cloned into `.repos/` (gitignored) at a pinned tag or commit and read there; record the pin and the notice in `NOTICE` when the port lands. Never run anything from `.repos/` (AGENTS.md §8.1).
+
+## CI
+
+GitHub Actions, one workflow per concern in `.github/workflows/`, each started by a pull request that changes what it reads (its `paths`). A newer push stops the run of the one before.
+
+| Workflow | Runs | When |
+| --- | --- | --- |
+| `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/` |
+| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs` | `npm/`, the engine without its tests, the Chromium check, goldens, datasets |
+| `reference.yml` | the reference tests with NumPy only | `bench/reference/`, goldens, datasets, `testdata/` |
+| `posterior.yml` | `posterior.mjs` | by hand only (Actions, "Run workflow"), before a release at least |
+
+A pull request of documents or of `bench/results/` alone starts nothing. A test that reads a new file adds it to the `paths` of its workflow.

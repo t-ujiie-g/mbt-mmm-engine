@@ -1,0 +1,60 @@
+name: npm
+
+# The npm package: unit tests, types, and a run in Chromium, when it or the engine it carries changes.
+on:
+  pull_request:
+    paths:
+      - "npm/**"
+      - "**/*.mbt"
+      - "**/moon.pkg"
+      - "moon.mod"
+      - "engine_worker/js/**"
+      - "scripts/**"
+      - "bench/lib/**"
+      - "bench/fixtures/**"
+      - "!**/*_test.mbt"
+      - "!**/*_wbtest.mbt"
+      - "!testdata/**"
+      - "bench/package*.json"
+      - "bench/checks/chromium*"
+      - "bench/golden/**"
+      - ".github/workflows/npm.yml"
+      - "!npm/**/*.md"
+
+# A newer push to the pull request stops the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            npm/package-lock.json
+            bench/package-lock.json
+
+      - name: Toolchain, dependencies and Chromium (scripts/setup.sh, as on Claude Code on the web)
+        run: |
+          scripts/setup.sh
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Audit (AGENTS §8.1)
+        run: |
+          (cd npm && npm audit)
+          (cd bench && npm audit)
+      - name: Types and unit tests
+        working-directory: npm
+        run: npm run typecheck && npm test
+      - name: weekly_3ch.csv to the results in Chromium (bench/checks/chromium.mjs)
+        run: node bench/checks/chromium.mjs

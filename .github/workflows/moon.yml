@@ -1,0 +1,57 @@
+name: moon
+
+# The engine on the shipped backends and its wasm-gc entry, when what they read changes.
+on:
+  pull_request:
+    paths:
+      - "**/*.mbt"
+      - "**/moon.pkg"
+      - "moon.mod"
+      - "engine_worker/js/**"
+      - "scripts/**"
+      - "bench/lib/**"
+      - "bench/fixtures/**"
+      - "**/*.mbti"
+      - "bench/golden/**"
+      - "npm/src/limits.ts"
+      - ".github/workflows/moon.yml"
+
+# A newer push to the pull request stops the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  moon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # entry.test.mjs imports TypeScript from npm/src, which Node strips from 22.18 on.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Toolchain (scripts/setup.sh, as on Claude Code on the web)
+        run: |
+          scripts/setup.sh --no-browser
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: moon check
+        run: moon check --target all --deny-warn
+      # The shipped backends; wasm and native are tested locally (AGENTS §6).
+      - name: moon test (wasm-gc)
+        run: moon test --target wasm-gc
+      - name: moon test (js)
+        run: moon test --target js
+      - name: The wasm-gc entry in Node (engine_worker/js)
+        run: node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs
+      - name: moon fmt
+        run: moon fmt --check
+      - name: Public interfaces (.mbti) are up to date
+        run: moon info && git diff --exit-code -- '*.mbti'

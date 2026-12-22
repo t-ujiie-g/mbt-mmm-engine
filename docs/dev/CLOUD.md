@@ -60,7 +60,7 @@ SessionStart フックは使っていない。リポジトリの `.claude/settin
 
 - セッションはまず `moon version` で準備ができているかを確認し、なければ `scripts/setup.sh` を流す。
 - `scripts/setup.sh` は、固定した MoonBit のツールチェーンを sha256 を照合して入れ、`npm/`・`bench/` に `package-lock.json` があれば `npm ci` を行い、Chromium を入れる（`--no-browser` で省ける）。`--python` を付けると、参照実装の環境（`.venv`）も作る。何度流してもよく、CI も同じスクリプトを使う。
-- 進め方はローカルと同じ（AGENTS.md §2）：ステップごとに PR を出し、CI が通ったら日本語で報告して止まる。「マージしました」を受けて次へ進む。
+- 進め方はローカルと同じ（AGENTS.md §2）：関連する作業をまとめて PR を出し、変更に関係する CI が通ったら日本語で報告して止まる。「マージしました」を受けて次へ進む。
 
 ## 3. クラウドでできないこと
 
