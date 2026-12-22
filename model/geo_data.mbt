@@ -48,6 +48,7 @@ pub suberror GeoError {
   Population
   MixedChannel(channel~ : Int32)
   NationalPerCapita(control~ : Int32)
+  PerCapitaCount(expected~ : Int32, got~ : Int32)
 }
 
 ///|

@@ -54,6 +54,9 @@ pub fn build_geo_model(
   } else {
     per_capita
   }
+  if per_capita.length() != controls.length() {
+    raise PerCapitaCount(expected=controls.length(), got=per_capita.length())
+  }
   for k, control in controls {
     if control is Nationwide(_) && per_capita[k] {
       raise NationalPerCapita(control=k)
@@ -211,7 +214,8 @@ fn cut(values : FixedArray[Double], n : Int32) -> Array[FixedArray[Double]] {
 
 ///|
 /// A control standardized over all geos and periods, `per_capita` when asked,
-/// one series per geo.
+/// one series per geo. A finite control can be so large that its standardized
+/// values are not finite.
 fn geo_control(
   control : GeoSeries,
   which : Series,
@@ -228,6 +232,7 @@ fn geo_control(
       values
     },
   )
+  check_series(scaled, which, scaled.length(), negative=true)
   match control {
     Nationwide(_) =>
       FixedArray::makei(n_geos * n_times, at => scaled[at % n_times])
