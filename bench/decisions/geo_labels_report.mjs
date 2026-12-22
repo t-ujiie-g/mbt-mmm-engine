@@ -1,17 +1,20 @@
 // The candidate rules of the labels of a geo model on the trials geo_labels.mjs kept: every
 // combination of the candidates below, all of them written, none chosen.
 //   node bench/decisions/geo_labels_report.mjs
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { root } from "../lib/repo.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { median, quantile, round3, share, sum } from "../lib/stats.mjs";
 import { DEFINITIONS, judged, labelRule, rates } from "../lib/trials.mjs";
 
-const { runs, sampler, measured, engine_commit } = JSON.parse(readFileSync(join(root, "bench/results/geo_labels.json"), "utf8"));
+const kept = (name) => {
+  const file = join(root, "bench/results", `${name}.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+};
+const { runs, sampler, measured, engine_commit } = kept("geo_labels");
 const rule = labelRule();
 const T = rule.thresholds;
-const DRAWS = sampler.chains * sampler.draws;
 // A channel whose variation within the geos is less than this apart from the other geos' has none
 // of its own; from LOCAL on, the `local` reading of the input flags lets the geos tell it apart.
 const NO_LOCAL = 0.05;
@@ -66,7 +69,7 @@ function inputFlags(t, i, reading) {
   return flags;
 }
 
-function resultFlags(run, c) {
+function resultFlags(run, c, draws = sampler.chains * sampler.draws) {
   const flags = [];
   if (c.contraction < T.min_contraction) flags.push("prior_dominated");
   if (c.interval_ratio > T.interval_low) flags.push("wide_interval");
@@ -75,7 +78,7 @@ function resultFlags(run, c) {
   if (c.share_median < T.min_effect_share) flags.push("small_effect");
   if (run.baseline_share_median < 0) flags.push("negative_baseline");
   if (run.divergent > 0) flags.push("divergent_transitions");
-  if (run.divergent >= T.max_divergent_share * DRAWS) flags.push("many_divergent_transitions");
+  if (run.divergent >= T.max_divergent_share * draws) flags.push("many_divergent_transitions");
   return flags;
 }
 
@@ -251,6 +254,28 @@ const out = {
   reference_rule: { rule: reference, by_geos: Object.fromEntries(GEOS.map((g) => [g, scored(labelledGeo(reference, (r) => r.t.geos === g))])), by_channel: Object.fromEntries(CHANNELS.map((c) => [c, scored(labelledGeo(reference, (r) => r.channel === c))])), by_weeks: Object.fromEntries(WEEKS.map((w) => [w, scored(labelledGeo(reference, (r) => r.t.weeks === w))])), by_kind: Object.fromEntries(KINDS.map((k) => [k, scored(labelledGeo(reference, (r) => r.t.kind === k))])) },
   combinations,
 };
+// The trials run again under the default sampler or a tighter prior on eta, beside their first runs.
+const beside = (name) => {
+  const other = kept(name);
+  if (other === null) return null;
+  const draws = other.sampler.chains * other.sampler.draws;
+  const pairs = other.runs.flatMap((t) => {
+    const first = runs.find((r) => r.name === t.name);
+    const of = (run, n) => run.channels.map((c, i) => ({ ...judged(t.true.roi[i], c.roi), ratio: c.interval_ratio, eta: c.eta?.q50, off: Math.abs(Math.log(c.roi.q50 / t.true.roi[i])), label: rule.label("high", [...inputFlags(t, i, "national"), ...resultFlags(run.run, c, n)]) }));
+    const zip = (which) => of(first[which], sampler.chains * sampler.draws).map((a, i) => ({ which, a, b: of(t[which], draws)[i] }));
+    return [...zip("geo"), ...zip("national")];
+  });
+  const of = (which) => {
+    const list = pairs.filter((p) => p.which === which);
+    const side = (k) => ({ missed: list.filter((p) => p[k].missed).length, right: list.filter((p) => p[k].right).length, median_abs_log_error: round3(median(list.map((p) => p[k].off))), median_interval_ratio: round3(median(list.map((p) => p[k].ratio))), ...(which === "geo" ? { median_eta: round3(median(list.map((p) => p[k].eta))) } : {}) });
+    return { channels: list.length, same_label: list.filter((p) => p.a.label === p.b.label).length, same_missed: list.filter((p) => p.a.missed === p.b.missed).length, first: side("a"), again: side("b") };
+  };
+  const runsOf = (list) => ({ max_rhat: round3(median(list.map((t) => t.geo.run.max_rhat))), min_ess_bulk: round3(median(list.map((t) => t.geo.run.min_ess_bulk))), with_divergences: list.filter((t) => t.geo.run.divergent > 0).length });
+  return { sampler: other.sampler, trials: other.runs.length, geo: of("geo"), national: of("national"), convergence_medians: { first: runsOf(runs.filter((r) => other.runs.some((t) => t.name === r.name))), again: runsOf(other.runs) } };
+};
+out.default_sampler = beside("geo_labels_default_sampler");
+out.eta_sd = { 0.5: beside("geo_labels_eta_0_5"), 0.1: beside("geo_labels_eta_0_1") };
+
 const line = (s) => `h/m/l ${s.labels.high}/${s.labels.medium}/${s.labels.low} | high miss ${s.high.missed}/${s.high.n} ${s.high.share} ${s.high.by_trial_95} | h+m miss ${s.high_or_medium.missed}/${s.high_or_medium.n} ${s.high_or_medium.share} ${s.high_or_medium.by_trial_95} | wrong h ${s.high.wrong} hm ${s.high_or_medium.wrong} | low miss ${s.low.missed}/${s.low.n} | right ${s.right}, not high ${s.right_not_high}, low ${s.right_low}`;
 for (const c of combinations) console.log(Object.values(c.rule).join(" / "), line(c));
 console.log("national run", line(out.national_run.with_volume_rule));
