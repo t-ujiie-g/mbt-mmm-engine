@@ -136,6 +136,15 @@ function extremes(columns, names) {
   return { largest, smallest: power(largest.value) };
 }
 
+// The coordinates each of `series` moves with most, the intercepts left out: they move together.
+const tiedTo = (series, columns, names) =>
+  Object.fromEntries(
+    Object.entries(series).map(([name, values]) => {
+      const rows = columns.map((c, p) => [names[p], short(correlation(values, c))]).filter(([n]) => n !== name && !n.startsWith("tau["));
+      return [name, rows.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6)];
+    }),
+  );
+
 // The national quantities of every draw, by name: each ROI and share, the baseline's share, and
 // the baseline of the country every eighth week (MODEL.md "Results of a geo model").
 function nationalOf(dataset, { at, sizes, G, C, Kc }, columns) {
@@ -310,6 +319,7 @@ else {
         blocks,
         national,
         knot_with_mean_tau: Array.from({ length: sizes.knot }, (_, k) => short(correlation(pooled[at.knot + k], level))),
+        tied_to: tiedTo({ mean_tau: level, "log_roi[tv]": pooled[names.indexOf("log_roi[tv]")], "log_roi[video]": pooled[names.indexOf("log_roi[video]")] }, pooled, names),
         coordinates,
       };
       if (s === chosen[0]) summary.correlation_matrix = extremes(pooled, names);
