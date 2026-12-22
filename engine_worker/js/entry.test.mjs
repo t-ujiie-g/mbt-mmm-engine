@@ -765,7 +765,6 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
   expected.forEach((v, h) => assert.ok(within(v, golden.holdout.fitted[h], 1e-10)));
   metrics(glue.fitMetrics(engine, tail(dataset.kpi), expected), golden.holdout.metrics);
   assert.throws(() => glue.holdoutLength(engine, 0), { code: "input" });
-  assert.throws(() => glue.fitMetrics(engine, [1, 2], [1]), RangeError);
   writeInput(engine, [1, 2, 3]);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
 });
@@ -1059,6 +1058,7 @@ test("the evaluation of an event, its check windows and its label match event.js
   // A segment outside the plan, and an actual KPI with a number that is not finite.
   assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: [[20, 5]], seed: 1 }), /plan/);
   assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.map((v, i) => (i === 2 ? NaN : v)), segments: [[0, 2]], seed: 1 }), /plan/);
+  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.slice(1), segments: [[0, 2]], seed: 1 }), RangeError);
   for (const c of golden.check_windows) {
     if (c.length < 1) continue;
     assert.deepEqual(glue.checkWindows(engine, c.start, c.length, c.declared, 365.25), c.starts);
