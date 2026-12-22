@@ -1,0 +1,192 @@
+"""Reference of the package `post` for a model of several geos (MODEL.md "Results of a geo model"):
+what one draw gives for the country. post_reference.py calls these for a geo model and summarises
+them over the draws with the code of the national model."""
+
+from __future__ import annotations
+
+import numpy as np
+
+import geo_reference as geo
+from transform_reference import adstock, frequency_hill, hill
+
+
+def national_series(series: np.ndarray) -> np.ndarray:
+    """A series of the data for the country: the sum over the geos (G x T, from the first geo) in
+    each period, or a national series as it is."""
+    series = np.asarray(series, dtype=np.float64)
+    return series if series.ndim == 1 else _over_geos(series)
+
+
+def _over_geos(values: np.ndarray) -> np.ndarray:
+    """The sum of the rows of `values` (G x n), from the first geo."""
+    out = np.zeros(values.shape[1])
+    for row in values:
+        out = out + row
+    return out
+
+
+def _by_geo(column: np.ndarray, data: geo.GeoData) -> np.ndarray:
+    """A series in layout order as G x T."""
+    return column.reshape(data.n_geos, data.n_times)
+
+
+def national_variable(data: geo.GeoData, c: int) -> np.ndarray:
+    """The variable of channel `c` for the country in each period, over the channel's median: the
+    sum over the geos of its per-capita values times the population."""
+    x = _by_geo(data.media[:, c], data)
+    return x[0] if data.national[c] else _over_geos(data.population[:, None] * x)
+
+
+def _weights(p: dict, data: geo.GeoData, c: int) -> np.ndarray:
+    """`pop[g] w[g,c]`, what the shape of each geo counts for in the national shape."""
+    return data.population * np.exp(p["eta"][c] * p["z"][:, c])
+
+
+def _adstocked(p: dict, data: geo.GeoData, c: int, x: np.ndarray) -> np.ndarray:
+    """The adstock of each row of `x` (G x n): it reaches back only within the geo."""
+    return np.array([adstock(row, p["alpha"][c], data.max_lag) for row in x])
+
+
+def national_shape(p: dict, data: geo.GeoData, c: int, x: np.ndarray | None = None, f: np.ndarray | None = None) -> np.ndarray:
+    """`hbar[t,c] = sum_g pop[g] w[g,c] h[g,t,c]` under the constrained parameters `p`, each geo's
+    shape computed from its own scaled variable `x` and frequency `f` (G x n; the data's when not
+    given)."""
+    x = _by_geo(data.media[:, c], data) if x is None else x
+    if data.is_rf[c]:
+        f = _by_geo(data.frequency[:, c], data) if f is None else f
+        h = _adstocked(p, data, c, x * frequency_hill(f, p["ec"][c], p["slope"][c]))
+    else:
+        h = hill(_adstocked(p, data, c, x), p["ec"][c])
+    return _over_geos(_weights(p, data, c)[:, None] * h)
+
+
+def _total(p: dict, data: geo.GeoData, c: int) -> float:
+    return float(p["effect"][c] * data.effect_scale[c])
+
+
+def _baseline(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.ndarray) -> np.ndarray:
+    """`sum_g (((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]` for the shared
+    columns (n x Ks) and the controls of each geo (G x n x Kc)."""
+    mean = (shared @ p["b"][: data.n_shared])[None, :] + p["tau"][:, None]
+    for k in range(data.n_controls):
+        mean = mean + controls[:, :, k] * p["gamma"][:, k][:, None]
+    return _over_geos((mean * data.y_std + data.y_mean) * data.population[:, None])
+
+
+def decompose(theta: np.ndarray, data: geo.GeoData) -> tuple[np.ndarray, np.ndarray]:
+    """post_reference.decompose() for the country: the baseline (T) and contributions (T x C)."""
+    p = geo.constrain(theta, data)
+    controls = data.controls.reshape(data.n_geos, data.n_times, data.n_controls)
+    contrib = np.empty((data.n_times, data.n_channels))
+    for c in range(data.n_channels):
+        h = national_shape(p, data, c)
+        contrib[:, c] = _total(p, data, c) * h / h.sum()
+    return _baseline(p, data, data.base, controls), contrib
+
+
+def response_curve(theta: np.ndarray, data: geo.GeoData, c: int, multipliers: np.ndarray) -> np.ndarray:
+    """post_reference.response_curve() with every geo's variable scaled by each multiplier."""
+    p = geo.constrain(theta, data)
+    total = _total(p, data, c)
+    multipliers = np.asarray(multipliers, dtype=np.float64)
+    if data.is_rf[c]:
+        return total * multipliers
+    x = _by_geo(data.media[:, c], data)
+    big_d = national_shape(p, data, c).sum()
+    return np.array([total * national_shape(p, data, c, m * x).sum() / big_d for m in multipliers])
+
+
+def _slope(p: dict, data: geo.GeoData, c: int, a: np.ndarray, moving: np.ndarray) -> float:
+    """The derivative of `sum_t hbar[t,c]` when the adstocked variable `a` of each geo (G x T) moves
+    along `moving` (G x T): `sum_g pop[g] w[g,c] sum_t ec moving / (a + ec)^2`."""
+    ec = p["ec"][c]
+    return geo.sum_in_order(_weights(p, data, c) * (ec * moving / (a + ec) ** 2).sum(axis=1))
+
+
+def curve_slope(p: dict, data: geo.GeoData, c: int) -> float:
+    """The slope of the response curve at a multiplier of 1."""
+    if data.is_rf[c]:
+        return _total(p, data, c)
+    a = _adstocked(p, data, c, _by_geo(data.media[:, c], data))
+    return _total(p, data, c) * _slope(p, data, c, a, a) / national_shape(p, data, c).sum()
+
+
+def held_sums(p: dict, data: geo.GeoData, c: int, first: int, end: int) -> tuple[float, float]:
+    """The sum over the periods of the national shape, and that with every geo's variable at 0 in
+    the periods `first` to `end` (MODEL.md "Results over a span")."""
+    held = _by_geo(data.media[:, c], data).copy()
+    held[:, first:end] = 0.0
+    return geo.sum_in_order(national_shape(p, data, c)), geo.sum_in_order(national_shape(p, data, c, held))
+
+
+def period_draw(p: dict, data: geo.GeoData, c: int, inside: np.ndarray, multipliers) -> tuple[list[float], list[float]]:
+    """The curve over the set of periods `inside` and its derivative at each multiplier (MODEL.md
+    "Response curves over periods"), every geo's variable multiplied in the set."""
+    total = _total(p, data, c)
+    x = _by_geo(data.media[:, c], data)
+    big_d = geo.sum_in_order(national_shape(p, data, c))
+    zero = geo.sum_in_order(national_shape(p, data, c, np.where(inside, 0.0, x)))
+    if data.is_rf[c]:
+        part = geo.sum_in_order(national_shape(p, data, c, np.where(inside, x, 0.0)))
+        return [total * m * part / big_d for m in multipliers], [total * part / big_d for _ in multipliers]
+    moving = _adstocked(p, data, c, np.where(inside, x, 0.0))
+    curve, slope = [], []
+    for m in multipliers:
+        changed = np.where(inside, m * x, x)
+        curve.append(total * (geo.sum_in_order(national_shape(p, data, c, changed)) - zero) / big_d)
+        slope.append(total * _slope(p, data, c, _adstocked(p, data, c, changed), moving) / big_d)
+    return curve, slope
+
+
+class Curves:
+    """post_reference._Curves for a geo model: the response curve of channel `c` in every draw."""
+
+    def __init__(self, draws: np.ndarray, data: geo.GeoData, c: int) -> None:
+        self.rf = bool(data.is_rf[c])
+        self.parts = []
+        for theta in draws:
+            p = geo.constrain(theta, data)
+            a = _adstocked(p, data, c, _by_geo(data.media[:, c], data))
+            ec, w = p["ec"][c], _weights(p, data, c)
+            beta = _total(p, data, c) / geo.sum_in_order(w * hill(a, ec).sum(axis=1))
+            self.parts.append((a, ec, w, beta, _total(p, data, c)))
+
+    def values(self, m: float) -> list[float]:
+        """The curve at multiplier m in each draw."""
+        if self.rf:
+            return [total * m for *_, total in self.parts]
+        return [beta * geo.sum_in_order(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta, _ in self.parts]
+
+
+def geo_shares(data: geo.GeoData, c: int) -> np.ndarray:
+    """`s[g,c]`, each geo's share of channel `c`'s variable over the history (MODEL.md "Results of a
+    geo model", "Forecast"); the median the scaled variable was divided by cancels."""
+    totals = data.population * _by_geo(data.media[:, c], data).sum(axis=1)
+    return totals / geo.sum_in_order(totals)
+
+
+def plan_parts(p: dict, data: geo.GeoData, future_base: np.ndarray, scaled: np.ndarray, frequency: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
+    """post_reference.plan_parts() for a geo model: `scaled` (H x C) is the country's planned
+    variable over the channel's median, allocated here to the geos; the planned controls (the last
+    columns of `future_base`) and the frequency are the same in every geo."""
+    g, t, ks = data.n_geos, data.n_times, data.n_shared
+    horizon = future_base.shape[0]
+    controls = np.broadcast_to(future_base[:, ks:], (g, horizon, data.n_controls))
+    contrib = np.empty((horizon, data.n_channels))
+    for c in range(data.n_channels):
+        if data.national[c]:
+            per_capita = np.full(g, 1.0 / geo.sum_in_order(data.population))
+        else:
+            per_capita = geo_shares(data, c) / data.population
+        x = np.hstack([_by_geo(data.media[:, c], data), per_capita[:, None] * scaled[:, c][None, :]])
+        f = None
+        if data.is_rf[c]:
+            f = np.hstack([_by_geo(data.frequency[:, c], data), np.tile(frequency[:, c], (g, 1))])
+        h = national_shape(p, data, c, x, f)
+        contrib[:, c] = _total(p, data, c) * h[t:] / h[:t].sum()
+    return _baseline(p, data, future_base[:, :ks], controls), contrib
+
+
+def noise_scales(p: dict, data: geo.GeoData) -> np.ndarray:
+    """`sigma[g] sd pop[g]`, the standard deviation of the KPI of each geo in KPI units."""
+    return np.broadcast_to(p["sigma"], (data.n_geos,)) * data.y_std * data.population

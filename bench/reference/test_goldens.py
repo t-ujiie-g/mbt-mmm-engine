@@ -572,8 +572,8 @@ class ChannelGoldens(unittest.TestCase):
 
 
 class GeoGoldens(unittest.TestCase):
-    """geo.json and quick_geo.json, for the datasets of several geos, with the conditions of
-    ChannelGoldens."""
+    """geo.json, quick_geo.json and geo_results.json, for the datasets of several geos, with the
+    conditions of ChannelGoldens."""
 
     DATASETS = make_fixtures.GEO_DATASETS
 
@@ -691,6 +691,28 @@ class GeoGoldens(unittest.TestCase):
             np.testing.assert_allclose(
                 kept["contribution_totals"], np.array(point["constrained"]["effect"]) * entry["effect_scale"], rtol=1e-11
             )
+
+    def test_national_results(self):
+        g = golden("geo_results.json")
+        self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
+        for make in self.DATASETS:
+            dataset = self.read(make)
+            self.assert_same(make_fixtures.geo_results_golden(dataset), g[dataset["name"]], dataset["name"])
+
+    def assert_same(self, got, want, at: str) -> None:
+        """Two JSON values of one shape: numbers within 1e-11 relative or 1e-9, the rest equal."""
+        if isinstance(want, dict):
+            self.assertEqual(list(got), list(want), at)
+            for key, value in want.items():
+                self.assert_same(got[key], value, f"{at} {key}")
+        elif isinstance(want, list):
+            self.assertEqual(len(got), len(want), at)
+            for i, value in enumerate(want):
+                self.assert_same(got[i], value, f"{at} {i}")
+        elif isinstance(want, float):
+            np.testing.assert_allclose(got, want, rtol=1e-11, atol=1e-9, err_msg=at)
+        else:
+            self.assertEqual(got, want, at)
 
     def test_quick_estimate(self):
         g = golden("quick_geo.json")

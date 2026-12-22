@@ -1,0 +1,292 @@
+"""Checks of the national results of a geo model: geo_post_reference.py and what post_reference.py
+summarises from it (MODEL.md "Results of a geo model")."""
+
+from __future__ import annotations
+
+import math
+import unittest
+
+import numpy as np
+
+import geo_post_reference as geo_post
+import geo_reference as geo
+import make_fixtures
+import post_reference as post
+import synthetic
+from num_reference import Rng
+from test_geo_reference import own_priors_data
+
+DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
+
+
+def cases(seed: int, n: int = 3) -> list[tuple[dict, geo.GeoData, np.ndarray]]:
+    """Each geo dataset with its model and `n` points standing in for draws."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for make in DATASETS:
+        dataset = make()
+        data = synthetic.geo_model_data(dataset, sigma_per_geo=make is synthetic.geo_skewed)
+        out.append((dataset, data, np.array([make_fixtures.geo_theta_near_start(rng, data) for _ in range(n)])))
+    return out
+
+
+def national(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The KPI (T) and the spend (T x C) of the country."""
+    return geo_post.national_series(dataset["kpi"]), np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
+
+
+class GeoResults(unittest.TestCase):
+    def test_the_decomposition_is_the_sum_over_the_geos(self):
+        for _, data, draws in cases(1):
+            for theta in draws:
+                baseline, contrib = post.decompose(theta, data)
+                np.testing.assert_allclose(baseline, geo.baseline(theta, data).sum(axis=0), rtol=1e-12)
+                np.testing.assert_allclose(contrib, geo.contributions(theta, data).sum(axis=0), rtol=1e-12, atol=1e-12)
+
+    def test_baseline_plus_contributions_is_the_fit_the_density_reads(self):
+        for _, data, draws in cases(2):
+            theta = draws[0]
+            baseline, contrib = post.decompose(theta, data)
+            # At sigma = 1 the gradient in tau[g] and the residuals of the density: sum_t (y - mean).
+            at = 3 * data.n_channels + data.n_rf + data.n_base
+            unit = theta.copy()
+            unit[at : at + data.n_sigma] = 0.0
+            _, grad = geo.logp_and_grad(unit, data)
+            tau = geo.unpack(unit, data)["tau"]
+            first_tau = at + data.n_sigma + data.n_channels + data.n_geos * data.n_channels
+            resid = grad[first_tau : first_tau + data.n_geos - 1] + tau / geo.TAU_SD**2
+            others = np.delete(np.arange(data.n_geos), data.baseline_geo)
+            y = data.y.reshape(data.n_geos, data.n_times)
+            fit = geo.baseline(theta, data) + geo.contributions(theta, data).sum(axis=2)
+            scaled = (fit / data.population[:, None] - data.y_mean) / data.y_std
+            np.testing.assert_allclose((y - scaled).sum(axis=1)[others], resid, rtol=1e-9, atol=1e-9)
+            np.testing.assert_allclose(baseline + contrib.sum(axis=1), fit.sum(axis=0), rtol=1e-12)
+            np.testing.assert_allclose(post.fitted(draws[:1], data), fit.sum(axis=0), rtol=1e-12)
+
+    def test_contributions_sum_to_the_totals(self):
+        points = [(data, theta) for _, data, draws in cases(3) for theta in draws]
+        own = own_priors_data()
+        points.append((own, make_fixtures.geo_theta_near_start(np.random.default_rng(4), own)))
+        for data, theta in points:
+            p = geo.constrain(theta, data)
+            _, contrib = post.decompose(theta, data)
+            total = p["effect"] * data.effect_scale
+            np.testing.assert_allclose(contrib.sum(axis=0), total, rtol=1e-12)
+            np.testing.assert_allclose(total, p["roi"] * data.spend_total / data.kpi_value, rtol=1e-12)
+            for c in range(data.n_channels):
+                curve = post.response_curve(theta, data, c, np.array([0.0, 1.0]))
+                self.assertEqual(curve[0], 0.0)
+                self.assertAlmostEqual(curve[1], total[c], delta=1e-12 * total[c])
+
+    def test_marginal_roi_is_the_slope_of_the_response_curve(self):
+        for _, data, draws in cases(5):
+            for c in range(data.n_channels):
+                h = 1e-5
+                lo, hi = post.response_curve(draws[0], data, c, np.array([1.0 - h, 1.0 + h]))
+                got = post.marginal_roi(draws[0], data, c)
+                self.assertAlmostEqual(got, (hi - lo) / (2 * h) * data.kpi_value / data.spend_total[c], delta=1e-7 * got)
+
+    def test_a_change_saturates_in_each_geo(self):
+        _, data, draws = cases(6)[0]
+        p = geo.constrain(draws[0], data)
+        x = data.media[:, 0].reshape(data.n_geos, data.n_times)
+        shape = np.array([post.hill(2.0 * post.adstock(x[g], p["alpha"][0], data.max_lag), p["ec"][0]) for g in range(data.n_geos)])
+        weights = data.population * np.exp(p["eta"][0] * p["z"][:, 0])
+        want = p["effect"][0] * data.effect_scale[0] * (weights @ shape.sum(axis=1)) / geo_post.national_shape(p, data, 0).sum()
+        self.assertAlmostEqual(post.response_curve(draws[0], data, 0, [2.0])[0], want, delta=1e-12 * want)
+
+    def test_a_span_of_the_whole_data_gives_the_totals(self):
+        for dataset, data, draws in cases(7):
+            kpi, spend = national(dataset)
+            whole = post.spans(draws, data, kpi, spend, [(0, data.n_times)])[0]
+            results = post.results(draws, data, np.array([1.0]))
+            for stat in ("mean", "q05", "q50", "q95"):
+                np.testing.assert_allclose(whole["contribution"][stat], results["contribution"][stat], rtol=1e-11)
+                np.testing.assert_allclose(whole["activity"][stat], results["contribution"][stat], rtol=1e-11)
+                np.testing.assert_allclose(whole["roi"][stat], results["roi"][stat], rtol=1e-11)
+                np.testing.assert_allclose(whole["share"][stat], results["share"][stat], rtol=1e-11)
+
+    def test_period_curves_agree_with_the_curves_of_the_run_and_the_spans(self):
+        for dataset, data, draws in cases(8):
+            kpi, spend = national(dataset)
+            one, m = draws[:1], (0.0, 0.5, 1.0, 2.0)
+            whole = post.period_curves(one, data, spend, range(data.n_times), m)
+            some = post.period_curves(one, data, spend, range(8, 14), (0.0, 1.0))
+            span = post.spans(one, data, kpi, spend, [(8, 6)])[0]
+            for curve in whole:
+                c = curve["channel"]
+                self.assertAlmostEqual(curve["boundary"], 1.0, delta=1e-15)
+                np.testing.assert_allclose(curve["curve"]["mean"], post.response_curve(one[0], data, c, m), rtol=1e-11)
+                self.assertAlmostEqual(curve["marginal"]["mean"][2], post.marginal_roi(one[0], data, c), delta=1e-11)
+            self.assertTrue(some)
+            for curve in some:
+                self.assertEqual(curve["curve"]["mean"][0], 0.0)
+                activity = span["activity"]["mean"][curve["channel"]]
+                self.assertAlmostEqual(curve["curve"]["mean"][1], activity, delta=1e-10 * activity)
+
+    def test_the_spend_seen_reads_the_series_of_the_country(self):
+        for dataset, data, draws in cases(9, 1):
+            _, spend = national(dataset)
+            for curve in post.period_curves(draws, data, spend, range(60, 64), (1.0,)):
+                x = geo_post.national_series(dataset["media"][curve["channel"]])
+                self.assertAlmostEqual(curve["boundary"], x.max() / x[60:64].max(), delta=1e-12 * curve["boundary"])
+
+    def test_a_reallocation_that_moves_nothing_gives_the_present(self):
+        for _, data, draws in cases(10):
+            ones = np.ones(data.n_channels)
+            got = post.reallocate(draws, data, None, ones, ones)
+            np.testing.assert_allclose(got["contribution_after"]["mean"], got["contribution_before"]["mean"], rtol=1e-12)
+            moved = post.reallocate(draws, data)
+            self.assertGreater(moved["uplift"]["mean"], 0.0)
+            for c in range(data.n_channels):
+                want = [post.response_curve(t, data, c, [moved["spend_after"][c] / data.spend_total[c]])[0] for t in draws]
+                self.assertAlmostEqual(moved["contribution_after"]["mean"][c], np.mean(want), delta=1e-10 * np.mean(want))
+
+    def test_a_plan_is_allocated_by_the_shares_of_the_history(self):
+        for dataset, data, draws in cases(11, 1):
+            for c in np.flatnonzero(~data.national):
+                x = dataset["media"][c]
+                np.testing.assert_allclose(geo_post.geo_shares(data, c), x.sum(axis=1) / x.sum(), rtol=1e-13)
+
+    def test_a_forecast_is_what_the_model_of_the_longer_data_gives(self):
+        # The plan is the country's; per geo the same periods appended by hand to every series.
+        dataset, data, draws = cases(12, 1)[1]
+        p = geo.constrain(draws[0], data)
+        h, t = 6, data.n_times
+        media, frequency = make_fixtures.geo_national_plan(dataset, t - h)
+        controls = list(dataset["controls"].values())
+        planned = [None, controls[1][-h:]]
+        base, assumed = post.future_base_design(t, dataset["config"], h, controls, planned)
+        self.assertEqual(assumed, [0])
+        got = post.forecast(draws, data, base, media, frequency)
+        for c, x in enumerate(dataset["media"]):
+            total = 0.0
+            past = 0.0
+            for g, pop in enumerate(data.population):
+                own = x / data.population.sum() if x.ndim == 1 else x[g] / pop
+                share = pop / data.population.sum() if x.ndim == 1 else x[g].sum() / x.sum()
+                series = np.concatenate([own, media[:, c] * share / pop]) / data.media_median[c]
+                if data.is_rf[c]:
+                    f = np.concatenate([dataset["frequency"][c][g], frequency[:, c]])
+                    shape = post.adstock(series * post.frequency_hill(f, p["ec"][c], p["slope"][c]), p["alpha"][c], data.max_lag)
+                else:
+                    shape = post.hill(post.adstock(series, p["alpha"][c], data.max_lag), p["ec"][c])
+                w = pop * math.exp(p["eta"][c] * p["z"][g, c])
+                past += w * shape[:t].sum()
+                total = total + w * shape[t:]
+            want = p["effect"][c] * data.effect_scale[c] * total / past
+            np.testing.assert_allclose(got["contributions"]["mean"][:, c], want, rtol=1e-11, atol=1e-11)
+        want = np.zeros(h)
+        for g, pop in enumerate(data.population):
+            level = base[:, : data.n_shared] @ p["b"][: data.n_shared] + p["tau"][g] + base[:, -1] * p["gamma"][g, 1]
+            want += (level * data.y_std + data.y_mean) * pop
+        np.testing.assert_allclose(got["baseline"]["mean"], want, rtol=1e-12)
+
+    def test_the_noise_is_drawn_draw_by_draw_then_geo_by_geo(self):
+        for dataset, data, draws in cases(13, 2):
+            h = 3
+            media, frequency = make_fixtures.geo_national_plan(dataset, data.n_times - h)
+            controls = list(dataset["controls"].values())
+            base, _ = post.future_base_design(data.n_times, dataset["config"], h, controls, [])
+            got = post.forecast(draws, data, base, media, frequency, 5)
+            rng = Rng(5, 0)
+            totals = []
+            for theta in draws:
+                fit = post.forecast(theta[None, :], data, base, media, frequency)["expected"]["mean"]
+                sigma = np.broadcast_to(geo.constrain(theta, data)["sigma"], (data.n_geos,))
+                z = np.array([[rng.normal() for _ in range(h)] for _ in range(data.n_geos)])
+                totals.append((fit + (sigma * data.y_std * data.population) @ z).sum())
+            self.assertAlmostEqual(got["predicted_total"]["mean"], np.mean(totals), delta=1e-10 * abs(np.mean(totals)))
+
+    def test_what_a_geo_model_refuses(self):
+        dataset, data, draws = cases(14, 1)[0]
+        controls = list(dataset["controls"].values())
+        base, _ = post.future_base_design(data.n_times, dataset["config"], 2, controls, [])
+        media = np.ones((2, data.n_channels))
+        with self.assertRaisesRegex(ValueError, "national model"):
+            post.next_move(draws, data, base, media)
+        with self.assertRaisesRegex(ValueError, "national model"):
+            post.event_effect(draws, data, base, media, None, [1.0, 1.0], [(0, 2)], 1)
+        with self.assertRaisesRegex(ValueError, "series per geo"):
+            post.future_base_design(data.n_times, dataset["config"], 2, controls, [np.zeros(2), None])
+
+
+class OneGeo(unittest.TestCase):
+    """A geo model of one geo is the national one: the same object through build_geo_data(), and
+    the formulas of geo_post_reference evaluated at one geo."""
+
+    def setUp(self):
+        dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / "weekly_mixed.csv", synthetic.weekly_mixed())
+        self.dataset = dataset
+        self.national = synthetic.model_data(dataset)
+        per_geo = lambda x: np.asarray(x)[None, :]  # noqa: E731
+        channels = range(self.national.n_channels)
+        self.inputs = {
+            "kpi": per_geo(dataset["kpi"]),
+            "spend": [per_geo(dataset["spend"][:, c]) for c in channels],
+            "base": synthetic.geo_shared_design(dataset),
+            "controls": [per_geo(v) for v in dataset["controls"].values()],
+            "max_lag": dataset["config"]["max_lag"],
+            "channels": dataset["specs"],
+            "media": [per_geo(dataset["media"][:, c]) for c in channels],
+            "frequency": [per_geo(dataset["frequency"][:, c]) if self.national.is_rf[c] else None for c in channels],
+            "kpi_value": dataset["kpi_value"],
+            "coef_sd": self.national.coef_sd,
+            "group": None,
+            "group_rho": 0.0,
+        }
+        rng = np.random.default_rng(15)
+        self.draws = np.array([make_fixtures.theta_near_start(rng, self.national) for _ in range(3)])
+
+    def everything(self, data, draws) -> list:
+        """Every result of the national exports, as a flat list of arrays."""
+        d, h = self.dataset, 5
+        controls = [np.asarray(v, dtype=np.float64) for v in d["controls"].values()]
+        base, _ = post.future_base_design(data.n_times, d["config"], h, controls, [v[-h:] for v in controls])
+        found = [
+            post.results(draws, data, np.array([0.0, 0.7, 1.0, 2.0])),
+            post.spans(draws, data, d["kpi"], d["spend"], [(0, 20), (30, 7)]),
+            post.period_curves(draws, data, d["spend"], [3, 4, 60], (0.0, 1.0, 1.6)),
+            post.period_trial(draws, data, d["spend"], [3, 4, 60], [0.5] * data.n_channels),
+            post.reallocate(draws, data, steps=50),
+            post.forecast(draws, data, base, d["media"][-h:], d["frequency"][-h:], 9),
+            post.fitted(draws, data),
+            post.pooled_roi(draws, data, [0, 1]),
+        ]
+        out = []
+
+        def walk(value):
+            if isinstance(value, dict):
+                for v in value.values():
+                    walk(v)
+            elif isinstance(value, list):
+                for v in value:
+                    walk(v)
+            else:
+                out.append(np.asarray(value, dtype=np.float64))
+
+        walk(found)
+        return out
+
+    def test_one_geo_gives_the_national_results_bit_for_bit(self):
+        data = geo.build_geo_data(population=[3.7], **self.inputs)
+        self.assertNotIsInstance(data, geo.GeoData)
+        for got, want in zip(self.everything(data, self.draws), self.everything(self.national, self.draws), strict=True):
+            np.testing.assert_array_equal(got, want)
+
+    def test_the_formulas_reduce_to_the_national_ones_at_one_geo(self):
+        i = self.inputs
+        data = geo._geo(
+            i["kpi"], [3.7], i["spend"], i["base"], i["controls"], i["max_lag"], i["channels"], i["media"], i["frequency"],
+            i["kpi_value"], i["coef_sd"], None, 0.0, False,
+        )
+        c, kc = data.n_channels, data.n_controls
+        rng = np.random.default_rng(16)
+        hierarchy = np.concatenate([rng.normal(0.0, 0.5, c), rng.normal(0.0, 1.0, c), rng.normal(0.0, 0.5, kc), np.zeros(kc)])
+        draws = np.array([np.concatenate([theta, hierarchy]) for theta in self.draws])
+        for got, want in zip(self.everything(data, draws), self.everything(self.national, self.draws), strict=True):
+            np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-6)
+
+
+if __name__ == "__main__":
+    unittest.main()
