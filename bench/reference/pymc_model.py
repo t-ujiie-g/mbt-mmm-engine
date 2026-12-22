@@ -73,17 +73,18 @@ def _channel_variables(data: ModelData) -> dict:
     return v
 
 
-def _shape(v: dict, i: int, x: np.ndarray, f: np.ndarray | None, lags: int):
-    """Channel `i`'s shape on the scaled series `x` (and frequency `f` for reach and frequency)."""
+def _shape(v: dict, i: int, x: np.ndarray, f: np.ndarray | None, lags: int, history: int):
+    """Channel `i`'s shape on the scaled series `x` (and frequency `f` for reach and frequency),
+    one value a period after the first `history` of the series."""
     alpha = v["alpha"]
     if f is not None:
         j = v["at"]["slope"][i]
         seen = f > 0.0
         powered = pt.as_tensor(np.where(seen, f, 1.0)) ** v["slope"][j]
         reached = pt.as_tensor(np.where(seen, x, 0.0))
-        return _adstock(reached * powered / (powered + v["ec_rf"][j] ** v["slope"][j]), alpha[i], lags)
+        return _adstock(reached * powered / (powered + v["ec_rf"][j] ** v["slope"][j]), alpha[i], lags)[history:]
     w = alpha[i] ** pt.arange(lags)
-    a = pt.dot(_lagged(x, lags), w) / w.sum()
+    a = pt.dot(_lagged(x, lags)[history:], w) / w.sum()
     return a / (a + v["ec"][v["at"]["ec"][i]])
 
 
@@ -105,7 +106,7 @@ def build(data: ModelData) -> pm.Model:
         mean = pt.dot(data.base, b)
         for i in range(c):
             f = data.frequency[:, i] if data.is_rf[i] else None
-            h = _shape(v, i, data.media[:, i], f, lags)
+            h = _shape(v, i, data.media[:, i], f, lags, data.history)
             mean = mean + _effect(v, data, i) * gain_unit[i] * h / h.sum()
         pm.Normal("y", mean, sigma, observed=data.y)
     return model
@@ -137,12 +138,12 @@ def build_geo(data: GeoData) -> pm.Model:
             gamma = b[ks:][None, :] + xi[None, :] * dev
             mean = mean + (pt.as_tensor(xc) * gamma[:, None, :]).sum(axis=2)
         for i in range(c):
-            x = data.media[:, i].reshape(g, t)
-            f = data.frequency[:, i].reshape(g, t) if data.is_rf[i] else None
+            x = data.by_geo(data.media[:, i])
+            f = data.by_geo(data.frequency[:, i]) if data.is_rf[i] else None
             if data.national[i]:
-                h = pt.stack([_shape(v, i, x[0], None if f is None else f[0], lags)] * g)
+                h = pt.stack([_shape(v, i, x[0], None if f is None else f[0], lags, data.history)] * g)
             else:
-                h = pt.stack([_shape(v, i, x[k], None if f is None else f[k], lags) for k in range(g)])
+                h = pt.stack([_shape(v, i, x[k], None if f is None else f[k], lags, data.history) for k in range(g)])
             w = pt.exp(eta[i] * z[:, i])
             spread = (pop * w * h.sum(axis=1)).sum()
             mean = mean + _effect(v, data, i) * gain_unit[i] * w[:, None] * h / spread

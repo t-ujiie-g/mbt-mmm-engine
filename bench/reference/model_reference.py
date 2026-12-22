@@ -83,7 +83,8 @@ def coef_sd(config: dict, n_base: int) -> np.ndarray:
 class ModelData:
     """Scaled inputs of one model (MODEL.md "Inputs and scaling") and its channels: `media` (T x C)
     their variables, the reach for reach and frequency; one prior value per channel. The fields
-    after `max_lag` default to a model of spend alone."""
+    after `max_lag` default to a model of spend alone. The first `history` rows of `media` and
+    `frequency` are the periods before the KPI (MODEL.md "Media before the KPI")."""
 
     y: np.ndarray
     media: np.ndarray
@@ -111,6 +112,7 @@ class ModelData:
     coef_sd: np.ndarray | None = None
     group: np.ndarray | None = None
     group_rho: float = 0.0
+    history: int = 0
 
     def __post_init__(self) -> None:
         c = self.media.shape[1]
@@ -196,18 +198,23 @@ def build_model_data(
     coef_sd: np.ndarray | None = None,
     group: list[int] | None = None,
     group_rho: float = 0.0,
+    history: int = 0,
 ) -> ModelData:
     """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). Without `channels`
     every channel is spend with an ROI; otherwise each entry has `variable`, `effect` and any of
-    PRIOR_KEYS, and `media` (default: the spend) holds each channel's variable."""
+    PRIOR_KEYS, and `media` (default: the spend) holds each channel's variable. The first `history`
+    rows of `media` and `frequency` are before the KPI (MODEL.md "Media before the KPI")."""
     kpi = np.asarray(kpi, dtype=np.float64)
     spend = np.asarray(spend, dtype=np.float64)
     base = np.asarray(base, dtype=np.float64)
     media = spend if media is None else np.asarray(media, dtype=np.float64)
-    _check_inputs(kpi, spend, base, max_lag, media, kpi_value)
+    used = used_history(history, max_lag)
+    media = media[history - used :]
+    frequency = None if frequency is None else np.asarray(frequency, dtype=np.float64)[history - used :]
+    _check_inputs(kpi, spend, base, max_lag, media, kpi_value, used)
     coef_sd, group = check_settings(coef_sd, base.shape[1], group, spend.shape[1], group_rho)
     y, y_mean, y_std = scale_kpi(kpi)
-    scaled, medians = scale_media(media)
+    scaled, medians = scale_media(media, used)
     data = ModelData(
         y=y,
         media=scaled,
@@ -222,8 +229,17 @@ def build_model_data(
         coef_sd=coef_sd,
         group=group,
         group_rho=group_rho,
+        history=used,
     )
     return describe_channels(data, channels, media, frequency)
+
+
+def used_history(history: int, max_lag: int) -> int:
+    """How many of the `history` periods before the KPI the model reads: the last `max_lag`, as
+    earlier ones cannot reach it (MODEL.md "Media before the KPI")."""
+    if history < 0:
+        raise ValueError("the periods before the KPI cannot be fewer than none")
+    return min(history, max(max_lag, 0))
 
 
 def describe_channels(data: ModelData, channels: list[dict] | None, media: np.ndarray, frequency: np.ndarray | None) -> ModelData:
@@ -298,15 +314,15 @@ def check_settings(
     return coef_sd, group
 
 
-def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float) -> None:
+def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float, history: int) -> None:
     """The inputs no model can be built from (MODEL.md "Input errors")."""
     n = kpi.shape[0]
     if kpi.ndim != 1 or n == 0 or not np.all(np.isfinite(kpi)):
         raise ValueError("the KPI must be a series of finite numbers")
-    for name, series in (("spend", spend), ("media", media)):
-        if series.ndim != 2 or series.shape[0] != n or not np.all(np.isfinite(series)) or bool(np.any(series < 0.0)):
-            raise ValueError(f"{name} must hold one series a channel, as long as the KPI, of numbers that are not negative")
-    if media.shape != spend.shape:
+    for name, series, length in (("spend", spend, n), ("media", media, history + n)):
+        if series.ndim != 2 or series.shape[0] != length or not np.all(np.isfinite(series)) or bool(np.any(series < 0.0)):
+            raise ValueError(f"{name} must hold one series a channel, as long as the KPI (media: with its history), of numbers that are not negative")
+    if media.shape[1] != spend.shape[1]:
         raise ValueError("spend and media must hold the same channels")
     if base.ndim != 2 or base.shape[0] != n or not np.all(np.isfinite(base)):
         raise ValueError("the base columns must be as long as the KPI and finite")
@@ -532,13 +548,14 @@ def parameter_values(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.
 
 
 def channel_shape(
-    x: np.ndarray, frequency: np.ndarray | None, alpha: float, ec: float, slope: float, max_lag: int
+    x: np.ndarray, frequency: np.ndarray | None, alpha: float, ec: float, slope: float, max_lag: int, history: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
     """A channel's shape `h` on its scaled series `x` (MODEL.md "Media transforms") and its
-    derivatives by alpha, ec and, for reach and frequency (a `frequency` given), the slope."""
+    derivatives by alpha, ec and, for reach and frequency (a `frequency` given), the slope: one
+    value a period after the first `history` of `x`."""
     if frequency is None:
-        a = adstock(x, alpha, max_lag)
-        da = adstock_dalpha(x, alpha, max_lag)
+        a = adstock(x, alpha, max_lag, history)
+        da = adstock_dalpha(x, alpha, max_lag, history)
         den = a + ec
         return a / den, ec / (den * den) * da, -a / (den * den), None
     seen = frequency > 0.0
@@ -546,10 +563,10 @@ def channel_shape(
     log_ratio[seen] = np.log(frequency[seen]) - math.log(ec)
     g = frequency_hill(frequency, ec, slope)
     curve = g * (1.0 - g)
-    h = adstock(x * g, alpha, max_lag)
-    dh_dalpha = adstock_dalpha(x * g, alpha, max_lag)
-    dh_dec = adstock(x * (-slope / ec * curve), alpha, max_lag)
-    dh_dslope = adstock(x * (curve * log_ratio), alpha, max_lag)
+    h = adstock(x * g, alpha, max_lag, history)
+    dh_dalpha = adstock_dalpha(x * g, alpha, max_lag, history)
+    dh_dec = adstock(x * (-slope / ec * curve), alpha, max_lag, history)
+    dh_dslope = adstock(x * (curve * log_ratio), alpha, max_lag, history)
     return h, dh_dalpha, dh_dec, dh_dslope
 
 
@@ -569,7 +586,7 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
     j = 0
     for i in range(c):
         f = data.frequency[:, i] if data.is_rf[i] else None
-        h, dh_dalpha, dh_dec, dh_dslope = channel_shape(data.media[:, i], f, alpha[i], ec[i], slope[j] if data.is_rf[i] else 1.0, data.max_lag)
+        h, dh_dalpha, dh_dec, dh_dslope = channel_shape(data.media[:, i], f, alpha[i], ec[i], slope[j] if data.is_rf[i] else 1.0, data.max_lag, data.history)
         total = h.sum()
         q[:, i] = h / total
         dq_dalpha[:, i] = dh_dalpha / total - h * dh_dalpha.sum() / (total * total)

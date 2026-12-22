@@ -460,11 +460,39 @@ def _channel_series(spec: dict, channel: dict, starts: list[int], period: str) -
     """The spend, variable and frequency of a channel in each period."""
     sources = {source["name"]: source for source in spec["sources"]}
     spend = _joined(channel["name"], [sources[name] for name in channel["spend"]], starts, period)
+    return spend, *_variable_series(spec, channel, starts, period)
+
+
+def _variable_series(spec: dict, channel: dict, starts: list[int], period: str) -> tuple[list[float], list[float] | None]:
+    """The variable and frequency of a channel in each period."""
+    sources = {source["name"]: source for source in spec["sources"]}
     if channel["reach"] is not None:
-        return spend, *_reach(sources[channel["reach"]], sources[channel["frequency"]], starts, period)
-    if channel["media"]:
-        return spend, _joined(channel["name"], [sources[name] for name in channel["media"]], starts, period), None
-    return spend, spend, None
+        return _reach(sources[channel["reach"]], sources[channel["frequency"]], starts, period)
+    return _joined(channel["name"], [sources[name] for name in channel["media"] or channel["spend"]], starts, period), None
+
+
+def _add_history(spec: dict, kept: list[tuple], starts: list[int], period: str) -> dict[str, int]:
+    """Gives each channel of the table its variable and frequency in the periods before the kept ones
+    that their sources cover (FORMATS.md "Data preparation", 11), and returns the first day used of
+    each source. `kept` has the channel as `spec` and as the table say it and its rows: geo, project."""
+    sources = {source["name"]: source for source in spec["sources"]}
+    used: dict[str, int] = {}
+    before = []
+    for channel, _, _ in kept:
+        summed = channel["media"] or channel["spend"]
+        groups = [summed] if channel["reach"] is None else [[channel["reach"]], [channel["frequency"]]]
+        first = max(_joined_coverage([sources[name] for name in names])[0] for names in groups)
+        past = period_starts(first, starts[0], period)
+        for name in [name for names in groups for name in names if past]:
+            used[name] = min(used.get(name, starts[0]), past[0])
+        before.append(past)
+    longest = max((len(past) for past in before), default=0)
+    for (channel, made, rows), past in zip(kept, before):
+        zeros = [0.0] * (longest - len(past))
+        series = [_in_geo(geo, lambda one=one: _variable_series(one, channel, past, period)) for geo, one in rows]
+        made["media_history"] = [value for media, _ in series for value in zeros + media]
+        made["frequency_history"] = None if channel["reach"] is None else [value for _, frequency in series for value in zeros + frequency]
+    return used
 
 
 def _described(spec: dict, channel: dict, starts: list[int], spend: list[float], media: list[float], frequency: list[float] | None) -> dict | None:
@@ -511,14 +539,14 @@ def _interval_controls(spec: dict, starts: list[int], period: str) -> list[dict]
     return controls
 
 
-def _reports(spec: dict, used: list[dict], starts: list[int], period: str) -> dict:
-    """What is reported of the sources: the days dropped, the sources spread over days and the
-    days two or more joined sources cover."""
+def _reports(spec: dict, used: list[dict], starts: list[int], period: str, history: dict[str, int]) -> dict:
+    """What is reported of the sources: the days dropped (those from the first day of `history`, by
+    source, are not), the sources spread over days and the days two or more joined sources cover."""
     sources = {source["name"]: source for source in spec["sources"]}
     last = period_end(starts[-1], period)
     return {
         "dropped_days": {
-            source["name"]: sum(1 for day in range(*_coverage(source)) if day < starts[0] or day >= last) for source in used
+            source["name"]: sum(1 for day in range(*_coverage(source)) if day < history.get(source["name"], starts[0]) or day >= last) for source in used
         },
         "spread": list(dict.fromkeys(source["name"] for source in used if not _aligned(source, period) and source["granularity"] != DAY)),
         "overlap_days": [
@@ -543,16 +571,18 @@ def prepare(spec: dict) -> dict:
         raise PrepareError("too_few_periods")
     kpi_values = _finite(kpi["name"], starts, to_periods(kpi, starts, period))
     described = [_described(spec, channel, starts, *_channel_series(spec, channel, starts, period)) for channel in spec["channels"]]
+    kept = [(channel, made, [(None, spec)]) for channel, made in zip(spec["channels"], described) if made is not None]
+    history = _add_history(spec, kept, starts, period)
     controls = [{"name": control["source"], "values": _control_series(spec, control, starts, period)} for control in spec["controls"]]
     return {
         "period": period,
         "periods_per_year": PERIODS_PER_YEAR[period],
         "starts": starts,
         "kpi": kpi_values,
-        "channels": [channel for channel in described if channel is not None],
+        "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
         "left_out": [channel["name"] for channel, made in zip(spec["channels"], described) if made is None],
-        **_reports(spec, used, starts, period),
+        **_reports(spec, used, starts, period, history),
     }
 
 
@@ -749,11 +779,13 @@ def _total(values: list[float]) -> float:
     return total
 
 
-def _in_geo(geo: str, call):
-    """What `call` gives, its refusal naming the geo."""
+def _in_geo(geo: str | None, call):
+    """What `call` gives, its refusal naming the geo (None for the country)."""
     try:
         return call()
     except PrepareError as error:
+        if geo is None:
+            raise
         named = PrepareError(error.kind, error.source, error.days, error.geos or [geo])
         named.count = error.count
         raise named from None
@@ -916,14 +948,12 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         source = _used_sources(one)[0]
         kpi.append(_in_geo(geo, lambda: _finite(kpi_name, starts, to_periods(source, starts, period))))
     national(kpi_name, kpi)
-    channels = []
+    kept = []
     left_out = []
     for channel in spec["channels"]:
         local = any(name in per_geo for role in ("spend", "media", "reach") for name in _names(channel, role))
-        if local:
-            rows = [_in_geo(geo, lambda one=one: _channel_series(one, channel, starts, period)) for geo, one in zip(geos, specs)]
-        else:
-            rows = [_channel_series(spec, channel, starts, period)]
+        projects = list(zip(geos, specs)) if local else [(None, spec)]
+        rows = [_in_geo(geo, lambda one=one: _channel_series(one, channel, starts, period)) for geo, one in projects]
         spend, media, frequency = zip(*rows)
         # Each geo's project holds a national spend whole: it is described as its file gives it.
         shared = local and bool(channel["spend"]) and not any(name in per_geo for name in channel["spend"])
@@ -936,7 +966,8 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
             units = media if frequency[0] is None else [[r * f for r, f in zip(*row)] for row in zip(media, frequency)]
             spend = _allocated(channel["name"], spend[0], units)
         series = {"spend": flat(spend), "media": flat(media), "frequency": None if frequency[0] is None else flat(frequency)}
-        channels.append({**described, **series})
+        kept.append((channel, {**described, **series}, projects))
+    history = _add_history(spec, kept, starts, period)
     controls = []
     for control in spec["controls"]:
         if control["source"] in per_geo:
@@ -949,8 +980,8 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         "periods_per_year": PERIODS_PER_YEAR[period],
         "starts": starts,
         "kpi": flat(kpi),
-        "channels": channels,
+        "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
         "left_out": left_out,
-        **_reports(spec, used, starts, period),
+        **_reports(spec, used, starts, period, history),
     }
