@@ -12,7 +12,7 @@ import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { buildEntryWith, replaced } from "../lib/harness.mjs";
 import { engineCommit } from "../lib/results.mjs";
 import { root } from "../lib/repo.mjs";
-import { quantile, sum } from "../lib/stats.mjs";
+import { quantile, short, sum } from "../lib/stats.mjs";
 import { SEED, answerJobs, chainOptions, modelOf, runAll, sample, summarised, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
@@ -20,7 +20,6 @@ import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 // Half the default warm-up and draws; --default-sampler checks on some trials that the labels hold.
 const SHORT_SAMPLER = { ...DEFAULT_SAMPLER, warmup: 500, draws: 1000 };
 const ENGINE = "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm";
-const short = (x) => Number(x.toPrecision(5));
 const quantiles = (values) => {
   const sorted = Float64Array.from(values).sort();
   return { q05: short(quantile(sorted, 0.05)), q50: short(quantile(sorted, 0.5)), q95: short(quantile(sorted, 0.95)) };

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import * as playwright from "playwright";
+import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
@@ -17,9 +18,6 @@ const csv = readFileSync(join(root, "bench/fixtures/synthetic/weekly_3ch.csv"));
 // Small enough for CI; the defaults run on the dev machine.
 const SETTINGS = { seed: 20261207, chains: 2, warmup: 40, draws: 20, targetAccept: 0.95, multipliers: [0, 0.5, 1, 1.5, 2] };
 
-// The policy an application is served with, but for connect-src, which lets the page fetch the
-// engine wasm from its own origin.
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'";
 const FILES = {
   "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>loading</title><script type="module" src="/page.js"></script>'],
   "/page.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_page.js"))],

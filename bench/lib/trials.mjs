@@ -64,6 +64,12 @@ export function sample(e, model, sampler = DEFAULT_SAMPLER) {
   return { params, chains };
 }
 
+// A fresh model with every chain pooled: what the worker does before a summary or a plan.
+export function pool(e, model, chains) {
+  glue.build(e, model);
+  glue.pool(e, chains);
+}
+
 // The summary of `chains` of `model`, as the package's worker makes it.
 export function summarised(e, model, chains) {
   glue.build(e, model);

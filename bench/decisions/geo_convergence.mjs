@@ -11,7 +11,7 @@ import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { WEEKS_PER_YEAR, buildEntry, buildEntryWith, fixtureConfig, loadDataset, readDescription, readGeoDataset, replaced } from "../lib/harness.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { CHAINS, POSTERIOR_SEED } from "../lib/sampler_measure.mjs";
-import { quantile, sum } from "../lib/stats.mjs";
+import { quantile, short, sum } from "../lib/stats.mjs";
 import { answerJobs, runAll, trialData } from "../lib/trials.mjs";
 
 // `keep` reads only the first draws of a longer run; `variant` is the engine it runs on.
@@ -28,7 +28,6 @@ const SETTINGS = {
   eta_sd_0_1: { variant: "eta_sd_0_1", run: "eta_sd_0_1", warmup: 1000, draws: 2000, keep: 2000 },
 };
 const TARGET = 0.99;
-const short = (x) => Number(x.toPrecision(5));
 
 // The places of the blocks in the vector of a geo model (MODEL.md "Parameter vector").
 function layout(dataset) {

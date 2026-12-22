@@ -40,8 +40,7 @@ function run(e, job) {
   return { ...head, lift: trial.lift, days_fitted: r.days_fitted, event: r.event, checks: r.checks, label: label.label, flags: label.flags };
 }
 
-const LEVELS = ["high", "medium", "low"];
-const capped = (label, cap) => (LEVELS.indexOf(label) < LEVELS.indexOf(cap) ? cap : label);
+const capped = (label, cap) => (glue.LEVELS.indexOf(label) < glue.LEVELS.indexOf(cap) ? cap : label);
 
 if (!isMainThread) answerJobs(run);
 else {
