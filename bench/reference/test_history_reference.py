@@ -15,7 +15,7 @@ import model_reference as model
 import post_reference as post
 import synthetic
 import transform_reference as transform
-from reference_testing import golden
+from reference_testing import assert_quick_estimate, golden
 from test_geo_reference import finite_differences
 
 try:
@@ -218,11 +218,19 @@ class Golden(unittest.TestCase):
         kept = golden("history.json")
         self.assertEqual(list(kept), list(make_fixtures.HISTORY_DATASETS))
         for name, want in kept.items():
-            self.assert_same(json.loads(json.dumps(make_fixtures.history_golden(name), default=np.ndarray.tolist)), want, name)
+            got = json.loads(json.dumps(make_fixtures.history_golden(name), default=np.ndarray.tolist))
+            self.assertEqual(list(got), list(want))
+            del got["quick"]
+            quick = want.pop("quick")
+            self.assert_same(got, want, name)
+            data = build(make_fixtures.history_dataset(name))
+            if name in GEO:
+                assert_quick_estimate(self, quick, data, geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
+            else:
+                assert_quick_estimate(self, quick, data)
 
     def assert_same(self, got, want, at: str) -> None:
-        """Two JSON values of one shape: numbers within 1e-11 relative or 1e-9, the quick estimate's
-        within COMMANDS.md "Goldens", the rest equal."""
+        """Two JSON values of one shape: numbers within 1e-11 relative or 1e-9, the rest equal."""
         if isinstance(want, dict):
             self.assertEqual(list(got), list(want), at)
             for key, value in want.items():
@@ -232,8 +240,7 @@ class Golden(unittest.TestCase):
             for i, value in enumerate(want):
                 self.assert_same(got[i], value, f"{at} {i}")
         elif isinstance(want, float):
-            theta = " quick theta" in at
-            np.testing.assert_allclose(got, want, rtol=1e-9 if " quick" in at else 1e-11, atol=1e-2 if theta else 1e-9, err_msg=at)
+            np.testing.assert_allclose(got, want, rtol=1e-11, atol=1e-9, err_msg=at)
         else:
             self.assertEqual(got, want, at)
 
