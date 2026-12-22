@@ -508,6 +508,8 @@ class Channels(unittest.TestCase):
         for k, s, b, lag, more in broken:
             with self.assertRaises(ValueError):
                 model.build_model_data(k, s, b, lag, **more)
+        with np.errstate(over="ignore"), self.assertRaisesRegex(ValueError, "too large to add up"):
+            model.build_model_data(kpi, np.full_like(spend, 1e308), base, 8, media=spend)
 
     def test_a_frequency_that_does_not_fit_its_reach_is_refused(self):
         dataset = synthetic.weekly_mixed()

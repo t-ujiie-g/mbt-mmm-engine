@@ -244,6 +244,8 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
     """Sets each channel's variable, effect and priors on `data` from `channels` and checks them
     (MODEL.md "Channels", "Priors"). `media` holds the variables before scaling, one row per
     observation, and `frequency` the frequencies in the same rows."""
+    if not np.all(np.isfinite(data.spend_total)):
+        raise ValueError("a channel's spend is too large to add up")
     if channels is None:
         return data
     if len(channels) != data.n_channels:

@@ -241,6 +241,11 @@ class Geo(unittest.TestCase):
             return geo.build_geo_data(**args)
 
         self.assertIsInstance(build(), geo.GeoData)
+        with np.errstate(over="ignore", invalid="ignore"):
+            with self.assertRaisesRegex(ValueError, "too large to add up"):
+                build(spend=[np.full((5, 104), 1e308), *dataset["spend"][1:]], media=dataset["spend"])
+            with self.assertRaisesRegex(ValueError, "too large to be standardized"):
+                build(controls=[np.full((5, 104), 1e308)])
         bad = [
             {"population": np.array([1.0, 2.0, 0.0, 3.0, 4.0])},
             {"population": np.array([1.0, 2.0, math.inf, 3.0, 4.0])},

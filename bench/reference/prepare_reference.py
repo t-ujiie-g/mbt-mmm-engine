@@ -794,10 +794,7 @@ def _in_geo(geo: str | None, call):
 def prepare_geo(spec: dict) -> dict:
     """The table of a project with a geo column (FORMATS.md "Geography"): `prepare`'s `spec`, a
     source's `geos` the geo of each row (None without the column), and `population`, `groups` and
-    `country`. `table` has `prepare`'s fields, `national_only` the positions of its channels without a
-    series per geo, `absent_geos` per source the geos it has no row of (zero activity there),
-    `ignored_population` the first MAX_REPORTED_ROWS rows of the populations of no geo of the project
-    beside the count of all; `geos` is empty when the table is the country's."""
+    `country`. In the result, `geos` is empty when the table is the country's."""
     kpi, used, _ = _used_sources(spec)
     per_geo = {source["name"] for source in used if source.get("geos") is not None}
     if not per_geo:

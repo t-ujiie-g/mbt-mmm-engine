@@ -179,6 +179,8 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
         x = np.asarray(x, dtype=np.float64)
         x = x / pop[:, None] if per_capita[k] else x
         xc[:, k] = np.tile(standardize(x), n_geos) if x.ndim == 1 else standardize(x.reshape(-1))
+    if not np.all(np.isfinite(xc)):
+        raise ValueError("a control is too large to be standardized")
     coef_sd, group = model.check_settings(coef_sd, base.shape[1] + len(controls), group, n_channels, group_rho)
     if coef_sd is None:
         coef_sd = np.full(base.shape[1] + len(controls), model.COEF_SD)
