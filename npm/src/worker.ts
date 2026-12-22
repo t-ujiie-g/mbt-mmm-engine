@@ -5,7 +5,6 @@ import * as engine from "../../engine_worker/js/engine.mjs";
 import { decode, type Encoding } from "./decode.ts";
 import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
 import { actualPlan, sliceModel } from "./model.ts";
-import { resultFile } from "./result.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
 import type { AnyModel } from "./types.ts";
 
@@ -95,7 +94,6 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   roiPriorFromEstimate: (e, m) => [engine.roiPriorFromEstimate(e, m.estimate, m.standardError), []],
   roiPriorReading: (e, m) => [engine.roiPriorReading(e, m.prior, m.value), []],
   paidTotalPrior: (e, m) => [engine.paidTotalPrior(e, m.kpiTotal, m.spendTotals), []],
-  resultFile: (_, m) => [resultFile(m.source, m.level), []],
   reallocate(e, m) {
     pooled(e, m.model, m.chains);
     const found = engine.reallocate(e, m.model.channels.length, m.options);

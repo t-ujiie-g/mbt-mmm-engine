@@ -5,7 +5,6 @@ import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { chainsOf, labelsOf, plain, planMessage } from "./model.ts";
-import type { GeoResultSource, ResultFile, ResultLevel, ResultSource } from "./result.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
   AnyModel,
@@ -50,23 +49,7 @@ import type {
 } from "./types.ts";
 
 export * from "./types.ts";
-export { FormatError } from "./validate.ts";
-export {
-  channelTable,
-  readResultFile,
-  resultFileText,
-  toCsv,
-  MAX_RESULT_BYTES,
-  RESULT_FORMAT,
-  RESULT_LEVELS,
-  RESULT_VERSION,
-  type ChannelAmounts,
-  type GeoResultSource,
-  type ResultChannel,
-  type ResultFile,
-  type ResultLevel,
-  type ResultSource,
-} from "./result.ts";
+export { toCsv } from "./csv.ts";
 export { CancelledError, EngineError } from "./client.ts";
 export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 
@@ -429,14 +412,6 @@ export class Engine {
   holdoutFit<M extends AnyModel>(model: M, holdout: Holdout<M>, run: Pick<Run, "chains">): Promise<Fit> {
     const message = { length: holdout.length, model: plain(holdout.model) };
     return this.#worker().call("holdoutFit", { model: plain(model), holdout: message, chains: chainsOf(run) });
-  }
-
-  /**
-   * The result file of a run at `level` (FORMATS.md "Result file"): `index` by default, which
-   * holds nothing from which the KPI could be worked back. Show `resultFileText` of it before saving.
-   */
-  resultFile(source: ResultSource | GeoResultSource, level: ResultLevel = "index"): Promise<ResultFile> {
-    return this.#worker().call("resultFile", { source: { ...source, model: plain(source.model) }, level });
   }
 
   /** Stops every worker of this engine. */

@@ -110,7 +110,7 @@ pub(all) enum Flag {
 }
 
 ///|
-/// The name of a flag as MODEL.md and the result file write it, such as
+/// The name of a flag as MODEL.md writes it, such as
 /// `few_active_periods`.
 pub fn Flag::name(self : Flag) -> String {
   match self {

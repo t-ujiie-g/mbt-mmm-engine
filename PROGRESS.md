@@ -13,7 +13,7 @@
   - PR #6：文書の手直し（日本語の用語をそろえ、元のリポジトリの名残を除いた）と、コメント・docstring を 3 行以内にした。
 - **移したもの**（ステップ 1-1）：アプリと一緒に開発していたリポジトリから、履歴を引き継がずに移した。MoonBit の 11 パッケージ（`num`、`transform`、`model`、`sampler`、`diagnostics`、`post`、`reliability`、`table`、`testdata`、`wasmio`、`engine_worker`）、Python の参照実装とテスト（`bench/reference/`）、ゴールデン（`bench/golden/`）、合成データ（`bench/fixtures/synthetic/`）、計測スクリプトと結果（`bench/`）、npm パッケージ（`npm/`）、英語の文書（`docs/dev/`）。
 - **移していないもの**：アプリ（React の画面とその検査）、これまでの PROGRESS.md（下の「これまでの記録」）。
-- **エンジンでできること**：Meridian に沿った全国モデル（幾何減衰のアドストック、Hill 関数による飽和、ROI に置く事前分布、リーチとフリークエンシー、オーガニック施策、件数の KPI）、NUTS サンプラーと診断、貢献・ROI・反応曲線、信頼度ラベル、予算配分、将来予測、次の打ち手の試算、イベント評価、期間別の集計・期間別の反応曲線・予算シミュレーション、CSV からの表の作成、結果ファイル。地域モデルは、地域の列がある CSV から全国の結果まで npm パッケージで通る（次の打ち手の試算とイベント評価を除く）。
+- **エンジンでできること**：Meridian に沿った全国モデル（幾何減衰のアドストック、Hill 関数による飽和、ROI に置く事前分布、リーチとフリークエンシー、オーガニック施策、件数の KPI）、NUTS サンプラーと診断、貢献・ROI・反応曲線、信頼度ラベル、予算配分、将来予測、次の打ち手の試算、イベント評価、期間別の集計・期間別の反応曲線・予算シミュレーション、CSV からの表の作成。地域モデルは、地域の列がある CSV から全国の結果まで npm パッケージで通る（次の打ち手の試算とイベント評価を除く）。
 - **未検証のこと**：
   - Meridian とは、全国モデルについてソース（コミット `03e356b`、版 2.2.2）を 1 行ずつ突き合わせた（MODEL.md "Differences from Meridian"）。Meridian そのものは実行していない。
   - nuts-rs は v0.19.0 を読んだが、実行していない。正しさの根拠は、正規分布での復元と PyMC との比較。
@@ -39,7 +39,7 @@
 - **アプリへの申し送り**：外したファイルの最後の版は、この PR の親にあたる main のコミット `73f6698` にある。アプリのリポジトリへは、そこから写す。
   - `npm/src/store.ts`（`Store`：OPFS のプロジェクト、元ファイル、準備した表、Run、永続化の確認）、`npm/src/container.ts`（プロジェクトファイル、`MAX_PROJECT_BYTES`）、`npm/src/templates.ts`（テンプレート）とそのテスト（`npm/test/store.test.ts`、`templates.test.ts`）。
   - Worker の `read`・`write`（`npm/src/worker.ts` の `storeOps`、`storeQueue`、`isPath`）、`limits.ts` の `MAX_TEMPLATES`・`MAX_TEMPLATE_KEY`・`MAX_TEMPLATE_VALUE_BYTES`・`MAX_TEMPLATES_FILE_BYTES`。
-  - 保存した JSON を読み戻して検査する関数（`validate.ts` の `model`、`preparedTable`、`results` と、その下の `modelChannel`、`preparedChannel`、`channelResults`、`runLayers` など）。アプリに移すと決めた（2026-12-19、ユーザー判断）。npm の `validate.ts` には、結果ファイルの読み戻し（`readResultFile`）が使う検査だけを残した。
+  - 保存した JSON を読み戻して検査する関数（`validate.ts` の `model`、`preparedTable`、`results` と、その下の `modelChannel`、`preparedChannel`、`channelResults`、`runLayers` など）。アプリに移すと決めた（2026-12-19、ユーザー判断）。npm に残した `validate.ts` も、結果ファイルを無くしたときに消した（下の「結果ファイルを無くす」）。
   - 保存の検査：`bench/checks/chromium_page.js` の `storeRun`、`reopen`、`templates` と、`chromium.mjs` の対応する部分。WebKit を専用のプロファイルで起動していたのは OPFS のためだったので、普通のコンテキストに戻した。
   - 仕様：FORMATS.md "On-device storage" の旧版（ディレクトリの構成、プロジェクトファイルの形式、テンプレートの上限、読み戻しの検査）と、TOOLCHAIN.md "Browser storage" でブラウザごとに確かめることの一覧。
 - **公開する API の変更**：`Store` と型 `ProjectInfo`・`RunConfig`・`SourceInfo`・`StoredRun`・`StoredRunInfo`・`StoreOptions`・`Template`、定数 `MAX_PROJECT_BYTES` と `MAX_TEMPLATE*` の 4 つを export から外した。`Results.layers` は必須にした（`summarise` は常に付ける。省かれるのは保存してあった古い Run だけだった）。それに合わせて、`layered` の「layers のない Run」の検査と、`baseline_share`・`kpi_like_controls` の「古い Run では NaN・空」という説明を除いた。アプリが古い Run を読むときは、読み戻しの側で補うか拒む。
@@ -314,12 +314,11 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 - **できないこと**：次の打ち手の試算（`nextMoves`）とイベント評価（`evaluateEvent`）は、Worker に送る前に `GeoModelError` で断る。型の上でも渡せない。イベントは、`prepareGeo` の `country` で全国に足し上げた表で評価する。
 - **`national_only`**：表とモデルの媒体のフラグに入る（型は `GeoInputFlag`）。ラベルのフラグ（`Flag`、`InputFlag`）には入れていないので、ラベルは変わらない。後でラベルのフラグにすると決めたら、エンジンのフラグと npm の `InputFlag` に加える。そのときも表の形は変わらない。
 - **`MAX_GEOS`**：`mmm_limits` の 26 番目の値として出し、npm では `LIMITS.maxGeos`。`model` の定数と一致することをテストで確かめている。
-- **結果ファイル**：全国の結果だけ。地域モデルのファイルが、同じ結果と全国の系列から作ったファイルと、`index`・`amounts` のどちらでも全項目で一致することをテストにした。地域モデルだったことも書いていない（書くかどうかは未決定）。
+- **結果ファイル**：全国の結果だけ。地域モデルのファイルが、同じ結果と全国の系列から作ったファイルと、`index`・`amounts` のどちらでも全項目で一致することをテストにした。その後、結果ファイルそのものを無くした。
 - **テスト**：npm 36 件（29 件から）。`chromium.mjs` に `geo_small` の 3 つの CSV を通す検査を足した（`chromium_geo.mjs`。2 チェーン × 20 + 10）。表はモデルのテストのデータと一致し、結果は Node で export を直接呼んだものとビット単位で一致する。`moon test --target all` は wasm・js・native で 455 件、wasm-gc で 471 件、Node の入口の検査は 61 件で、件数は変わらない。すべて通る。
 - **サイズ**（計算機によらない数）：`index.js` は 22,847 バイトから 24,165 バイト（gzip 8,612 → 9,089）、`worker.js` は 24,400 バイトから 27,302 バイト（gzip 8,572 → 9,501）、`engine.wasm` は 229,717 バイトから 229,720 バイト（gzip 89,648 のまま）。
 - **仕様で決まっていなかったこと**（いちばん小さい解釈で実装した。確かめてもらう）：
   - レイヤーで、地域別の媒体と全国の媒体を同じグループにしたとき。モデルが全国の媒体を扱うのと同じく、人口で配ってから地域ごとに足す。全国の媒体だけのグループは全国のまま（MODEL.md "Results of a geo model" に書いた）。
-  - 結果ファイルに、地域モデルだったことを書くか。今は書かない。
 
 ## 地域モデルの信頼度ラベルの計測（ステップ 2-6、2026-12-22）
 
@@ -439,7 +438,7 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 
 Meridian との突き合わせで見つかった違いと、2-6・2-7 で「仕様で決まっていなかったこと」への答え。
 
-- **結果ファイルは無くす**：代理店と広告主の間で渡すファイルは、設定がややこしいので 0.1.0 に入れない。npm の `resultFile`・`readResultFile` と `index`・`amounts` のレベル、FORMATS.md "Result file" を消す。表計算ソフト向けの CSV（`toCsv`）は、手元に保存するためのものなので残す。
+- **結果ファイルは無くす**：代理店と広告主の間で渡すファイルは、設定がややこしいので 0.1.0 に入れない（下の「結果ファイルを無くす」）。
 - **全国の費用と地域別の出稿量**：費用が全国の合計しか無く、出稿量が地域別にある媒体を受け付ける。費用は出稿量に応じて地域に配る（Meridian と同じ）。
 - **コントロールを人口で割る設定**：コントロールごとに選べるようにする。既定は今と同じ「割らない」。
 - **KPI より前の期間の出稿**：使えるようにする。全国モデルにも効くので、先に MODEL.md と FORMATS.md に仕様を書く。
@@ -448,10 +447,21 @@ Meridian との突き合わせで見つかった違いと、2-6・2-7 で「仕�
 - **変わらない系列**（毎週同じ額の費用など）：今のまま計算し、`low_variation` でラベルを下げる。Meridian は断る。
 - **変えないもの**：まとめる地域の平均のコントロールは人口で重み付け。地域の名前は、まとめる前で 1,000 個まで。
 
+## 結果ファイルを無くす（2026-12-22）
+
+代理店と広告主の間で渡す結果ファイルを、npm から外した（2026-12-22、ユーザー判断）。結果は広告主の手元に残り、渡し方は決めない。
+
+- **外したもの**：`Engine.resultFile`、`readResultFile`、`resultFileText`、`channelTable`、`FormatError`、定数 `MAX_RESULT_BYTES`・`RESULT_FORMAT`・`RESULT_LEVELS`・`RESULT_VERSION`、型 `ResultFile`・`ResultChannel`・`ResultLevel`・`ResultSource`・`GeoResultSource`・`ChannelAmounts`、Worker の `resultFile`、`npm/src/validate.ts`（読み戻しの検査）、FORMATS.md "Result file"。どこからも使われなくなった `isIsoDay`、`LAST_WEEKDAY` と、npm 側の `NO_WEEKDAY`・`CURRENCY_KPI_VALUE` も消した。
+- **残したもの**：表計算ソフト向けの CSV（`toCsv`、`npm/src/csv.ts`）。式に見えるセルの無害化もそのまま。
+- **アプリへの申し送り**：外したファイルの最後の版は main のコミット `f29725e`にある。アプリが保存した JSON の検査に `validate.ts` を使うなら、そこから写す。
+- **原則**：VISION §4 の「渡すものは最小限」と、AGENTS.md の `index` のレベルの規則を消した。データが端末から出ない原則は変わらない。
+- **テスト**：npm は 36 件から 29 件（結果ファイルのテストだけ）。ほかは変わらない。
+- **サイズ**（計算機によらない数）：`index.js` は 24,165 バイトから 16,737 バイト（gzip 9,089 → 6,468）、`worker.js` は 27,302 バイトから 25,459 バイト（gzip 9,501 → 8,808）。
+
 ## 次にやること
 
 1. この計測の記録をマージしてもらう。
-2. 結果ファイルを無くす。
+2. 結果ファイルを無くす PR をマージしてもらう。
 3. ステップ 2-6 の PR 2：信頼度ラベルの規則（上の「決めたこと」）。先に `low_variation` の規則を新しいシードで確かめる。
 4. データ準備の追加：全国の費用と地域別の出稿量、リーチのまとめ、丸ごと無い地域の名前。
 5. モデルの追加：コントロールを人口で割る設定、KPI より前の期間の出稿。
