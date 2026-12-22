@@ -2,7 +2,12 @@
 
 export const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
+export const round1 = (x) => Math.round(x * 10) / 10;
+
 export const round3 = (x) => Math.round(1000 * x) / 1000;
+
+// `x` to five significant digits.
+export const short = (x) => Number(x.toPrecision(5));
 
 // `part / whole` to three decimals, null of nothing.
 export const share = (part, whole) => (whole === 0 ? null : Math.round((1000 * part) / whole) / 1000);

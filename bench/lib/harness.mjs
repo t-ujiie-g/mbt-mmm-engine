@@ -115,10 +115,9 @@ export function readDescribed(name, description, extra = {}) {
   };
 }
 
-// A dataset of several geos (MODEL.md "Geography") from its three files, with `description` an
-// entry of geo.json or what readDescription() returns for a timed geo dataset. Every series is
-// `G` rows of `T` (geo by geo, in the order of the population file), or one row for the country;
-// a channel without a column for its variable has its spend as its variable.
+// readDescribed() for a dataset of several geos from its three files, `description` an entry of
+// geo.json or what readDescription() returns. Every series is `G` rows of `T`, geo by geo in the
+// order of the population file, or one row for the country.
 export function readGeoDataset(name, description, extra = {}) {
   const read = (suffix) => {
     const lines = readFileSync(join(root, "bench/fixtures/synthetic", `${name}${suffix}.csv`), "utf8").trim().split("\n");

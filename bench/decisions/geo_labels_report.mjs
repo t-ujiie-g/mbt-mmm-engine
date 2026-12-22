@@ -17,10 +17,6 @@ const TRIALS = flag("--confirm") ? "geo_labels_confirm" : "geo_labels";
 const { runs, sampler, measured, engine_commit } = kept(TRIALS);
 const rule = labelRule();
 const T = rule.thresholds;
-// A channel whose variation within the geos is less than this apart from the other geos' has none
-// of its own; from LOCAL on, the `local` reading of the input flags lets the geos tell it apart.
-const NO_LOCAL = 0.05;
-const LOCAL = 0.5;
 
 // The number of geos that count when they are weighed by population.
 const effectiveGeos = (population) => sum(population) ** 2 / sum(population.map((p) => p * p));
@@ -60,10 +56,10 @@ const POINTS = {
 function inputFlags(t, i, reading) {
   const c = t.inputs.channels[i];
   const geo = reading === "per_geo";
-  if (reading === "local" && c.local_share >= LOCAL) return [];
+  if (reading === "local" && c.local_share >= T.local_variation_share) return [];
   const flags = [];
   if ((geo ? c.geo_active_periods : c.active_periods) < T.min_active_periods) flags.push("few_active_periods");
-  const varies = reading === "local_variation" && c.local_share >= LOCAL;
+  const varies = reading === "local_variation" && c.local_share >= T.local_variation_share;
   if ((geo ? c.geo_variation : c.variation) < T.min_variation && !varies) flags.push("low_variation");
   if ((geo ? c.geo_max_correlation : c.max_correlation) > T.max_correlation) flags.push("collinear");
   const kpi = geo ? t.inputs.geo_kpi_calendar_share : t.inputs.kpi_calendar_share;
@@ -87,7 +83,7 @@ function resultFlags(run, c, draws = sampler.chains * sampler.draws) {
 function geoLabel(t, i, r) {
   const flags = [...inputFlags(t, i, r.inputs), ...resultFlags(t.geo.run, t.geo.channels[i])];
   const national = t.channels[i] === "tv";
-  if ((r.national_only === "national" && national) || (r.national_only === "no_local" && t.inputs.channels[i].local_share < NO_LOCAL)) flags.push("national_only");
+  if ((r.national_only === "national" && national) || (r.national_only === "no_local" && t.inputs.channels[i].local_share < T.min_local_share)) flags.push("national_only");
   if ((r.few_geos === "at_most_2" && t.geos <= 2) || (r.few_geos === "at_most_3" && t.geos <= 3)) flags.push("few_geos");
   return rule.label(POINTS[r.volume](t, i) < rule.ratioLow ? "low" : "high", flags);
 }
@@ -185,7 +181,7 @@ const EFFECTS = [...new Set(runs.map((t) => t.effect))];
 const CHANNELS = runs[0].channels;
 const table = (keys, keep) => Object.fromEntries(keys.map((k) => [k, answers(rows.filter((r) => keep(r, k)))]));
 const flagged = (name) => (r) => inputFlags(r.t, r.i, "national").includes(name);
-const BINS = { none: [0, NO_LOCAL], under_half: [NO_LOCAL, LOCAL], half_or_more: [LOCAL, 1.01] };
+const BINS = { none: [0, T.min_local_share], under_half: [T.min_local_share, T.local_variation_share], half_or_more: [T.local_variation_share, 1.01] };
 const byLocal = (keep) => Object.fromEntries(Object.entries(BINS).map(([k, [lo, hi]]) => [k, answers(rows.filter((r) => keep(r) && r.local_share >= lo && r.local_share < hi))]));
 // The rule every table by group is made with: the flags of the national model and nothing else.
 const reference = { volume: "none", national_only: "none", few_geos: "none", inputs: "national" };
@@ -219,9 +215,9 @@ const out = {
   eta: Object.fromEntries(
     GEOS.map((g) => {
       const kept = rows.filter((r) => r.t.geos === g);
-      const local = kept.filter((r) => r.local_share >= NO_LOCAL);
+      const local = kept.filter((r) => r.local_share >= T.min_local_share);
       const of = (list) => ({ channels: list.length, q05: round3(median(list.map((r) => r.geo.eta.q05))), q50: round3(median(list.map((r) => r.geo.eta.q50))), q95: round3(median(list.map((r) => r.geo.eta.q95))) });
-      return [g, { with_local_variation: of(local), without: of(kept.filter((r) => r.local_share < NO_LOCAL)) }];
+      return [g, { with_local_variation: of(local), without: of(kept.filter((r) => r.local_share < T.min_local_share)) }];
     }),
   ),
   points: Object.fromEntries(

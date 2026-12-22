@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 
+import dataset_files
 import make_fixtures
 import model_reference as model
 import post_reference as post
@@ -296,7 +297,7 @@ class Spans(unittest.TestCase):
     def test_the_spans_golden(self):
         g = golden("spans.json")
         for make in (synthetic.weekly_3ch, synthetic.weekly_mixed):
-            dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / f"{make.__name__}.csv", make())
+            dataset = dataset_files.read_csv(make())
             entry = g[dataset["name"]]
             data = synthetic.model_data(dataset)
             found = post.spans(np.array(entry["draws"]), data, dataset["kpi"], dataset["spend"], [(sp["first"], sp["periods"]) for sp in entry["spans"]])
@@ -419,7 +420,7 @@ class EventEvaluation(unittest.TestCase):
         self.assertEqual(reliability.event_label(800, 365.25, [(1.2, math.inf), (math.nan, math.nan)])[2], 2)
 
     def test_the_event_fixture_is_the_trial(self):
-        read = json.loads((make_fixtures.FIXTURES / make_fixtures.EVENT_FIXTURE).read_text())
+        read = json.loads((dataset_files.FIXTURES / make_fixtures.EVENT_FIXTURE).read_text())
         d = synthetic.event_trial("base", "large", 0)
         self.assertEqual(read["declared"], d["declared"])
         self.assertEqual(read["event"]["start"], d["event"]["start"])
@@ -485,7 +486,7 @@ class PeriodCurves(unittest.TestCase):
     """Response curves over sets of periods (MODEL.md "Response curves over periods")."""
 
     def setUp(self):
-        self.d = make_fixtures.read_csv(make_fixtures.FIXTURES / "weekly_mixed.csv", synthetic.weekly_mixed())
+        self.d = dataset_files.read_csv(synthetic.weekly_mixed())
         self.data = make_fixtures.model_data(self.d)[0]
         rng = np.random.default_rng(2)
         theta = model.quick_estimate(self.data)["theta"]
@@ -619,7 +620,7 @@ class PeriodCurves(unittest.TestCase):
     def test_the_period_curves_golden(self):
         g = golden("period_curves.json")
         for make in (synthetic.weekly_3ch, synthetic.weekly_mixed):
-            dataset = make_fixtures.read_csv(make_fixtures.FIXTURES / f"{make.__name__}.csv", make())
+            dataset = dataset_files.read_csv(make())
             data = make_fixtures.model_data(dataset)[0]
             case = g[dataset["name"]]
             draws = np.array(case["draws"])

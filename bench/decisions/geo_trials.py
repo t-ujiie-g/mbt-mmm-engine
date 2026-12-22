@@ -3,7 +3,6 @@ national ROIs known, for bench/decisions/geo_labels.mjs (trial_data.py geo)."""
 
 from __future__ import annotations
 
-import datetime as dt
 import math
 import sys
 from pathlib import Path
@@ -40,9 +39,10 @@ MAX_SEEDS = 50
 
 def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared_noise: bool = True) -> dict:
     """One trial: a KPI per geo and four channels, two bought per geo, one spread by population
-    exactly, and one national. Against the model: the geos' effects are not log-normal and lean on
-    size, their saturation, season and trend differ, the noise is autocorrelated and partly shared
-    (without `shared_noise` each geo's own is as large as the two together)."""
+    exactly, and one national. Without `shared_noise` each geo's own noise is as large as its own
+    and the shared one together."""
+    # Against the model: the geos' effects are not log-normal and lean on size, their saturation,
+    # season and trend differ, the noise is autocorrelated and partly shared.
     assert 0 <= seed < MAX_SEEDS
     spec = KINDS[kind]
     key = [20261222, list(KINDS).index(kind), list(EFFECTS).index(effect), n_geos, weeks, seed]
