@@ -42,7 +42,7 @@ window.runGeo = async (files, settings) => {
     kpi_outcome: false,
     population: await populationOf(engine, files.population),
   };
-  const { table, ignored_population } = await engine.prepareGeo(spec);
+  const { table, ignored_population, absent_geos } = await engine.prepareGeo(spec);
   const model = modelOf(table);
   const quick = await engine.quickResults(model);
   const run = await engine.sample(model, settings).result;
@@ -61,6 +61,12 @@ window.runGeo = async (files, settings) => {
   // The same files with the geos put in two areas, and summed to the country.
   const areas = await engine.prepareGeo({ ...spec, groups: [["geo_01", "東"], ["geo_02", "東"], ["geo_03", "西"], ["geo_04", "西"], ["geo_05", "西"]] });
   const country = (await engine.prepareGeo({ ...spec, country: true })).table;
+  // The national spend of tv beside the rows of social as its impressions, without those of geo_05.
+  const social = spec.sources.find((s) => s.name === "social");
+  const kept = social.days.map((_, row) => row).filter((row) => social.geos.names[social.geos.index[row]] !== "geo_05");
+  const pick = (values) => kept.map((row) => values[row]);
+  const impressions = { ...social, name: "impressions", role: "media", days: pick(social.days), values: pick(social.values), geos: { names: social.geos.names, index: pick(social.geos.index) } };
+  const allocated = await engine.prepareGeo({ ...spec, sources: [...spec.sources, impressions], channels: [{ ...channel("tv"), media: ["impressions"] }] });
   // Long rows split by a column and by geo, as the sources of a project take them.
   const long = "date,media,geo,cost\n2026-01-05,A,x,1\n2026-01-05,B,y,2\n2026-01-12,A,x,3\n";
   const { header } = await engine.readCsv(new TextEncoder().encode(long));
@@ -70,6 +76,7 @@ window.runGeo = async (files, settings) => {
   const out = {
     table,
     ignored_population,
+    absent_geos,
     quick: { mode: Array.from(quick.mode), channels: quick.channels },
     chains: run.chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
     results: run.results,
@@ -82,6 +89,7 @@ window.runGeo = async (files, settings) => {
     holdout: { length: holdout.length, rows: holdout.model.kpi.map((row) => row.length) },
     layers: layered(media.results, groups.results, grouping),
     areas: { geos: areas.table.geos, population: areas.table.population, kpi: areas.table.kpi },
+    allocated: { absent_geos: allocated.absent_geos, channel: allocated.table.channels[0] },
     country: { geo: [isGeoTable(country), isGeoModel(modelOf(country))], kpi: country.kpi, quick: (await engine.quickResults(modelOf(country))).channels.map((c) => c.name) },
     split,
     refused: {

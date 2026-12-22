@@ -387,7 +387,7 @@ const flat = (series) => series?.flat() ?? null;
 test("the tables of prepare_geo.json are made as there, series within 1e-12", () => {
   for (const [name, { spec, table: want }] of Object.entries(geoGolden.tables)) {
     const { table, ...head } = prepareGeo(engine, geoSpec(spec));
-    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population }, name);
+    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, absent_geos: want.absent_geos }, name);
     const G = want.geos.length;
     if (G > 0) {
       const T = table.starts.length;

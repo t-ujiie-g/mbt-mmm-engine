@@ -63,7 +63,6 @@ GEO_KINDS = (
     "bad_population",
     "missing_population",
     "geo_periods_differ",
-    "reach_over_geos",
 )
 
 
@@ -666,12 +665,11 @@ class _Population:
 
 def _join_rows(source: dict, members: list[str], mean: bool, people: _Population | None) -> dict:
     """The rows of the geos `members` of a source as one source, one row a day: rows of a day are
-    summed in file order, or for a mean of several geos averaged with their populations."""
+    summed in file order, or for a mean of several geos averaged with their populations. Two rows
+    of one geo and day are refused in a mean, a reach and a frequency."""
     role = source["role"]
     activity = role in ("spend", "media", "reach", "frequency")
     summed = role in ("kpi", "spend", "media") or (role == "control" and not mean)
-    if role in ("reach", "frequency") and len(members) > 1:
-        raise PrepareError("reach_over_geos", source["name"], geos=members)
     rows: dict[int, list[tuple[str, float | None]]] = {}
     for day, geo, value in zip(source["days"], source["geos"], source["values"]):
         if geo in members:
@@ -704,6 +702,46 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
     return {**source, "geos": None, "days": days, "values": values}
 
 
+def _join_frequency(channel: dict, frequency: dict, reach: dict, members: list[str], reach_members: list[str]) -> dict:
+    """The frequency of several geos as one source: on each day their exposures (the sum of reach
+    times frequency) over their reach, 0 without reach. `members` and `reach_members` are the geos
+    the two files name."""
+    if reach["geos"] is None:
+        raise PrepareError("mixed_geo_channel", channel["name"])
+
+    def cells(source: dict, geos: list[str]) -> dict[tuple[int, str], float]:
+        return {(day, geo): value or 0.0 for day, geo, value in zip(source["days"], source["geos"], source["values"]) if geo in geos}
+
+    people, times = cells(reach, reach_members), cells(frequency, members)
+    exposures = [None if f is None else people.get((day, geo), 0.0) * f for day, geo, f in zip(frequency["days"], frequency["geos"], frequency["values"])]
+    joined = _join_rows({**frequency, "values": exposures}, members, False, None)
+    joined_reach = _join_rows(reach, reach_members, False, None)
+    # What a sum over the geos would hide is refused here, by geo.
+    for source, found in ((reach, people), (frequency, times)):
+        negative = sorted({day for (day, _), value in found.items() if value < 0.0})
+        if negative:
+            raise PrepareError("negative", source["name"], negative)
+    # With two granularities, one is not the model's period: `_reach` refuses that one.
+    if reach["granularity"] == frequency["granularity"]:
+        unpaired = [at for at in people | times if (people.get(at, 0.0) > 0.0) != (times.get(at, 0.0) > 0.0)]
+        if unpaired:
+            raise PrepareError("reach_without_frequency", reach["name"], sorted({day for day, _ in unpaired}), list(dict.fromkeys(geo for _, geo in unpaired)))
+    total = dict(zip(joined_reach["days"], joined_reach["values"]))
+    values = [None if e is None else e / total[day] if (total.get(day) or 0.0) > 0.0 else 0.0 for day, e in zip(joined["days"], joined["values"])]
+    return {**joined, "values": values}
+
+
+def _allocated(name: str, spend: list[float], units: list[list[float]]) -> list[list[float]]:
+    """A national spend as one series per geo: that of each period given to the geos in proportion to
+    their media units, or in a period of none by their shares of the units of all periods."""
+    of_period = [_total([row[t] for row in units]) for t in range(len(spend))]
+    of_geo = [_total(row) for row in units]
+    every = _total(of_geo)
+    if not 0.0 < every < math.inf:
+        raise PrepareError("too_large", name)
+    return [[s * (u / n if n > 0.0 else own / every) for s, u, n in zip(spend, row, of_period)] for row, own in zip(units, of_geo)]
+
+
 def _total(values: list[float]) -> float:
     total = values[0]
     for value in values[1:]:
@@ -725,7 +763,8 @@ def prepare_geo(spec: dict) -> dict:
     """The table of a project with a geo column (FORMATS.md "Geography"): `prepare`'s `spec`, a
     source's `geos` the geo of each row (None without the column), and `population`, `groups` and
     `country`. `table` has `prepare`'s fields, `national_only` the positions of its channels without a
-    series per geo; `geos` is empty when the table is the country's."""
+    series per geo, `absent_geos` per source the geos it has no row of (zero activity there); `geos`
+    is empty when the table is the country's."""
     kpi, used, _ = _used_sources(spec)
     per_geo = {source["name"] for source in used if source.get("geos") is not None}
     if not per_geo:
@@ -742,6 +781,26 @@ def prepare_geo(spec: dict) -> dict:
     put_in = {name: list(dict.fromkeys(groups.of(geo) for geo in geos)) for name, geos in raw.items()}
     means = _means(spec, per_geo)
     geos = _project_geos(spec, kpi, used, groups, raw, put_in)
+    absent_geos = [{"source": name, "geos": absent} for name in raw if (absent := _absent(geos, put_in[name]))]
+    source_of = {source["name"]: source for source in spec["sources"]}
+
+    def joined(source: dict, people: _Population | None, target: str | None) -> dict:
+        """The rows of the geos put in `target`, or with None of every geo, as one source."""
+
+        def members(name: str) -> list[str]:
+            return [geo for geo in raw.get(name, []) if target is None or groups.of(geo) == target]
+
+        name = source["name"]
+        if source["role"] == "frequency":
+            channels = [channel for channel in spec["channels"] if channel["frequency"] == name]
+            reaches = {channel["reach"] for channel in channels}
+            if any(len(members(column)) > 1 for column in (name, *reaches)):
+                # The rows are joined once, so with one reach only.
+                if len(reaches) > 1:
+                    raise PrepareError("bad_source", name)
+                reach = channels[0]["reach"]
+                return _join_frequency(channels[0], source, source_of[reach], members(name), members(reach))
+        return _join_rows(source, members(name), name in means, people)
 
     named = list(dict.fromkeys(geo for geos_of in put_in.values() for geo in geos_of))
 
@@ -749,14 +808,16 @@ def prepare_geo(spec: dict) -> dict:
         # The country needs the populations for a mean over several geos alone.
         averaged = any(len(raw[name]) > 1 for name in means)
         people = _Population(spec["population"], groups, named) if averaged else None
-        joined = [_join_rows(s, raw[s["name"]], s["name"] in means, people) if s["name"] in per_geo else s for s in spec["sources"]]
-        made = prepare({**spec, "sources": joined})
-        return _national(made, people)
+        sources = [joined(source, people, None) if source["name"] in per_geo else source for source in spec["sources"]]
+        return {**_national(prepare({**spec, "sources": sources}), people), "absent_geos": absent_geos}
 
     if len(geos) > MAX_GEOS:
         raise PrepareError("too_many_geos", kpi["name"])
     for channel in spec["channels"]:
-        if len({name in per_geo for role in ("spend", "media", "reach", "frequency") for name in _names(channel, role)}) > 1:
+        paid = {name in per_geo for name in _names(channel, "spend")}
+        variable = {name in per_geo for role in ("media", "reach", "frequency") for name in _names(channel, role)}
+        # A national spend beside media per geo is allocated by `_geo_table`.
+        if len(paid | variable) > 1 and (paid, variable) != ({False}, {True}):
             raise PrepareError("mixed_geo_channel", channel["name"])
     people = _Population(spec["population"], groups, named)
     populations = people.of_project(geos)
@@ -770,8 +831,7 @@ def prepare_geo(spec: dict) -> dict:
         sources = []
         for source in spec["sources"]:
             if source["name"] in per_geo:
-                members = [member for member in raw[source["name"]] if groups.of(member) == geo]
-                source = _join_rows(source, members, source["name"] in means, people)
+                source = joined(source, people, geo)
                 check_source(source)
             sources.append(source)
         return {**spec, "sources": sources}
@@ -780,12 +840,19 @@ def prepare_geo(spec: dict) -> dict:
     starts = _common_starts(geos, [_covered_starts(_used_sources(one)[2], period) for one in specs])
     table = _geo_table(spec, specs, geos, per_geo, used, starts, period)
     national_only = [c for c, channel in enumerate(table["channels"]) if len(channel["media"]) == len(starts)]
-    return {"geos": geos, "population": populations, "ignored_population": people.ignored, "national_only": national_only, "table": table}
+    return {
+        "geos": geos,
+        "population": populations,
+        "ignored_population": people.ignored,
+        "absent_geos": absent_geos,
+        "national_only": national_only,
+        "table": table,
+    }
 
 
 def _national(table: dict, people: _Population | None) -> dict:
     """The national table as `prepare_geo` gives it: no geos, and no channel is `national_only`."""
-    return {"geos": [], "population": [], "ignored_population": people.ignored if people else [], "national_only": [], "table": table}
+    return {"geos": [], "population": [], "ignored_population": people.ignored if people else [], "absent_geos": [], "national_only": [], "table": table}
 
 
 def _means(spec: dict, per_geo: set[str]) -> set[str]:
@@ -812,10 +879,15 @@ def _project_geos(spec: dict, kpi: dict, used: list[dict], groups: _Groups, raw:
         unknown = [geo for geo in raw[source["name"]] if groups.of(geo) not in geos]
         if unknown:
             raise PrepareError("unknown_geo", source["name"], geos=unknown)
-        absent = [geo for geo in geos if geo not in put_in[source["name"]]]
+        absent = _absent(geos, put_in[source["name"]])
         if absent and source["role"] == "control":
             raise PrepareError("missing_control", source["name"], geos=absent)
     return geos
+
+
+def _absent(geos: list[str], named: list[str]) -> list[str]:
+    """The geos of the project that are not among those a source names."""
+    return [geo for geo in geos if geo not in named]
 
 
 def _common_starts(geos: list[str], starts: list[list[int]]) -> list[int]:
@@ -853,10 +925,16 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         else:
             rows = [_channel_series(spec, channel, starts, period)]
         spend, media, frequency = zip(*rows)
-        described = _described(spec, channel, starts, national(channel["name"], spend), national(channel["name"], media), None)
+        # Each geo's project holds a national spend whole: it is described as its file gives it.
+        shared = local and bool(channel["spend"]) and not any(name in per_geo for name in channel["spend"])
+        paid = spend[0] if shared else national(channel["name"], spend)
+        described = _described(spec, channel, starts, paid, national(channel["name"], media), None)
         if described is None:
             left_out.append(channel["name"])
             continue
+        if shared:
+            units = media if frequency[0] is None else [[r * f for r, f in zip(*row)] for row in zip(media, frequency)]
+            spend = _allocated(channel["name"], spend[0], units)
         series = {"spend": flat(spend), "media": flat(media), "frequency": None if frequency[0] is None else flat(frequency)}
         channels.append({**described, **series})
     controls = []

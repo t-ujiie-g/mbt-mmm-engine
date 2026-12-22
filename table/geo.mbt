@@ -13,12 +13,13 @@ pub(all) struct GeoSpec {
 ///|
 /// The table of a project with a `geo` column. The series of `table` hold `G` rows of `T` values geo
 /// by geo, or `T` values for a national one; for the table of the country `geos` and `population`
-/// are empty. `ignored_population`: the population rows of no geo of the project; `national_only`:
-/// the positions of the channels of a geo model without a series per geo.
+/// are empty. `absent_geos`: per source, the geos of the project it has no row of, zero activity
+/// there; `national_only`: the positions of the channels of a geo model without a series per geo.
 pub struct PreparedGeo {
   geos : Array[String]
   population : Array[Double]
   ignored_population : Array[String]
+  absent_geos : Array[(String, Array[String])]
   national_only : Array[Int32]
   table : Prepared
 }
@@ -37,12 +38,15 @@ pub fn prepare_geo(
   let kpi = the_kpi(spec.spec.sources)
   let (used, _) = used_sources(spec.spec, kpi)
   if used.iter().all(source => spec.cells_of(source.name) is None) {
-    return of_country(prepare(spec.spec), None)
+    return of_country(prepare(spec.spec), None, [])
   }
   let groups = GeoGroups::from_pairs(spec.groups)
   let files = geo_sources(spec, used, groups)
   let means = mean_controls(spec.spec, files)
   let geos = project_geos(kpi, used, files, spec.country)
+  let absent_geos = files
+    .map(file => (file.source.name, file.absent(geos)))
+    .filter(entry => entry.1.length() > 0)
   let named = distinct_names(files.iter().flat_map(file => file.put_in.iter()))
   if spec.country || geos.length() == 1 {
     let averaged = files
@@ -53,10 +57,8 @@ pub fn prepare_geo(
     } else {
       None
     }
-    let joined = with_sources(spec.spec, files, file => {
-      file.of_country(means.contains(file.source.name), people)
-    })
-    return of_country(prepare(joined), people)
+    let joined = with_sources(spec.spec, files, means, people, None)
+    return of_country(prepare(joined), people, absent_geos)
   }
   if geos.length() > max_geos {
     raise refuse(TooManyGeos, source=kpi.name)
@@ -74,12 +76,7 @@ pub fn prepare_geo(
   }
   let specs = geos.map(geo => {
     in_geo(geo, () => {
-      with_sources(spec.spec, files, file => {
-        let mean = means.contains(file.source.name)
-        let source = file.of_geo(geo, mean, Some(people))
-        check_source(source)
-        source
-      })
+      with_sources(spec.spec, files, means, Some(people), Some(geo))
     })
   })
   let starts = common_starts(geos, specs, period)
@@ -94,6 +91,7 @@ pub fn prepare_geo(
     geos,
     population,
     ignored_population: people.ignored,
+    absent_geos,
     national_only,
     table,
   }
@@ -113,12 +111,23 @@ fn GeoSpec::cells_of(self : GeoSpec, name : String) -> Array[String]? {
 
 ///|
 /// The table of the country, with the population rows ignored when the populations were read.
-fn of_country(table : Prepared, people : People?) -> PreparedGeo {
+fn of_country(
+  table : Prepared,
+  people : People?,
+  absent_geos : Array[(String, Array[String])],
+) -> PreparedGeo {
   let ignored_population = match people {
     Some(people) => people.ignored
     None => []
   }
-  { geos: [], population: [], ignored_population, national_only: [], table, }
+  {
+    geos: [],
+    population: [],
+    ignored_population,
+    absent_geos,
+    national_only: [],
+    table,
+  }
 }
 
 ///|
@@ -209,7 +218,7 @@ fn project_geos(
     if unknown.length() > 0 {
       raise refuse(UnknownGeo, source=source.name, geos=unknown)
     }
-    let absent = geos.filter(geo => !file.put_in.contains(geo))
+    let absent = file.absent(geos)
     if absent.length() > 0 && source.role is Control {
       raise refuse(MissingControl, source=source.name, geos=absent)
     }
@@ -218,12 +227,23 @@ fn project_geos(
 }
 
 ///|
-/// Refuses a channel with columns per geo and national ones.
+/// The geos of the project the file has no row of.
+fn GeoSource::absent(self : GeoSource, geos : Array[String]) -> Array[String] {
+  geos.filter(geo => !self.put_in.contains(geo))
+}
+
+///|
+/// Refuses a channel with columns per geo and national ones, but for a national spend beside media
+/// per geo, which `geo_channel` allocates.
 fn check_not_mixed(
   channel : ChannelSpec,
   files : Array[GeoSource],
 ) -> Unit raise PrepareError {
-  let names = source_names(channel)
+  let names = if has_shared_spend(channel, files) {
+    variable_names(channel)
+  } else {
+    [..channel.spend, ..variable_names(channel)]
+  }
   let per_geo = names.filter(name => find_file(files, name) is Some(_)).length()
   if per_geo > 0 && per_geo < names.length() {
     raise refuse(MixedGeoChannel, source=channel.name)
@@ -231,28 +251,41 @@ fn check_not_mixed(
 }
 
 ///|
-/// The names of the sources of a channel, whatever their role.
-fn source_names(channel : ChannelSpec) -> Array[String] {
-  [
-    ..channel.spend,
-    ..channel.media,
-    ..listed(channel.reach),
-    ..listed(channel.frequency),
-  ]
+/// The names of the sources of a channel's variable.
+fn variable_names(channel : ChannelSpec) -> Array[String] {
+  [..channel.media, ..listed(channel.reach), ..listed(channel.frequency)]
 }
 
 ///|
-/// The project with each source of `files` replaced by the one `joined` makes of it.
+/// Whether the channel has a national spend beside a variable with a `geo` column.
+fn has_shared_spend(channel : ChannelSpec, files : Array[GeoSource]) -> Bool {
+  let per_geo = (name : String) => find_file(files, name) is Some(_)
+  channel.spend.length() > 0 &&
+  !channel.spend.iter().any(per_geo) &&
+  variable_names(channel).iter().any(per_geo)
+}
+
+///|
+/// The project of one geo: each source of `files` with the rows of the geos put in `target` as one,
+/// checked. With `None` those of every geo, which `prepare` checks.
 fn with_sources(
   spec : Spec,
   files : Array[GeoSource],
-  joined : (GeoSource) -> Source raise PrepareError,
+  means : Array[String],
+  people : People?,
+  target : String?,
 ) -> Spec raise PrepareError {
   let sources = spec.sources.map(source => {
-    match find_file(files, source.name) {
-      Some(file) => joined(file)
-      None => source
+    guard find_file(files, source.name) is Some(file) else { return source }
+    let joined = if source.role is Frequency {
+      frequency_rows(spec, files, file, target)
+    } else {
+      file.join(file.members(target), means.contains(source.name), people)
     }
+    if target is Some(_) {
+      check_source(joined)
+    }
+    joined
   })
   { ..spec, sources, }
 }
@@ -324,7 +357,7 @@ fn geo_table(
   let channels = []
   let left_out = []
   for channel in spec.channels {
-    let per_geo = source_names(channel)
+    let per_geo = [..channel.spend, ..variable_names(channel)]
       .iter()
       .any(name => find_file(files, name) is Some(_))
     let rows = if per_geo {
@@ -334,7 +367,8 @@ fn geo_table(
     } else {
       [channel_series(spec, channel, starts, period)]
     }
-    match geo_channel(spec, channel, starts, rows) {
+    let shared_spend = has_shared_spend(channel, files)
+    match geo_channel(spec, channel, starts, rows, shared_spend~) {
       Some(prepared) => channels.push(prepared)
       None => left_out.push(channel.name)
     }
@@ -368,17 +402,23 @@ fn geo_table(
 
 ///|
 /// A channel of a geo model from its series per geo, or its one national series. What is said of it
-/// (left out, its flags and reports) is read from the sum over the geos.
+/// (left out, its flags and reports) is read from the sum over the geos. With `shared_spend` each
+/// of `rows` holds the national spend whole: it is reported on as its file gives it, then allocated.
 fn geo_channel(
   spec : Spec,
   channel : ChannelSpec,
   starts : Array[Int32],
   rows : Array[ChannelSeries],
+  shared_spend~ : Bool,
 ) -> PreparedChannel? raise PrepareError {
   let spend = rows.map(series => series.spend)
   let media = rows.map(series => series.media)
   let national : ChannelSeries = {
-    spend: summed_over_geos(channel.name, starts, spend),
+    spend: if shared_spend {
+      spend[0]
+    } else {
+      summed_over_geos(channel.name, starts, spend)
+    },
     media: summed_over_geos(channel.name, starts, media),
     frequency: None,
   }
@@ -387,7 +427,11 @@ fn geo_channel(
   }
   Some({
     ..described,
-    spend: spend.flatten(),
+    spend: if shared_spend {
+      allocated(channel.name, spend[0], rows.map(media_units))
+    } else {
+      spend.flatten()
+    },
     media: media.flatten(),
     frequency: if rows[0].frequency is Some(_) {
       Some(rows.filter_map(series => series.frequency).flatten())
@@ -395,6 +439,51 @@ fn geo_channel(
       None
     },
   })
+}
+
+///|
+/// The media a channel's spend buys in each period: its variable, or its reach times its frequency.
+fn media_units(series : ChannelSeries) -> Array[Double] {
+  match series.frequency {
+    Some(frequency) => series.media.mapi((t, reach) => reach * frequency[t])
+    None => series.media
+  }
+}
+
+///|
+/// A national spend given to the geos, in layout order (`_allocated` in `prepare_reference.py`):
+/// that of each period in proportion to the geos' media `units` in it, or in a period of none by
+/// their shares of the units of all periods.
+fn allocated(
+  name : String,
+  spend : Array[Double],
+  units : Array[Array[Double]],
+) -> Array[Double] raise PrepareError {
+  let of_period = Array::make(spend.length(), 0.0)
+  let of_geo = Array::make(units.length(), 0.0)
+  let mut every = 0.0
+  for g, row in units {
+    for t, value in row {
+      of_period[t] += value
+      of_geo[g] += value
+    }
+    every += of_geo[g]
+  }
+  guard every.is_finite() && every > 0.0 else {
+    raise refuse(TooLarge, source=name)
+  }
+  units
+  .mapi((g, row) => {
+    row.mapi((t, value) => {
+      let share = if of_period[t] > 0.0 {
+        value / of_period[t]
+      } else {
+        of_geo[g] / every
+      }
+      spend[t] * share
+    })
+  })
+  .flatten()
 }
 
 ///|
