@@ -100,16 +100,6 @@ export async function checkGeo(page, e) {
   assert.deepEqual(got.layers.media.map((m) => [m.name, m.group]), [["search", 0], ["social", 0], ["tv", 1]]);
   assert.equal(got.layers.groups.length, 2);
 
-  // The result files hold the country's results: no name, population or series of a geo.
-  const numbersIn = (v) => (typeof v === "number" ? [v] : typeof v === "object" && v !== null ? Object.values(v).flatMap(numbersIn) : []);
-  const ofGeos = new Set([...d.population, ...d.kpi.flat(), ...d.kpi.map((row) => row.reduce((a, b) => a + b, 0)), ...nationalOf(d.kpi)]);
-  got.files.forEach((text) => {
-    for (const geo of d.geos) assert.ok(!text.includes(geo), geo);
-    for (const v of numbersIn(JSON.parse(text))) assert.ok(!ofGeos.has(v), `${v} is of a geo or the KPI`);
-  });
-  assert.equal(JSON.parse(got.files[0]).amounts, null);
-  assert.equal(JSON.parse(got.files[0]).periods.count, got.T);
-
   // The mapping of geos, the country, and rows split by a column and by geo.
   assert.deepEqual([got.areas.geos, got.areas.population], [["東", "西"], [d.population[0] + d.population[1], d.population[2] + d.population[3] + d.population[4]]]);
   const close = (a, b) => Math.abs(a - b) <= 1e-12 * Math.abs(b);

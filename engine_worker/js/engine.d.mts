@@ -68,8 +68,6 @@ export const EVENT_FLAGS: readonly string[];
 export const ROLES: readonly string[];
 export const GRANULARITIES: readonly string[];
 export const PRIOR_KEYS: readonly string[];
-export const NO_WEEKDAY: number;
-export const CURRENCY_KPI_VALUE: number;
 export const CSV_PREVIEW_ROWS: number;
 
 export class EngineError extends Error {

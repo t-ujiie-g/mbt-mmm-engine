@@ -1,7 +1,7 @@
 // The sampler under its defaults against PyMC's posterior (posterior.json, posterior_channels.json,
-// posterior_geo.json), on the wasm-gc build; exits with 1 when a bound does not hold. CI runs it
-// on its default datasets; --datasets names others (geo_skewed, which takes too long for CI), and
-// --out writes what does not depend on the machine to bench/results/<out>.json.
+// posterior_geo.json), on the wasm-gc build; exits with 1 when a bound does not hold. Run by
+// hand before a change to the model or the sampler (COMMANDS.md "CI"). --datasets names other
+// datasets than the default ones, and --out writes what does not depend on the machine.
 //   node bench/checks/posterior.mjs [--datasets geo_skewed] [--out posterior_geo_skewed]
 import { option } from "../lib/args.mjs";
 import { DESCRIBED, MODELLED, WEEKS_PER_YEAR, buildEntry } from "../lib/harness.mjs";

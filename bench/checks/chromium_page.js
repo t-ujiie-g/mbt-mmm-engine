@@ -1,7 +1,7 @@
 // The page of chromium.mjs: weekly_3ch.csv from its bytes to the results through the API of
 // mbt-mmm, as an application calls it.
 import "/geo.js";
-import { CancelledError, Engine, FileTooLargeError, MAX_FILE_BYTES, modelOf, monthSpans, readResultFile, resultFileText, samplerSettings } from "/dist/index.js";
+import { CancelledError, Engine, FileTooLargeError, MAX_FILE_BYTES, modelOf, monthSpans } from "/dist/index.js";
 
 function specOf(header, days, columns) {
   const roles = ["kpi", "spend", "spend", "spend", "control"];
@@ -75,13 +75,6 @@ window.runAll = async (bytes, settings) => {
     calendar: await engine.calendarShares([table.kpi, ...table.channels.map((c) => c.media)], table.periods_per_year),
     refused: [await engine.roiPriorFromRange(3, 0.5), await engine.roiPriorFromEstimate(1, 0), await engine.roiPriorReading({ roi_mu: 0, roi_sd: 0 }), await engine.paidTotalPrior(kpiTotal, [])],
   };
-  // The result files, written and read back as an agency reads them.
-  const files = [];
-  for (const level of ["index", "amounts"]) {
-    const file = await engine.resultFile({ model, results: run.results, sampler: samplerSettings(settings), table }, level);
-    const text = resultFileText(file);
-    files.push({ text, back: resultFileText(readResultFile(new TextEncoder().encode(text))) });
-  }
   const spans = await engine.spans(model, run, monthSpans(table));
   // The response curves over every period and over the busiest months of the first year together.
   const months = monthSpans(table);
@@ -100,7 +93,6 @@ window.runAll = async (bytes, settings) => {
     periodCurves,
     priors,
     quick: { mode: Array.from(quick.mode), channels: quick.channels },
-    files,
     file,
     granularity: dates.granularity,
     table,

@@ -2,14 +2,14 @@
 
 Contributor and AI-agent guide (Claude Code, Codex, Cursor, …). `CLAUDE.md` is a symlink to this file. It holds what every session needs: the rules, a map of the repository and the invariants. The detail lives in `docs/dev/`. The conventions are those of `t-ujiie-g/mbt-map`, the same author's WebGIS library; where this file is silent, do as mbt-map does.
 
-mbt-mmm is marketing mix modelling that runs entirely in the browser, so that an advertiser can measure what its advertising did for sales without the sales data leaving its machine: a MoonBit engine compiled to wasm-gc (one Bayesian model, a NUTS sampler, diagnostics, the numbers derived from the posterior), a TypeScript package without UI (`mbt-mmm`: data preparation, workers, results, result files), and golden tests against a Python reference in `bench/`. This repository holds the engine and the package, to be published to mooncakes and npm; the application that reads the package is in another repository.
+mbt-mmm is marketing mix modelling that runs entirely in the browser, so that an advertiser can measure what its advertising did for sales without the sales data leaving its machine: a MoonBit engine compiled to wasm-gc (one Bayesian model, a NUTS sampler, diagnostics, the numbers derived from the posterior), a TypeScript package without UI (`mbt-mmm`: data preparation, workers, results), and golden tests against a Python reference in `bench/`. This repository holds the engine and the package, to be published to mooncakes and npm; the application that reads the package is in another repository.
 
 | Read | For |
 | --- | --- |
 | `PROGRESS.md` | Where things stand (its top), decisions, measurements, open issues. Read it and VISION before starting a phase. |
 | `docs/dev/VISION.md` | The authoritative spec: goals, provisional targets (§2), architecture (§3), design principles (§4), scope (§5), API and screens (§6), work rules (§7), the plan (§8). |
 | `docs/dev/MODEL.md` | The model, its parameters, the log density and gradient, the sampler, diagnostics, results, reliability labels. Code cites its section names. |
-| `docs/dev/FORMATS.md` | Input files, column roles, data preparation, on-device storage, the result file, worker messages. |
+| `docs/dev/FORMATS.md` | Input files, column roles, data preparation, on-device storage, worker messages. |
 | `docs/dev/ARCHITECTURE.md` | Layers, packages and dependency direction. Read the part you are about to change. |
 | `docs/dev/COMMANDS.md` | Every command and golden, with what it compares and its pass condition. |
 | `docs/dev/TOOLCHAIN.md`, `docs/dev/CLOUD.md` | Toolchain notes and what must be measured; Claude Code on the web. |
@@ -41,9 +41,10 @@ How the user works with agents (standing instructions; they hold in every sessio
 - Reply to the user in Japanese, short status lines and `AskUserQuestion` dialogs included. Code, identifiers, commit messages and PR descriptions stay in English.
 - Languages. The engine and the npm package are meant to be published (Apache-2.0), so what describes them is in English: this file, `README.md`, MODEL, FORMATS, ARCHITECTURE, COMMANDS, TOOLCHAIN, `NOTICE`, code comments and `///` docs. The planning documents (VISION, PROGRESS, CLOUD) are in Japanese, written as a Japanese engineer would: use the loanword or English term the field uses (アドストック, フルファネル, レビュー) rather than an invented literal translation.
 - Never commit to `main` directly: `git switch -c <kind>/<short-description>` (`feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `phaseN/`), then `gh pr create`.
-- Each step ends the same way: validation (§1), commit, push, a PR, CI green (a PR that changes only `*.md` files runs no CI: do not wait for one), then a short Japanese report of what changed, measured results and open questions, and stop. The user merges and answers 「マージしました」 (often with 「続けて下さい」); never start the next step before that.
+- Each step ends the same way: validation (§1), commit, push, a PR, CI green (it runs only the workflows of what the PR changed, `docs/dev/COMMANDS.md` "CI"; do not wait for one that did not start), then a short Japanese report of what changed, measured results and open questions, and stop. The user merges and answers 「マージしました」 (often with 「続けて下さい」); never start the next step before that.
+- Spend CI sparingly: put related small steps in one PR, finish the validation locally, then push once.
 - Never force-push or amend a pushed commit; to bring a branch up to date, merge `origin/main` into it.
-- Phase starts, target changes and design changes are asked with `AskUserQuestion`, with a recommended option first. Design changes here include: the form of the model, a prior, a default, a threshold of the reliability labels, a pass condition of a golden, the package split, what a result file contains. They need measurements and options presented and the user's confirmation first (VISION §7).
+- Phase starts, target changes and design changes are asked with `AskUserQuestion`, with a recommended option first. Design changes here include: the form of the model, a prior, a default, a threshold of the reliability labels, a pass condition of a golden, the package split. They need measurements and options presented and the user's confirmation first (VISION §7).
 - Phases (VISION §8): confirm a phase's scope, steps and completion criteria with the user before starting it, and deliver it in steps (one PR each). When a phase is complete, run the refactoring review, with its mutation testing and security check (§7, §8), over what it added before starting the next. PROGRESS.md opens with where things stand.
 - A change that claims a speed or size effect reruns the relevant `bench/` script and updates PROGRESS.md with the new numbers.
 
@@ -62,7 +63,7 @@ Where things live (`docs/dev/ARCHITECTURE.md` says what each package holds):
 
 - Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the goldens and synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
 - `npm/`: the package `mbt-mmm`, no UI.
-- `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (what CI runs), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
+- `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (the package in Chromium, the sampler against PyMC), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
 
 Dependency direction, never reversed (in full: ARCHITECTURE.md "MoonBit packages"): `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `table` stands alone; `testdata` is imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
 
@@ -77,7 +78,6 @@ Invariants that prevent expensive mistakes:
 - In wasm-gc every call to a `raise` function allocates, even on success: keep `raise` out of `logp_and_grad` and the sampler's inner loop, which stay allocation-free on preallocated `FixedArray[Double]`.
 - wasm-gc entries never link core `@json` or `strconv`: JSON and number formatting happen in TypeScript. Never run `wasm-opt` on wasm-gc builds.
 - Same data, settings, seed and engine version give the same draws: no time, no unseeded randomness, no iteration over hash maps in anything that feeds a result.
-- A result file's `index` level must not allow the KPI total to be back-calculated from what the recipient already knows (FORMATS.md "Result file").
 
 ## 5. Measurements
 
@@ -120,11 +120,11 @@ When the user says **「セキュリティチェック」 / "security check"**, 
 - MoonBit deps (`moon.mod` `import`): pin versions and review the source of a new mooncakes package before depending on it. The toolchain is pinned in `scripts/toolchain.env`; raising it is the user's decision.
 - Sources to port from are read in `.repos/`, never executed.
 
-### 8.2 Untrusted input (CSV, result files)
-Every file a user drops is untrusted, and a result file comes from another organisation:
+### 8.2 Untrusted input (CSV)
+Every file a user drops is untrusted:
 - **CSV**: cap file size, rows, columns and field length before allocating; quoted fields and embedded newlines cannot loop forever; a cell that fails to parse is reported, never coerced to 0.
 - **Formula injection**: anything written to CSV for a spreadsheet prefixes cells starting with `=`, `+`, `-`, `@`, tab or carriage return.
-- **Result files**: `JSON.parse` only; validate the shape, the version and every array length before use; keep `__proto__` keys out of maps. A file that fails validation is refused whole. Project files and what is stored on the device are the application's, read under the same rule there.
+- **What an application stores and reads back** is the application's to check: `JSON.parse` only, the shape and every array length validated before use, `__proto__` keys kept out of maps, a file that fails refused whole.
 - **Linear memory**: raw-address load and store in `wasmio` validate every offset and length against the region they own.
 
 ### 8.3 Web platform

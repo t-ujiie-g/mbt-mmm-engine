@@ -9,8 +9,6 @@ import * as playwright from "playwright";
 import { buildPackage, root } from "../lib/repo.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
-import { resultFile, resultFileText } from "../../npm/src/result.ts";
-import { samplerSettings } from "../../npm/src/settings.ts";
 import { checkGeo } from "./chromium_geo.mjs";
 
 buildPackage();
@@ -129,7 +127,6 @@ function inNode() {
       mode,
       chains: chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
       results,
-      files: ["index", "amounts"].map((level) => resultFileText(resultFile({ model, results, sampler: samplerSettings(SETTINGS), table }, level))),
       defaults: engine.defaultReallocation(e),
       priors,
       quick,
@@ -174,14 +171,6 @@ try {
   assert.equal(got.forecasts[0].predicted, null);
   assert.deepEqual(got.forecasts[1].assumed, [false]);
   assert.equal(got.holdoutFit.fitted.length, got.holdout.length);
-  assert.deepEqual(got.files.map((f) => f.text), want.files);
-  for (const f of got.files) assert.equal(f.back, f.text);
-  // The index file carries no amount of KPI: not the KPI's total, nor any period's value.
-  const index = JSON.parse(got.files[0].text);
-  assert.equal(index.amounts, null);
-  const kpiTotal = want.table.kpi.reduce((a, b) => a + b, 0);
-  const numbersIn = (v) => (typeof v === "number" ? [v] : typeof v === "object" && v !== null ? Object.values(v).flatMap(numbersIn) : []);
-  for (const v of numbersIn(index)) assert.ok(v !== kpiTotal && !want.table.kpi.includes(v), `${v} is an amount of KPI`);
   // The months of the run: what falls in them adds up to each channel's total, and each carries
   // its channel's label.
   assert.ok(got.spans.length >= 35 && got.spans.length <= 37);
@@ -228,7 +217,7 @@ try {
     if (i > 0) p.done.forEach((n, c) => assert.ok(n >= got.progress[i - 1].done[c]));
   });
   assert.deepEqual(got.progress.at(-1).done, new Array(SETTINGS.chains).fill(total));
-  console.log(`weekly_3ch.csv to the results, reallocations, forecasts, next moves, fit, holdout and result files in ${browserName}: identical to Node (${got.chains.length} chains, ${got.progress.length} progress reports)`);
+  console.log(`weekly_3ch.csv to the results, reallocations, forecasts, next moves, fit and holdout in ${browserName}: identical to Node (${got.chains.length} chains, ${got.progress.length} progress reports)`);
 
   const cancelled = await page.evaluate(([bytes, settings]) => window.cancelRun(bytes, settings), [Array.from(csv), { ...SETTINGS, warmup: 1000, draws: 2000 }]);
   assert.equal(cancelled.outcome, "cancelled");
@@ -247,7 +236,7 @@ try {
   console.log("refusals reach the page as EngineError with their code and detail");
 
   await checkGeo(page, await instantiate(readFileSync(join(dist, "engine.wasm"))));
-  console.log("the files of geo_small to the results of the country: identical to Node, nothing of a geo in the result files");
+  console.log("the files of geo_small to the results of the country: identical to Node");
 
   // A model of days: a daily event trial prepared, and its event evaluated with its check windows.
   const trial = JSON.parse(readFileSync(join(root, "bench/fixtures/synthetic/event_base_large_0.json"), "utf8"));

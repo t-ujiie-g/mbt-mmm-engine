@@ -1,6 +1,6 @@
 // The page of chromium_geo.mjs: the three files of geo_small from their bytes to the results of the
 // country through the API of mbt-mmm, as an application calls it.
-import { Engine, groupModel, isGeoModel, isGeoTable, layered, mediaModel, modelOf, monthSpans, nationalSeries, resultFileText, samplerSettings } from "/dist/index.js";
+import { Engine, groupModel, isGeoModel, isGeoTable, layered, mediaModel, modelOf, monthSpans, nationalSeries } from "/dist/index.js";
 
 const channel = (name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false });
 
@@ -57,7 +57,6 @@ window.runGeo = async (files, settings) => {
   const grouping = { groupOf: [0, 0, 1], names: ["online", "tv"] };
   const media = await engine.sample(mediaModel(model, grouping), settings).result;
   const groups = await engine.sample(groupModel(model, grouping), settings).result;
-  const source = { model, results: run.results, sampler: samplerSettings(settings), table };
 
   // The same files with the geos put in two areas, and summed to the country.
   const areas = await engine.prepareGeo({ ...spec, groups: [["geo_01", "東"], ["geo_02", "東"], ["geo_03", "西"], ["geo_04", "西"], ["geo_05", "西"]] });
@@ -82,7 +81,6 @@ window.runGeo = async (files, settings) => {
     fits: fits.map((f) => ({ fitted: Array.from(f.fitted), metrics: f.metrics })),
     holdout: { length: holdout.length, rows: holdout.model.kpi.map((row) => row.length) },
     layers: layered(media.results, groups.results, grouping),
-    files: await Promise.all(["index", "amounts"].map(async (level) => resultFileText(await engine.resultFile(source, level)))),
     areas: { geos: areas.table.geos, population: areas.table.population, kpi: areas.table.kpi },
     country: { geo: [isGeoTable(country), isGeoModel(modelOf(country))], kpi: country.kpi, quick: (await engine.quickResults(modelOf(country))).channels.map((c) => c.name) },
     split,

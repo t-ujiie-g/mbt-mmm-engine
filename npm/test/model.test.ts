@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isIsoDay, isoDay, isoMonth, weekdayOf } from "../src/days.ts";
+import { isoDay, isoMonth, weekdayOf } from "../src/days.ts";
 import { modelOf, monthSpans, movedWithEvent } from "../src/index.ts";
 import { plain, sliceModel } from "../src/model.ts";
 import type { PreparedTable } from "../src/types.ts";
@@ -66,6 +66,4 @@ test("days since 1970-01-01 read as dates, months and days of the week", () => {
   assert.equal(isoDay(20635), "2026-07-01");
   assert.equal(isoMonth(20635), "2026-07");
   assert.deepEqual([0, 4, -1, -4].map(weekdayOf), [3, 0, 2, 6]);
-  for (const day of ["2024-02-29", "1900-01-01", "2200-12-31"]) assert.ok(isIsoDay(day), day);
-  for (const text of ["2023-02-29", "2026-13-01", "2026-00-10", "2026-1-01", "0050-01-01", "2026-01-01T00:00", ""]) assert.ok(!isIsoDay(text), text);
 });

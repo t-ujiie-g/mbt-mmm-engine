@@ -35,9 +35,3 @@ export const VARIABLES: readonly Variable[] = ["media", "reach_frequency"];
 
 /** What a channel's prior is put on: its ROI or its share of the KPI (MODEL.md "Channels"). */
 export const EFFECTS: readonly Effect[] = ["roi", "share"];
-
-/** The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults"). */
-export const NO_WEEKDAY = glue.NO_WEEKDAY;
-
-/** The value of one unit of the KPI when a model does not say: a KPI in currency. */
-export const CURRENCY_KPI_VALUE = glue.CURRENCY_KPI_VALUE;

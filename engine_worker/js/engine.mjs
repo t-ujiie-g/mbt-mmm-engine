@@ -39,9 +39,9 @@ export const GRANULARITIES = ["day", "week", "month"];
 export const PRIOR_KEYS = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
 
 // The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
-export const NO_WEEKDAY = -1;
+const NO_WEEKDAY = -1;
 // The value of one unit of the KPI when the model does not say: a KPI in currency.
-export const CURRENCY_KPI_VALUE = 1;
+const CURRENCY_KPI_VALUE = 1;
 // The data rows `readCsv` returns as text when it is not told.
 export const CSV_PREVIEW_ROWS = 20;
 // The transitions of a chain between two calls of its progress.

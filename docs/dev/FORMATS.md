@@ -1,6 +1,6 @@
 # Formats
 
-The files mbt-mmm reads, what it keeps on the device, the file a client hands to an agency, and the messages between the page and the worker. Code cites the section names here; change this file in the same PR as the layout.
+The files mbt-mmm reads, the CSV it writes, and the messages between the page and the worker. Code cites the section names here; change this file in the same PR as the layout.
 
 ## Input files
 
@@ -100,35 +100,9 @@ The input of a geo model (MODEL.md "Geography"). It is in the reference (`prepar
 
 The package stores nothing and reads nothing from storage. An application keeps its projects (the dropped files, the prepared table, the runs, its templates) where it chooses, the origin private file system for instance, and reads them back as untrusted (AGENTS.md §8.2). A run kept with its model and its `Run` (chains and results) needs nothing else for the plans ("Worker messages").
 
-## Result file
+## Tables written for a spreadsheet
 
-The file a client exports and sends to its agency, made by `Engine.resultFile` from a run, and read back with `readResultFile`. A run of a geo model gives the same file, with its national results only (MODEL.md "Results of a geo model"): no name, population, series or number of a geo, and nothing that says the model had geos. The tests hold it equal, field by field, to the file of the same results over the country's series. UTF-8 JSON, indented, readable in a text editor: `resultFileText` gives the text, which an application can show exactly before it is saved. Numbers that are not finite are written as null.
-
-```
-{ "format": "mbt-mmm-result", "version": 1, "level": "index" | "amounts", "engine",
-  "periods":  { "granularity", "first", "last" (start dates, YYYY-MM-DD, null without the table), "count" },
-  "settings": { "sampler": { seed, chains, warmup, draws, targetAccept, multipliers }, "config" },
-  "run":      { data_level, points_per_effect, divergent, draws, flags },
-  "multipliers",
-  "channels": [ { name, variable, effect, roi_index, media_share, response_curve, reliability } ],
-  "amounts":  null | { kpi_value, baseline_share,
-                       channels: [ { name, spend, contribution, roi, marginal_roi, priors } ] } }
-```
-
-Two levels, chosen by the client at export (decided 2026-12-07):
-
-| Level | Contains | Does not contain |
-| --- | --- | --- |
-| `index` (default) | per channel: `roi_index`, its ROI over the spend-weighted mean of the channels' mean ROI (channels with spend), times 100; `media_share`, its contribution over the sum of the channels' mean contributions; `response_curve`, the curve at each multiplier over the channel's mean contribution (1 at the present spend); its label, flags and diagnostics. Per run: the periods covered, the sampler settings, the baseline configuration, the engine version, the run's level and warnings | the KPI series and totals, ROI and contributions in currency, the baseline share, the value of a unit of KPI, the priors (an ROI prior is in currency) |
-| `amounts` | everything in `index`, plus per channel its spend, its contribution in currency (KPI units times `kpi_value`), ROI and marginal ROI with their intervals and the priors set for it, and the baseline share (the sum of the mean baseline over the sum of the mean baseline and the mean contributions) | the KPI series |
-
-Each summary of `index` is a summary of the run divided by one positive constant of the same run, so its 5%, 50% and 95% points stay quantiles. Saturation and carry-over read-outs are not in the file; adding them needs the check below first.
-
-Why `index` leaves out both the ROI in currency and the share of the KPI: the agency knows the spend, so ROI times spend is the contribution in currency, and that divided by the share is the client's total sales. The check, run by the tests: multiplying every amount of KPI in a run's results by any `k` leaves the `index` file unchanged, so nothing in it can be worked back to the scale of the KPI; the tests also list every field of `index`, so that a new one cannot be added without passing this check first.
-
-An agency reads the file as it is, or its channels as CSV; nothing in a result file can rebuild the series it came from. `readResultFile` reads one back for a program. A file is read as untrusted: at most 16 MiB, UTF-8, `JSON.parse` with `__proto__` keys refused, every field checked (format, version, level, enumerations, lengths against `multipliers` and the channels, dates as days of the calendar with the first not after the last, channel names each once and the amounts' channels the same names in the same order, multipliers increasing), and refused whole on any failure; an `index` file that carries amounts is refused.
-
-**Tables written for a spreadsheet** (`toCsv`, `channelTable`): comma-separated, CRLF line ends, a UTF-8 byte-order mark so that spreadsheets read it as UTF-8, a number that is not finite as an empty cell. Whatever the package writes as CSV carries names that came from a file: a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so that a spreadsheet does not read it as a formula; a cell with a comma, a quote or a line break, or that starts or ends with white space (the characters JavaScript's `String.trim` removes), is quoted. `text.json` holds the cases (`csv_cells`, `csv_cell` in `table_reference.py`), and `toCsv` is tested against them.
+The package writes tables of an application as CSV with `toCsv`: comma-separated, CRLF line ends, a UTF-8 byte-order mark so that spreadsheets read it as UTF-8, a number that is not finite as an empty cell. Whatever the package writes as CSV carries names that came from a file: a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so that a spreadsheet does not read it as a formula; a cell with a comma, a quote or a line break, or that starts or ends with white space (the characters JavaScript's `String.trim` removes), is quoted. `text.json` holds the cases (`csv_cells`, `csv_cell` in `table_reference.py`), and `toCsv` is tested against them.
 
 ## Engine exports
 
@@ -311,7 +285,6 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 | `fit` | `model`, `chains` | the mean expected KPI per period and R², MAPE, the periods MAPE leaves out, wMAPE |
 | `holdout` | `model` | the number of periods held out and the model of the periods before them, with the baseline of the whole; null when those periods cannot make a model (`data`, `channel`, `scale` or `knots`) |
 | `holdoutFit` | `model`, `holdout` (`length`, `model`), `chains` of the holdout's run | the mean expected KPI of the periods held out, forecast from their actual media, frequency and controls, and its metrics against the actual KPI |
-| `resultFile` | `source` (`model`, `results`, `sampler`, `engine?`, `table?`), `level` | the result file ("Result file") |
 
 A `model` is national or of geos. A geo model (`GeoModel`) has a KPI with a row per geo, which is what tells it apart, `population` (one number per geo), and each control and channel as one national series or a row per geo; it has no names of geos. A row of another length, or a population missing, is refused with an error. Every message that takes a model takes either, but `nextMoves` and `eventEffect`, which the engine refuses for a geo model (`input`): `Engine.nextMoves` and `Engine.evaluateEvent` reject with `GeoModelError` before anything is sent, and an event is evaluated on the files summed to the country (`country`). What comes back is the country's, in the shapes of a national model, and so is the `plan` of a forecast, whose control is null when it has a row per geo; `holdoutFit` makes its plan so (MODEL.md "Results of a geo model").
 

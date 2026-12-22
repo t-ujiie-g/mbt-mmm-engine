@@ -315,7 +315,6 @@ What "Results" and its subsections compute, per draw, then summarised over the d
 - **Next move** is not offered for a geo model in 0.1.0 (its likelihood would cover `G H` periods): the engine refuses it (`next_move` takes a national model only; `mmm_next_move` answers `ERROR_INPUT`).
 - **Evaluation of an event** stays a national model of days: a file of geos is summed to the country first (FORMATS.md "Geography").
 - **Layers**: the run of the groups is a geo model too, with each group's variable the sum of its media in each geo. A national medium in a group with media per geo counts in each geo as the model allocates it, by population ("Scaling"); a group of national media alone is a national channel.
-- **Result file**: national only (FORMATS.md "Result file"). A ROI index per geo would let an agency that knows its spend in each geo work back the ratios of the clients' sales between geos.
 - **Memory**: the decomposition per geo, period and channel of every draw is not kept (at 47 geos, 156 weeks, 10 channels and 8,000 draws it would be about 6e8 numbers); the post-processing sums over geos draw by draw and keeps the national series. For the same reason a reallocation keeps no adstocked variable of a channel with a series per geo ("Budget reallocation", "Cost"): each step computes it again from the geos' series.
 
 ### Reliability labels of a geo model
@@ -547,7 +546,7 @@ The results are given at three layers: every medium, every group of media (a fun
 
 ## Reliability labels
 
-**The engine always answers.** Too little data lowers the label; it never withholds the numbers. Each channel gets `high`, `medium` or `low` with the flags that explain it, and the label travels with the number into every chart, report and result file.
+**The engine always answers.** Too little data lowers the label; it never withholds the numbers. Each channel gets `high`, `medium` or `low` with the flags that explain it, and the label travels with the number into every chart and report.
 
 Run level, from the inputs (`data_flags`): `points_per_effect = T / (C + K)`, and `data_level` is `low` below 5 (`RATIO_LOW`), `medium` below 15 (`RATIO_HIGH`), `high` otherwise. The two bounds lean on Meridian's guidance: about 4 data points per effect is too few, about 15 gives directional results. `K` counts every seasonal column, though the seasonal prior shrinks them: on two years of weeks this makes most runs with two or more channels `low`, and counting the columns as their prior scale (`k^-season_power`) or not at all left 20.6% of the `high` media and 14.0% of the `high` groups wrong, against 3.0% on three years (`bench/results/data_volume.json`; kept as it is, decided 2026-12-13).
 

@@ -679,7 +679,7 @@ TRIMMED = frozenset(
 
 def csv_cell(text: str) -> str:
     """A text cell as written to a CSV a spreadsheet will open: formula prefixes neutralised and RFC
-    4180 quoting, as FORMATS.md "Result file", "Tables written for a spreadsheet" says (white space
+    4180 quoting, as FORMATS.md "Tables written for a spreadsheet" says (white space
     is TRIMMED). Numbers are written by the caller."""
     if len(text) > 0:
         c = text[0]

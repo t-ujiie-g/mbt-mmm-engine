@@ -1,5 +1,4 @@
-// The sampler's settings, with MODEL.md's defaults filled in: what a run is made with and what a
-// result file records of it.
+// The sampler's settings, with MODEL.md's defaults filled in: what a run is made with.
 import type { SampleOptions } from "./types.ts";
 
 /** The sampler's defaults (MODEL.md "Sampler"). */
