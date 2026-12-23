@@ -6,7 +6,7 @@ Everything in this file marked **initial** is a starting value chosen before any
 
 ## Scope
 
-One KPI series, national or per geographic area (geo, "Geography"), one row per period. The default period is a week starting on Monday; daily inputs are summed to weeks unless the preparation is asked for days ("Data preparation" in [FORMATS.md](FORMATS.md)). The evaluation of an event fits days (365.25 periods per year) with a weekday term in the baseline ("Baseline"). A channel is described by its variable, its effect and its priors ("Channels" below); the default is spend with an ROI under the default priors, and a model in which every channel is that is called a model of spend alone. Calibration with experiments is later work.
+One KPI series, national or per geographic area (geo, "Geography"), one row per period. The default period is a week starting on Monday; daily inputs are summed to weeks unless the preparation is asked for days ("Data preparation" in [FORMATS.md](FORMATS.md)). The evaluation of an event fits days (365.25 periods per year) with a weekday term in the baseline ("Baseline"). A channel is described by its variable, its effect and its priors ("Channels" below); the default is spend with an ROI under the default priors, and a model in which every channel is that is called a model of spend alone. Calibration with experiments is later work. Series between the advertising and the KPI, such as searches for the brand, are in "Full funnel", which is specified and not implemented yet.
 
 The reference (`bench/reference/`) has everything in this document. The engine has the model with every kind of channel of "Channels": its data, parameters, log density and gradient, and the quick estimate, national and of several geos. The `post` package computes the results in KPI units (`decompose`, `response_curve`), and the sampler is compared with PyMC on three models of spend alone and two with channels of every kind (COMMANDS.md).
 
@@ -562,6 +562,90 @@ The results are given at three layers: every medium, every group of media (a fun
 - **Trade-off between media** (`trade_offs(effect, group_of)`): two media of the same group whose effects the data cannot tell apart move in opposite directions over the draws, so each one's ROI is unreliable while their sum may not be. For every pair of channels in the same group (`group_of[c] >= 0`) the correlation of their effect coordinates ("Priors") over the draws of every chain pooled, chain after chain: `r = sum_d (a_d - mean a)(b_d - mean b) / sqrt(sum_d (a_d - mean a)^2 sum_d (b_d - mean b)^2)`, means and sums from the first draw. A channel takes the flag `trades_off` when its lowest `r` with another channel of its group is below `TRADE_OFF_CORRELATION = -0.5`; the lowest `r` and that channel are reported, a tie going to the first channel; a pair whose `r` is not a number (either has no spread) is passed over, and with no other pair the lowest `r` is not a number and the channel `-1`. `trades_off` does not change the label; an application shows beside it the pooled ROI of its group in the run of the media, labelled with the group's label from the run of the groups (decided 2026-12-12). On the trials, of 31 pairs below -0.5 one medium was wrong in 15 and the pooled ROI of the pair in 4.
 - **Labels across layers** (`lower_label`): a medium's label is the lower of its own and its group's (from the run of the groups); all advertising takes the lowest label of the channels with spend in the run of the groups. On the trials this took the share of wrong among `high` media from 54% to 14%, and of all advertising from 60% to none `high` (22% wrong among `medium`).
 
+## Full funnel
+
+Part of what advertising does for sales goes through something that can be counted on the way: people search for the brand, visit the site, register. Such a series is a **mediator**. This section adds mediators to the national model and to the model of geos, after Meridian's full-funnel walkthrough (`demo/Meridian_Full_Funnel.ipynb`, read at commit `03e356b`). Decided 2026-12-23. **Not in the reference or the engine yet**: what is marked **initial** is confirmed with the trials of this step.
+
+**A model without a mediator is the model of the sections above**, evaluated by the same code; no golden changes.
+
+### Two stages
+
+With `J` mediators there are `J + 1` models, each a model of this document with its own run:
+
+- **The model of mediator `j`** has the mediator as its KPI, a count without a value per unit, and as its channels those that move it. The user picks them for each mediator. A channel of a kind that harvests demand (`DEMAND_KINDS`, "Reliability labels") starts unpicked: an advert shown to people who already searched did not make them search. A mediator that no channel moves has a model without channels.
+- **The outcome model** has the KPI, every channel, the picked ones included, and each mediator as one more channel, after the others: variable `linear` (below), effect `share`, no spend.
+
+All the models have the same periods, geos, baseline settings and controls. What moves both a channel and the mediator, or both a channel or a mediator and the KPI, has to be among the controls: the split into direct and indirect is causal only then, and no label can tell.
+
+Given the mediators as they were observed, the likelihood of the whole is the product of the likelihoods of the `J + 1` models when their noises are independent, and their priors are independent; so sampling them one by one gives the joint posterior, and draw `d` of the whole is draw `d` of each model, chain by chain. Every run has the same number of chains and draws. The outcome model samples from the streams `0 .. chains - 1` of the seed ("Generator" in "Sampler"), as a model alone, and mediator `j` (from 0) from the streams `(j + 1) chains + k`, which do not overlap them.
+
+### The variable `linear`
+
+`h = adstock(x)`, without saturation, the media before the KPI and the scaling as for `media`. A `linear` channel has no `ec`: the parameter vector has one `ec` coordinate per channel that is not `linear`, in channel order, as `log_slope` has one per reach-and-frequency channel, and its length is `3C + R + K + 1` less the number of `linear` channels (and so for geos). Its `ec` prior is not read. `d/d logit_alpha` and the effect are as for `media` with `dh/dalpha` the derivative of the adstock alone. Its response curve is the straight line `m total`.
+
+A mediator has to be linear so that what one channel adds to it is worth the same whatever the others add: the channels then stay separable, which the response curves, the trial of amounts and the reallocation rely on.
+
+### What goes through a mediator
+
+Per draw. In the outcome model mediator `j` is a channel with the total `total[j]`, the adstock `A_j` (its `alpha`, `max_lag`), the median `med[j]` its series was scaled with, and `w[g,j]`, `D[j]` of "Geography". Let
+
+`kappa[j] = total[j] / (D[j] med[j])`.
+
+With `m_j[g,t]` the observed mediator in its own units, what it brings to the KPI in geo `g` and period `t` is `kappa[j] w[g,j] A_j(m_j[g])[t]`: the population it was divided by and the one it is multiplied by cancel. For a national model `w = 1` and `D = H`. The model of mediator `j` splits the fit of `m_j` into its baseline and `C_jc[g,t]`, the contribution of channel `c` in units of the mediator. As `A_j` is linear:
+
+```
+indirect[j,c][g,t] = kappa[j] w[g,j] A_j(C_jc[g])[t]              (0 for a channel that does not move j)
+own[j][g,t]        = kappa[j] w[g,j] A_j(m_j[g])[t] - sum_c indirect[j,c][g,t]
+direct[c][g,t]     = the contribution of channel c in the outcome model
+total[c][g,t]      = direct[c][g,t] + sum_j indirect[j,c][g,t]
+```
+
+`C_jc` is 0 before the first period, so what the mediator's own history brings is in `own`. Baseline, `sum_c total[c]` and `sum_j own[j]` add up to the fit of the outcome model, in every draw and period: the observed mediator is split, not replaced by its fit.
+
+A total over the periods needs no adstock per channel: with `lambda_j[t] = sum_{s=0..min(T-1-t, L)} alpha^s / sum_{s=0..L} alpha^s`, `sum_t A_j(z)[t] = sum_t lambda_j[t] z[t]`.
+
+**A mediator with one series for the country** beside a KPI per geo is a national channel of the outcome model, and its own model is the national one, on the series of the country (FORMATS.md "To the country"). Then `C_jc[t]` and `m_j[t]` have no geo, and `kappa[j] w[g,j]` becomes `kappa[j] sum_g pop[g] w[g,j] / P`. A mediator per geo has a model of geos.
+
+### Results of a full funnel
+
+What "Results" and its subsections give for a channel is given for its **total** effect, with the direct part and the part through each mediator beside it, all taken draw by draw and then summarised.
+
+- **ROI and contribution share** of the total; the same of the direct part and of each indirect one. The direct ROI is `roi[c]` of the outcome model.
+- **Each mediator** has a line of its own, `own[j]`: the KPI from the searches (visits, ...) that advertising did not cause. It counts with the baseline: `baseline share = (B + sum_j own[j]) / (B + sum_j own[j] + sum_c total[c])`, sums over the periods.
+- **Response curve, marginal ROI, spans, curves over periods, trial of amounts, reallocation**: a change of a channel's variable changes `C_jc` as it changes the contribution in the mediator's own model, and goes on through the formulas above. The curve is a sum of concave curves with positive weights, so it is concave, and it is a function of that channel alone, so `reallocate` is unchanged but for the curves it reads. The baseline and `own[j]` do not move. The budget is the spend of the channels, once.
+- **Forecast.** Each mediator is forecast from the plan by its own model, per geo when that model is of geos: its expected value is appended to the observed series and goes through the outcome model. The mediator's baseline and controls continue as those of the outcome model do. What the plan's channels add to the mediator is in their indirect contributions, the rest in `own[j]`. The predicted KPI adds the mediators' noise too, before the adstock: after the outcome model's numbers of a draw come those of each mediator's model, in the same order. A value below 0 is kept: the model is linear. No plan is given for a mediator.
+- **Holdout.** All `J + 1` models are fitted on the periods before it. The mediators of the held-out periods are predicted from what happened to the channels and controls (`held_out`), not taken as observed: at the time of a plan nobody knows them. Decided 2026-12-23.
+- **Layers.** The run of the groups has its own `J + 1` models. In the model of a mediator, the variable of a group is the sum of its media that move the mediator; a group without one does not move it.
+- **Next move**, for national models as before ("Next move"), below.
+- The **evaluation of an event** does not read mediators: it stays a model of days without them.
+
+**Next move of a full funnel.** New periods would show the KPI and the mediators both, so a replication draws both and a draw is weighted by the likelihood of all of them. Decided 2026-12-23 that 0.1.0 has it; the form below is **initial** until it is compared with refits on trials, as "Next move" was.
+
+- A replication picks the draw `k`, then simulates each mediator over the plan, `m_j[h]`, from its own model's expected value and noise under `k`, and then the KPI from the outcome model under `k` given those mediators: the numbers of `z` are the mediators' first, one after the other, then the KPI's, period by period.
+- The log weight of draw `d` is the sum of `l[d]` over the `J + 1` models: that of each simulated mediator under its model, and that of the simulated KPI under the outcome model, whose expected value under `d` reads the simulated mediators through `kappa[j] A_j` of `d`. The truncation, the effective draws, the width and the replications are as in "Next move".
+- The ratio is given for the channel's total effect over the data's periods and for its direct part. The label starts from that of the total; the bound on the effective draws was found for one model and is measured again, since the weights of `J + 1` models are less even.
+
+### Priors of a full funnel
+
+- An ROI range or the result of an experiment ("Priors as they are asked") is about the **direct** part. Decided 2026-12-23. An experiment measures the total, so an application says that the direct part is smaller when a channel moves a mediator.
+- In a mediator's model the channels with spend take the prior of a count without a value (`paid_total_prior`: together 40% of the mediator, give or take 20%), Meridian's default there. A channel without spend takes Beta(1, 99).
+- A mediator in the outcome model takes the default of a channel without spend, Beta(1, 99) on its share of the KPI (**initial**): it may hold a strong mediator too low, which the trials are to measure.
+
+### Reliability labels of a full funnel
+
+- The direct part has the channel's label in the outcome model. The part through mediator `j` has the lowest of the channel's label in the mediator's model and the mediator's in the outcome model.
+- The total has the lowest label of its parts (**initial**): to be compared, on trials, with rules that weigh the parts by their size.
+- Mediators that move alike, or like a channel, take `collinear`. There is no limit on `J`; an application says that every mediator adds about one run.
+- `kpi_like_mediator`: the correlation of a mediator with the KPI is at least `KPI_LIKE_CORRELATION`, read as `kpi_like_control` is. Every channel of the outcome model is `low`.
+- `negative_own`: the median of the sum of `own[j]` over the periods is below 0, that is, the channels are given more of the mediator than there is. What goes through `j` is `low` (**initial**).
+- `not_converged` and the divergent transitions are read run by run; the label of a part reads the runs it comes from.
+
+### What it cannot tell
+
+- With several mediators, the sum of the indirect parts leans upwards: every path is positive a priori.
+- When one mediator moves another (searches bring visits), the effect is shared between their paths, and the split between mediators is a rough guide only.
+- A mediator is a count that sums over days and geos. A rate or a survey (awareness in %) is later work.
+
 ## Reliability labels
 
 **The engine always answers.** Too little data lowers the label; it never withholds the numbers. Each channel gets `high`, `medium` or `low` with the flags that explain it, and the label travels with the number into every chart and report.
@@ -737,11 +821,13 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 | Response curves | multipliers 0 to 2 by 0.2; mean and 90% interval | multipliers 0 to 2 by 0.25 (the npm default); mean, median and 90% interval |
 | Budget reallocation | fixed budget by default; bounds `(1 -+ 0.3) x budget x present share`; a grid of about 1e-4 to 1e-3 of the budget, whole-number spends; reach-and-frequency channels at their optimal frequency | the same bounds (since 2026-12-10); 1,000 equal steps; reach and frequency at the present frequency; no flexible-budget mode |
 | Forecast | none of the KPI (`expected_outcome` refuses new periods); the optimizer takes the media and costs of other periods (`new_data`) | the KPI, its baseline and the contributions of future periods ("Forecast") |
+| Full funnel (`demo/Meridian_Full_Funnel.ipynb`) | an example class on top of the package: one stage 1 model per mediator; the indirect effect and `total = indirect + remaining`; the mediator an organic channel without saturation. Expected outcomes replace the mediator by its fit, and what it does without advertising is in the baseline | the same two stages and the same effects ("Full funnel", specified, not implemented). The observed mediator is split instead, so the parts add up to the fit of the outcome model, and what it does without advertising is a line of its own |
 | Time-varying media effects | changepoints per channel (`model/changepoints.py`), optional | not modelled: one ROI per channel over the data |
 | Convergence | classic Gelman-Rubin R-hat (TFP `potential_scale_reduction`, no split), "bad" above 1.2, NaN ignored; no ESS | rank-normalised split and folded R-hat with bulk ESS ("Diagnostics"), `not_converged` above 1.01, NaN counts as not converged |
 | Sampler | NUTS in TensorFlow Probability (`windowed_adaptive_nuts`) | port of nuts-rs |
 
 ## Open questions
 
+- Full funnel: the prior of a mediator, the label of the total, `negative_own`, the next move (each marked **initial** in "Full funnel").
 - Thresholds of every flag, once real datasets have been run.
 - Geo models ("Geography"): whether a centred form suits the largest geo; whether one `sigma` per geo should be the default; the target for the time of a run, once it is measured in a browser (VISION §2).
