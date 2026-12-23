@@ -12,7 +12,7 @@ import post_reference as post
 import synthetic
 import synthetic_funnel
 from dataset_files import GEO_DATASETS, read_csv, read_geo_csv
-from dataset_models import geo_model_data, model_of, with_history
+from dataset_models import geo_model_data, geo_national_plan, model_of, with_history
 from goldens_common import MULTIPLIERS, POINT_SEED, density_points, draws_near_start, nan_to_none
 from goldens_geo import GEO_NOISE_SEED, GEO_PERIOD_MULTIPLIERS, GEO_RESULTS_DRAWS, GEO_TRIAL, geo_data_flags, geo_forecast_case, period_sets
 from goldens_model import quick_golden
@@ -84,7 +84,8 @@ def funnel_results_golden(make, weeks: int) -> dict:
     kpi, spend = geo_post.national_series(inputs[0]["kpi"]), country(inputs[0], "spend")[:, :c]
     controls = list(inputs[0]["controls"].values())
     base, _ = post.future_base_design(len(kpi), inputs[0]["config"], FUNNEL_HORIZON, controls, [None] * len(controls))
-    media = 1.1 * country(inputs[0], "media")[-FUNNEL_HORIZON:, :c]
+    media, frequency = [x[:, :c] for x in geo_national_plan(inputs[0], -FUNNEL_HORIZON)]
+    media = 1.1 * media
     golden = {
         "dataset": make.__name__,
         "weeks_before": weeks,
@@ -105,13 +106,13 @@ def funnel_results_golden(make, weeks: int) -> dict:
             for name, periods in FUNNEL_PERIOD_SETS
         ],
         "reallocation": [{"name": "defaults", **funnel.reallocate(*run)}],
-        "plan": {"future_base": base, "media": media, "noise_seed": FUNNEL_NOISE_SEED},
-        "forecast": funnel.forecast(*run, base, media, noise_seed=FUNNEL_NOISE_SEED),
+        "plan": {"future_base": base, "media": media, "frequency": frequency, "noise_seed": FUNNEL_NOISE_SEED},
+        "forecast": funnel.forecast(*run, base, media, frequency, noise_seed=FUNNEL_NOISE_SEED),
         "held_out": funnel.held_out(*run, [last_weeks_again(its, data) for its, data in zip(inputs, every)]),
     }
     if not isinstance(models.outcome, geo.GeoData) and not weeks:
         near = [geo.quick_start(data) + rng.normal(0.0, FUNNEL_NEXT_MOVE_WIDTH, (FUNNEL_NEXT_MOVE_DRAWS, data.n_params)) for data in every]
-        golden["next_move"] = {"points": near, "seed": FUNNEL_NOISE_SEED, **funnel.next_move(near[0], near[1:], models, base, media, seed=FUNNEL_NOISE_SEED)}
+        golden["next_move"] = {"points": near, "seed": FUNNEL_NOISE_SEED, **funnel.next_move(near[0], near[1:], models, base, media, frequency, seed=FUNNEL_NOISE_SEED)}
     return nan_to_none(golden)
 
 
@@ -125,8 +126,8 @@ def last_weeks_again(inputs: dict, data: model.ModelData) -> funnel.Later:
     media, frequency = [last(x) for x in inputs["media"]], [None if f is None else last(f) for f in inputs["frequency"]]
     if isinstance(data, geo.GeoData):
         return geo_post.happened(data, base, controls, {"controls": [last(x) for x in controls], "media": media, "frequency": frequency})
-    columns = np.column_stack(media)
-    return funnel.planned(data, base, columns, np.zeros_like(columns))
+    times = [np.zeros(FUNNEL_HORIZON) if f is None else f for f in frequency]
+    return funnel.planned(data, base, np.column_stack(media), np.column_stack(times))
 
 
 # history.json: datasets whose first weeks lose their KPI, more of them than max_lag so that the

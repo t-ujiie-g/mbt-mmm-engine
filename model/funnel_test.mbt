@@ -45,6 +45,7 @@ fn ec_of(
 ///|
 test "the models of a full funnel match funnel.json: value within 1e-10, gradient within 1e-8" {
   let mut linear = 0
+  let mut seen = 0
   let cases = @testdata.funnel_cases()
   assert_eq(cases.length(), 6)
   for case_ in cases {
@@ -56,12 +57,13 @@ test "the models of a full funnel match funnel.json: value within 1e-10, gradien
     assert_true(@testdata.all_within(start_of(model), want.start, 1.0e-12))
     for i in 0..<spec.n_channels() {
       let is_linear = want.inputs.specs[i] is { "variable": "linear", .. }
-      assert_eq(
-        (spec.is_linear[i], spec.is_straight(i)),
-        (is_linear, is_linear),
-      )
+      let is_rf = want.inputs.specs[i] is { "variable": "reach_frequency", .. }
+      assert_eq((spec.is_linear[i], spec.is_rf[i]), (is_linear, is_rf))
       if is_linear {
         linear += 1
+      }
+      if is_rf {
+        seen += 1
       }
     }
     assert_density_matches(model, want.points.map(FunnelPoint::point))
@@ -77,7 +79,7 @@ test "the models of a full funnel match funnel.json: value within 1e-10, gradien
       }
     }
   }
-  assert_eq(linear, 4)
+  assert_eq((linear, seen), (4, 4))
 }
 
 ///|

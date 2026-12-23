@@ -34,6 +34,7 @@ priv struct FunnelSpanActivity {
 priv struct FunnelPlan {
   future_base : Array[Array[Double]]
   media : Array[Array[Double]]
+  frequency : Array[Array[Double]]
   noise_seed : Int32
 }
 
@@ -217,6 +218,7 @@ test "the forecast of a full funnel matches funnel_results.json within 1e-10" {
       model,
       columns(golden.plan.future_base),
       columns(golden.plan.media),
+      frequency=columns(golden.plan.frequency),
       noise_seed=golden.plan.noise_seed.to_uint64(),
       mediators~,
     )
@@ -245,7 +247,9 @@ fn last_periods(
   {
     controls: inputs.controls.map(last),
     media: Array::makei(n_channels, i => last(inputs.media[i])),
-    frequency: [],
+    frequency: Array::makei(n_channels, i => {
+      inputs.frequency[i].map_or(Nationwide([]), last)
+    }),
   }
 }
 
@@ -288,6 +292,7 @@ test "the next move of a full funnel matches funnel_results.json within 1e-9" {
     data,
     columns(golden.plan.future_base),
     columns(golden.plan.media),
+    frequency=columns(golden.plan.frequency),
     seed=want.seed.to_uint64(),
     mediators=mediators.mapi((j, m) => { ..m, draws: want.points[1 + j], }),
   )
