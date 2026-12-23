@@ -76,7 +76,7 @@ window.runGeo = async (files, settings) => {
     return { ...s, days: at(s.days), values: at(s.values), geos: { names: s.geos.names, index: at(s.geos.index) } };
   });
   const lateTable = (await engine.prepareGeo({ ...spec, sources: lateSources })).table;
-  const lateModel = { ...modelOf(lateTable), controlsPerCapita: [true, false] };
+  const lateModel = { ...modelOf(lateTable), controlsPerCapita: [true, false], controlsMean: [false, false] };
   const late = {
     table: lateTable,
     mode: Array.from(await engine.quick(lateModel)),

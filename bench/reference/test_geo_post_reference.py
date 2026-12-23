@@ -184,6 +184,66 @@ class GeoResults(unittest.TestCase):
             want += (level * data.y_std + data.y_mean) * pop
         np.testing.assert_allclose(got["baseline"]["mean"], want, rtol=1e-12)
 
+    def held_out_case(self, i: int) -> tuple:
+        """A dataset, the model of all but its last 6 periods, a draw, the shared columns of those
+        periods, the controls before them and what each geo had in them."""
+        dataset, n = cases(15, 1)[i][0], 98
+        data = synthetic.geo_model_data(make_fixtures.geo_head(dataset, n))
+        draws = make_fixtures.geo_theta_near_start(np.random.default_rng(15), data)[None, :]
+        shared, _ = post.future_base_design(n, dataset["config"], 6, [], [])
+        controls = list(dataset["controls"].values())
+        later = {
+            "controls": [x[..., n:] for x in controls],
+            "media": [x[..., n:] for x in dataset["media"]],
+            "frequency": [None if f is None else f[..., n:] for f in dataset["frequency"]],
+        }
+        return dataset, data, draws, shared, [x[..., :n] for x in controls], later
+
+    def test_the_held_out_periods_are_those_each_geo_had(self):
+        dataset, data, draws, shared, controls, later = self.held_out_case(1)
+        p, n = geo.constrain(draws[0], data), data.n_times
+        want = np.zeros(6)
+        for g, pop in enumerate(data.population):
+            level = shared @ p["b"][: data.n_shared] + p["tau"][g]
+            for k, (past, future) in enumerate(zip(controls, later["controls"])):
+                own = future if future.ndim == 1 else future[g]
+                level = level + (own - past.mean()) / past.std() * p["gamma"][g, k]
+            want += (level * data.y_std + data.y_mean) * pop
+        for c, x in enumerate(dataset["media"]):
+            past, total = 0.0, np.zeros(6)
+            for g, pop in enumerate(data.population):
+                series = (x / data.population.sum() if x.ndim == 1 else x[g] / pop) / data.media_median[c]
+                if data.is_rf[c]:
+                    hill = post.frequency_hill(dataset["frequency"][c][g], p["ec"][c], p["slope"][c])
+                    shape = post.adstock(series * hill, p["alpha"][c], data.max_lag)
+                else:
+                    shape = post.hill(post.adstock(series, p["alpha"][c], data.max_lag), p["ec"][c])
+                w = pop * math.exp(p["eta"][c] * p["z"][g, c])
+                past += w * shape[:n].sum()
+                total += w * shape[n:]
+            want += p["effect"][c] * data.effect_scale[c] * total / past
+        np.testing.assert_allclose(geo_post.held_out(draws, data, shared, controls, later), want, rtol=1e-12)
+
+    def test_held_out_periods_that_follow_the_plan_are_its_forecast(self):
+        dataset, data, draws, shared, controls, later = self.held_out_case(0)
+        media, frequency = make_fixtures.geo_national_plan(dataset, data.n_times)
+        shares = [None if x.ndim == 1 else geo_post.geo_shares(data, c)[:, None] for c, x in enumerate(later["media"])]
+        planned = [media[:, c] if s is None else s * media[:, c] for c, s in enumerate(shares)]
+        at_mean = [x if x.ndim == 1 else np.full(x.shape, controls[k].mean()) for k, x in enumerate(later["controls"])]
+        got = geo_post.held_out(draws, data, shared, controls, {**later, "controls": at_mean, "media": planned})
+        plan = [x if x.ndim == 1 else None for x in later["controls"]]
+        base, _ = post.future_base_design(data.n_times, dataset["config"], 6, controls, plan)
+        want = post.forecast(draws, data, base, media, frequency)["expected"]["mean"]
+        np.testing.assert_allclose(got, want, rtol=1e-12)
+
+    def test_a_held_out_control_per_capita_is_read_as_the_model_reads_it(self):
+        _, data, draws, shared, controls, later = self.held_out_case(0)
+        people = data.population[:, None]
+        counts = [controls[0] * people, controls[1]]
+        later_counts = {**later, "controls": [later["controls"][0] * people, later["controls"][1]]}
+        got = geo_post.held_out(draws, data, shared, counts, later_counts, [True, False])
+        np.testing.assert_allclose(got, geo_post.held_out(draws, data, shared, controls, later), rtol=1e-12)
+
     def test_the_noise_is_drawn_draw_by_draw_then_geo_by_geo(self):
         for dataset, data, draws in cases(13, 2):
             h = 3
@@ -215,6 +275,13 @@ class GeoResults(unittest.TestCase):
 
 class GeoLabels(unittest.TestCase):
     """MODEL.md "Reliability labels of a geo model"."""
+
+    def test_a_control_that_is_a_mean_is_averaged_by_population(self):
+        population = np.array([3.0, 1.0])
+        series = np.array([[10.0, 20.0], [30.0, 0.0]])
+        np.testing.assert_array_equal(geo_post.country_control(series, population, True), [15.0, 15.0])
+        np.testing.assert_array_equal(geo_post.country_control(series, population, False), [40.0, 20.0])
+        np.testing.assert_array_equal(geo_post.country_control(series[0], population, True), series[0])
 
     def test_local_share(self):
         rng = np.random.default_rng(1)

@@ -99,7 +99,7 @@ pub fn next_move(
     let draw = source.draw(theta)
     let channels = Array::makei(horizon, _ => FixedArray::make(c, 0.0))
     for i in 0..<c {
-      let frequency_i = if data.spec.is_rf[i] { frequency[i] } else { [] }
+      let frequency_i = if data.spec.is_rf[i] { [frequency[i]] } else { [] }
       let shape = draw.extended_shape(i, scaled[i], frequency_i)
       let past = @num.sum(FixedArray::makei(t, s => shape[s]))
       let total = draw.channel_total(i)

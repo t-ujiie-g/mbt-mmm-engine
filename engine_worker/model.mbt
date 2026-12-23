@@ -32,7 +32,7 @@ let inputs : Inputs = {
 ///|
 /// The model `mmm_build` made, national or of geos, with what the exports after it read of the
 /// dataset: the KPI and each channel's spend and variable in its periods, for a geo dataset those of
-/// the country (summed over the geos), and the controls as they were pushed.
+/// the country (summed over the geos), and the controls as they were pushed and as the country's.
 priv struct Built {
   model : @model.Model
   config : @model.Config
@@ -40,6 +40,8 @@ priv struct Built {
   spend : Array[FixedArray[Double]]
   media : Array[FixedArray[Double]]
   controls : Array[@model.GeoSeries]
+  per_capita : Array[Bool]
+  country_controls : Array[FixedArray[Double]]
 }
 
 ///|
@@ -314,6 +316,8 @@ pub fn build(
     spend: inputs.spend.copy(),
     media: inputs.media.map(after_history),
     controls: inputs.controls.map(series => Nationwide(series)),
+    per_capita: [],
+    country_controls: inputs.controls.copy(),
   })
   data.n_params()
 }

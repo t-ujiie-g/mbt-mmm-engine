@@ -1541,7 +1541,7 @@ def geo_forecast_case(name: str, dataset: dict, data: model.ModelData, draws: np
 
 def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, draws: np.ndarray) -> dict:
     """fit_golden() for a geo dataset: the metrics are of the country's series, the holdout the last
-    periods of every geo, forecast from the country's actual media and national controls."""
+    periods of every geo, predicted from the media and controls each geo had in them."""
     kpi = geo_post.national_series(dataset["kpi"])
     in_sample = post.fitted(draws, data)
     h = post.holdout_length(data.n_times)
@@ -1549,22 +1549,34 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
     train = synthetic.geo_model_data(geo_head(dataset, n))
     train_draws = np.array([geo_theta_near_start(rng, train) for _ in range(GEO_RESULTS_DRAWS)])
     controls = [np.asarray(v) for v in dataset["controls"].values()]
-    planned = [v[n:] if v.ndim == 1 else None for v in controls]
-    base, _ = post.future_base_design(n, dataset["config"], h, [v[..., :n] for v in controls], planned)
-    media, frequency = geo_national_plan(dataset, n)
-    held = post.forecast(train_draws, train, base, media, frequency)["expected"]["mean"]
+    shared, _ = post.future_base_design(n, dataset["config"], h, [], [])
+    later = {
+        "controls": [v[..., n:] for v in controls],
+        "media": [x[..., n:] for x in dataset["media"]],
+        "frequency": [None if f is None else f[..., n:] for f in dataset["frequency"]],
+    }
+    held = geo_post.held_out(train_draws, train, shared, [v[..., :n] for v in controls], later)
     return {
         "fitted": in_sample,
         "in_sample": post.fit_metrics(kpi, in_sample),
         "holdout": {
             "length": h,
             "draws": train_draws,
-            "media": media,
-            "frequency": frequency,
             "fitted": held,
             "metrics": post.fit_metrics(kpi[n:], held),
         },
     }
+
+
+# The controls of the geo datasets that are means, averaged over the geos by population.
+GEO_MEAN_CONTROLS = ("temperature",)
+
+
+def geo_controls_case(dataset: dict, data: geo.GeoData) -> dict:
+    """The correlation of each control of a geo dataset with the KPI, both for the country."""
+    mean = [name in GEO_MEAN_CONTROLS for name in dataset["controls"]]
+    controls = [geo_post.country_control(x, data.population, m) for x, m in zip(dataset["controls"].values(), mean)]
+    return {"mean": mean, "correlations": reliability.control_correlations(geo_post.national_series(dataset["kpi"]), controls)}
 
 
 def geo_data_flags(dataset: dict, data: geo.GeoData) -> dict:
@@ -1634,6 +1646,7 @@ def geo_results_golden(dataset: dict) -> dict:
         },
         "fit": geo_fit_case(rng, dataset, data, draws),
         "data_flags": geo_data_flags(dataset, data),
+        "controls": geo_controls_case(dataset, data),
     }
     return nan_to_none(golden)
 

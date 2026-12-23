@@ -22,6 +22,54 @@ priv struct GeoLabelCase {
 
 ///|
 #derive(FromJson)
+priv struct GeoControlsGolden {
+  mean : Array[Bool]
+  correlations : Array[Double]
+}
+
+///|
+#derive(FromJson)
+priv struct GeoControlsCase {
+  controls : GeoControlsGolden
+}
+
+///|
+#derive(FromJson)
+priv struct GeoControlsFile {
+  geo_small : GeoControlsCase
+  geo_skewed : GeoControlsCase
+}
+
+///|
+test "the controls of the country, a mean averaged by population, correlate with the KPI as in geo_results.json" {
+  let golden : GeoControlsFile = @json.from_json(
+    @json.parse(@testdata.geo_results_golden),
+  )
+  for
+    case_ in [
+      (@testdata.geo_small_fixture, golden.geo_small),
+      (@testdata.geo_skewed_fixture, golden.geo_skewed),
+    ] {
+    let (fixture, { controls: want, }) = case_
+    let dataset = @testdata.GeoDataset::parse(fixture)
+    let controls = dataset.controls.mapi((k, series) => {
+      if want.mean[k] {
+        series.average(dataset.population)
+      } else {
+        series.national()
+      }
+    })
+    let kpi = @model.GeoSeries::PerGeo(dataset.kpi).national()
+    let got = @reliability.control_correlations(kpi, controls)
+    assert_eq(got.length(), want.correlations.length())
+    for k, r in got {
+      assert_true(@num.within(r, want.correlations[k], 1.0e-12))
+    }
+  }
+}
+
+///|
+#derive(FromJson)
 priv struct GeoLabelsGolden {
   geo_small : GeoLabelCase
   geo_skewed : GeoLabelCase

@@ -40,6 +40,23 @@ pub fn GeoSeries::national(self : GeoSeries) -> FixedArray[Double] {
 }
 
 ///|
+/// The average of the geos in each period, weighed by `population`: the country's series of what is
+/// a mean, as a price or a temperature is. A national series is itself.
+pub fn GeoSeries::average(
+  self : GeoSeries,
+  population : FixedArray[Double],
+) -> FixedArray[Double] {
+  match self {
+    Nationwide(values) => values
+    PerGeo(rows) => {
+      let weighed = rows.mapi((g, row) => row.map(x => x * population[g]))
+      let people = @num.sum(population)
+      GeoSeries::PerGeo(weighed).national().map(x => x / people)
+    }
+  }
+}
+
+///|
 /// Inputs a geo model cannot be built from besides `DataError`, `ChannelError`
 /// and `ScaleError` (MODEL.md "Input errors of a geo model"). `MixedChannel`
 /// has series both per geo and national.

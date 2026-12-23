@@ -17,6 +17,15 @@ def national_series(series: np.ndarray) -> np.ndarray:
     return series if series.ndim == 1 else _over_geos(series)
 
 
+def country_control(series: np.ndarray, population: np.ndarray, mean: bool) -> np.ndarray:
+    """A control for the country (MODEL.md "Reliability labels of a geo model"): one that is a mean
+    (a price, a temperature) averaged over the geos by population, any other their sum."""
+    series = np.asarray(series, dtype=np.float64)
+    if series.ndim == 1 or not mean:
+        return national_series(series)
+    return _over_geos(series * population[:, None]) / geo.sum_in_order(population)
+
+
 def _over_geos(values: np.ndarray) -> np.ndarray:
     """The sum of the rows of `values` (G x n), from the first geo."""
     out = np.zeros(values.shape[1])
@@ -166,22 +175,56 @@ def plan_parts(p: dict, data: geo.GeoData, future_base: np.ndarray, scaled: np.n
     """post_reference.plan_parts() for a geo model: `scaled` (H x C) is the country's planned
     variable over the channel's median, allocated here to the geos; the planned controls (the last
     columns of `future_base`) and the frequency are the same in every geo."""
-    g, t, ks = data.n_geos, data.n_times, data.n_shared
+    g, ks = data.n_geos, data.n_shared
     horizon = future_base.shape[0]
     controls = np.broadcast_to(future_base[:, ks:], (g, horizon, data.n_controls))
-    contrib = np.empty((horizon, data.n_channels))
+    xs, fs = [], []
     for c in range(data.n_channels):
         if data.national[c]:
             per_capita = np.full(g, 1.0 / geo.sum_in_order(data.population))
         else:
             per_capita = geo_shares(data, c) / data.population
-        x = np.hstack([data.by_geo(data.media[:, c]), per_capita[:, None] * scaled[:, c][None, :]])
-        f = None
-        if data.is_rf[c]:
-            f = np.hstack([data.by_geo(data.frequency[:, c]), np.tile(frequency[:, c], (g, 1))])
+        xs.append(per_capita[:, None] * scaled[:, c][None, :])
+        fs.append(np.tile(frequency[:, c], (g, 1)) if data.is_rf[c] else None)
+    return _later_parts(p, data, future_base[:, :ks], controls, xs, fs)
+
+
+def _later_parts(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.ndarray, media: list, frequency: list) -> tuple[np.ndarray, np.ndarray]:
+    """The baseline and the contributions (H x C) of the periods after the data, from the shared
+    columns (H x Ks), the standardized controls (G x H x Kc) and each channel's scaled variable and
+    frequency per geo (G x H)."""
+    t = data.n_times
+    contrib = np.empty((shared.shape[0], data.n_channels))
+    for c, (later, times) in enumerate(zip(media, frequency)):
+        x = np.hstack([data.by_geo(data.media[:, c]), later])
+        f = np.hstack([data.by_geo(data.frequency[:, c]), times]) if data.is_rf[c] else None
         h = national_shape(p, data, c, x, f)
         contrib[:, c] = _total(p, data, c) * h[t:] / h[:t].sum()
-    return _baseline(p, data, future_base[:, :ks], controls), contrib
+    return _baseline(p, data, shared, controls), contrib
+
+
+def held_out(draws: np.ndarray, data: geo.GeoData, shared: np.ndarray, controls: list, later: dict, per_capita: list | None = None) -> np.ndarray:
+    """The mean expected KPI of the country over the periods after the data, from what happened in
+    each geo (MODEL.md "Results of a geo model", "Model comparison"): `shared` their shared columns,
+    `controls` those of the data, `later` the `controls`, `media` and `frequency` of the periods."""
+    g, horizon, pop = data.n_geos, shared.shape[0], data.population
+    per_capita = [False] * len(controls) if per_capita is None else per_capita
+    xc = np.empty((g, horizon, data.n_controls))
+    for k, (past, future) in enumerate(zip(controls, later["controls"])):
+        over = pop[:, None] if per_capita[k] else 1.0
+        past = np.asarray(past, dtype=np.float64) / over
+        std = float(past.std())
+        xc[:, :, k] = (np.asarray(future, dtype=np.float64) / over - past.mean()) / std if std > 0.0 else 0.0
+    xs, fs = [], []
+    for c, (x, f) in enumerate(zip(later["media"], later["frequency"])):
+        people = geo.sum_in_order(pop) if data.national[c] else pop[:, None]
+        xs.append(np.broadcast_to(np.asarray(x, dtype=np.float64) / people / data.media_median[c], (g, horizon)))
+        fs.append(np.broadcast_to(f, (g, horizon)) if data.is_rf[c] else None)
+    fits = []
+    for theta in draws:
+        baseline, contrib = _later_parts(geo.constrain(theta, data), data, shared, xc, xs, fs)
+        fits.append(baseline + contrib.sum(axis=1))
+    return np.mean(fits, axis=0)
 
 
 def noise_scales(p: dict, data: geo.GeoData) -> np.ndarray:

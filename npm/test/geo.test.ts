@@ -1,11 +1,10 @@
-// The country's series of a geo model against the reference's, and what the package's helpers make
+// The country's series of a geo model, and what the package's helpers make
 // of one. The calls to the workers are checked in Chromium (bench/checks/chromium_geo.mjs).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readGeoDataset, readGolden } from "../../bench/lib/harness.mjs";
 import { evaluateEvent } from "../src/event.ts";
 import { GeoModelError, groupModel, isGeoModel, isGeoTable, mediaModel, modelOf, nationalFrequency, nationalSeries, type GeoModel, type PreparedGeoTable, type PreparedTable } from "../src/index.ts";
-import { actualPlan, sliceModel } from "../src/model.ts";
+import { sliceModel } from "../src/model.ts";
 
 // Two geos and three periods: a channel per geo, one of reach and frequency, and a national one.
 const TABLE: PreparedGeoTable = {
@@ -24,8 +23,8 @@ const TABLE: PreparedGeoTable = {
     { name: "tv", variable: "media", effect: "roi", spend: [8, 0, 4], media: [8, 0, 4], media_history: [], frequency: null, frequency_history: null, flags: ["national_only"], delivery_without_spend: [], spend_without_delivery: [] },
   ],
   controls: [
-    { name: "temperature", values: [[5, 6, 7], [8, 9, 10]] },
-    { name: "holiday", values: [0, 1, 0] },
+    { name: "temperature", values: [[5, 6, 7], [8, 9, 10]], mean: true },
+    { name: "holiday", values: [0, 1, 0], mean: false },
   ],
   left_out: [],
   dropped_days: [],
@@ -38,6 +37,7 @@ test("the model of a geo table has its rows and populations, and no name of a ge
   assert.ok(isGeoTable(TABLE) && isGeoModel(MODEL));
   assert.deepEqual([MODEL.kpi, MODEL.population, MODEL.kpiValue, MODEL.firstWeekday], [TABLE.kpi, [3, 1], 2, 3]);
   assert.deepEqual(MODEL.controls, TABLE.controls.map((c) => c.values));
+  assert.deepEqual(MODEL.controlsMean, [true, false]);
   assert.deepEqual(MODEL.channels.map((c) => c.flags), [["no_search_volume"], [], ["national_only"]]);
   assert.equal(JSON.stringify(MODEL).includes("大阪"), false);
   // A national table keeps its model: no population, one row.
@@ -63,22 +63,7 @@ test("a geo model cut to periods is cut in every geo, as plain arrays", () => {
   assert.deepEqual(cut.controls, [[[6, 7], [9, 10]], [1, 0]]);
   assert.deepEqual(cut.channels.map((c) => c.media), [[[2, 3], [5, 6]], [[30, 0], [10, 0]], [0, 4]]);
   assert.deepEqual(cut.channels.map((c) => c.frequency), [null, [[2, 0], [4, 0]], null]);
-  assert.deepEqual(cut.population, [3, 1]);
-});
-
-test("the held-out periods of the geo datasets make the country's plan of geo_results.json", () => {
-  for (const name of ["geo_small", "geo_skewed"]) {
-    const d = readGeoDataset(name, readGolden("geo.json")[name]);
-    const { holdout } = readGolden("geo_results.json")[name].fit;
-    const model = { kpi: d.kpi, population: d.population, controls: d.controls, channels: d.channels.map((c: object, i: number) => ({ ...c, spend: d.spend[i], media: d.media[i], frequency: d.frequency[i] })) } as unknown as GeoModel;
-    const plan = actualPlan(sliceModel(model, d.kpi[0].length - holdout.length));
-    assert.equal(plan.horizon, holdout.length);
-    const close = (got: number, want: number) => Math.abs(got - want) <= 1e-12 * Math.abs(want);
-    holdout.media.forEach((row: number[], t: number) => row.forEach((v, i) => assert.ok(close(plan.media[i][t], v), `${name} media ${i} ${t}`)));
-    holdout.frequency.forEach((row: number[], t: number) => row.forEach((v, i) => assert.ok(close(plan.frequency[i]![t], v), `${name} frequency ${i} ${t}`)));
-    // A control per geo cannot be planned for the country: it is at its mean.
-    assert.deepEqual(plan.controls.map((c) => c === null), d.controls.map((c: unknown[]) => Array.isArray(c[0])));
-  }
+  assert.deepEqual([cut.population, cut.controlsMean], [[3, 1], [true, false]]);
 });
 
 test("a group of a geo model is the sum of its media in each geo, a national medium given by population", () => {

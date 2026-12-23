@@ -52,3 +52,60 @@ pub fn holdout_length(n_times : Int32) -> Int32 {
   guard n_times >= 1 else { return ERROR_INPUT }
   @post.holdout_length(n_times)
 }
+
+///|
+/// The mean expected KPI of the pooled draws in the `horizon` periods after the data, from what
+/// happened in them (MODEL.md "Model comparison"): each control, then each channel's variable and
+/// frequency, a row per series the model has of it. Returns `horizon`, or a negative `ERROR_*`.
+#export_name("mmm_held_out")
+pub fn held_out(horizon : Int32) -> Int32 {
+  guard built.val is Some(b) && pooled.length() > 0 && horizon >= 1 else {
+    return ERROR_INPUT
+  }
+  let values = @wasmio.input_f64s()
+  let of_channel = (i : Int32) => {
+    match b.model {
+      National(_) => true
+      Geo(data) => data.national[i]
+    }
+  }
+  let c = b.media.length()
+  let n_geos = match b.model {
+    National(_) => 1
+    Geo(data) => data.population.length()
+  }
+  let rows = [
+    ..b.controls.map(series => series is Nationwide(_)),
+    ..Array::makei(2 * c, i => of_channel(i / 2)),
+  ]
+  let n_rows = rows.fold(init=0, (n, national) => {
+    n + (if national { 1 } else { n_geos })
+  })
+  guard values.length().to_int64() == n_rows.to_int64() * horizon.to_int64() else {
+    return ERROR_INPUT
+  }
+  let mut at = 0
+  let series = rows.map(national => {
+    let found = geo_series_at(values, at, horizon, national)
+    at += horizon * (if national { 1 } else { n_geos })
+    found
+  })
+  let k = b.controls.length()
+  let actual : @post.Actual = {
+    controls: Array::makei(k, j => series[j]),
+    media: Array::makei(c, i => series[k + 2 * i]),
+    frequency: Array::makei(c, i => series[k + 2 * i + 1]),
+  }
+  let found = @post.held_out(
+    pooled_draws(),
+    b.model,
+    b.config,
+    b.controls,
+    actual,
+    horizon,
+    per_capita=b.per_capita,
+  ) catch {
+    error => return plan_error_code(error)
+  }
+  written(found)
+}

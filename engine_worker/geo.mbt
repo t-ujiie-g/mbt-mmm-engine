@@ -3,13 +3,14 @@
 
 ///|
 /// The series of a geo dataset: the KPI per geo, the populations, and each
-/// control and channel per geo or national. The channels' descriptions, flags
+/// control and channel per geo or national; which controls are per capita and which are means. The channels' descriptions, flags
 /// and history are those of `inputs`.
 priv struct GeoInputs {
   kpi : Array[FixedArray[Double]]
   mut population : FixedArray[Double]
   controls : Array[@model.GeoSeries]
   per_capita : Array[Bool]
+  mean : Array[Bool]
   spend : Array[@model.GeoSeries]
   media : Array[@model.GeoSeries]
   frequency : Array[@model.GeoSeries]
@@ -21,6 +22,7 @@ let geo_inputs : GeoInputs = {
   population: [],
   controls: [],
   per_capita: [],
+  mean: [],
   spend: [],
   media: [],
   frequency: [],
@@ -33,6 +35,7 @@ fn forget_geo_inputs() -> Unit {
   geo_inputs.population = []
   geo_inputs.controls.clear()
   geo_inputs.per_capita.clear()
+  geo_inputs.mean.clear()
   geo_inputs.spend.clear()
   geo_inputs.media.clear()
   geo_inputs.frequency.clear()
@@ -103,13 +106,14 @@ fn geo_series_at(
 
 ///|
 /// Takes the input as a control of the geo dataset: `T` f64s read by every geo when `national` is 1,
-/// else `G` rows of `T` geo by geo, over the population of the geo when `per_capita` is 1. Returns
-/// the number of controls, or `ERROR_INPUT` without a geo KPI or for another length.
+/// else `G` rows of `T` geo by geo; `kind` 0 for an amount, 1 for one read over the population of its
+/// geo, 2 for a mean. Returns the number of controls, or `ERROR_INPUT` without a geo KPI or for
+/// another length.
 #export_name("mmm_push_geo_control")
-pub fn push_geo_control(national : Int32, per_capita : Int32) -> Int32 {
+pub fn push_geo_control(national : Int32, kind : Int32) -> Int32 {
   let values = @wasmio.input_f64s()
   guard national is (0 | 1) &&
-    per_capita is (0 | 1) &&
+    kind is (0 | 1 | 2) &&
     geo_inputs.kpi is [first, ..] &&
     values.length() == geo_rows(national == 1) * first.length() else {
     return ERROR_INPUT
@@ -118,7 +122,8 @@ pub fn push_geo_control(national : Int32, per_capita : Int32) -> Int32 {
   geo_inputs.controls.push(
     geo_series_at(values, 0, first.length(), national == 1),
   )
-  geo_inputs.per_capita.push(per_capita == 1)
+  geo_inputs.per_capita.push(kind == 1)
+  geo_inputs.mean.push(kind == 2)
   geo_inputs.controls.length()
 }
 
@@ -210,6 +215,14 @@ fn build_geo(config : @model.Config, kpi_value : Double) -> Int32 {
     spend: geo_inputs.spend.map(series => series.national()),
     media: geo_inputs.media.map(series => after_history(series.national())),
     controls: geo_inputs.controls.copy(),
+    per_capita: geo_inputs.per_capita.copy(),
+    country_controls: geo_inputs.controls.mapi((k, series) => {
+      if geo_inputs.mean[k] {
+        series.average(geo_inputs.population)
+      } else {
+        series.national()
+      }
+    }),
   })
   model.n_params()
 }

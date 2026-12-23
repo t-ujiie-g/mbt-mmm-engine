@@ -33,6 +33,8 @@ pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double
 
 pub fn geo_future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
+pub fn held_out(Array[FixedArray[Double]], @model.Model, @model.Config, Array[@model.GeoSeries], Actual, Int32, per_capita? : Array[Bool]) -> FixedArray[Double] raise
+
 pub fn holdout_length(Int32) -> Int32
 
 pub fn next_move(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], seed~ : UInt64, replications? : Int32) -> NextMove raise
@@ -80,6 +82,12 @@ pub suberror ReallocationError {
 }
 
 // Types and methods
+pub(all) struct Actual {
+  controls : Array[@model.GeoSeries]
+  media : Array[@model.GeoSeries]
+  frequency : Array[@model.GeoSeries]
+}
+
 pub struct ChannelResults {
   contribution : Summary
   roi : Summary

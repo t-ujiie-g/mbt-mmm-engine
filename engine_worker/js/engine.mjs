@@ -242,7 +242,7 @@ export function buildGeo(e, model) {
   check(e, e.mmm_set_population());
   model.controls.forEach((series, k) => {
     writeInput(e, geoValues(series, G, T));
-    check(e, e.mmm_push_geo_control(isPerGeo(series) ? 0 : 1, model.controlsPerCapita?.[k] ? 1 : 0));
+    check(e, e.mmm_push_geo_control(isPerGeo(series) ? 0 : 1, controlKind(model, k)));
   });
   const H = historyLength(model.channels);
   for (const c of model.channels) {
@@ -261,6 +261,13 @@ export function buildGeo(e, model) {
     check(e, e.mmm_push_geo_channel(...channelCodes({ ...c, flags }), national ? 1 : 0, H));
   }
   return buildPushed(e, model, T);
+}
+
+// How the engine reads control `k` of a geo model (`mmm_push_geo_control`).
+function controlKind(model, k) {
+  const [perCapita, mean] = [model.controlsPerCapita?.[k], model.controlsMean?.[k]];
+  if (perCapita && mean) throw new RangeError(`engine: control ${k} is a mean: it cannot be per capita`);
+  return perCapita ? 1 : mean ? 2 : 0;
 }
 
 const priorsOf = (e, c) => {
@@ -626,7 +633,10 @@ export function prepare(e, spec) {
 // national one with no `geos` (FORMATS.md "Geography").
 export function prepareGeo(e, spec) {
   writeBytes(e, packGeoSpec(spec));
-  return unpackPreparedGeo(bytes(e, e.mmm_prepare_geo()));
+  const found = unpackPreparedGeo(bytes(e, e.mmm_prepare_geo()));
+  // The controls of the project come first in the table, in its order; the declared periods follow.
+  if (found.geos.length > 0) found.table.controls.forEach((c, k) => (c.mean = spec.controls[k]?.mean ?? false));
+  return found;
 }
 
 // The engine's limits (`mmm_limits`), named as npm's LIMITS.
@@ -856,6 +866,20 @@ export function fitMetrics(e, actual, fitted) {
   if (actual.length !== fitted.length) throw new RangeError("engine: the actual and the fitted KPI differ in length");
   writeInput(e, [...actual, ...fitted]);
   return metricsOf(f64s(e, e.mmm_fit_metrics()));
+}
+
+// The mean expected KPI of the pooled draws over the periods after the data, from `actual`, a model
+// of those periods with the controls and channels of the model built (MODEL.md "Model comparison").
+export function heldOut(e, actual) {
+  const perGeo = isPerGeo(actual.kpi);
+  const G = perGeo ? actual.kpi.length : 1;
+  const H = perGeo ? actual.kpi[0].length : actual.kpi.length;
+  const values = (series) => geoValues(series, G, H);
+  writeInput(e, [
+    ...actual.controls.flatMap(values),
+    ...actual.channels.flatMap((c) => [...values(c.media), ...(c.frequency ? values(c.frequency) : rowsOf(c.media).flatMap(() => new Array(H).fill(0)))]),
+  ]);
+  return f64s(e, e.mmm_held_out(H));
 }
 
 // The number of last periods of `nTimes` held out to compare models.

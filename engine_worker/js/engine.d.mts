@@ -190,4 +190,5 @@ export function periodCurves(e: Exports, periods: number[], multipliers: number[
 export function periodTrial(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function fit(e: Exports, T: number): { fitted: Float64Array; metrics: unknown };
 export function fitMetrics(e: Exports, actual: Series, fitted: Series): unknown;
+export function heldOut(e: Exports, actual: Pick<ModelValues, "kpi" | "controls" | "channels"> | Pick<GeoModelValues, "kpi" | "controls" | "channels">): Float64Array<ArrayBuffer>;
 export function holdoutLength(e: Exports, nTimes: number): number;
