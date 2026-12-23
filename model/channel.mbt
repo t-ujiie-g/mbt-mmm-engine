@@ -1,9 +1,11 @@
 ///|
 /// What the shape of a channel over time is computed from (MODEL.md
-/// "Channels"): one series, or reach with its average frequency.
+/// "Channels"): one series, reach with its average frequency, or one series
+/// without saturation ("The variable `linear`").
 pub(all) enum Variable {
   Media
   ReachFrequency
+  Linear
 }
 
 ///|

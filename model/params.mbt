@@ -1,7 +1,8 @@
 ///|
 /// The parameters on their own scales, one value per channel but for `b` and
 /// `sigma`. `effect` is each channel's ROI or share, which `roi` (NaN without
-/// spend) and `share` restate; `slope` is 1 outside reach and frequency.
+/// spend) and `share` restate; `slope` is 1 outside reach and frequency and
+/// `ec` NaN for a linear channel.
 pub(all) struct Params {
   effect : FixedArray[Double]
   roi : FixedArray[Double]
@@ -46,9 +47,17 @@ fn channel_effect(spec : ModelSpec, i : Int32, raw : Double) -> Double {
 }
 
 ///|
-/// The `ec` of channel `i` from its unconstrained coordinate (MODEL.md
-/// "Priors").
-fn channel_ec(spec : ModelSpec, i : Int32, raw : Double) -> Double {
+/// The `ec` of channel `i` from its coordinate in `theta` (MODEL.md "Priors"),
+/// NaN for a linear channel, which has none.
+fn channel_ec(
+  spec : ModelSpec,
+  i : Int32,
+  theta : FixedArray[Double],
+) -> Double {
+  if spec.is_linear[i] {
+    return @double.not_a_number
+  }
+  let raw = theta[spec.ec_at(i)]
   if spec.is_rf[i] {
     RF_EC_SHIFT + @num.exp(raw)
   } else {
@@ -87,10 +96,10 @@ fn channel_params(theta : FixedArray[Double], spec : ModelSpec) -> Params {
     }),
     share: FixedArray::makei(c, i => total[i] / spec.kpi_total),
     alpha: FixedArray::makei(c, i => @num.sigmoid(theta[c + i])),
-    ec: FixedArray::makei(c, i => channel_ec(spec, i, theta[2 * c + i])),
+    ec: FixedArray::makei(c, i => channel_ec(spec, i, theta)),
     slope: FixedArray::makei(c, i => {
       if spec.is_rf[i] {
-        @num.exp(theta[3 * c + spec.slope_index[i]])
+        @num.exp(theta[spec.slope_at(i)])
       } else {
         1.0
       }
@@ -127,10 +136,10 @@ fn write_channel_params(
     }
     theta[c + i] = logit(params.alpha[i])
     if spec.is_rf[i] {
-      theta[2 * c + i] = @num.log(params.ec[i] - RF_EC_SHIFT)
-      theta[3 * c + spec.slope_index[i]] = @num.log(params.slope[i])
-    } else {
-      theta[2 * c + i] = logit((params.ec[i] - EC_LO) / (EC_HI - EC_LO))
+      theta[spec.ec_at(i)] = @num.log(params.ec[i] - RF_EC_SHIFT)
+      theta[spec.slope_at(i)] = @num.log(params.slope[i])
+    } else if !spec.is_linear[i] {
+      theta[spec.ec_at(i)] = logit((params.ec[i] - EC_LO) / (EC_HI - EC_LO))
     }
   }
   for k in 0..<n_base {

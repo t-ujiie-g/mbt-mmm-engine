@@ -55,6 +55,7 @@ pub fn Dataset::parse(text : String) -> Dataset raise {
 pub fn channel_of(spec : Json) -> @model.Channel {
   let variable : @model.Variable = match spec {
     { "variable": "reach_frequency", .. } => ReachFrequency
+    { "variable": "linear", .. } => Linear
     _ => Media
   }
   let effect : @model.Effect = match spec {

@@ -78,8 +78,8 @@ fn log_sigmoid(v : Double) -> Double {
 
 ///|
 /// The shape of a channel on its scaled series `x` (MODEL.md "Media transforms")
-/// into `h`, with its derivatives by `alpha`, `ec` and, when `frequency` is not
-/// empty, the slope; `a`, `da`, `ds` are scratch as long as `x`.
+/// into `h`, with its derivatives by `alpha`, `ec` (0 when `linear`) and, when
+/// `frequency` is not empty, the slope; `a`, `da`, `ds` are as long as `x`.
 fn shape(
   x : FixedArray[Double],
   frequency : FixedArray[Double],
@@ -87,6 +87,7 @@ fn shape(
   alpha : Double,
   ec : Double,
   slope : Double,
+  linear : Bool,
   max_lag : Int32,
   a : FixedArray[Double],
   da : FixedArray[Double],
@@ -112,6 +113,10 @@ fn shape(
     @transform.adstock(ds, alpha, max_lag, dh_slope)
   } else {
     @transform.adstock_with_dalpha(x, alpha, max_lag, h, dh_alpha)
+    if linear {
+      dh_ec.fill(0.0)
+      return
+    }
     for s in 0..<h.length() {
       let carried = h[s]
       let den = carried + ec
@@ -151,7 +156,7 @@ pub fn logp_and_grad(
   }
   for i in 0..<c {
     let alpha = @num.sigmoid(theta[c + i])
-    let ec = channel_ec(spec, i, theta[2 * c + i])
+    let ec = channel_ec(spec, i, theta)
     let gain = channel_effect(spec, i, theta[i]) *
       spec.effect_scale[i] /
       spec.y_std
@@ -160,7 +165,7 @@ pub fn logp_and_grad(
     let dq_dec = work.dq_dec[i]
     let j = spec.slope_index[i]
     let rf = spec.is_rf[i]
-    let slope = if rf { @num.exp(theta[3 * c + j]) } else { 1.0 }
+    let slope = if rf { @num.exp(theta[spec.slope_at(i)]) } else { 1.0 }
     let dq_dslope = if rf { work.dq_dslope[j] } else { work.ds }
     shape(
       data.media[i],
@@ -169,6 +174,7 @@ pub fn logp_and_grad(
       alpha,
       ec,
       slope,
+      spec.is_linear[i],
       spec.max_lag,
       work.a,
       work.da,
@@ -259,10 +265,8 @@ fn prior_terms(
   for i in 0..<c {
     let effect_raw = theta[i]
     let logit_alpha = theta[c + i]
-    let ec_raw = theta[2 * c + i]
     let effect = channel_effect(spec, i, effect_raw)
     let alpha = @num.sigmoid(logit_alpha)
-    let ec = channel_ec(spec, i, ec_raw)
     let pull = pulls.effect[i]
     if spec.is_share[i] {
       let share_a = spec.share_a[i]
@@ -289,21 +293,27 @@ fn prior_terms(
       spec.alpha_log_beta[i]
     grad[c + i] = pulls.alpha[i] * alpha * (1.0 - alpha) +
       (alpha_a - (alpha_a + alpha_b) * alpha)
+    if spec.is_linear[i] {
+      continue
+    }
+    let ec_at = spec.ec_at(i)
+    let ec_raw = theta[ec_at]
+    let ec = channel_ec(spec, i, theta)
     let ec_mu = spec.ec_mu[i]
     let ec_sd = spec.ec_sd[i]
     let pull_ec = pulls.ec[i]
     if spec.is_rf[i] {
-      let j = spec.slope_index[i]
-      let log_slope = theta[3 * c + j]
+      let slope_at = spec.slope_at(i)
+      let log_slope = theta[slope_at]
       let slope_mu = spec.slope_mu[i]
       let slope_sd = spec.slope_sd[i]
       let z_ec = (ec_raw - ec_mu) / ec_sd
       let z_slope = (log_slope - slope_mu) / slope_sd
       lp += -0.5 * z_ec * z_ec - spec.log_ec_sd[i] - @num.LOG_SQRT_2PI
       lp += -0.5 * z_slope * z_slope - spec.log_slope_sd[i] - @num.LOG_SQRT_2PI
-      grad[2 * c + i] = pull_ec * (ec - RF_EC_SHIFT) -
+      grad[ec_at] = pull_ec * (ec - RF_EC_SHIFT) -
         (ec_raw - ec_mu) / (ec_sd * ec_sd)
-      grad[3 * c + j] = pulls.slope[j] * @num.exp(log_slope) -
+      grad[slope_at] = pulls.slope[spec.slope_index[i]] * @num.exp(log_slope) -
         (log_slope - slope_mu) / (slope_sd * slope_sd)
     } else {
       let ec_frac = @num.sigmoid(ec_raw)
@@ -315,7 +325,7 @@ fn prior_terms(
         log_ec_range +
         log_sigmoid(ec_raw) +
         log_sigmoid(-ec_raw)
-      grad[2 * c + i] = (pull_ec - (ec - ec_mu) / (ec_sd * ec_sd)) *
+      grad[ec_at] = (pull_ec - (ec - ec_mu) / (ec_sd * ec_sd)) *
         ((EC_HI - EC_LO) * ec_frac * (1.0 - ec_frac)) +
         (1.0 - 2.0 * ec_frac)
     }

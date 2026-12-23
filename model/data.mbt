@@ -10,6 +10,7 @@ pub struct ModelSpec {
   max_lag : Int32
   history : Int32
   is_rf : FixedArray[Bool]
+  is_linear : FixedArray[Bool]
   is_share : FixedArray[Bool]
   kpi_total : Double
   kpi_value : Double
@@ -25,6 +26,8 @@ pub struct ModelSpec {
   slope_sd : FixedArray[Double]
   rf_channels : FixedArray[Int32]
   slope_index : FixedArray[Int32]
+  ec_index : FixedArray[Int32]
+  n_ec : Int32
   effect_scale : FixedArray[Double]
   log_roi_sd : FixedArray[Double]
   log_ec_sd : FixedArray[Double]
@@ -127,14 +130,33 @@ fn ModelSpec::n_rf(self : ModelSpec) -> Int32 {
 }
 
 ///|
-/// The place of the first baseline coefficient in the parameter vector,
-/// `3 C + R` (MODEL.md "Priors").
-fn ModelSpec::first_b(self : ModelSpec) -> Int32 {
-  3 * self.n_channels() + self.n_rf()
+/// Whether the shape of channel `i` is proportional to its variable, so that its
+/// response curve is a straight line: reach and frequency, and `Linear`.
+pub fn ModelSpec::is_straight(self : ModelSpec, i : Int32) -> Bool {
+  self.is_rf[i] || self.is_linear[i]
 }
 
 ///|
-/// The place of the first `log_sigma`, `3 C + R + K`: the vectors of a national
+/// The place of the `ec` coordinate of channel `i`, which is not linear.
+fn ModelSpec::ec_at(self : ModelSpec, i : Int32) -> Int32 {
+  2 * self.n_channels() + self.ec_index[i]
+}
+
+///|
+/// The place of the `log_slope` of the reach-and-frequency channel `i`.
+fn ModelSpec::slope_at(self : ModelSpec, i : Int32) -> Int32 {
+  2 * self.n_channels() + self.n_ec + self.slope_index[i]
+}
+
+///|
+/// The place of the first baseline coefficient in the parameter vector: `3 C + R`
+/// less the linear channels, which have no `ec` (MODEL.md "Priors").
+fn ModelSpec::first_b(self : ModelSpec) -> Int32 {
+  2 * self.n_channels() + self.n_ec + self.n_rf()
+}
+
+///|
+/// The place of the first `log_sigma`, after `b`: the vectors of a national
 /// model and of a model of geos are laid out alike up to here.
 fn ModelSpec::first_sigma(self : ModelSpec) -> Int32 {
   self.first_b() + self.n_base()
@@ -159,7 +181,8 @@ pub fn ModelData::n_base(self : ModelData) -> Int32 {
 }
 
 ///|
-/// The length of the parameter vector: `3 C + R + K + 1` (MODEL.md "Priors").
+/// The length of the parameter vector: `3 C + R + K + 1` less the linear channels
+/// (MODEL.md "Priors").
 pub fn ModelData::n_params(self : ModelData) -> Int32 {
   self.spec.first_sigma() + 1
 }
@@ -393,10 +416,17 @@ fn describe(scales : Scales, settings : Settings, n_base~ : Int32) -> ModelSpec 
   let { y_mean, y_std, media_median, history, spend_total, kpi_total, } = scales
   let c = channels.length()
   let is_rf = FixedArray::makei(c, i => channels[i].variable is ReachFrequency)
+  let is_linear = FixedArray::makei(c, i => channels[i].variable is Linear)
   let is_share = FixedArray::makei(c, i => channels[i].effect is Share)
   let rf_list = []
   let slope_index = FixedArray::make(c, -1)
+  let ec_index = FixedArray::make(c, -1)
+  let mut n_ec = 0
   for i in 0..<c {
+    if !is_linear[i] {
+      ec_index[i] = n_ec
+      n_ec += 1
+    }
     if is_rf[i] {
       slope_index[i] = rf_list.length()
       rf_list.push(i)
@@ -427,6 +457,7 @@ fn describe(scales : Scales, settings : Settings, n_base~ : Int32) -> ModelSpec 
     max_lag,
     history,
     is_rf,
+    is_linear,
     is_share,
     kpi_total,
     kpi_value,
@@ -442,6 +473,8 @@ fn describe(scales : Scales, settings : Settings, n_base~ : Int32) -> ModelSpec 
     slope_sd,
     rf_channels: FixedArray::from_array(rf_list),
     slope_index,
+    ec_index,
+    n_ec,
     effect_scale: FixedArray::makei(c, i => {
       if is_share[i] {
         kpi_total

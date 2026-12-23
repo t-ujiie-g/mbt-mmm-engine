@@ -52,7 +52,12 @@ fn geo_series_list(
 ///|
 /// The geo dataset of a fixture's text, such as `geo_small_fixture`.
 pub fn GeoDataset::parse(text : String) -> GeoDataset raise {
-  let fixture = @json.parse(text)
+  GeoDataset::of(@json.parse(text))
+}
+
+///|
+/// The geo dataset a parsed fixture describes.
+fn GeoDataset::of(fixture : Json) -> GeoDataset raise {
   guard fixture
     is {
       "name": String(name),

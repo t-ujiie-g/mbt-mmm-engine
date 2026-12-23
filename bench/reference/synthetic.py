@@ -1276,44 +1276,51 @@ def _funnel_dataset(name: str, seed: int, pops: np.ndarray, t: int) -> dict:
     }
 
 
-def funnel_models(dataset: dict) -> funnel.Funnel:
-    """The models of a full-funnel dataset, as MODEL.md "Two stages" says. With a `history` its media
-    and its mediators start that many periods before the KPI."""
-    names, mediators = dataset["channels"], dataset["mediators"]
+def funnel_inputs(dataset: dict) -> list[dict]:
+    """The inputs of the outcome model of a full-funnel dataset, then those of each mediator's
+    (MODEL.md "Two stages"), each as a geo dataset, of one geo for a national model. With a
+    `history` the media and the mediators start that many periods before the KPI."""
+    names, mediators, before = dataset["channels"], dataset["mediators"], dataset.get("history", 0)
     media = dataset.get("media", dataset["spend"])
     frequency = dataset.get("frequency", [None] * len(names))
-    before = dataset.get("history", 0)
-    outcome = _funnel_model(
-        dataset,
-        dataset["kpi"],
-        [*dataset["specs"], *({"variable": "linear", "effect": "share"} for _ in mediators)],
-        [*dataset["spend"], *(np.zeros_like(m["series"][..., before:]) for m in mediators.values())],
-        [*media, *(m["series"] for m in mediators.values())],
-        [*frequency, *(None for _ in mediators)],
-        list(dataset["controls"].values()),
-    )
-    models = []
-    for m in mediators.values():
+    spend_total = np.array([float(np.sum(x)) for x in dataset["spend"]])
+    country = {"geos": ["country"], "population": np.ones(1)}
+    of_geos = {**country, **dataset, "kpi_value": 1.0}
+    outcome = {
+        **of_geos,
+        "name": "outcome",
+        "kpi": np.atleast_2d(dataset["kpi"]),
+        "channels": [*names, *mediators],
+        "specs": [*dataset["specs"], *({"variable": "linear", "effect": "share"} for _ in mediators)],
+        "spend": [*dataset["spend"], *(np.zeros_like(m["series"][..., before:]) for m in mediators.values())],
+        "media": [*media, *(m["series"] for m in mediators.values())],
+        "frequency": [*frequency, *(None for _ in mediators)],
+    }
+    models = [outcome]
+    for key, m in mediators.items():
         moved_by, series = [names.index(c) for c in m["moved_by"]], m["series"][..., before:]
-        specs = funnel.mediator_specs(dataset["specs"], moved_by, float(np.sum(series)), outcome.spend_total)
         spend, x, f = ([columns[c] for c in moved_by] for columns in (dataset["spend"], media, frequency))
-        controls = list(dataset["controls"].values())
+        its = {
+            **of_geos,
+            "name": key,
+            "kpi": np.atleast_2d(series),
+            "channels": m["moved_by"],
+            "specs": funnel.mediator_specs(dataset["specs"], moved_by, float(np.sum(series)), spend_total),
+        }
         if series.ndim == 1 and "geos" in dataset:
             joined = [funnel.country_channel(a, b) for a, b in zip(x, f)]
             spend, x, f = [geo_post.national_series(s) for s in spend], [a for a, _ in joined], [b for _, b in joined]
-            controls = [geo_post.country_control(v, dataset["population"], k in dataset["mean_controls"]) for k, v in dataset["controls"].items()]
-        models.append(funnel.Mediator(_funnel_model(dataset, series, specs, spend, x, f, controls), moved_by))
-    return funnel.Funnel(outcome, models)
+            controls = {k: geo_post.country_control(v, dataset["population"], k in dataset["mean_controls"]) for k, v in dataset["controls"].items()}
+            its.update(country, controls=controls)
+        models.append({**its, "spend": spend, "media": x, "frequency": f})
+    return models
 
 
-def _funnel_model(dataset: dict, kpi, specs: list, spend: list, media: list, frequency: list, controls: list) -> model.ModelData:
-    """One model of a full funnel: that of geos for a `kpi` per geo, else the national one."""
-    base = geo_shared_design(dataset)
-    widths = model.coef_sd(dataset["config"], base.shape[1] + len(controls))
-    return geo.build_geo_data(
-        np.atleast_2d(kpi), dataset.get("population", np.ones(1)), spend, base, controls, dataset["config"]["max_lag"], specs,
-        media, frequency, 1.0, widths, history=dataset.get("history", 0),
-    )
+def funnel_models(dataset: dict) -> funnel.Funnel:
+    """The models of a full-funnel dataset."""
+    outcome, *mediators = [geo_model_data(inputs) for inputs in funnel_inputs(dataset)]
+    moved_by = [[dataset["channels"].index(c) for c in m["moved_by"]] for m in dataset["mediators"].values()]
+    return funnel.Funnel(outcome, [funnel.Mediator(data, by) for data, by in zip(mediators, moved_by)])
 
 
 def geo_shared_design(dataset: dict) -> np.ndarray:
