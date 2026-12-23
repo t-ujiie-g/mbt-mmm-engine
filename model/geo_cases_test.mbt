@@ -38,6 +38,11 @@ priv struct GeoPoint {
 }
 
 ///|
+fn GeoPoint::point(self : GeoPoint) -> Point {
+  { theta: self.theta, logp: self.logp, grad: self.grad, }
+}
+
+///|
 /// Each geo's baseline (`G` rows of `T`) and contributions (`G x T x C`) at
 /// the point `point`.
 #derive(FromJson)
@@ -88,19 +93,9 @@ priv struct GeoGolden {
 
 ///|
 #derive(FromJson)
-priv struct QuickGeoCase {
-  start : Array[Double]
-  path : Array[QuickStep]
-  theta : Array[Double]
-  logp : Double
-  stop : String
-}
-
-///|
-#derive(FromJson)
 priv struct QuickGeoGolden {
-  geo_small : QuickGeoCase
-  geo_skewed : QuickGeoCase
+  geo_small : QuickCase
+  geo_skewed : QuickCase
 }
 
 ///|
@@ -118,7 +113,7 @@ fn geo_data(
 
 ///|
 /// Each geo dataset with its entries of geo.json and quick_geo.json.
-fn geo_cases() -> Array[(@testdata.GeoDataset, GeoCase, QuickGeoCase)] raise {
+fn geo_cases() -> Array[(@testdata.GeoDataset, GeoCase, QuickCase)] raise {
   let golden : GeoGolden = @json.from_json(@json.parse(@testdata.geo_golden))
   let quick : QuickGeoGolden = @json.from_json(
     @json.parse(@testdata.quick_geo_golden),

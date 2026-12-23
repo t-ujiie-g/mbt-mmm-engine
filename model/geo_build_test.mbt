@@ -91,9 +91,8 @@ test "a model of one geo gives the log density and gradient of logp_grad.json bi
       let logp = density(point.theta, grad)
       assert_eq(logp, @model.logp_and_grad(point.theta, national, work, grad0))
       assert_eq(grad, grad0)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
     }
+    assert_density_matches(model, expected.points)
   }
 }
 
@@ -105,9 +104,7 @@ test "Model dispatches the quick estimate and the density to its kind" {
     @testdata.weeks_per_year,
   )
   let one = one_geo_model(dataset, config, 1.0)
-  guard one is National(national) else { fail("one geo is national") }
-  let found = one.quick_estimate()
-  assert_eq(found.theta, @model.quick_estimate(national).theta)
+  assert_true(one is National(_))
   assert_eq(one.quick_estimate(max_iterations=3).iterations, 3)
   let geo = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
   let model = geo.model()

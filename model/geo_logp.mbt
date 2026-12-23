@@ -283,20 +283,7 @@ pub fn geo_logp_and_grad(
   let first_sigma = data.first_sigma()
   let n = (if data.sigma_per_geo { t } else { n_geos * t }).to_double()
   for at in 0..<data.n_sigma() {
-    let log_sigma = theta[first_sigma + at]
-    let sigma = @num.exp(log_sigma)
-    let variance = sigma * sigma
-    let ss = work.ss[at]
-    lp += @num.LOG_2 -
-      0.5 * variance / (SIGMA_SD * SIGMA_SD) -
-      log_sigma_sd -
-      @num.LOG_SQRT_2PI +
-      log_sigma
-    lp += -0.5 * ss / variance - n * log_sigma - n * @num.LOG_SQRT_2PI
-    grad[first_sigma + at] = -n +
-      ss / variance -
-      variance / (SIGMA_SD * SIGMA_SD) +
-      1.0
+    lp = add_sigma_terms(lp, theta, first_sigma + at, work.ss[at], n, grad)
   }
   for i in 0..<c {
     let log_eta = theta[first_eta + i]

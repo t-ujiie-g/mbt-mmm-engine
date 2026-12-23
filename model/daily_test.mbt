@@ -62,15 +62,11 @@ test "a model of days with weekday columns, with and without its channel, matche
     let expected = golden.models.get(name).unwrap()
     assert_eq(base.length(), expected.base.length())
     for j, column in expected.base {
-      for i, value in column {
-        assert_true(@num.within(base[j][i], value, 1.0e-14))
-      }
+      assert_true(@testdata.all_within(base[j], column, 1.0e-14))
     }
     let spend = if expected.n_channels == 0 { [] } else { [d.spend] }
     let coef_sd = @model.coef_sd(config, base.length())
-    for j, sd in expected.coef_sd {
-      assert_eq(coef_sd[j], sd)
-    }
+    assert_true(@testdata.all_within(coef_sd, expected.coef_sd, 0.0))
     let data = @model.build_model_data(
       d.kpi,
       spend,
@@ -79,23 +75,15 @@ test "a model of days with weekday columns, with and without its channel, matche
       coef_sd~,
     )
     assert_eq(data.n_params(), expected.n_params)
-    let work = @model.Workspace::new(data)
-    let grad = FixedArray::make(data.n_params(), 0.0)
-    for point in expected.points {
-      let logp = @model.logp_and_grad(point.theta, data, work, grad)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      for i, value in point.grad {
-        assert_true(@num.within(grad[i], value, 1.0e-8))
-      }
-    }
+    assert_density_matches(National(data), expected.points)
   }
 }
 
 ///|
 test "base_design refuses a day of the week out of range" {
   let config = { ..@model.default_config(30, 365.25), first_weekday: 7, }
-  let got = Ok(@model.base_design(30, config, [])) catch { e => Err(e) }
-  assert_true(got is Err(FirstWeekday(first_weekday=7)))
+  let got = refusal(() => @model.base_design(30, config, []))
+  assert_true(got is Some(@transform.FirstWeekday(first_weekday=7)))
 }
 
 ///|

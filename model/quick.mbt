@@ -141,15 +141,13 @@ fn descent_direction(
 ///|
 /// The posterior mode on the unconstrained scale, by L-BFGS on `-logp` from
 /// `quick_start` (MODEL.md "Sampler"). It always returns the point it reached,
-/// with the reason it stopped. A smaller `max_iterations` stops it early.
-pub fn quick_estimate(
-  data : ModelData,
+/// with the reason it stopped; with `max_iterations` 0, its start.
+pub fn Model::quick_estimate(
+  self : Model,
   max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
 ) -> QuickEstimate {
-  let work = Workspace::new(data)
-  maximize(quick_start(data.spec, data.n_params()), max_iterations, (x, g) => {
-    logp_and_grad(x, data, work, g)
-  })
+  let start = quick_start(self.spec(), self.n_params())
+  maximize(start, max_iterations, self.density())
 }
 
 ///|
@@ -258,18 +256,4 @@ fn maximize(
     evaluations,
     stop: Iterations,
   }
-}
-
-///|
-/// The posterior mode of a geo model on the unconstrained scale, by the L-BFGS
-/// of `quick_estimate` from the same start (MODEL.md "Geography", "Quick estimate
-/// and sampler").
-fn geo_quick_estimate(
-  data : GeoData,
-  max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
-) -> QuickEstimate {
-  let work = GeoWorkspace::new(data)
-  maximize(quick_start(data.spec, data.n_params()), max_iterations, (x, g) => {
-    geo_logp_and_grad(x, data, work, g)
-  })
 }

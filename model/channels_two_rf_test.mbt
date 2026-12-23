@@ -99,33 +99,29 @@ test "two channels of reach and frequency have a slope each, in channel order" {
 ///|
 test "logp_and_grad with two channels of reach and frequency matches the reference: value within 1e-10, gradient within 1e-8" {
   let data = two_rf_model()
-  let work = @model.Workspace::new(data)
-  let grad = FixedArray::make(data.n_params(), 0.0)
-  let expected : Array[(Double, Array[Double])] = [
-    (
-      -53.4146482234615,
-      [
+  let points : Array[Point] = [
+    {
+      theta: two_rf_thetas[0],
+      logp: -53.4146482234615,
+      grad: [
         -7.622935249713466, -9.61589991859888, -5.773634139876685, -0.09340073543636021,
         -0.687464307742945, -0.9966119834668207, 0.6723215796084012, 0.5768845591802607,
         15.587504391091812, -0.1884051679316523, 2.0066695067956917, -22.466880577176497,
         -0.3730869625402857, 32.07295218474127,
       ],
-    ),
-    (
-      -42.180010847986516,
-      [
+    },
+    {
+      theta: two_rf_thetas[1],
+      logp: -42.180010847986516,
+      grad: [
         1.0743569001288256, 1.0522085427829304, 1.216935853750773, 1.5376563996714059,
         -1.5486190347576392, 0.9616006588812794, -1.3816964777679253, 3.26218351163919,
         6.657778527437088, 1.0460001335606157, -1.1897679451468246, 1.1220288110330967,
         -1.7983455461894848, -3.1500523254906847,
       ],
-    ),
+    },
   ]
-  for p, point in expected {
-    let logp = @model.logp_and_grad(two_rf_thetas[p], data, work, grad)
-    assert_true(@num.within(logp, point.0, 1.0e-10))
-    assert_true(@testdata.all_within(grad, point.1, 1.0e-8))
-  }
+  assert_density_matches(National(data), points)
 }
 
 ///|
@@ -184,21 +180,16 @@ test "constrain reads the slope of each channel of reach and frequency, and unco
 ///|
 test "quick_estimate with two channels of reach and frequency follows the reference: evaluations equal, logp within 1e-9" {
   let data = two_rf_model()
-  let path : Array[(Int32, Int32, Double)] = [
-    (1, 2, -29.019083373938678),
-    (2, 3, -27.565445064405615),
-    (3, 5, -27.043933094277023),
-    (5, 7, -26.653528119759514),
-    (8, 10, -26.539494354508157),
-    (12, 14, -26.53775319557482),
+  let path : Array[QuickStep] = [
+    { iterations: 1, evaluations: 2, logp: -29.019083373938678, },
+    { iterations: 2, evaluations: 3, logp: -27.565445064405615, },
+    { iterations: 3, evaluations: 5, logp: -27.043933094277023, },
+    { iterations: 5, evaluations: 7, logp: -26.653528119759514, },
+    { iterations: 8, evaluations: 10, logp: -26.539494354508157, },
+    { iterations: 12, evaluations: 14, logp: -26.53775319557482, },
   ]
-  for step in path {
-    let early = @model.quick_estimate(data, max_iterations=step.0)
-    assert_true(early.stop is Iterations)
-    assert_eq(early.evaluations, step.1)
-    assert_true(@num.within(early.logp, step.2, 1.0e-9))
-  }
-  let found = @model.quick_estimate(data)
+  assert_follows_path(National(data), path)
+  let found = @model.Model::National(data).quick_estimate()
   assert_true(found.stop is (Gradient | Improvement))
   assert_true((found.logp - -26.53772913036733).abs() <= 1.0e-6)
 }

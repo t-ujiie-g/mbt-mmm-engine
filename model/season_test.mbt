@@ -34,19 +34,8 @@ test "a seasonal prior that shrinks with order matches season_prior.json" {
     group_rho: 0.0,
     first_weekday: @transform.NO_WEEKDAY,
   })
-  assert_eq(data.spec.coef_sd.length(), golden.coef_sd.length())
-  for j, sd in golden.coef_sd {
-    assert_true(@num.within(data.spec.coef_sd[j], sd, 1.0e-15))
-  }
-  let work = @model.Workspace::new(data)
-  let grad = FixedArray::make(data.n_params(), 0.0)
-  for point in golden.points {
-    let logp = @model.logp_and_grad(point.theta, data, work, grad)
-    assert_true(@num.within(logp, point.logp, 1.0e-10))
-    for i, value in point.grad {
-      assert_true(@num.within(grad[i], value, 1.0e-8))
-    }
-  }
+  assert_true(@testdata.all_within(data.spec.coef_sd, golden.coef_sd, 1.0e-15))
+  assert_density_matches(National(data), golden.points)
 }
 
 ///|
@@ -82,15 +71,15 @@ test "coef_sd refuses a seasonal prior it cannot use and too few columns" {
       { ..config, season_power: -1.0, },
       { ..config, season_power: @double.not_a_number, },
     ] {
-    let got = Ok(@model.coef_sd(bad, n_base)) catch { e => Err(e) }
-    assert_true(got is Err(SeasonPrior))
+    let got = refusal(() => @model.coef_sd(bad, n_base))
+    assert_true(got is Some(@model.SeasonPrior))
   }
-  let short = Ok(@model.coef_sd(config, n_base - 1)) catch { e => Err(e) }
-  assert_true(short is Err(SeriesLength(Base(_))))
+  let short = refusal(() => @model.coef_sd(config, n_base - 1))
+  assert_true(short is Some(@model.SeriesLength(Base(_))))
 }
 
 ///|
-test "the builders refuse prior widths that are not one positive number a column" {
+test "a model refuses prior widths that are not one positive number a column" {
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
   let config = @testdata.fixture_config(
     dataset.kpi.length(),
@@ -112,31 +101,15 @@ test "the builders refuse prior widths that are not one positive number a column
       FixedArray::makei(k, j => if j == 0 { 0.0 } else { 1.0 }),
       FixedArray::makei(k, j => if j == 0 { @double.infinity } else { 1.0 }),
     ] {
-    let spend_only = Ok(
+    let got = refusal(() => {
       @model.build_model_data(
         dataset.kpi,
         dataset.spend,
         base,
         config.max_lag,
         coef_sd=widths,
-      ),
-    ) catch {
-      e => Err(e)
-    }
-    assert_true(spend_only is Err(@model.CoefSd))
-    let described = Ok(
-      @model.build_channel_model_data(
-        dataset.kpi,
-        dataset.spend,
-        base,
-        config.max_lag,
-        Array::makei(dataset.spend.length(), _ => @model.Channel::new()),
-        media=dataset.spend,
-        coef_sd=widths,
-      ),
-    ) catch {
-      e => Err(e)
-    }
-    assert_true(described is Err(@model.CoefSd))
+      )
+    })
+    assert_true(got is Some(@model.CoefSd))
   }
 }

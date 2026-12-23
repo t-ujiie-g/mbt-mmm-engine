@@ -13,6 +13,7 @@ priv struct QuickCase {
   path : Array[QuickStep]
   theta : Array[Double]
   logp : Double
+  stop : String
 }
 
 ///|
@@ -74,7 +75,7 @@ test "quick_start is the centre of the priors and matches quick.json" {
 test "quick_estimate matches quick.json: logp within 1e-6, parameters within 1e-3" {
   for case_ in quick_cases() {
     let (data, expected) = case_
-    let found = @model.quick_estimate(data)
+    let found = @model.Model::National(data).quick_estimate()
     assert_true(found.stop is (Gradient | Improvement))
     assert_true((found.logp - expected.logp).abs() <= 1.0e-6)
     assert_eq(found.theta.length(), expected.theta.length())
@@ -87,7 +88,7 @@ test "quick_estimate matches quick.json: logp within 1e-6, parameters within 1e-
 ///|
 test "quick_estimate reports the log density of the point it returns" {
   let (data, _) = quick_cases()[2]
-  let found = @model.quick_estimate(data)
+  let found = @model.Model::National(data).quick_estimate()
   let grad = FixedArray::make(data.n_params(), 0.0)
   let logp = @model.logp_and_grad(
     found.theta,
@@ -110,13 +111,7 @@ test "quick_estimate follows the path of quick.json: evaluations equal, logp wit
   for case_ in quick_cases() {
     let (data, expected) = case_
     assert_eq(expected.path.length(), 20)
-    for step in expected.path {
-      let early = @model.quick_estimate(data, max_iterations=step.iterations)
-      assert_true(early.stop is Iterations)
-      assert_eq(early.iterations, step.iterations)
-      assert_eq(early.evaluations, step.evaluations)
-      assert_true(@num.within(early.logp, step.logp, 1.0e-9))
-    }
+    assert_follows_path(National(data), expected.path)
   }
 }
 
@@ -134,12 +129,16 @@ test "the settings of the quick estimate are MODEL.md's" {
 ///|
 test "quick_estimate counts the iterations it took" {
   let (data, _) = quick_cases()[2]
-  let found = @model.quick_estimate(data)
+  let found = @model.Model::National(data).quick_estimate()
   assert_true(found.stop is Improvement)
-  let same = @model.quick_estimate(data, max_iterations=found.iterations)
+  let same = @model.Model::National(data).quick_estimate(
+    max_iterations=found.iterations,
+  )
   assert_true(same.stop is Improvement)
   assert_eq(same.theta, found.theta)
-  let short = @model.quick_estimate(data, max_iterations=found.iterations - 1)
+  let short = @model.Model::National(data).quick_estimate(
+    max_iterations=found.iterations - 1,
+  )
   assert_true(short.stop is Iterations)
   assert_eq(short.iterations, found.iterations - 1)
 }
@@ -152,7 +151,7 @@ test "quick_estimate stops at a gradient within its tolerance, at the mode of th
     [[1.0, 1.0, 1.0, 1.0, 1.0]],
     2,
   )
-  let found = @model.quick_estimate(data)
+  let found = @model.Model::National(data).quick_estimate()
   assert_true(found.stop is Gradient)
   assert_true(@num.within(found.logp, -13.960223772668309, 1.0e-9))
   let mode : Array[Double] = [

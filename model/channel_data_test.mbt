@@ -28,17 +28,6 @@ fn small_model(
 }
 
 ///|
-/// The error `build` raises, if any.
-fn refusal(build : () -> @model.ModelData raise) -> Error? {
-  try {
-    let _ = build()
-    None
-  } catch {
-    e => Some(e)
-  }
-}
-
-///|
 test "build_channel_model_data reads each channel's variable, effect and frequency" {
   let rf = @model.Channel::new(variable=ReachFrequency, effect=Share)
   let frequency : Array[FixedArray[Double]] = [[], [0.0, 2.0]]

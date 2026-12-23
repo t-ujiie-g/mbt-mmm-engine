@@ -16,7 +16,7 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
     assert_eq(data.baseline_geo, expected.baseline_geo)
     assert_true(@testdata.all_within(data.population, expected.population, 0.0))
     assert_true(
-      @num.within(data.total_population, expected.total_population, 1.0e-12),
+      @num.within(@num.sum(data.population), expected.total_population, 1.0e-12),
     )
     assert_eq(spec.kpi_value, expected.kpi_value)
     assert_true(@num.within(spec.kpi_total, expected.kpi_total, 1.0e-12))
@@ -103,14 +103,9 @@ test "geo_logp_and_grad matches geo.json: value within 1e-10, gradient within 1e
   for case_ in geo_cases() {
     let (dataset, expected, _) = case_
     let data = geo_data(dataset)
-    let work = @model.GeoWorkspace::new(data)
-    let grad = FixedArray::make(data.n_params(), 0.0)
     assert_eq(expected.points.length(), 8)
-    for point in expected.points {
-      let logp = @model.geo_logp_and_grad(point.theta, data, work, grad)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
-    }
+    let points = expected.points.map(GeoPoint::point)
+    assert_density_matches(Geo(data), points)
   }
 }
 
@@ -212,15 +207,7 @@ test "the quick estimate of a geo model follows the path of quick_geo.json: eval
     let (dataset, _, quick) = case_
     let data = geo_data(dataset)
     assert_eq(quick.path.length(), 20)
-    for step in quick.path {
-      let early = @model.Model::Geo(data).quick_estimate(
-        max_iterations=step.iterations,
-      )
-      assert_true(early.stop is Iterations)
-      assert_eq(early.iterations, step.iterations)
-      assert_eq(early.evaluations, step.evaluations)
-      assert_true(@num.within(early.logp, step.logp, 1.0e-9))
-    }
+    assert_follows_path(Geo(data), quick.path)
   }
 }
 

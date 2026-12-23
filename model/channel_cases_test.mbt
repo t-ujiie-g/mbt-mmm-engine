@@ -45,6 +45,11 @@ priv struct ChannelPoint {
 }
 
 ///|
+fn ChannelPoint::point(self : ChannelPoint) -> Point {
+  { theta: self.theta, logp: self.logp, grad: self.grad, }
+}
+
+///|
 #derive(FromJson)
 priv struct ChannelCase {
   config : GoldenConfig
@@ -86,19 +91,7 @@ fn channel_model_data(
   config : GoldenConfig,
   channels? : Array[@model.Channel],
 ) -> @model.ModelData raise {
-  dataset.model(
-    {
-      n_knots: config.n_knots,
-      fourier_order: config.fourier_order,
-      period: config.period,
-      max_lag: config.max_lag,
-      season_sd: @model.COEF_SD,
-      season_power: 0.0,
-      group_rho: 0.0,
-      first_weekday: @transform.NO_WEEKDAY,
-    },
-    channels?,
-  )
+  dataset.model(config.model_config(), channels?)
 }
 
 ///|

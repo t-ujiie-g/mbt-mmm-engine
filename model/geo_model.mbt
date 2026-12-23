@@ -25,19 +25,6 @@ pub fn Model::n_params(self : Model) -> Int32 {
 }
 
 ///|
-/// The model's quick estimate (`quick_estimate`); with `max_iterations` 0, the
-/// point it starts from.
-pub fn Model::quick_estimate(
-  self : Model,
-  max_iterations~ : Int32 = QUICK_MAX_ITERATIONS,
-) -> QuickEstimate {
-  match self {
-    National(data) => quick_estimate(data, max_iterations~)
-    Geo(data) => geo_quick_estimate(data, max_iterations~)
-  }
-}
-
-///|
 /// The model's log density with a workspace of its own: called with `theta`
 /// and `grad`, it returns the log density and writes the gradient into `grad`.
 pub fn Model::density(

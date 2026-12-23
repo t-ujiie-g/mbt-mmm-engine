@@ -142,8 +142,7 @@ pub fn logp_and_grad(
   let k = spec.n_base()
   let t = data.n_times()
   let first_b = spec.first_b()
-  let log_sigma = theta[first_b + k]
-  let sigma = @num.exp(log_sigma)
+  let sigma = @num.exp(theta[spec.first_sigma()])
   let variance = sigma * sigma
   let mean = work.mean
   mean.fill(0.0)
@@ -233,19 +232,35 @@ pub fn logp_and_grad(
   for j in 0..<k {
     pulls.base[j] = @num.dot(data.base[j], r)
   }
-  let mut lp = prior_terms(theta, spec, pulls, grad)
-  let n = t.to_double()
-  lp += @num.LOG_2 -
+  let lp = prior_terms(theta, spec, pulls, grad)
+  add_sigma_terms(lp, theta, spec.first_sigma(), ss, t.to_double(), grad)
+}
+
+///|
+/// `lp` plus the log prior of the `sigma` whose logarithm is `theta[at]` and the
+/// log likelihood of the `n` values it covers, `ss` the sum of their squared
+/// residuals; the gradient goes to `grad[at]`.
+fn add_sigma_terms(
+  lp : Double,
+  theta : FixedArray[Double],
+  at : Int32,
+  ss : Double,
+  n : Double,
+  grad : FixedArray[Double],
+) -> Double {
+  let log_sigma = theta[at]
+  let sigma = @num.exp(log_sigma)
+  let variance = sigma * sigma
+  let log_prior = @num.LOG_2 -
     0.5 * variance / (SIGMA_SD * SIGMA_SD) -
     log_sigma_sd -
     @num.LOG_SQRT_2PI +
     log_sigma
-  lp += -0.5 * ss / variance - n * log_sigma - n * @num.LOG_SQRT_2PI
-  grad[first_b + k] = -n +
-    ss / variance -
-    variance / (SIGMA_SD * SIGMA_SD) +
-    1.0
-  lp
+  let log_likelihood = -0.5 * ss / variance -
+    n * log_sigma -
+    n * @num.LOG_SQRT_2PI
+  grad[at] = -n + ss / variance - variance / (SIGMA_SD * SIGMA_SD) + 1.0
+  lp + log_prior + log_likelihood
 }
 
 ///|

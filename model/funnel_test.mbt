@@ -16,6 +16,11 @@ priv struct FunnelPoint {
 }
 
 ///|
+fn FunnelPoint::point(self : FunnelPoint) -> Point {
+  { theta: self.theta, logp: self.logp, grad: self.grad, }
+}
+
+///|
 #derive(FromJson)
 priv struct FunnelModel {
   inputs : FunnelInputs
@@ -59,12 +64,8 @@ test "the models of a full funnel match funnel.json: value within 1e-10, gradien
         linear += 1
       }
     }
-    let density = model.density()
-    let grad = FixedArray::make(model.n_params(), 0.0)
+    assert_density_matches(model, want.points.map(FunnelPoint::point))
     for point in want.points {
-      let logp = density(point.theta, grad)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
       for i, ec in ec_of(point.theta, model) {
         match point.ec[i] {
           Number(value, ..) => assert_true(@num.within(ec, value, 1.0e-12))
@@ -136,21 +137,5 @@ test "each kind of channel keeps its coordinates beside a linear one: central di
   )
   assert_true(@num.within(params.slope[0], @num.exp(theta[8]), 1.0e-15))
   assert_eq(params.b[0], theta[9])
-  let work = @model.Workspace::new(data)
-  let grad = FixedArray::make(n, 0.0)
-  let scratch = FixedArray::make(n, 0.0)
-  let logp = @model.logp_and_grad(theta, data, work, grad)
-  assert_true(logp.is_finite())
-  let step = 1.0e-5
-  for i in 0..<n {
-    let at = theta[i]
-    theta[i] = at + step
-    let above = @model.logp_and_grad(theta, data, work, scratch)
-    theta[i] = at - step
-    let below = @model.logp_and_grad(theta, data, work, scratch)
-    theta[i] = at
-    let slope = (above - below) / (2.0 * step)
-    let size = if grad[i].abs() > 1.0 { grad[i].abs() } else { 1.0 }
-    assert_true((slope - grad[i]).abs() <= 1.0e-6 * size)
-  }
+  assert_gradient_is_slope(National(data), theta)
 }

@@ -51,14 +51,12 @@ test "base_design refuses more knots or seasonal columns than periods" {
     group_rho: 0.0,
     first_weekday: @transform.NO_WEEKDAY,
   }
-  let base = Ok(@model.base_design(3, config, [])) catch { e => Err(e) }
-  assert_true(base is Err(KnotCount(n_times=3, n_knots=4)))
-  let seasonal = Ok(
-    @model.base_design(3, { ..config, n_knots: 1, fourier_order: 2, }, []),
-  ) catch {
-    e => Err(e)
-  }
-  assert_true(seasonal is Err(FourierOrder(n_times=3, order=2)))
+  let base = refusal(() => @model.base_design(3, config, []))
+  assert_true(base is Some(@transform.KnotCount(n_times=3, n_knots=4)))
+  let seasonal = refusal(() => {
+    @model.base_design(3, { ..config, n_knots: 1, fourier_order: 2, }, [])
+  })
+  assert_true(seasonal is Some(@transform.FourierOrder(n_times=3, order=2)))
 }
 
 ///|
@@ -79,12 +77,12 @@ test "build_model_data scales the KPI and media and keeps the spend totals" {
 
 ///|
 test "build_model_data refuses a constant KPI and a channel without spend" {
-  let constant = Ok(@model.build_model_data([2.0, 2.0], [[1.0, 2.0]], [], 2)) catch {
-    e => Err(e)
-  }
-  assert_true(constant is Err(@transform.ConstantKpi))
-  let unspent = Ok(@model.build_model_data([1.0, 2.0], [[0.0, 0.0]], [], 2)) catch {
-    e => Err(e)
-  }
-  assert_true(unspent is Err(@transform.NoSpend))
+  let constant = refusal(() => {
+    @model.build_model_data([2.0, 2.0], [[1.0, 2.0]], [], 2)
+  })
+  assert_true(constant is Some(@transform.ConstantKpi))
+  let unspent = refusal(() => {
+    @model.build_model_data([1.0, 2.0], [[0.0, 0.0]], [], 2)
+  })
+  assert_true(unspent is Some(@transform.NoSpend))
 }

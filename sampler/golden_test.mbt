@@ -143,7 +143,7 @@ test "a chain follows the traces of sampler.json: counts and flags identical, nu
 ///|
 test "the same seed and chain give the same draws; another chain or seed does not" {
   let data = model_data("weekly_short")
-  let mode = @model.quick_estimate(data).theta
+  let mode = @model.Model::National(data).quick_estimate().theta
   let settings = { ..@sampler.Settings::default(), warmup: 20, }
   let run = (seed : UInt64, chain_index : Int32) => {
     let chain = @sampler.Chain::new(
@@ -200,7 +200,7 @@ test "the default settings are those of MODEL.md" {
 ///|
 test "a chain on a dataset: warm-up flags, finite draws and the step size it reports" {
   let data = model_data("weekly_short")
-  let mode = @model.quick_estimate(data).theta
+  let mode = @model.Model::National(data).quick_estimate().theta
   let settings = { ..@sampler.Settings::default(), warmup: 40, }
   let chain = @sampler.Chain::new(National(data), mode, 20261205, 2, settings~)
   let x = FixedArray::make(chain.n_params(), 0.0)

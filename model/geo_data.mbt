@@ -75,7 +75,6 @@ pub suberror GeoError {
 pub struct GeoData {
   spec : ModelSpec
   population : FixedArray[Double]
-  total_population : Double
   national : FixedArray[Bool]
   baseline_geo : Int32
   sigma_per_geo : Bool

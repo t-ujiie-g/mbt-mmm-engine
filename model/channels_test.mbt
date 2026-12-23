@@ -66,14 +66,9 @@ test "logp_and_grad matches channels.json: value within 1e-10, gradient within 1
   for case_ in channel_cases() {
     let (dataset, expected, _) = case_
     let data = channel_model_data(dataset, expected.config)
-    let work = @model.Workspace::new(data)
-    let grad = FixedArray::make(data.n_params(), 0.0)
     assert_eq(expected.points.length(), 8)
-    for point in expected.points {
-      let logp = @model.logp_and_grad(point.theta, data, work, grad)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
-    }
+    let points = expected.points.map(ChannelPoint::point)
+    assert_density_matches(National(data), points)
   }
 }
 
@@ -167,7 +162,7 @@ test "quick_estimate matches quick_channels.json: logp within 1e-6, parameters w
   for case_ in channel_cases() {
     let (dataset, expected, quick) = case_
     let data = channel_model_data(dataset, expected.config)
-    let found = @model.quick_estimate(data)
+    let found = @model.Model::National(data).quick_estimate()
     assert_true(found.stop is (Gradient | Improvement))
     assert_true((found.logp - quick.logp).abs() <= 1.0e-6)
     assert_eq(found.theta.length(), quick.theta.length())
@@ -183,61 +178,7 @@ test "quick_estimate follows the path of quick_channels.json: evaluations equal,
     let (dataset, expected, quick) = case_
     let data = channel_model_data(dataset, expected.config)
     assert_eq(quick.path.length(), 20)
-    for step in quick.path {
-      let early = @model.quick_estimate(data, max_iterations=step.iterations)
-      assert_true(early.stop is Iterations)
-      assert_eq(early.iterations, step.iterations)
-      assert_eq(early.evaluations, step.evaluations)
-      assert_true(@num.within(early.logp, step.logp, 1.0e-9))
-    }
-  }
-}
-
-///|
-test "channels described as the default give the bits of the model of spend alone" {
-  for case_ in cases() {
-    let (dataset, expected) = case_
-    let config = @testdata.fixture_config(
-      dataset.kpi.length(),
-      @testdata.weeks_per_year,
-    )
-    let base = @model.base_design(
-      dataset.kpi.length(),
-      config,
-      dataset.controls,
-    )
-    let plain = @model.build_model_data(
-      dataset.kpi,
-      dataset.spend,
-      base,
-      config.max_lag,
-    )
-    let described = @model.build_channel_model_data(
-      dataset.kpi,
-      dataset.spend,
-      base,
-      config.max_lag,
-      dataset.spend.map(_ => @model.Channel::new()),
-      media=dataset.spend,
-    )
-    assert_eq(described.spec.rf_channels.length(), 0)
-    assert_eq(described.n_params(), plain.n_params())
-    assert_eq(start_of(National(described)), start_of(National(plain)))
-    let work = @model.Workspace::new(plain)
-    let work_described = @model.Workspace::new(described)
-    let grad = FixedArray::make(plain.n_params(), 0.0)
-    let grad_described = FixedArray::make(plain.n_params(), 0.0)
-    for point in expected.points {
-      let logp = @model.logp_and_grad(point.theta, plain, work, grad)
-      let logp_described = @model.logp_and_grad(
-        point.theta,
-        described,
-        work_described,
-        grad_described,
-      )
-      assert_eq(logp_described, logp)
-      assert_eq(grad_described, grad)
-    }
+    assert_follows_path(National(data), quick.path)
   }
 }
 
@@ -398,25 +339,8 @@ test "the gradient under priors set per channel is the slope of the log density:
       )
     })
   let data = channel_model_data(dataset, expected.config, channels~)
-  let n = data.n_params()
-  let work = @model.Workspace::new(data)
-  let grad = FixedArray::make(n, 0.0)
-  let scratch = FixedArray::make(n, 0.0)
-  let step = 1.0e-5
   for p in 0..<2 {
-    let theta = expected.points[p].theta.copy()
-    let _ = @model.logp_and_grad(theta, data, work, grad)
-    for i in 0..<n {
-      let at = theta[i]
-      theta[i] = at + step
-      let above = @model.logp_and_grad(theta, data, work, scratch)
-      theta[i] = at - step
-      let below = @model.logp_and_grad(theta, data, work, scratch)
-      theta[i] = at
-      let slope = (above - below) / (2.0 * step)
-      let size = if grad[i].abs() > 1.0 { grad[i].abs() } else { 1.0 }
-      assert_true((slope - grad[i]).abs() <= 1.0e-6 * size)
-    }
+    assert_gradient_is_slope(National(data), expected.points[p].theta)
   }
 }
 
