@@ -1,8 +1,5 @@
-"""Candidate steps of the priors of `alpha` and `ec` (MODEL.md "Priors"), fitted with PyMC where
-each is right and where it is wrong. `smoke` runs a few short fits and writes nothing.
-
-    .venv/bin/python bench/decisions/prior_presets.py [smoke]
-"""
+"""Candidate steps of the priors of `alpha` and `ec` (MODEL.md "Priors"), right and wrong, by PyMC.
+    .venv/bin/python bench/decisions/prior_presets.py [smoke]   (a few short fits, nothing written)"""
 
 from __future__ import annotations
 
@@ -18,11 +15,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
+import dataset_models  # noqa: E402
 import model_reference as model  # noqa: E402
 import prior_options as po  # noqa: E402
 import pymc_model  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic  # noqa: E402
+from results import write_result  # noqa: E402
 
 DEFAULT = "default"
 ALPHA_CANDIDATES = {
@@ -129,7 +128,7 @@ def run(task: tuple[str, float, str, int, dict]) -> dict:
     started = time.perf_counter()
     s = STUDIES[study]
     dataset = make_dataset(study, truth, seed)
-    data = synthetic.model_data(dataset, make_specs(study, prior, dataset))
+    data = dataset_models.model_data(dataset, make_specs(study, prior, dataset))
     names = dataset["channels"]
     true = dataset["true"]
 
@@ -259,9 +258,7 @@ def main() -> None:
         summaries = {name: s["summary"] for name, s in out["studies"].items()}
         print(json.dumps({"candidates": out["candidates"], **summaries}, indent=1))
         return
-    path = po.BENCH / "results" / "prior_presets.json"
-    path.write_text(json.dumps(out, indent=1) + "\n")
-    print("wrote", path)
+    write_result("prior_presets", out)
 
 
 if __name__ == "__main__":

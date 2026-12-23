@@ -1,12 +1,8 @@
-"""Which way of predicting the narrowing of an interval to use for the next move: the three of
-bench/reference/next_move.py against refitting with the plan's periods appended.
-
-    .venv/bin/python bench/decisions/next_move_methods.py [--seeds N]
-"""
+"""The predictions of bench/reference/next_move.py against refitting with the plan's periods appended.
+    .venv/bin/python bench/decisions/next_move_methods.py [--seeds N]"""
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import math
 import subprocess
@@ -24,6 +20,8 @@ import next_move  # noqa: E402
 import post_reference as post  # noqa: E402
 import synthetic  # noqa: E402
 import transform_reference as transform  # noqa: E402
+import trials  # noqa: E402
+from results import write_result  # noqa: E402
 
 SEEDS = 2
 THIN = 4
@@ -73,7 +71,7 @@ def plans(spend: np.ndarray, per_year: float) -> list[tuple[str, np.ndarray]]:
 
 def run_trial(args: tuple[str, str, int]) -> dict:
     kind, effect, seed = args
-    trial = synthetic.trial(kind, effect, seed)
+    trial = trials.trial(kind, effect, seed)
     kpi, spend, per_year, count = trial["kpi"], trial["spend"], trial["periods_per_year"], trial["count"]
     t, c = spend.shape
     draws = fit(kpi, spend, per_year, count)
@@ -85,7 +83,7 @@ def run_trial(args: tuple[str, str, int]) -> dict:
         weighted = next_move.importance_shrink(draws, data, future_base, plan, REPLICATIONS, seed=index)
         linear = next_move.fisher_shrink(draws, data, future_base, plan, FISHER_POINTS, seed=index)
         laplace = next_move.laplace_shrink(data, future_base, plan)
-        new_kpi = synthetic.continue_trial(kind, effect, seed, plan, noise_seed=1000 * seed + index)
+        new_kpi = trials.continue_trial(kind, effect, seed, plan, noise_seed=1000 * seed + index)
         all_kpi, all_spend = np.concatenate([kpi, new_kpi]), np.vstack([spend, plan])
         refit = fit(all_kpi, all_spend, per_year, count)
         refit_data, _ = engine_model(all_kpi, all_spend, per_year, count)
@@ -122,13 +120,11 @@ def summary(runs: list[dict]) -> dict:
 def main() -> None:
     seeds = int(sys.argv[sys.argv.index("--seeds") + 1]) if "--seeds" in sys.argv else SEEDS
     subprocess.run(["npm", "run", "build"], cwd=ROOT / "npm", check=True, stdout=subprocess.DEVNULL)
-    work = [(k, f, s) for k in synthetic.TRIAL_KINDS for f in synthetic.TRIAL_EFFECTS for s in range(seeds)]
+    work = [(k, f, s) for k in trials.TRIAL_KINDS for f in trials.TRIAL_EFFECTS for s in range(seeds)]
     with ThreadPoolExecutor(THREADS) as pool:
         runs = list(pool.map(run_trial, work))
-    kinds = list(synthetic.TRIAL_KINDS)
+    kinds = list(trials.TRIAL_KINDS)
     out = {
-        "measured": dt.date.today().isoformat(),
-        "engine_commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
         "settings": {"seeds": seeds, "thin": THIN, "replications": REPLICATIONS, "fisher_points": FISHER_POINTS, "multipliers": list(MULTIPLIERS)},
         "definitions": {
             "ratio": "log(q95 / q05) of a channel's ROI over the trial's periods, after the plan's periods over before",
@@ -138,9 +134,8 @@ def main() -> None:
         "by_type": {k: summary([r for r in runs if r["kind"] == k]) for k in kinds},
         "runs": runs,
     }
-    (ROOT / "bench" / "results" / "next_move.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["all"], indent=1))
-    print("bench/results/next_move.json")
+    write_result("next_move", out)
 
 
 if __name__ == "__main__":

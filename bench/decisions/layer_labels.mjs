@@ -3,23 +3,17 @@
 //   node bench/decisions/layer_labels.mjs
 import { isMainThread } from "node:worker_threads";
 import { writeResult } from "../lib/results.mjs";
-import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, modelOf, rates, readLayeredTrials, runAll } from "../lib/trials.mjs";
-import { groupModel, layered, mediaModel } from "../../npm/src/layers.ts";
+import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, layeredModels, rates, readLayeredTrials, runAll } from "../lib/trials.mjs";
+import { layered } from "../../npm/src/layers.ts";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const LAYERS = ["media", "group", "all"];
 
 function runTrial(e, trial) {
-  const grouping = { groupOf: trial.group_of, names: trial.groups };
-  const base = modelOf(e, trial);
-  base.channels.forEach((c, i) => (c.name = trial.media[i]));
-  const media = fullRunWithLayers(e, mediaModel(base, grouping));
-  const summed = groupModel(base, grouping);
-  // The prior of a count KPI, made again for the groups' spend (modelOf does it for any spend).
-  const groupsModel = modelOf(e, { ...trial, spend: summed.channels.map((c) => c.spend) });
-  groupsModel.channels.forEach((c, g) => (c.name = summed.channels[g].name));
-  const groups = fullRunWithLayers(e, groupsModel);
-  const got = layered(media, groups, grouping);
+  const models = layeredModels(e, trial);
+  const media = fullRunWithLayers(e, models.media);
+  const groups = fullRunWithLayers(e, models.groups);
+  const got = layered(media, groups, models.grouping);
   const row = (name, truth, roi, label, extra = {}) => ({ name, true_roi: truth, roi: { q05: roi.q05, q50: roi.q50, q95: roi.q95 }, label, ...extra, ...judged(truth, roi) });
   return {
     name: trial.name,

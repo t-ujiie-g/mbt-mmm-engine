@@ -7,12 +7,14 @@ import unittest
 
 import numpy as np
 
+import dataset_models
 import model_reference as model
 import num_reference as num
 import post_reference as post
 import reliability_reference as reliability
 import synthetic
 import transform_reference as transform
+import trials
 from reference_testing import plain_model_data
 
 
@@ -20,7 +22,7 @@ class RecurringPeaks(unittest.TestCase):
     def test_finds_the_peaks_of_the_trials_and_nothing_without_them(self):
         weeks = [(7, 2), (24, 2), (47, 3)]
         for kind, want in (("seasonal_flat", weeks), ("count", weeks), ("monthly", [(1, 1), (5, 1), (11, 1)]), ("no_season", []), ("growing", [])):
-            d = synthetic.trial(kind, "large", 0)
+            d = trials.trial(kind, "large", 0)
             self.assertEqual(reliability.recurring_peaks(d["kpi"], d["periods_per_year"]), want, kind)
 
     def test_needs_two_years_and_a_spread(self):
@@ -54,7 +56,7 @@ class RecurringPeaks(unittest.TestCase):
 
 class Reliability(unittest.TestCase):
     def flags(self, dataset: dict) -> tuple[dict, dict]:
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         flags = reliability.data_flags(dataset["spend"], base.shape[1], dataset["kpi"], dataset["config"]["period"])
         return flags, dict(zip(dataset["channels"], flags["channels"]))
 
@@ -90,7 +92,7 @@ class Reliability(unittest.TestCase):
         np.testing.assert_allclose(model.coef_sd(config, 1 + 4), [model.COEF_SD, 1.0, 1.0, 0.5, 0.5], rtol=1e-15)
         dataset = synthetic.weekly_mixed()
         dataset = {**dataset, "group": [0] * len(dataset["channels"]), "config": {k: v for k, v in dataset["config"].items() if k != "group_rho"}}
-        self.assertEqual(synthetic.model_data(dataset).group_rho, model.GROUP_RHO)
+        self.assertEqual(dataset_models.model_data(dataset).group_rho, model.GROUP_RHO)
 
     def test_the_seasonal_columns_are_at_most_the_periods(self):
         self.assertEqual(transform.fourier_design(8, 52.0, 4).shape, (8, 8))
@@ -171,7 +173,7 @@ class Reliability(unittest.TestCase):
         return model.build_model_data(
             dataset["kpi"],
             dataset["spend"][:, :1],
-            synthetic.base_design(dataset)[0],
+            dataset_models.base_design(dataset)[0],
             dataset["config"]["max_lag"],
             [spec],
             dataset["media"][:, :1],
@@ -247,7 +249,7 @@ class Reliability(unittest.TestCase):
 
     def test_data_flags_read_the_channels_variable(self):
         dataset = synthetic.weekly_mixed()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         posts = dataset["channels"].index("posts")
         args = (base.shape[1], dataset["kpi"], dataset["config"]["period"])
         on_variable = reliability.data_flags(dataset["media"], *args)["channels"][posts]["flags"]
@@ -292,7 +294,7 @@ class Layers(unittest.TestCase):
         self.assertAlmostEqual(both["mean"], float(expected.mean()), delta=1e-12)
 
     def test_a_channel_without_spend_is_left_out_of_the_pooled_roi(self):
-        data = synthetic.model_data(synthetic.weekly_mixed())
+        data = dataset_models.model_data(synthetic.weekly_mixed())
         self.assertTrue(data.is_share.any())
         share = [c for c in range(data.n_channels) if data.is_share[c]]
         paid = [c for c in range(data.n_channels) if not data.is_share[c]]

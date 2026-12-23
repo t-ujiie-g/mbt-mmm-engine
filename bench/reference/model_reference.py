@@ -469,27 +469,7 @@ def constrain(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
     """Unconstrained vector to the parameters of a model of `data`: `effect` is each channel's ROI
     or share, which `roi` (NaN without spend) and `share` restate; `slope` is 1 outside reach and
     frequency, `ec` NaN for a linear channel."""
-    n_channels = data.n_channels
-    p = unpack(theta, data)
-    with np.errstate(over="ignore"):
-        effect = np.where(data.is_share, sigmoid(p["log_roi"]), np.exp(p["log_roi"]))
-        ec_raw = per_channel_ec(p["ec_raw"], data)
-        ec = np.where(data.is_rf, RF_EC_SHIFT + np.exp(ec_raw), EC_LO + (EC_HI - EC_LO) * sigmoid(ec_raw))
-    slope = np.ones(n_channels)
-    slope[data.is_rf] = np.exp(p["log_slope"])
-    total = effect * data.effect_scale
-    with np.errstate(divide="ignore", invalid="ignore"):
-        roi = np.where(data.spend_total > 0.0, total * data.kpi_value / data.spend_total, np.nan)
-    return {
-        "effect": effect,
-        "roi": roi,
-        "share": total / data.kpi_total,
-        "alpha": sigmoid(p["logit_alpha"]),
-        "ec": ec,
-        "slope": slope,
-        "b": p["b"].copy(),
-        "sigma": np.exp(p["log_sigma"]),
-    }
+    return named_parameters(unpack(theta, data), data)
 
 
 def unconstrain(
@@ -566,6 +546,26 @@ def parameter_values(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.
         "ec": ec,
         "slope": np.exp(p["log_slope"]),
         "gain": effect * data.effect_scale / data.y_std,
+    }
+
+
+def named_parameters(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.ndarray]:
+    """What constrain() returns, from the unconstrained blocks `p` of unpack()."""
+    v = parameter_values(p, data)
+    slope = np.ones(data.n_channels)
+    slope[data.is_rf] = v["slope"]
+    total = v["effect"] * data.effect_scale
+    with np.errstate(divide="ignore", invalid="ignore"):
+        roi = np.where(data.spend_total > 0.0, total * data.kpi_value / data.spend_total, np.nan)
+    return {
+        "effect": v["effect"],
+        "roi": roi,
+        "share": total / data.kpi_total,
+        "alpha": v["alpha"],
+        "ec": v["ec"],
+        "slope": slope,
+        "b": p["b"].copy(),
+        "sigma": np.exp(p["log_sigma"]),
     }
 
 

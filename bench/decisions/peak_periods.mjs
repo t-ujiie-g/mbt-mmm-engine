@@ -61,7 +61,7 @@ else {
     trial_seeds: seeds,
     controls: {
       none: "no control",
-      truth: "the true periods of the KPI's peaks (synthetic.trial_peaks), for the types whose KPI has them",
+      truth: "the true periods of the KPI's peaks (trials.trial_peaks), for the types whose KPI has them",
       found: "the periods of the bins recurring_peaks finds in the KPI, when it finds any",
     },
     rules: {

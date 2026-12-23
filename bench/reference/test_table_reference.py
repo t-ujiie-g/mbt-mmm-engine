@@ -11,7 +11,7 @@ import json
 import random
 import unittest
 
-import make_fixtures
+import goldens_text
 import table_reference as table
 import text_cases
 from reference_testing import EPOCH, golden
@@ -19,7 +19,7 @@ from reference_testing import EPOCH, golden
 
 
 def bits(value: float) -> str:
-    return make_fixtures.double_bits(value)
+    return goldens_text.double_bits(value)
 
 
 class Normalise(unittest.TestCase):
@@ -740,13 +740,13 @@ class Golden(unittest.TestCase):
 
     def test_text_golden_is_current(self):
         kept = golden("text.json")
-        now = json.loads(json.dumps(make_fixtures.text_golden()))
+        now = json.loads(json.dumps(goldens_text.text_golden()))
         self.assertEqual(sorted(kept), sorted(now))
         for family in now:
             self.assertEqual(kept[family], now[family], family)
 
     def test_every_outcome_is_in_the_golden(self):
-        g = make_fixtures.text_golden()
+        g = goldens_text.text_golden()
         self.assertEqual({e["error"]["kind"] for e in g["csv"] if "error" in e}, set(table.CSV_ERROR_KINDS))
         self.assertEqual({e["table"]["delimiter"] for e in g["csv"] if "table" in e}, set(table.DELIMITERS))
         self.assertTrue(any(e["table"]["padded_rows"] > 0 for e in g["csv"] if "table" in e))

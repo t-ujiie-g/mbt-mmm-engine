@@ -1,13 +1,9 @@
-"""The reference sampler on the geo datasets (MODEL.md "Geography", "Quick estimate and sampler"):
-whether its defaults cope with the hierarchy. Records only what does not depend on the machine.
-
-    .venv/bin/python bench/decisions/geo_sampler.py [--draws N] [--datasets geo_small,geo_skewed]
-"""
+"""The reference sampler on the geo datasets: whether its defaults cope with the hierarchy.
+    .venv/bin/python bench/decisions/geo_sampler.py [--warmup N] [--draws N] [--datasets geo_small,geo_skewed]"""
 
 from __future__ import annotations
 
 import argparse
-import json
 import platform
 import sys
 from multiprocessing import Pool
@@ -18,10 +14,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
 import dataset_files as files  # noqa: E402
+import dataset_models  # noqa: E402
 import diagnostics_reference as diagnostics  # noqa: E402
 import geo_reference as geo  # noqa: E402
 import sampler_reference as sampler  # noqa: E402
-import synthetic  # noqa: E402
+from results import write_result  # noqa: E402
 
 SEED = 20261205
 MAKERS = {make.__name__: make for make in files.GEO_DATASETS}
@@ -29,7 +26,7 @@ MAKERS = {make.__name__: make for make in files.GEO_DATASETS}
 
 def load(name: str) -> tuple[dict, geo.GeoData]:
     dataset = files.read_geo_csv(MAKERS[name]())
-    return dataset, synthetic.geo_model_data(dataset)
+    return dataset, dataset_models.geo_model_data(dataset)
 
 
 def run(task: tuple[str, int, int, int]) -> dict:
@@ -86,7 +83,7 @@ def summary(name: str, chains: list[dict]) -> dict:
     gradients = sum(c["gradients"] for c in chains)
     depth = np.concatenate([c["depth"] for c in chains])
     steps = np.concatenate([c["n_steps"] for c in chains])
-    names = synthetic.geo_coordinate_names(dataset, data)
+    names = dataset_models.geo_coordinate_names(dataset, data)
     return {
         "n_params": data.n_params,
         "warmup_gradients": sum(c["warmup_gradients"] for c in chains),
@@ -129,9 +126,7 @@ def main() -> None:
         "numpy": np.__version__,
         "results": {name: summary(name, [r for r in results if r["task"][0] == name]) for name in names},
     }
-    path = files.BENCH / "results" / "geo_sampler.json"
-    path.write_text(json.dumps(out, indent=1) + "\n")
-    print("wrote", path)
+    write_result("geo_sampler", out)
 
 
 if __name__ == "__main__":

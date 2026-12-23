@@ -12,6 +12,21 @@ export const short = (x) => Number(x.toPrecision(5));
 // `part / whole` to three decimals, null of nothing.
 export const share = (part, whole) => (whole === 0 ? null : Math.round((1000 * part) / whole) / 1000);
 
+// Pearson's correlation of two series of one length.
+export function correlation(a, b) {
+  const ma = sum(a) / a.length;
+  const mb = sum(b) / b.length;
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    ab += (a[i] - ma) * (b[i] - mb);
+    aa += (a[i] - ma) ** 2;
+    bb += (b[i] - mb) ** 2;
+  }
+  return ab / Math.sqrt(aa * bb);
+}
+
 // NumPy's default quantile: linear interpolation at position q (n - 1) of the sorted values.
 export function quantile(sorted, q) {
   const at = q * (sorted.length - 1);

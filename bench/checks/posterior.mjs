@@ -1,6 +1,5 @@
-// The sampler under its defaults against PyMC's posterior (the goldens posterior*.json), on the
-// wasm-gc build; exits with 1 when a bound does not hold. When to run it: COMMANDS.md "CI". --out
-// writes what does not depend on the machine.
+// The sampler under its defaults against PyMC's posterior, on the wasm-gc build: exits with 1 when a
+// bound does not hold. --out writes what does not depend on the machine.
 //   node bench/checks/posterior.mjs [--datasets geo_skewed] [--out posterior_geo_skewed]
 import { option } from "../lib/args.mjs";
 import { DESCRIBED, MODELLED, WEEKS_PER_YEAR, buildEntry } from "../lib/harness.mjs";

@@ -1,7 +1,6 @@
 """Reference for the `table` package after the text is read: from dated sources to one table with
 a row per period of the model (docs/dev/FORMATS.md "Data preparation"). Days count from 1970-01-01
-as `days_from_civil` of table_reference.py; sums run from the first day, as in the MoonBit port.
-"""
+as `days_from_civil` of table_reference.py; sums run from the first day, as in the MoonBit port."""
 
 from __future__ import annotations
 

@@ -1,7 +1,6 @@
 """The inputs of bench/golden/prepare.json and prepare_geo.json: invented sources, small enough to
-read, that between them reach every rule of FORMATS.md "Data preparation" and "Geography". No random
-numbers: every value is a formula of its row, so the files are the same wherever they are made.
-"""
+read, that reach every rule of FORMATS.md "Data preparation" and "Geography". Every value is a
+formula of its row, not a random number, so the files are the same wherever they are made."""
 
 from __future__ import annotations
 

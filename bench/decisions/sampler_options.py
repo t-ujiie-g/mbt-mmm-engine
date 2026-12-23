@@ -1,7 +1,5 @@
 """The reference sampler under the choices the port of nuts-rs leaves open (MODEL.md "Sampler").
-
-    .venv/bin/python bench/decisions/sampler_options.py
-"""
+    .venv/bin/python bench/decisions/sampler_options.py"""
 
 from __future__ import annotations
 
@@ -16,11 +14,18 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
 import dataset_files as files  # noqa: E402
+import dataset_models  # noqa: E402
 import diagnostics_reference as diagnostics  # noqa: E402
 import model_reference as model  # noqa: E402
 import sampler_reference as sampler  # noqa: E402
 import synthetic  # noqa: E402
+from results import write_result  # noqa: E402
 
+# The measurement's own settings, which do not follow the reference's defaults.
+CHAINS = 4
+WARMUP = 1000
+DRAWS = 1000
+TARGET_ACCEPT = 0.95
 SEEDS = (20261205, 7)
 BOTH = "draws_and_gradients"
 # name: (settings, seeds)
@@ -35,15 +40,18 @@ MAKERS = {make.__name__: make for make in (synthetic.weekly_3ch, synthetic.weekl
 
 
 def load(name: str) -> model.ModelData:
-    return synthetic.model_data(files.read_csv(MAKERS[name]()))
+    return dataset_models.model_data(files.read_csv(MAKERS[name]()))
 
 
 def run(task: tuple[str, str, int, int]) -> dict:
     name, variant, seed, chain = task
     data = load(name)
     mode = model.quick_estimate(data)["theta"]
-    out, chain_state = sampler.sample_chain(data, mode, seed, chain, **VARIANTS[variant][0])
-    warm, kept = out[: sampler.SAMPLER_WARMUP], out[sampler.SAMPLER_WARMUP :]
+    settings, _ = VARIANTS[variant]
+    out, chain_state = sampler.sample_chain(
+        data, mode, seed, chain, warmup=WARMUP, draws=DRAWS, target_accept=TARGET_ACCEPT, **settings
+    )
+    warm, kept = out[:WARMUP], out[WARMUP:]
     return {
         "task": task,
         "theta": np.array([o["theta"] for o in kept]),
@@ -98,13 +106,13 @@ def main() -> None:
         for name in MAKERS
         for variant, (_, seeds) in VARIANTS.items()
         for seed in seeds
-        for chain in range(sampler.SAMPLER_CHAINS)
+        for chain in range(CHAINS)
     ]
     with Pool() as pool:
         results = pool.map(run, tasks, chunksize=1)
     out = {
         "variants": {variant: {"settings": settings, "seeds": list(seeds)} for variant, (settings, seeds) in VARIANTS.items()},
-        "settings": {"chains": sampler.SAMPLER_CHAINS, "warmup": sampler.SAMPLER_WARMUP, "draws": sampler.SAMPLER_DRAWS, "target_accept": sampler.SAMPLER_TARGET_ACCEPT},
+        "settings": {"chains": CHAINS, "warmup": WARMUP, "draws": DRAWS, "target_accept": TARGET_ACCEPT},
         "python": platform.python_version(),
         "numpy": np.__version__,
         "results": {},
@@ -114,9 +122,7 @@ def main() -> None:
             variant: {str(seed): summary(name, [r for r in results if r["task"][:3] == (name, variant, seed)]) for seed in seeds}
             for variant, (_, seeds) in VARIANTS.items()
         }
-    path = files.BENCH / "results" / "sampler_options.json"
-    path.write_text(json.dumps(out, indent=1) + "\n")
-    print("wrote", path)
+    write_result("sampler_options", out)
 
 
 if __name__ == "__main__":

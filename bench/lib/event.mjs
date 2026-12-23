@@ -1,7 +1,9 @@
-// What the measurements on the event trials (synthetic.event_trials) share: the trials, the simple
+// What the measurements on the event trials (trials.event_trials) share: the trials, the simple
 // baseline and the engine's baseline of a window, a trial evaluated with its check windows, what
 // an evaluation got right and the rates of a rule.
-import { SEED, sample, trialData } from "./trials.mjs";
+import { flag, option } from "./args.mjs";
+import { readResult } from "./results.mjs";
+import { SEED, runAll, sample, trialData } from "./trials.mjs";
 import { quantile, share, sum } from "./stats.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER } from "../../npm/src/settings.ts";
@@ -21,7 +23,7 @@ export const BASELINES = {
   order_16: (T) => (T >= YEAR ? { fourier_order: 16 } : {}),
 };
 
-// Every trial of synthetic.event_trials (of synthetic.event_noisy_trials with `noisy`), the first
+// Every trial of trials.event_trials (of trials.event_noisy_trials with `noisy`), the first
 // `count` only when given. Each carries `pace_days`, the days its pace is read over.
 export const readEventTrials = (count = null, noisy = false) =>
   trialData("events", ...(noisy ? ["--noisy"] : []), ...(count === null ? [] : ["--count", count]));
@@ -121,6 +123,23 @@ export function evaluated(e, trial, extra = []) {
     event: evaluate(trial.event, DEFAULT_SAMPLER),
     checks: trial.checks.map((w) => evaluate(w, WINDOW_SAMPLER)),
   };
+}
+
+// The samplers of evaluated(), as a result records them.
+export const EVALUATION_SAMPLERS = { event: { ...DEFAULT_SAMPLER, seed: SEED }, checks: { ...WINDOW_SAMPLER, seed: SEED } };
+
+// The evaluated trials of the measurement `name`, run by `script` (the caller), or with --relabel
+// those its result holds; `head` is then the date and commit of that result, for writeResult.
+export async function evaluatedTrials(name, script, noisy = false) {
+  if (flag("--relabel")) {
+    const { measured, engine_commit, runs } = readResult(name);
+    return { head: { measured, engine_commit }, runs };
+  }
+  const interval = (r) => `${r.q50.toFixed(2)} (${r.q05.toFixed(2)}–${r.q95.toFixed(2)})${r.covered ? "" : "×"}`;
+  const runs = await runAll(script, readEventTrials(option("--trials", null), noisy), (progress, r) => {
+    console.log(`${progress} ${r.name}: truth ${r.event.engine.truth.toFixed(2)} ${interval(r.event.engine)} | checks ${r.checks.map((c) => interval(c.engine)).join(" ")}`);
+  });
+  return { head: {}, runs };
 }
 
 // The rates of a group of events under one rule: the labels, and how often the interval missed

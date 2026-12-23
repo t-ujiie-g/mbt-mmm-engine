@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# scripts/setup.sh [--no-browser] [--all-browsers] [--python]: prepares a fresh Linux x86_64 machine
-# with the pinned toolchain, the npm dependencies and Chromium; safe to run again.
-# --all-browsers adds Firefox and WebKit, --python the .venv of bench/reference/.
+# scripts/setup.sh [--no-browser] [--all-browsers] [--python]: prepares a fresh Linux x86_64 machine;
+# safe to run again. --all-browsers adds Firefox and WebKit, --python the .venv of bench/reference/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 browser=1 all_browsers=0 python=0

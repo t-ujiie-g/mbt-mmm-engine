@@ -6,7 +6,7 @@ import { option } from "../lib/args.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { nearestRank } from "../lib/stats.mjs";
 import { DEFINITIONS, SEED, answerJobs, fullRun, judged, modelOf, rates, runAll, trialData } from "../lib/trials.mjs";
-import { PERIODS_PER_YEAR, WINDOW_SAMPLER, evaluated, rates as eventRates } from "../lib/event.mjs";
+import { EVALUATION_SAMPLERS, PERIODS_PER_YEAR, evaluated, rates as eventRates } from "../lib/event.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
@@ -112,12 +112,12 @@ else {
     }
   }
   const out = {
-    samplers: { weekly: { ...DEFAULT_SAMPLER, seed: SEED }, event: { ...DEFAULT_SAMPLER, seed: SEED }, checks: { ...WINDOW_SAMPLER, seed: SEED } },
+    samplers: { weekly: { ...DEFAULT_SAMPLER, seed: SEED }, ...EVALUATION_SAMPLERS },
     trials: { weekly: weekly.length, weekly_seeds: seeds, events: events.length, event_kinds: EVENT_KINDS, event_seeds: eventSeeds },
     controls: {
       none: "no control",
-      r: "the KPI plus a normal noise, correlation with the KPI about the number (synthetic.kpi_like_control)",
-      peaks: "the true periods of the KPI's peaks (synthetic.trial_peaks), for the weekly types whose KPI has them",
+      r: "the KPI plus a normal noise, correlation with the KPI about the number (trials.kpi_like_control)",
+      peaks: "the true periods of the KPI's peaks (trials.trial_peaks), for the weekly types whose KPI has them",
     },
     measures: {
       level: "correlation of the control and the KPI",

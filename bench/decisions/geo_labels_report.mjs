@@ -1,18 +1,13 @@
 // The candidate rules of the labels of a geo model on the trials geo_labels.mjs kept: every
 // combination of the candidates below, all of them written, none chosen.
 //   node bench/decisions/geo_labels_report.mjs [--confirm]   (on the trials of new seeds, geo_labels_confirm.json)
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { flag } from "../lib/args.mjs";
-import { root } from "../lib/repo.mjs";
-import { writeResult } from "../lib/results.mjs";
+import { readResult, resultFile, writeResult } from "../lib/results.mjs";
 import { median, quantile, round3, share, sum } from "../lib/stats.mjs";
 import { DEFINITIONS, judged, labelRule, rates } from "../lib/trials.mjs";
 
-const kept = (name) => {
-  const file = join(root, "bench/results", `${name}.json`);
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
-};
+const kept = (name) => (existsSync(resultFile(name)) ? readResult(name) : null);
 const TRIALS = flag("--confirm") ? "geo_labels_confirm" : "geo_labels";
 const { runs, sampler, measured, engine_commit } = kept(TRIALS);
 const rule = labelRule();
