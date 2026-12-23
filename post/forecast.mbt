@@ -1,12 +1,14 @@
 ///|
-/// The KPI over the periods of a plan (MODEL.md "Forecast"), summarised over the draws: per period
-/// (channel by period for contributions) and over the plan, the uplift being all channels together.
-/// `predicted` and its total are set with a noise seed only.
+/// The KPI over the periods of a plan (MODEL.md "Forecast") over the draws, per period (channel by
+/// period) and over the plan, the uplift being all channels together. `own` is what each mediator
+/// brings without the advertising; `predicted` and its total are set with a noise seed only.
 pub struct Forecast {
   baseline : Array[Summary]
+  own : Array[Array[Summary]]
   contributions : Array[Array[Summary]]
   expected : Array[Summary]
   predicted : Array[Summary]?
+  own_totals : Array[Summary]
   channel_totals : Array[Summary]
   uplift : Summary
   expected_total : Summary
@@ -27,7 +29,7 @@ fn Source::plan(
   self : Source,
   media : Array[FixedArray[Double]],
 ) -> Array[Array[FixedArray[Double]]] {
-  Array::makei(self.n_channels(), i => {
+  Array::makei(media.length(), i => {
     let median = self.spec.media_median[i]
     Array::from_fixed_array(self.per_capita(i)).map(share => {
       media[i].map(x => x * share / median)
@@ -46,16 +48,6 @@ fn Draw::extended_shape(
   frequency : Array[FixedArray[Double]],
 ) -> FixedArray[Double] {
   let source = self.source
-  let joined = (data : FixedArray[Double], plan : FixedArray[Double]) => {
-    let n = data.length()
-    FixedArray::makei(n + plan.length(), s => {
-      if s < n {
-        data[s]
-      } else {
-        plan[s - n]
-      }
-    })
-  }
   let x = source.media[channel].mapi((p, data) => joined(data, scaled[p]))
   let f = if source.spec.is_rf[channel] {
     source.frequency[channel].mapi((p, data) => joined(data, frequency[p]))
@@ -65,6 +57,22 @@ fn Draw::extended_shape(
   let out = FixedArray::make(source.n_times + scaled[0].length(), 0.0)
   self.shape_of(channel, x, f, f.map(@transform.log_frequency), out)
   out
+}
+
+///|
+/// `data` followed by `plan`.
+fn joined(
+  data : FixedArray[Double],
+  plan : FixedArray[Double],
+) -> FixedArray[Double] {
+  let n = data.length()
+  FixedArray::makei(n + plan.length(), s => {
+    if s < n {
+      data[s]
+    } else {
+      plan[s - n]
+    }
+  })
 }
 
 ///|
@@ -97,7 +105,7 @@ fn Source::planned(
       Array::make(self.population.length(), future_base[n_shared + k])
     }),
     scaled: self.plan(media),
-    frequency: Array::makei(self.n_channels(), i => {
+    frequency: Array::makei(media.length(), i => {
       if self.spec.is_rf[i] {
         Array::make(self.media[i].length(), frequency[i])
       } else {
@@ -108,35 +116,44 @@ fn Source::planned(
 }
 
 ///|
-/// The baseline and each channel's contribution in each of the `later` periods (MODEL.md
-/// "Forecast").
-fn Draw::later_parts(
+/// The contribution of channel `i` in the data's periods and the `later` ones,
+/// from period `first` of them on (MODEL.md "Forecast").
+fn Draw::extended_contribution(
   self : Draw,
+  i : Int32,
   later : Later,
-) -> (FixedArray[Double], Array[FixedArray[Double]]) {
-  let source = self.source
-  let t = source.n_times
-  let horizon = later.horizon
-  let contributions = Array::makei(source.n_channels(), i => {
-    let shape = self.extended_shape(i, later.scaled[i], later.frequency[i])
-    let past = @num.sum(FixedArray::makei(t, s => shape[s]))
-    let total = self.channel_total(i)
-    FixedArray::makei(horizon, h => total * shape[t + h] / past)
-  })
-  (self.baseline(later.shared, later.controls, horizon), contributions)
+  first : Int32,
+) -> FixedArray[Double] {
+  let shape = self.extended_shape(i, later.scaled[i], later.frequency[i])
+  let past = self.over_periods(shape)
+  let total = self.channel_total(i)
+  FixedArray::makei(shape.length() - first, s => total * shape[first + s] / past)
+}
+
+///|
+/// The baseline and the contribution of each channel `later` has in each of its
+/// periods.
+fn Draw::later_parts(self : Draw, later : Later) -> Decomposition {
+  let t = self.source.n_times
+  {
+    baseline: self.baseline(later.shared, later.controls, later.horizon),
+    contributions: Array::makei(later.scaled.length(), i => {
+      self.extended_contribution(i, later, t)
+    }),
+  }
 }
 
 ///|
 /// The number of periods of a plan, after checking it as `forecast` does: one series of the same
 /// length per baseline column of the model, and one non-negative finite value per period for each
-/// channel's variable and each reach-and-frequency channel's frequency.
+/// variable of its first `c` channels and each frequency of those of reach and frequency.
 fn check_plan(
   spec : @model.ModelSpec,
+  c : Int32,
   future_base : Array[FixedArray[Double]],
   media : Array[FixedArray[Double]],
   frequency : Array[FixedArray[Double]],
 ) -> Int32 raise PlanError {
-  let c = spec.n_channels()
   let k = spec.n_base()
   guard future_base.length() == k else {
     raise BaseColumns(expected=k, got=future_base.length())
@@ -161,9 +178,72 @@ fn check_plan(
 }
 
 ///|
+/// A plan of the country as each model reads it, the outcome model's first, once
+/// it is checked.
+fn Funnel::planned(
+  self : Funnel,
+  future_base : Array[FixedArray[Double]],
+  media : Array[FixedArray[Double]],
+  frequency : Array[FixedArray[Double]],
+) -> Array[Later] raise PlanError {
+  let c = self.n_channels()
+  let spec = self.outcome.spec
+  let horizon = check_plan(spec, c, future_base, media, frequency)
+  let media = Array::makei(c, i => media[i])
+  let later = [self.outcome.planned(future_base, media, frequency, horizon)]
+  for j, mediator in self.mediators {
+    let source = self.sources[j]
+    let media = mediator.moved_by.map(i => media[i])
+    let frequency = mediator.moved_by.map(i => {
+      if spec.is_rf[i] {
+        frequency[i]
+      } else {
+        []
+      }
+    })
+    ignore(
+      check_plan(source.spec, media.length(), future_base, media, frequency),
+    )
+    later.push(source.planned(future_base, media, frequency, horizon))
+  }
+  later
+}
+
+///|
+/// The observation noise of the KPI of the country in `horizon` periods: the outcome model's, geo
+/// by geo, then each mediator's through its adstock (MODEL.md "Results of a full funnel").
+fn FunnelDraw::noise(
+  self : FunnelDraw,
+  rng : @num.Rng,
+  horizon : Int32,
+) -> FixedArray[Double] {
+  let sum = FixedArray::make(horizon, 0.0)
+  for part, draw in self.parts {
+    let drawn = FixedArray::make(horizon, 0.0)
+    for noise in draw.noise {
+      for h in 0..<horizon {
+        drawn[h] += noise * rng.normal()
+      }
+    }
+    let carried = if part == 0 {
+      drawn
+    } else {
+      let out = FixedArray::make(horizon, 0.0)
+      self.parts[0].carry(self.funnel.n_channels() + part - 1, drawn, out)
+      out
+    }
+    for h in 0..<horizon {
+      sum[h] += carried[h]
+    }
+  }
+  sum
+}
+
+///|
 /// The `Forecast` of a plan from the unconstrained `draws` of `model` (MODEL.md "Forecast"):
 /// `future_base` as `future_base_design` gives it, `media` each channel's planned variable (that of
-/// the country) and `frequency` that of each reach-and-frequency channel, in the data's units.
+/// the country) and `frequency` that of each reach-and-frequency channel, in the data's units, both
+/// without the `mediators`, which are forecast too (MODEL.md "Results of a full funnel").
 pub fn forecast(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -171,16 +251,23 @@ pub fn forecast(
   media : Array[FixedArray[Double]],
   frequency~ : Array[FixedArray[Double]] = [],
   noise_seed? : UInt64,
+  mediators~ : Array[Mediator] = [],
 ) -> Forecast raise {
-  let source = Source::new(model)
-  let c = source.n_channels()
-  let horizon = check_plan(source.spec, future_base, media, frequency)
+  let funnel = Funnel::new(draws, model, mediators)
+  let c = funnel.n_channels()
+  let later = funnel.planned(future_base, media, frequency)
+  let horizon = later[0].horizon
   let n = draws.length()
-  let later = source.planned(future_base, media, frequency, horizon)
   let rng = noise_seed.map(seed => @num.Rng::new(seed, chain=0))
   let baselines = Array::makei(horizon, _ => FixedArray::make(n, 0.0))
   let contributions = Array::makei(c, _ => {
     Array::makei(horizon, _ => FixedArray::make(n, 0.0))
+  })
+  let own = Array::makei(mediators.length(), _ => {
+    Array::makei(horizon, _ => FixedArray::make(n, 0.0))
+  })
+  let own_totals = Array::makei(mediators.length(), _ => {
+    FixedArray::make(n, 0.0)
   })
   let expected = Array::makei(horizon, _ => FixedArray::make(n, 0.0))
   let predicted = Array::makei(horizon, _ => FixedArray::make(n, 0.0))
@@ -188,22 +275,29 @@ pub fn forecast(
   let uplift = FixedArray::make(n, 0.0)
   let expected_total = FixedArray::make(n, 0.0)
   let predicted_total = FixedArray::make(n, 0.0)
-  for d, theta in draws {
-    let draw = source.draw(theta)
-    let (baseline, parts) = draw.later_parts(later)
+  for d in 0..<n {
+    let draw = funnel.draw(d)
+    let split = draw.ahead(later)
     for h in 0..<horizon {
-      baselines[h][d] = baseline[h]
-      expected[h][d] = baseline[h]
+      baselines[h][d] = split.baseline[h]
+      expected[h][d] = split.baseline[h]
+    }
+    let add = (
+      series : FixedArray[Double],
+      by_period : Array[FixedArray[Double]],
+      total : FixedArray[Double],
+    ) => {
+      for h, value in series {
+        by_period[h][d] = value
+        expected[h][d] += value
+        total[d] += value
+      }
     }
     for i in 0..<c {
-      let mut sum = 0.0
-      for h in 0..<horizon {
-        let value = parts[i][h]
-        contributions[i][h][d] = value
-        expected[h][d] += value
-        sum += value
-      }
-      channel_totals[i][d] = sum
+      add(split.total(i), contributions[i], channel_totals[i])
+    }
+    for j, series in split.own {
+      add(series, own[j], own_totals[j])
     }
     for h in 0..<horizon {
       expected_total[d] += expected[h][d]
@@ -212,24 +306,20 @@ pub fn forecast(
       uplift[d] += channel_totals[i][d]
     }
     if rng is Some(rng) {
+      let noise = draw.noise(rng, horizon)
       for h in 0..<horizon {
-        predicted[h][d] = expected[h][d]
-      }
-      for noise in draw.noise {
-        for h in 0..<horizon {
-          predicted[h][d] += noise * rng.normal()
-        }
-      }
-      for h in 0..<horizon {
+        predicted[h][d] = expected[h][d] + noise[h]
         predicted_total[d] += predicted[h][d]
       }
     }
   }
   {
     baseline: baselines.map(summarize),
+    own: own.map(series => series.map(summarize)),
     contributions: contributions.map(series => series.map(summarize)),
     expected: expected.map(summarize),
     predicted: rng.map(_ => predicted.map(summarize)),
+    own_totals: own_totals.map(summarize),
     channel_totals: channel_totals.map(summarize),
     uplift: summarize(uplift),
     expected_total: summarize(expected_total),

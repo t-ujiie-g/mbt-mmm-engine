@@ -296,6 +296,7 @@ fn check_spans(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
   golden : Array[GeoSpan],
+  mediators~ : Array[@post.Mediator] = [],
 ) -> Unit raise {
   let got = @post.spans(
     draws,
@@ -303,6 +304,7 @@ fn check_spans(
     kpi,
     spend,
     golden.map(s => (s.first, s.periods)),
+    mediators~,
   )
   assert_eq(got.length(), golden.length())
   for j, want in golden {
@@ -311,10 +313,26 @@ fn check_spans(
     assert_true(@num.within(found.kpi, want.kpi, 1.0e-12))
     assert_true(all_close(found.spend, want.spend, 1.0e-12))
     assert_true(summary_close(found.baseline, want.baseline, whole, 1.0e-10))
-    assert_true(summaries_close(found.contribution, want.contribution, 1.0e-10))
-    assert_true(summaries_close(found.activity, want.activity, 1.0e-10))
-    assert_true(summaries_close(found.roi, want.roi, 1.0e-10))
-    assert_true(summaries_close(found.share, want.share, 1.0e-10))
+    assert_true(
+      summaries_close(
+        found.channels.map(c => c.contribution),
+        want.contribution,
+        1.0e-10,
+      ),
+    )
+    assert_true(
+      summaries_close(
+        found.channels.map(c => c.activity),
+        want.activity,
+        1.0e-10,
+      ),
+    )
+    assert_true(
+      summaries_close(found.channels.map(c => c.roi), want.roi, 1.0e-10),
+    )
+    assert_true(
+      summaries_close(found.channels.map(c => c.share), want.share, 1.0e-10),
+    )
   }
 }
 
@@ -341,9 +359,17 @@ fn check_period_sets(
   spend : Array[FixedArray[Double]],
   multipliers : FixedArray[Double],
   sets : Array[GeoPeriodSet],
+  mediators~ : Array[@post.Mediator] = [],
 ) -> Unit raise {
   for set in sets {
-    let got = @post.period_curves(draws, model, spend, set.periods, multipliers)
+    let got = @post.period_curves(
+      draws,
+      model,
+      spend,
+      set.periods,
+      multipliers,
+      mediators~,
+    )
     assert_eq(got.length(), set.channels.length(), msg=set.name)
     for j, want in set.channels {
       let found = got[j]
@@ -359,6 +385,7 @@ fn check_period_sets(
       spend,
       set.periods,
       set.trial.multipliers,
+      mediators~,
     )
     assert_eq(trial.channels.length(), set.trial.channels.length())
     for j, want in set.trial.channels {
@@ -402,6 +429,7 @@ fn check_reallocation(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
   want : GeoReallocation,
+  mediators~ : Array[@post.Mediator] = [],
 ) -> Unit raise {
   let got = @post.reallocate(
     draws,
@@ -409,6 +437,7 @@ fn check_reallocation(
     budget?=want.budget_asked,
     lower?=want.lower,
     upper?=want.upper,
+    mediators~,
   )
   assert_eq(got.steps_taken, FixedArray::from_array(want.steps_taken))
   assert_true(@num.within(got.budget, want.budget, 1.0e-12))

@@ -15,6 +15,7 @@ import numpy as np
 
 import dataset_files
 import diagnostics_reference as diagnostics
+import funnel_reference as funnel
 import geo_post_reference as geo_post
 import geo_reference as geo
 import model_reference as model
@@ -118,6 +119,7 @@ EMBEDDED = [
     "geo_results.json",
     "history.json",
     "funnel.json",
+    "funnel_results.json",
     "geo_small",
     "geo_skewed",
 ]
@@ -1693,6 +1695,80 @@ def funnel_model_golden(inputs: dict) -> dict:
     )
 
 
+# funnel_results.json: what those models say together (MODEL.md "Results of a full funnel"), also with
+# media before the KPI; a holdout is given the data's last weeks again as what happened after it.
+FUNNEL_CASES = ((synthetic.funnel_weekly, 0), (synthetic.funnel_weekly, 10), (synthetic.funnel_geo, 0), (synthetic.funnel_geo, 10))
+FUNNEL_SEED = 31
+FUNNEL_DRAWS = 5
+FUNNEL_SPANS = ((0, 94), (30, 13))
+FUNNEL_PERIOD_SETS = (("whole", list(range(94))), ("apart", [0, 1, 40, 41]))
+FUNNEL_HORIZON = 6
+FUNNEL_NOISE_SEED = 7
+FUNNEL_NEXT_MOVE_DRAWS = 100
+FUNNEL_NEXT_MOVE_WIDTH = 0.05
+
+
+def funnel_results_golden(make, weeks: int) -> dict:
+    """The results of a full-funnel dataset without the KPI of its first `weeks`, over a few points of
+    each model around the centre of its priors."""
+    dataset = make()
+    inputs = synthetic.funnel_inputs(dataset)
+    if weeks:
+        inputs = [synthetic.with_history({**its, "dates": dataset["dates"]}, weeks) for its in inputs]
+    models = synthetic.joined_models(dataset, inputs)
+    every, c = [models.outcome, *(m.data for m in models.mediators)], models.n_channels
+    rng = np.random.default_rng(FUNNEL_SEED)
+    draws, *mediators = [np.array([geo.quick_start(data) + rng.normal(0.0, 0.4, data.n_params) for _ in range(FUNNEL_DRAWS)]) for data in every]
+    run = (draws, mediators, models)
+    country = lambda its, key: np.column_stack([geo_post.national_series(x) for x in its[key]])  # noqa: E731
+    kpi, spend = geo_post.national_series(inputs[0]["kpi"]), country(inputs[0], "spend")[:, :c]
+    controls = list(inputs[0]["controls"].values())
+    base, _ = post.future_base_design(len(kpi), inputs[0]["config"], FUNNEL_HORIZON, controls, [None] * len(controls))
+    media = 1.1 * country(inputs[0], "media")[-FUNNEL_HORIZON:, :c]
+    golden = {
+        "dataset": make.__name__,
+        "weeks_before": weeks,
+        "moved_by": [m.moved_by for m in models.mediators],
+        "draws": [draws, *mediators],
+        "multipliers": MULTIPLIERS,
+        "results": funnel.results(*run, np.array(MULTIPLIERS)),
+        "pooled_roi": [{"members": m, "roi": funnel.pooled_roi(*run, m)} for m in ([0, 2], list(range(c)))],
+        "spans": funnel.spans(*run, kpi, spend, list(FUNNEL_SPANS)),
+        "period_multipliers": list(GEO_PERIOD_MULTIPLIERS),
+        "period_sets": [
+            {
+                "name": name,
+                "periods": periods,
+                "channels": funnel.period_curves(*run, spend, periods, GEO_PERIOD_MULTIPLIERS),
+                "trial": {"multipliers": list(GEO_TRIAL[:c]), **funnel.period_trial(*run, spend, periods, GEO_TRIAL[:c])},
+            }
+            for name, periods in FUNNEL_PERIOD_SETS
+        ],
+        "reallocation": [{"name": "defaults", **funnel.reallocate(*run)}],
+        "plan": {"future_base": base, "media": media, "noise_seed": FUNNEL_NOISE_SEED},
+        "forecast": funnel.forecast(*run, base, media, noise_seed=FUNNEL_NOISE_SEED),
+        "held_out": funnel.held_out(*run, [last_weeks_again(its, data) for its, data in zip(inputs, every)]),
+    }
+    if not isinstance(models.outcome, geo.GeoData) and not weeks:
+        near = [geo.quick_start(data) + rng.normal(0.0, FUNNEL_NEXT_MOVE_WIDTH, (FUNNEL_NEXT_MOVE_DRAWS, data.n_params)) for data in every]
+        golden["next_move"] = {"points": near, "seed": FUNNEL_NOISE_SEED, **funnel.next_move(near[0], near[1:], models, base, media, seed=FUNNEL_NOISE_SEED)}
+    return nan_to_none(golden)
+
+
+def last_weeks_again(inputs: dict, data: model.ModelData) -> funnel.Later:
+    """The last FUNNEL_HORIZON weeks of the inputs of a model as what happened after its data."""
+    last = lambda x: np.asarray(x)[..., -FUNNEL_HORIZON:]  # noqa: E731
+    controls = list(inputs["controls"].values())
+    planned = [] if isinstance(data, geo.GeoData) else [last(x) for x in controls]
+    of_columns = controls if planned else []
+    base, _ = post.future_base_design(data.n_times, inputs["config"], FUNNEL_HORIZON, of_columns, planned)
+    media, frequency = [last(x) for x in inputs["media"]], [None if f is None else last(f) for f in inputs["frequency"]]
+    if isinstance(data, geo.GeoData):
+        return geo_post.happened(data, base, controls, {"controls": [last(x) for x in controls], "media": media, "frequency": frequency})
+    columns = np.column_stack(media)
+    return funnel.planned(data, base, columns, np.zeros_like(columns))
+
+
 # history.json: datasets whose first weeks lose their KPI, more of them than max_lag so that the
 # model cuts the media kept (MODEL.md "Media before the KPI"); the geos' first control per capita.
 HISTORY_DATASETS = ("weekly_3ch", "weekly_mixed", "geo_small", "geo_skewed")
@@ -2067,6 +2143,7 @@ GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "spans.json": ("--spans", lambda: spans_golden(files_of(ROI_AND_MIXED))),
     "period_curves.json": ("--period-curves", lambda: period_curves_golden(files_of(ROI_AND_MIXED))),
     "funnel.json": ("--funnel", lambda: {make.__name__: funnel_golden(make()) for make in FUNNEL_DATASETS}),
+    "funnel_results.json": ("--funnel", lambda: [funnel_results_golden(*case) for case in FUNNEL_CASES]),
     "history.json": ("--history", lambda: {name: history_golden(name) for name in HISTORY_DATASETS}),
     "daily.json": ("--daily", daily_golden),
     "event.json": ("--event", event_golden),

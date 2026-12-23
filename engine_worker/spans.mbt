@@ -23,10 +23,10 @@ pub fn spans() -> Int32 {
     push_all(out, span.spend)
     put(out, span.baseline)
     for i in 0..<b.media.length() {
-      put(out, span.contribution[i])
-      put(out, span.activity[i])
-      put(out, span.roi[i])
-      put(out, span.share[i])
+      put(out, span.channels[i].contribution)
+      put(out, span.channels[i].activity)
+      put(out, span.channels[i].roi)
+      put(out, span.channels[i].share)
     }
   }
   written(FixedArray::from_array(out))

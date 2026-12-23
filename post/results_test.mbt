@@ -83,7 +83,7 @@ test "results raises on a draw of the wrong length" {
     let _ = @post.results(short, National(data), expected.multipliers)
     false
   } catch {
-    ThetaLength(..) => true
+    error => error is @model.ThetaLength(..)
   }
   assert_true(raised)
 }

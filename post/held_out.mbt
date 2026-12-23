@@ -61,17 +61,17 @@ fn Source::later_control(
 }
 
 ///|
-/// The periods of `actual` for a model whose data ends before them, with the `controls` of its data;
-/// `n_times` periods in, the shared columns of the baseline continue as in a plan.
+/// The periods of `actual`, which has the first `c` channels, for a model whose data ends before
+/// them, with the `controls` of its data; `n_times` periods in, the shared columns of the baseline continue as in a plan.
 fn Source::happened(
   self : Source,
   config : @model.Config,
   controls : Array[@model.GeoSeries],
   actual : Actual,
+  c : Int32,
   horizon : Int32,
   per_capita : Array[Bool],
 ) -> Later raise PlanError {
-  let c = self.n_channels()
   guard actual.controls.length() == controls.length() else {
     raise ControlPlan(control=actual.controls.length())
   }
@@ -106,15 +106,10 @@ fn Source::happened(
       positive(rows) else {
       raise MediaPlan(channel=i)
     }
-    let median = self.spec.media_median[i]
     scaled.push(
-      rows.mapi((g, row) => {
-        let people = if self.is_nationwide(i) {
-          @num.sum(self.population)
-        } else {
-          self.population[g]
-        }
-        row.map(x => x / people / median)
+      rows.mapi((s, row) => {
+        let unit = self.unit_of(i, s)
+        row.map(x => x * unit)
       }),
     )
     if self.spec.is_rf[i] {
@@ -132,9 +127,19 @@ fn Source::happened(
 }
 
 ///|
+/// What a mediator's model needs of the held-out periods (MODEL.md "Results of a full funnel"): the
+/// `controls` it was built with and which are `per_capita`, and what happened to them and to its
+/// own channels, for the country when the mediator is one series.
+pub(all) struct MediatorActual {
+  controls : Array[@model.GeoSeries]
+  per_capita : Array[Bool]
+  actual : Actual
+}
+
+///|
 /// The mean expected KPI of the country in the `horizon` periods after the data of `model`, given
-/// what happened in them (MODEL.md "Model comparison"): the fitted series of a holdout. `config`,
-/// `controls` and `per_capita` are those the model was built with.
+/// what happened in them (MODEL.md "Model comparison"). `config`, `controls` and `per_capita` are
+/// those the model was built with; `mediators` are predicted, each from its `MediatorActual`.
 pub fn held_out(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -143,17 +148,30 @@ pub fn held_out(
   actual : Actual,
   horizon : Int32,
   per_capita~ : Array[Bool] = [],
+  mediators~ : Array[(Mediator, MediatorActual)] = [],
 ) -> FixedArray[Double] raise {
   guard draws.length() > 0 else { raise NoDraws }
-  let source = Source::new(model)
-  let later = source.happened(config, controls, actual, horizon, per_capita)
+  let funnel = Funnel::new(draws, model, mediators.map(m => m.0))
+  let c = funnel.n_channels()
+  let later = [
+    funnel.outcome.happened(config, controls, actual, c, horizon, per_capita),
+  ]
+  for j, entry in mediators {
+    let (_, { controls, per_capita, actual, }) = entry
+    let source = funnel.sources[j]
+    let c = source.n_channels()
+    later.push(
+      source.happened(config, controls, actual, c, horizon, per_capita),
+    )
+  }
   let sums = FixedArray::make(horizon, 0.0)
-  for theta in draws {
-    let (baseline, parts) = source.draw(theta).later_parts(later)
+  for d in 0..<draws.length() {
+    let split = funnel.draw(d).ahead(later)
+    let brought = Array::makei(c, i => split.total(i))
     for h in 0..<horizon {
-      let mut expected = baseline[h]
-      for part in parts {
-        expected += part[h]
+      let mut expected = split.baseline[h]
+      for series in [..brought, ..split.own] {
+        expected += series[h]
       }
       sums[h] += expected
     }

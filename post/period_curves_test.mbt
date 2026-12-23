@@ -186,7 +186,11 @@ test "over every period the curve follows a KPI with a value per unit and a vari
     ])[0]
   for c in rest {
     assert_true(
-      @num.within(c.curve[0].q50, span.activity[c.channel].q50, 1.0e-10),
+      @num.within(
+        c.curve[0].q50,
+        span.channels[c.channel].activity.q50,
+        1.0e-10,
+      ),
     )
   }
 }
@@ -217,7 +221,11 @@ test "at 1 a run of periods gives the activity of the span, and a reach and freq
   let mut lines = 0
   for c in got {
     assert_true(
-      @num.within(c.curve[1].mean, span.activity[c.channel].mean, 1.0e-10),
+      @num.within(
+        c.curve[1].mean,
+        span.channels[c.channel].activity.mean,
+        1.0e-10,
+      ),
     )
     let step1 = c.curve[2].mean - c.curve[1].mean
     let step2 = c.curve[3].mean - c.curve[2].mean

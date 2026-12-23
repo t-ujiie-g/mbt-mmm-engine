@@ -41,7 +41,7 @@ def national_variable(data: geo.GeoData, c: int) -> np.ndarray:
     return x[0] if data.national[c] else _over_geos(data.population[:, None] * x)
 
 
-def _weights(p: dict, data: geo.GeoData, c: int) -> np.ndarray:
+def geo_weights(p: dict, data: geo.GeoData, c: int) -> np.ndarray:
     """`pop[g] w[g,c]`, what the shape of each geo counts for in the national shape."""
     return data.population * np.exp(p["eta"][c] * p["z"][:, c])
 
@@ -65,20 +65,20 @@ def weighted_shapes(p: dict, data: geo.GeoData, c: int, x: np.ndarray, f: np.nda
     if data.is_rf[c]:
         x = x * frequency_hill(data.by_geo(data.frequency[:, c]) if f is None else f, p["ec"][c], p["slope"][c])
     a = _adstocked(p, data, c, x)
-    return _weights(p, data, c)[:, None] * (a if data.is_straight[c] else hill(a, p["ec"][c]))
+    return geo_weights(p, data, c)[:, None] * (a if data.is_straight[c] else hill(a, p["ec"][c]))
 
 
 def _total(p: dict, data: geo.GeoData, c: int) -> float:
     return float(p["effect"][c] * data.effect_scale[c])
 
 
-def _baseline(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.ndarray) -> np.ndarray:
-    """`sum_g (((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]` for the shared
+def geo_baseline(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.ndarray) -> np.ndarray:
+    """`(((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]` (G x n) for the shared
     columns (n x Ks) and the controls of each geo (G x n x Kc)."""
     mean = (shared @ p["b"][: data.n_shared])[None, :] + p["tau"][:, None]
     for k in range(data.n_controls):
         mean = mean + controls[:, :, k] * p["gamma"][:, k][:, None]
-    return _over_geos((mean * data.y_std + data.y_mean) * data.population[:, None])
+    return (mean * data.y_std + data.y_mean) * data.population[:, None]
 
 
 def decompose(theta: np.ndarray, data: geo.GeoData) -> tuple[np.ndarray, np.ndarray]:
@@ -89,7 +89,7 @@ def decompose(theta: np.ndarray, data: geo.GeoData) -> tuple[np.ndarray, np.ndar
     for c in range(data.n_channels):
         h = national_shape(p, data, c)
         contrib[:, c] = _total(p, data, c) * h / h.sum()
-    return _baseline(p, data, data.base, controls), contrib
+    return _over_geos(geo_baseline(p, data, data.base, controls)), contrib
 
 
 def response_curve(theta: np.ndarray, data: geo.GeoData, c: int, multipliers: np.ndarray) -> np.ndarray:
@@ -108,7 +108,7 @@ def _slope(p: dict, data: geo.GeoData, c: int, a: np.ndarray, moving: np.ndarray
     """The derivative of `sum_t hbar[t,c]` when the adstocked variable `a` of each geo (G x T) moves
     along `moving` (G x T): `sum_g pop[g] w[g,c] sum_t ec moving / (a + ec)^2`."""
     ec = p["ec"][c]
-    return geo.sum_in_order(_weights(p, data, c) * (ec * moving / (a + ec) ** 2).sum(axis=1))
+    return geo.sum_in_order(geo_weights(p, data, c) * (ec * moving / (a + ec) ** 2).sum(axis=1))
 
 
 def curve_slope(p: dict, data: geo.GeoData, c: int) -> float:
@@ -156,15 +156,16 @@ class Curves:
         for theta in draws:
             p = geo.constrain(theta, data)
             a = _adstocked(p, data, c, data.by_geo(data.media[:, c]))
-            ec, w = p["ec"][c], _weights(p, data, c)
+            ec, w = p["ec"][c], geo_weights(p, data, c)
             beta = _total(p, data, c) / geo.sum_in_order(w * hill(a, ec).sum(axis=1))
-            self.parts.append((a, ec, w, beta, _total(p, data, c)))
+            self.parts.append((a, ec, w, beta))
+        self.totals = [_total(geo.constrain(theta, data), data, c) for theta in draws]
 
     def values(self, m: float) -> list[float]:
         """The curve at multiplier m in each draw."""
         if self.straight:
-            return [total * m for *_, total in self.parts]
-        return [beta * geo.sum_in_order(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta, _ in self.parts]
+            return [total * m for total in self.totals]
+        return [beta * geo.sum_in_order(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta in self.parts]
 
 
 def geo_shares(data: geo.GeoData, c: int) -> np.ndarray:
@@ -175,9 +176,14 @@ def geo_shares(data: geo.GeoData, c: int) -> np.ndarray:
 
 
 def plan_parts(p: dict, data: geo.GeoData, future_base: np.ndarray, scaled: np.ndarray, frequency: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
-    """post_reference.plan_parts() for a geo model: `scaled` (H x C) is the country's planned
-    variable over the channel's median, allocated here to the geos; the planned controls (the last
-    columns of `future_base`) and the frequency are the same in every geo."""
+    """post_reference.plan_parts() for a geo model."""
+    return _later_parts(p, data, *planned(data, future_base, scaled, frequency))
+
+
+def planned(data: geo.GeoData, future_base: np.ndarray, scaled: np.ndarray, frequency: np.ndarray | None) -> tuple:
+    """What _later_parts() takes for a plan: `scaled` (H x C), the country's planned variable over
+    the channel's median, is allocated to the geos; the planned controls (the last columns of
+    `future_base`) and the frequency are the same in every geo."""
     g, ks = data.n_geos, data.n_shared
     horizon = future_base.shape[0]
     controls = np.broadcast_to(future_base[:, ks:], (g, horizon, data.n_controls))
@@ -189,7 +195,7 @@ def plan_parts(p: dict, data: geo.GeoData, future_base: np.ndarray, scaled: np.n
             per_capita = geo_shares(data, c) / data.population
         xs.append(per_capita[:, None] * scaled[:, c][None, :])
         fs.append(np.tile(frequency[:, c], (g, 1)) if data.is_rf[c] else None)
-    return _later_parts(p, data, future_base[:, :ks], controls, xs, fs)
+    return future_base[:, :ks], controls, xs, fs
 
 
 def _later_parts(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.ndarray, media: list, frequency: list) -> tuple[np.ndarray, np.ndarray]:
@@ -203,13 +209,23 @@ def _later_parts(p: dict, data: geo.GeoData, shared: np.ndarray, controls: np.nd
         f = np.hstack([data.by_geo(data.frequency[:, c]), times]) if data.is_rf[c] else None
         h = national_shape(p, data, c, x, f)
         contrib[:, c] = _total(p, data, c) * h[t:] / h[:t].sum()
-    return _baseline(p, data, shared, controls), contrib
+    return _over_geos(geo_baseline(p, data, shared, controls)), contrib
 
 
 def held_out(draws: np.ndarray, data: geo.GeoData, shared: np.ndarray, controls: list, later: dict, per_capita: list | None = None) -> np.ndarray:
     """The mean expected KPI of the country over the periods after the data, from what happened in
-    each geo (MODEL.md "Results of a geo model", "Model comparison"): `shared` their shared columns,
-    `controls` those of the data, `later` the `controls`, `media` and `frequency` of the periods."""
+    each geo (MODEL.md "Results of a geo model", "Model comparison"), given as happened() takes it."""
+    parts = happened(data, shared, controls, later, per_capita)
+    fits = []
+    for theta in draws:
+        baseline, contrib = _later_parts(geo.constrain(theta, data), data, *parts)
+        fits.append(baseline + contrib.sum(axis=1))
+    return np.mean(fits, axis=0)
+
+
+def happened(data: geo.GeoData, shared: np.ndarray, controls: list, later: dict, per_capita: list | None = None) -> tuple:
+    """What _later_parts() takes for periods that happened: `shared` their shared columns, `controls`
+    those of the data, `later` the `controls`, `media` and `frequency` of the periods."""
     g, horizon, pop = data.n_geos, shared.shape[0], data.population
     per_capita = [False] * len(controls) if per_capita is None else per_capita
     xc = np.empty((g, horizon, data.n_controls))
@@ -223,11 +239,7 @@ def held_out(draws: np.ndarray, data: geo.GeoData, shared: np.ndarray, controls:
         people = geo.sum_in_order(pop) if data.national[c] else pop[:, None]
         xs.append(np.broadcast_to(np.asarray(x, dtype=np.float64) / people / data.media_median[c], (g, horizon)))
         fs.append(np.broadcast_to(f, (g, horizon)) if data.is_rf[c] else None)
-    fits = []
-    for theta in draws:
-        baseline, contrib = _later_parts(geo.constrain(theta, data), data, shared, xc, xs, fs)
-        fits.append(baseline + contrib.sum(axis=1))
-    return np.mean(fits, axis=0)
+    return shared, xc, xs, fs
 
 
 def noise_scales(p: dict, data: geo.GeoData) -> np.ndarray:
