@@ -37,6 +37,8 @@ pub let funnel_golden : String
 
 pub fn funnel_inputs(String) -> Array[GeoDataset] raise
 
+pub let funnel_labels_golden : String
+
 pub let funnel_results_golden : String
 
 pub let geo_golden : String

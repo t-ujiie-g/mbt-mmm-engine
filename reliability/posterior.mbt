@@ -60,11 +60,7 @@ pub fn posterior_flags(
   if contraction < MIN_CONTRACTION {
     flags.push(PriorDominated)
   }
-  if interval_ratio > INTERVAL_LOW {
-    flags.push(WideInterval)
-  } else if interval_ratio > INTERVAL_MEDIUM {
-    flags.push(ModerateInterval)
-  }
+  flags.append(interval_flags(interval_ratio))
   if !(rhat <= MAX_RHAT) || !(ess_bulk >= MIN_ESS) {
     flags.push(NotConverged)
   }

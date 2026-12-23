@@ -16,6 +16,10 @@ pub const SHARE_A : Double = 1.0
 pub const SHARE_B : Double = 99.0
 
 ///|
+/// `SHARE_B` of a linear channel, a mediator (MODEL.md "Priors of a full funnel").
+pub const MEDIATOR_SHARE_B : Double = 9.0
+
+///|
 /// The share of the KPI the channels with spend explain together under the
 /// prior of a count KPI without a value per unit (`paid_total_prior`).
 pub const PAID_SHARE_MEAN : Double = 0.4
@@ -159,7 +163,11 @@ pub fn Priors::default(variable~ : Variable = Media) -> Priors {
     roi_mu: ROI_MU,
     roi_sd: ROI_SD,
     share_a: SHARE_A,
-    share_b: SHARE_B,
+    share_b: if variable is Linear {
+      MEDIATOR_SHARE_B
+    } else {
+      SHARE_B
+    },
     alpha_a: ALPHA_A,
     alpha_b: ALPHA_B,
     ec_mu,

@@ -1,0 +1,2730 @@
+[
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [],
+  "label": "high"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "moderate_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "wide_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "prior_dominated",
+   "wide_interval",
+   "small_effect"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "wide_interval",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "collinear"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "collinear"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "collinear",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "collinear"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "collinear"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "collinear",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "collinear",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "moderate_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "collinear",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "collinear",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "moderate_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "collinear",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "collinear",
+   "moderate_interval"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "collinear",
+   "wide_interval",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "moderate_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "moderate_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "moderate_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "moderate_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "demand_harvesting",
+   "not_converged"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "demand_harvesting",
+   "not_converged",
+   "wide_interval",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "moderate_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "moderate_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "moderate_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "moderate_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "low_variation",
+   "kpi_like_mediator"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "low_variation",
+   "kpi_like_mediator",
+   "wide_interval",
+   "small_effect",
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "divergent_transitions",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "moderate_interval"
+  ],
+  "label": "medium"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "divergent_transitions",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "wide_interval",
+    "low_variation"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "small_effect"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "moderate_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "divergent_transitions",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "negative_own"
+   ],
+   [
+    "not_converged"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "small_effect",
+   "not_converged"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.0,
+  "share": 0.02,
+  "flags": [
+   "divergent_transitions",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 3.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "moderate_interval",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 6.1,
+  "share": 0.1,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1.5,
+  "share": 0.01,
+  "flags": [
+   "divergent_transitions",
+   "small_effect",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ },
+ {
+  "direct": [
+   "divergent_transitions"
+  ],
+  "paths": [
+   [
+    "divergent_transitions",
+    "many_divergent_transitions"
+   ],
+   [
+    "divergent_transitions"
+   ]
+  ],
+  "interval_ratio": 1e+300,
+  "share": 0.0,
+  "flags": [
+   "divergent_transitions",
+   "wide_interval",
+   "small_effect",
+   "many_divergent_transitions"
+  ],
+  "label": "low"
+ }
+]

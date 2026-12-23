@@ -45,7 +45,7 @@ With one or more of these options, `make_fixtures.py` writes only what they name
 | --- | --- |
 | `--channels` | the datasets and goldens of the channels beyond spend; with `--posterior`, their PyMC posterior |
 | `--geo` | the geo datasets, `geo.json`, `quick_geo.json`, `geo_results.json`, and the timed `geo_47`; with `--posterior`, `posterior_geo.json` |
-| `--funnel` | the datasets of a full funnel, `funnel.json` and `funnel_results.json` |
+| `--funnel` | the datasets of a full funnel, `funnel.json`, `funnel_results.json` and `funnel_labels.json` |
 | `--history` | `history.json` |
 | `--season`, `--daily`, `--group`, `--spans`, `--period-curves`, `--next-move`, `--controls` | the golden of that name |
 | `--event` | `event.json` and the daily trial `event_base_large_0.json` |
@@ -95,6 +95,7 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 | `fit.json` | `post` | the fitted KPI and its metrics; the holdout's length, expected KPI and metrics | holdout length and periods left out of MAPE identical; fitted series and metrics within 1e-10 |
 | `geo_results.json` | `post`, `reliability` | for the two geo models, every result above for the country, the correlation of each control with the KPI, and the flags and points per effect of each channel | steps, channels, controls assumed and lengths identical; KPI, spend, the end of the spend seen, budgets and baseline columns within 1e-12; summaries, fitted series and metrics within 1e-10; correlations within 1e-12; flags and levels identical, points per effect within 1e-9 |
 | `funnel_results.json` | `post` | every result above of the total effect of a full funnel, with and without media before the KPI, and the next move | steps of the reallocation identical; KPI, spend and budget within 1e-12; the rest within 1e-10, the next move within 1e-9 |
+| `funnel_labels.json` | `reliability` | `total_flags` and the label of a total effect on 144 combinations of direct part, paths and size | flags and labels identical |
 | `event.json` | `post`, `reliability` | `event_pace`, `event_effect` with a noise seed, `check_windows` on five cases, `event_label` at and around its bounds | pace within 1e-12; summaries within 1e-10; check windows, labels and flags identical |
 | `next_move.json` | `post`, `reliability` | `next_move` on 200 vectors, 8 weeks, seed 20261212 and 30 replications, with every channel kept and with one paused; the cases of its flags and label | ratios and effective draws within 1e-9; draws, flags and labels identical |
 | `layers.json` | `post`, `reliability` | the pooled ROI of sets of channels; the trade-offs of draws under several groupings | partners and flags identical; pooled ROI within 1e-10, correlations within 1e-12 |
@@ -209,6 +210,9 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `geo_sampler.py [--warmup N] [--draws N] [--datasets a,b]` | the reference sampler on the geo datasets | "Geography" | `geo_sampler.json` |
 | `sampler_options.py` | the choices the port of the sampler leaves open; about 40 minutes | "Sampler" | `sampler_options.json` |
 | `next_move_methods.py [--seeds N]` | the way of predicting how much an interval narrows; about 3 hours. Runs the engine through `next_move_fit.mjs` | "Next move" | `next_move.json` |
+| `funnel.py --cache DIR [--seeds N] [--first-seed F] [--kinds K ...]` | a full funnel under four priors of a mediator, on the trials of `funnel_trials.py`; Runs the engine through `funnel_fit.mjs` | "Priors of a full funnel", "Reliability labels of a full funnel" | the runs, in DIR |
+| `funnel_report.py --cache DIR [--name NAME]` | those priors and the rules for the label of the total, on the runs in DIR | the same | `funnel.json` |
+| `funnel_next_move.py --cache DIR --share-b B [--seeds N] [--report]` | the next move of a full funnel against refits; `--report` writes the result from the plans in DIR | "Next move of a full funnel" | `funnel_next_move.json` |
 | `prior_options.py` | the default priors of a count KPI and of a channel without spend; about 50 minutes, needs PyMC | "Priors" | `prior_options.json` |
 | `prior_sizes.py` | the same at other sizes; about 100 minutes, needs PyMC | "Priors" | `prior_sizes.json` |
 | `prior_presets.py` | the steps of the priors of `alpha` and `ec`; about 70 minutes, needs PyMC | "Priors as they are asked" | `prior_presets.json` |

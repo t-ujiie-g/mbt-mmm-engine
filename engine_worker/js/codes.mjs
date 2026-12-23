@@ -26,6 +26,8 @@ export const FLAGS = [
   "trades_off",
   "kpi_like_control",
   "no_geo_variation",
+  "kpi_like_mediator",
+  "negative_own",
 ];
 export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
 // The flag `prepareGeo` gives a channel without a series per geo (FORMATS.md "Geography"). It is not

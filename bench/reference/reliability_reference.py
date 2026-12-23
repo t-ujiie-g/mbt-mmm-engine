@@ -54,7 +54,13 @@ LOW_FLAGS = (
     "season_unchecked",
     "small_effect",
     "kpi_like_control",
+    "kpi_like_mediator",
+    "negative_own",
 )
+# What the total effect of a full funnel does not take from the direct part, and what it takes from
+# the paths through the mediators (MODEL.md "Reliability labels of a full funnel").
+OF_THE_DIRECT_PART = ("prior_dominated", "wide_interval", "moderate_interval", "small_effect")
+OF_A_RUN = ("not_converged", "divergent_transitions", "many_divergent_transitions")
 
 
 def correlation(a, b) -> float:
@@ -307,6 +313,26 @@ def control_flags(kpi, controls) -> list[str]:
     return ["kpi_like_control"] if kpi_like_controls(kpi, controls) else []
 
 
+def mediator_flags(kpi, mediators) -> list[str]:
+    """`kpi_like_mediator`, which every channel of the outcome model takes, when any mediator is
+    KPI-like (MODEL.md "Reliability labels of a full funnel")."""
+    return ["kpi_like_mediator"] if kpi_like_controls(kpi, mediators) else []
+
+
+def own_flags(own_median: float) -> list[str]:
+    """`negative_own` when the median over the draws of what a mediator brings by itself is below 0.
+    A median that is not a number raises no flag."""
+    return ["negative_own"] if own_median < 0.0 else []
+
+
+def total_flags(direct: list[str], paths: list[list[str]], interval_ratio: float, share_median: float) -> list[str]:
+    """The flags of a channel's total effect, from those of its direct part, those of each path (the
+    channel's in the mediator's model and the mediator's), and the interval and share of the total."""
+    kept = [f for f in direct if f not in OF_THE_DIRECT_PART]
+    of_runs = [f for f in OF_A_RUN if f not in kept and any(f in path for path in paths)]
+    return [*kept, *interval_flags(interval_ratio), *effect_flags(share_median), *of_runs]
+
+
 def effect_prior_variance(data: ModelData) -> np.ndarray:
     """The prior variance of each channel's effect coordinate: roi_sd^2 for log ROI, and for the
     logit of a share with a Beta(share_a, share_b) prior trigamma(share_a) + trigamma(share_b)."""
@@ -316,6 +342,13 @@ def effect_prior_variance(data: ModelData) -> np.ndarray:
             for share, sd, a, b in zip(data.is_share, data.roi_sd, data.share_a, data.share_b)
         ]
     )
+
+
+def interval_flags(ratio: float) -> list[str]:
+    """The flag of an effect whose 95% point is `ratio` times its 5% point."""
+    if ratio > INTERVAL_LOW:
+        return ["wide_interval"]
+    return ["moderate_interval"] if ratio > INTERVAL_MEDIUM else []
 
 
 def posterior_flags(effect: np.ndarray, data: ModelData) -> list[dict]:
@@ -342,10 +375,7 @@ def posterior_flags(effect: np.ndarray, data: ModelData) -> list[dict]:
         flags = []
         if contraction < MIN_CONTRACTION:
             flags.append("prior_dominated")
-        if interval_ratio > INTERVAL_LOW:
-            flags.append("wide_interval")
-        elif interval_ratio > INTERVAL_MEDIUM:
-            flags.append("moderate_interval")
+        flags += interval_flags(interval_ratio)
         if not r <= MAX_RHAT or not ess >= MIN_ESS:
             flags.append("not_converged")
         out.append(

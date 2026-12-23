@@ -18,9 +18,12 @@ from results import write_result  # noqa: E402
 
 # As bench/lib/trials.mjs judges an ROI: wrong when missed or this far off, right when this close.
 FAR, CLOSE = 0.5, 0.25
-OF_THE_INTERVAL = ("wide_interval", "moderate_interval", "small_effect", "prior_dominated")
 # The least share of the total from which a part counts, of the rules that weigh the parts.
 LEAST_SHARES = (0.1, 0.2, 0.3)
+# The seeds from which the trials confirm what was chosen on those before, and the types of trial
+# that are about mediators a model should not be given, reported by type alone.
+CONFIRMED_FROM = 5
+ODD_KINDS = ("mostly_paid", "follows_sales")
 
 
 def judged(x: dict) -> dict:
@@ -56,25 +59,18 @@ def part_labels(channel: dict, mediators: dict) -> dict[str, str]:
     return {key: part["label"] if key == "direct" else reliability.lower_label(part["label"], mediators[key]["label"]) for key, part in channel["parts"].items()}
 
 
-def label_of_total(channel: dict, kpi: float) -> str:
-    """The label the total has from its own interval and size, and what the direct part is flagged
-    with for the data, the run and the convergence."""
-    total = channel["total"]
-    direct = channel["parts"]["direct"]
-    flags = [f for f in direct["flags"] if f not in OF_THE_INTERVAL]
-    ratio = total["q95"] / total["q05"]
-    if ratio > reliability.INTERVAL_MEDIUM:
-        flags.append("wide_interval" if ratio > reliability.INTERVAL_LOW else "moderate_interval")
-    # The size and the prior of the direct part are not those of the total.
-    flags += reliability.effect_flags(total["q50"] / kpi)
-    return reliability.label("high", flags)
+def label_of_total(channel: dict, mediators: dict, kpi: float) -> str:
+    """The label the total has by itself (reliability.total_flags())."""
+    total, parts = channel["total"], channel["parts"]
+    paths = [[*part["flags"], *mediators[key]["flags"]] for key, part in parts.items() if key != "direct"]
+    return reliability.label("high", reliability.total_flags(parts["direct"]["flags"], paths, total["q95"] / total["q05"], total["q50"] / kpi))
 
 
 def total_rules(channel: dict, mediators: dict, kpi: float, data_level: str) -> dict[str, str]:
     """The label of a channel's total under each candidate rule."""
     labels, parts, total = part_labels(channel, mediators), channel["parts"], channel["total"]["q50"]
     weighed = {f"parts_from_{at:g}": reliability.lower_label(*(labels[k] for k in parts if k == "direct" or parts[k]["q50"] >= at * total)) for at in LEAST_SHARES}
-    own = "low" if data_level == "low" else label_of_total(channel, kpi)
+    own = "low" if data_level == "low" else label_of_total(channel, mediators, kpi)
     return {"lowest": reliability.lower_label(*labels.values()), "direct": labels["direct"], **weighed, "total": own}
 
 
@@ -104,7 +100,16 @@ def of_prior(trials: list[dict], prior: str) -> dict:
         "parts": {key: rates(rows) for key, rows in parts.items()},
         "mediators": rates(effects),
         "negative_own": sum(own),
+        "kpi_like_mediators": sum(m["correlation"] >= reliability.KPI_LIKE_CORRELATION for t in trials for m in t["funnel"][prior]["mediators"].values()),
         "divergent_runs": sum(t["funnel"][prior]["run"]["divergent"] > 0 for t in trials),
+    }
+
+
+def report(trials: list[dict]) -> dict:
+    return {
+        "trials": len(trials),
+        "without_mediators": rates([{**judged(c), "label": c["label"]} for t in trials for c in t["alone"]["channels"].values()]),
+        "by_prior": {b: of_prior(trials, b) for b in trials[0]["funnel"]},
     }
 
 
@@ -115,13 +120,14 @@ def main() -> None:
     args = parser.parse_args()
     trials = [json.loads(f.read_text()) for f in sorted(args.cache.glob("*.json"))]
     kinds = list(dict.fromkeys(t["kind"] for t in trials))
+    usual = [t for t in trials if t["kind"] not in ODD_KINDS]
     out = {
         "definitions": {"wrong": f"the truth outside the 90% interval, or the median more than {FAR:.0%} off", "right": f"inside, and within {CLOSE:.0%}"},
-        "without_mediators": rates([{**judged(c), "label": c["label"]} for t in trials for c in t["alone"]["channels"].values()]),
-        "by_prior": {b: of_prior(trials, b) for b in trials[0]["funnel"]},
-        "by_kind": {k: {b: of_prior([t for t in trials if t["kind"] == k], b) for b in trials[0]["funnel"]} for k in kinds},
+        "chosen_on": report([t for t in usual if t["seed"] < CONFIRMED_FROM]),
+        "confirmed_on": report([t for t in usual if t["seed"] >= CONFIRMED_FROM]),
+        "by_kind": {k: report([t for t in trials if t["kind"] == k]) for k in kinds},
     }
-    print(json.dumps({"without_mediators": out["without_mediators"], "by_prior": out["by_prior"]}, indent=1))
+    print(json.dumps({key: out[key] for key in ("chosen_on", "confirmed_on")}, indent=1))
     if args.name:
         write_result(args.name, {**out, "runs": trials})
 

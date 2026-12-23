@@ -128,6 +128,8 @@ pub(all) enum Flag {
   TradesOff
   KpiLikeControl
   NoGeoVariation
+  KpiLikeMediator
+  NegativeOwn
 }
 
 ///|
@@ -155,6 +157,8 @@ pub fn Flag::name(self : Flag) -> String {
     TradesOff => "trades_off"
     KpiLikeControl => "kpi_like_control"
     NoGeoVariation => "no_geo_variation"
+    KpiLikeMediator => "kpi_like_mediator"
+    NegativeOwn => "negative_own"
   }
 }
 
@@ -173,7 +177,22 @@ fn Flag::lowers_to_low(self : Flag) -> Bool {
   | SmallEffect
   | ReportedKpi
   | NegativeBaseline
-  | KpiLikeControl)
+  | KpiLikeControl
+  | KpiLikeMediator
+  | NegativeOwn)
+}
+
+///|
+/// The flag of an effect whose 95% point is `ratio` times its 5% point: `WideInterval` above
+/// `INTERVAL_LOW`, otherwise `ModerateInterval` above `INTERVAL_MEDIUM`.
+fn interval_flags(ratio : Double) -> Array[Flag] {
+  if ratio > INTERVAL_LOW {
+    [WideInterval]
+  } else if ratio > INTERVAL_MEDIUM {
+    [ModerateInterval]
+  } else {
+    []
+  }
 }
 
 ///|

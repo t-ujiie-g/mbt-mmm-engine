@@ -80,6 +80,7 @@ EMBEDDED = [
     "history.json",
     "funnel.json",
     "funnel_results.json",
+    "funnel_labels.json",
     "geo_small",
     "geo_skewed",
 ]
@@ -254,6 +255,7 @@ GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "period_curves.json": ("--period-curves", lambda: goldens_results.period_curves_golden(files_of(ROI_AND_MIXED))),
     "funnel.json": ("--funnel", lambda: {make.__name__: goldens_funnel.funnel_golden(make()) for make in goldens_funnel.FUNNEL_DATASETS}),
     "funnel_results.json": ("--funnel", lambda: [goldens_funnel.funnel_results_golden(*case) for case in goldens_funnel.FUNNEL_CASES]),
+    "funnel_labels.json": ("--funnel", goldens_reliability.funnel_labels_golden),
     "history.json": ("--history", lambda: {name: goldens_funnel.history_golden(name) for name in goldens_funnel.HISTORY_DATASETS}),
     "daily.json": ("--daily", goldens_daily.daily_golden),
     "event.json": ("--event", goldens_daily.event_golden),

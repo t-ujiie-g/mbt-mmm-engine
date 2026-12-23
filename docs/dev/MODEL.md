@@ -123,7 +123,7 @@ The parameter is the total itself: the channel's contribution over the period is
 | Parameter | Prior, with its default | Set per channel | Unconstrained coordinate |
 | --- | --- | --- | --- |
 | `roi[c]` | LogNormal(`roi_mu` 0.2, `roi_sd` 0.9) | `roi_mu`, `roi_sd` | `log_roi` |
-| `share[c]` | Beta(`share_a` 1, `share_b` 99) | `share_a`, `share_b` | `logit(share)` |
+| `share[c]` | Beta(`share_a` 1, `share_b` 99; 9 for a mediator, "Priors of a full funnel") | `share_a`, `share_b` | `logit(share)` |
 | `alpha[c]` | Beta(`alpha_a` 1, `alpha_b` 1), which is Uniform(0, 1) | `alpha_a`, `alpha_b` | `logit_alpha` |
 | `ec[c]`, `media` | Normal(`ec_mu` 0.8, `ec_sd` 0.8) truncated to [0.1, 10] | `ec_mu`, `ec_sd` | `ec_raw`, `ec = 0.1 + 9.9 sigmoid(ec_raw)` |
 | `ec[c]`, `reach_frequency` | `ec - 0.1` is LogNormal(`ec_mu` 0.7, `ec_sd` 0.4) | `ec_mu`, `ec_sd` | `log(ec - 0.1)` |
@@ -564,7 +564,7 @@ The results are given at three layers: every medium, every group of media (a fun
 
 ## Full funnel
 
-Part of what advertising does for sales goes through something that can be counted on the way: people search for the brand, visit the site, register. Such a series is a **mediator**. This section adds mediators to the national model and to the model of geos, after Meridian's full-funnel walkthrough (`demo/Meridian_Full_Funnel.ipynb`, read at commit `03e356b`). Decided 2026-12-23. The `linear` variable and the results are in the reference (`funnel_reference.py`) and in the engine (`post`, given the `mediators`); the reliability labels, and the engine's exports and the package, are **still to come**. What is marked **initial** is confirmed with the trials of this step.
+Part of what advertising does for sales goes through something that can be counted on the way: people search for the brand, visit the site, register. Such a series is a **mediator**. This section adds mediators to the national model and to the model of geos, after Meridian's full-funnel walkthrough (`demo/Meridian_Full_Funnel.ipynb`, read at commit `03e356b`). Decided 2026-12-23. The `linear` variable and the results are in the reference (`funnel_reference.py`) and in the engine (`post`, given the `mediators`), the flags of the labels in `reliability`; the engine's exports and the package are **still to come**. What is marked **initial** is confirmed with the trials of this step.
 
 **A model without a mediator is the model of the sections above**, evaluated by the same code; no golden changes.
 
@@ -629,15 +629,15 @@ What "Results" and its subsections give for a channel is given for its **total**
 
 - An ROI range or the result of an experiment ("Priors as they are asked") is about the **direct** part. Decided 2026-12-23. An experiment measures the total, so an application says that the direct part is smaller when a channel moves a mediator.
 - In a mediator's model the channels with spend take the prior of a count without a value (`paid_total_prior`: together 40% of the mediator, give or take 20%), Meridian's default there. A channel without spend takes Beta(1, 99).
-- A mediator in the outcome model takes the default of a channel without spend, Beta(1, 99) on its share of the KPI (**initial**): it may hold a strong mediator too low, which the trials are to measure.
+- A mediator in the outcome model, a `linear` channel, takes Beta(1, 9) on its share of the KPI (`MEDIATOR_SHARE_B`). Decided 2026-12-23 from `bench/decisions/funnel.py` (`bench/results/funnel.json`): 80 trials with two mediators whose true effect is 0 to 22% of sales each, the prior chosen on seeds 0 to 4 and confirmed on 5 to 9. Under Beta(1, 99), the default of a channel without spend, the medians were 7.5 points of sales too low on average and the direct parts took what was missing: 75 of 160 wrong, against 34 under Beta(1, 9) (70 and 39 on the confirming seeds). The total effect hardly moves with it. Under Beta(1, 9) a mediator that brings nothing is still given 3% to 4% of sales; the label of all 20 such mediators was `low`. A mediator an application knows to be weak can be given a narrower one.
 
 ### Reliability labels of a full funnel
 
 - The direct part has the channel's label in the outcome model. The part through mediator `j` has the lowest of the channel's label in the mediator's model and the mediator's in the outcome model.
-- The total has the lowest label of its parts (**initial**): to be compared, on trials, with rules that weigh the parts by their size.
+- The total has a label of its own (`total_flags`): the flags of the direct part but those about that part alone (`prior_dominated`, `wide_interval`, `moderate_interval`, `small_effect`), `wide_interval` or `moderate_interval` from the ratio of the 95% to the 5% point of the total's contribution, `small_effect` from the median of its share, and what the runs of its other parts say of their draws (`not_converged`, `divergent_transitions`, `many_divergent_transitions`). The data level is the channel's in the outcome model. Decided 2026-12-23 on the same trials: with the lowest label of its parts 147 of 160 totals were `low` and 1 `high`, though 109 were right; by itself 68 were `high`, 8.8% of them wrong (62 and 8.1% on the confirming seeds), as in the model without mediators (62, 11.3%; 61, 6.6%). Reading only the parts of at least 10%, 20% or 30% of the total left fewer `high` without making them more often right on both sets of seeds.
 - Mediators that move alike, or like a channel, take `collinear`. There is no limit on `J`; an application says that every mediator adds about one run.
-- `kpi_like_mediator`: the correlation of a mediator with the KPI is at least `KPI_LIKE_CORRELATION`, read as `kpi_like_control` is. Every channel of the outcome model is `low`.
-- `negative_own`: the median of the sum of `own[j]` over the periods is below 0, that is, the channels are given more of the mediator than there is. What goes through `j` is `low` (**initial**).
+- `kpi_like_mediator`: the correlation of a mediator with the KPI is at least `KPI_LIKE_CORRELATION`, read as `kpi_like_control` is. Every channel of the outcome model is `low`. On the trials a series that only follows the sales, at correlations 0.955 to 1.000, was given 33% to 97% of them and 13 of 20 totals were wrong; it was flagged in all 5. The highest of the other 175 mediators was 0.949.
+- `negative_own`: the median of the sum of `own[j]` over the periods is below 0, that is, the channels are given more of the mediator than there is. The mediator is `low`, and so is what goes through it. It happened in none of the 90 trials, not even with advertising behind almost half of a mediator, and is kept as a safeguard.
 - `not_converged` and the divergent transitions are read run by run; the label of a part reads the runs it comes from.
 
 ### What it cannot tell
@@ -828,6 +828,5 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 
 ## Open questions
 
-- Full funnel: the prior of a mediator, the label of the total, `negative_own`, the next move (each marked **initial** in "Full funnel").
 - Thresholds of every flag, once real datasets have been run.
 - Geo models ("Geography"): whether a centred form suits the largest geo; whether one `sigma` per geo should be the default; the target for the time of a run, once it is measured in a browser (VISION §2).

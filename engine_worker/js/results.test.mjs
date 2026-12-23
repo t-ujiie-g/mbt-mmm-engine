@@ -12,7 +12,7 @@ import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrd
 const { input: ERROR_INPUT } = ERRORS;
 
 // MODEL.md "Reliability labels": LOW_FLAGS of the reference.
-const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control"];
+const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control", "kpi_like_mediator", "negative_own"];
 const labelOf = (level, flags) => (level === "low" || flags.some((f) => LOW_FLAGS.includes(f)) ? "low" : flags.length > 0 ? "medium" : "high");
 
 test("the summary of the draws of results.json is results.json within 1e-10", () => {
@@ -60,6 +60,8 @@ test("the flags of the engine are MODEL.md's, in the order of their bits", () =>
     "trades_off",
     "kpi_like_control",
     "no_geo_variation",
+    "kpi_like_mediator",
+    "negative_own",
   ]);
   assert.deepEqual(INPUT_FLAGS, ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"]);
   assert.equal(flagWord(["no_search_volume", "reported_kpi"]), (1 << 4) | (1 << 15));

@@ -301,7 +301,9 @@ export type Flag =
   | "negative_baseline"
   | "trades_off"
   | "kpi_like_control"
-  | "no_geo_variation";
+  | "no_geo_variation"
+  | "kpi_like_mediator"
+  | "negative_own";
 
 /** The flags set when the data is prepared (MODEL.md "Reliability labels"). */
 export type InputFlag = "reported_outcome" | "no_search_volume" | "demand_harvesting" | "reported_kpi";
