@@ -616,7 +616,14 @@ What "Results" and its subsections give for a channel is given for its **total**
 - **Forecast.** Each mediator is forecast from the plan by its own model, per geo when that model is of geos: its expected value is appended to the observed series and goes through the outcome model. The mediator's baseline and controls continue as those of the outcome model do. What the plan's channels add to the mediator is in their indirect contributions, the rest in `own[j]`. The predicted KPI adds the mediators' noise too, before the adstock: after the outcome model's numbers of a draw come those of each mediator's model, in the same order. A value below 0 is kept: the model is linear. No plan is given for a mediator.
 - **Holdout.** All `J + 1` models are fitted on the periods before it. The mediators of the held-out periods are predicted from what happened to the channels and controls (`held_out`), not taken as observed: at the time of a plan nobody knows them. Decided 2026-12-23.
 - **Layers.** The run of the groups has its own `J + 1` models. In the model of a mediator, the variable of a group is the sum of its media that move the mediator; a group without one does not move it.
-- **Next move** and the **evaluation of an event** do not read mediators in 0.1.0: the first is refused for a full funnel, the second is a model of days without them.
+- **Next move**, for national models as before ("Next move"), below.
+- The **evaluation of an event** does not read mediators: it stays a model of days without them.
+
+**Next move of a full funnel.** New periods would show the KPI and the mediators both, so a replication draws both and a draw is weighted by the likelihood of all of them. Decided 2026-12-23 that 0.1.0 has it; the form below is **initial** until it is compared with refits on trials, as "Next move" was.
+
+- A replication picks the draw `k`, then simulates each mediator over the plan, `m_j[h]`, from its own model's expected value and noise under `k`, and then the KPI from the outcome model under `k` given those mediators: the numbers of `z` are the mediators' first, one after the other, then the KPI's, period by period.
+- The log weight of draw `d` is the sum of `l[d]` over the `J + 1` models: that of each simulated mediator under its model, and that of the simulated KPI under the outcome model, whose expected value under `d` reads the simulated mediators through `kappa[j] A_j` of `d`. The truncation, the effective draws, the width and the replications are as in "Next move".
+- The ratio is given for the channel's total effect over the data's periods and for its direct part. The label starts from that of the total; the bound on the effective draws was found for one model and is measured again, since the weights of `J + 1` models are less even.
 
 ### Priors of a full funnel
 
@@ -821,6 +828,6 @@ Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Co
 
 ## Open questions
 
-- Full funnel: the prior of a mediator, the label of the total, `negative_own` (each marked **initial** in "Full funnel").
+- Full funnel: the prior of a mediator, the label of the total, `negative_own`, the next move (each marked **initial** in "Full funnel").
 - Thresholds of every flag, once real datasets have been run.
 - Geo models ("Geography"): whether a centred form suits the largest geo; whether one `sigma` per geo should be the default; the target for the time of a run, once it is measured in a browser (VISION §2).
