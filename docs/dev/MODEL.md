@@ -564,7 +564,7 @@ The results are given at three layers: every medium, every group of media (a fun
 
 ## Full funnel
 
-Part of what advertising does for sales goes through something that can be counted on the way: people search for the brand, visit the site, register. Such a series is a **mediator**. This section adds mediators to the national model and to the model of geos, after Meridian's full-funnel walkthrough (`demo/Meridian_Full_Funnel.ipynb`, read at commit `03e356b`). Decided 2026-12-23. **Not in the reference or the engine yet**: what is marked **initial** is confirmed with the trials of this step.
+Part of what advertising does for sales goes through something that can be counted on the way: people search for the brand, visit the site, register. Such a series is a **mediator**. This section adds mediators to the national model and to the model of geos, after Meridian's full-funnel walkthrough (`demo/Meridian_Full_Funnel.ipynb`, read at commit `03e356b`). Decided 2026-12-23. In the reference (`funnel_reference.py`): the `linear` variable, the split of a draw into its parts, their totals and ROIs, the response curve and the marginal ROI; the rest of the results and all of the engine are **still to come**. What is marked **initial** is confirmed with the trials of this step.
 
 **A model without a mediator is the model of the sections above**, evaluated by the same code; no golden changes.
 

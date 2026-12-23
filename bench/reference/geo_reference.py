@@ -67,7 +67,7 @@ class GeoData(model.ModelData):
     @property
     def n_params(self) -> int:
         c, g, kc = self.n_channels, self.n_geos, self.n_controls
-        return 3 * c + self.n_rf + self.n_base + self.n_sigma + c + g * c + (g - 1) + kc + g * kc
+        return 2 * c + self.n_ec + self.n_rf + self.n_base + self.n_sigma + c + g * c + (g - 1) + kc + g * kc
 
 
 def sum_in_order(values: np.ndarray) -> float:
@@ -248,7 +248,7 @@ def unpack(theta: np.ndarray, data: GeoData) -> dict[str, np.ndarray]:
     sizes = [
         ("log_roi", c),
         ("logit_alpha", c),
-        ("ec_raw", c),
+        ("ec_raw", data.n_ec),
         ("log_slope", data.n_rf),
         ("b", data.n_base),
         ("log_sigma", data.n_sigma),
@@ -339,6 +339,7 @@ def channel_shapes(data: GeoData, c: int, alpha: float, ec: float, slope: float)
     g, t = data.n_geos, data.n_times
     x = data.by_geo(data.media[:, c])
     f = data.by_geo(data.frequency[:, c]) if data.is_rf[c] else None
+    ec = None if data.is_linear[c] else ec
     if data.national[c]:
         once = model.channel_shape(x[0], None if f is None else f[0], alpha, ec, slope, data.max_lag, data.history)
         return [None if a is None else np.broadcast_to(a, (g, t)) for a in once]
@@ -410,7 +411,7 @@ def logp_and_grad(theta: np.ndarray, data: model.ModelData) -> tuple[float, np.n
         grad_z[:, i] = eta[i] * excess - z[:, i]
         grad_log_eta[i] = eta[i] * sum_in_order(z[:, i] * excess) - eta[i] ** 2 / ETA_SD**2 + 1.0
         pulls["alpha"][i] = gain[i] * _shape_pull(data, r, h, shapes[1], w, big_d)
-        pulls["ec"][i] = gain[i] * _shape_pull(data, r, h, shapes[2], w, big_d)
+        pulls["ec"][i] = 0.0 if shapes[2] is None else gain[i] * _shape_pull(data, r, h, shapes[2], w, big_d)
         if data.is_rf[i]:
             pulls["slope"][j] = gain[i] * _shape_pull(data, r, h, shapes[3], w, big_d)
             j += 1

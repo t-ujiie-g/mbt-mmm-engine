@@ -57,12 +57,15 @@ def national_shape(p: dict, data: geo.GeoData, c: int, x: np.ndarray | None = No
     shape computed from its own scaled variable `x` and frequency `f` (G x (history + n); the data's
     when not given)."""
     x = data.by_geo(data.media[:, c]) if x is None else x
+    return _over_geos(weighted_shapes(p, data, c, x, f))
+
+
+def weighted_shapes(p: dict, data: geo.GeoData, c: int, x: np.ndarray, f: np.ndarray | None = None) -> np.ndarray:
+    """`pop[g] w[g,c] h[g,t,c]` (G x n), what national_shape() sums over the geos."""
     if data.is_rf[c]:
-        f = data.by_geo(data.frequency[:, c]) if f is None else f
-        h = _adstocked(p, data, c, x * frequency_hill(f, p["ec"][c], p["slope"][c]))
-    else:
-        h = hill(_adstocked(p, data, c, x), p["ec"][c])
-    return _over_geos(_weights(p, data, c)[:, None] * h)
+        x = x * frequency_hill(data.by_geo(data.frequency[:, c]) if f is None else f, p["ec"][c], p["slope"][c])
+    a = _adstocked(p, data, c, x)
+    return _weights(p, data, c)[:, None] * (a if data.is_straight[c] else hill(a, p["ec"][c]))
 
 
 def _total(p: dict, data: geo.GeoData, c: int) -> float:
@@ -94,7 +97,7 @@ def response_curve(theta: np.ndarray, data: geo.GeoData, c: int, multipliers: np
     p = geo.constrain(theta, data)
     total = _total(p, data, c)
     multipliers = np.asarray(multipliers, dtype=np.float64)
-    if data.is_rf[c]:
+    if data.is_straight[c]:
         return total * multipliers
     x = data.by_geo(data.media[:, c])
     big_d = national_shape(p, data, c).sum()
@@ -110,7 +113,7 @@ def _slope(p: dict, data: geo.GeoData, c: int, a: np.ndarray, moving: np.ndarray
 
 def curve_slope(p: dict, data: geo.GeoData, c: int) -> float:
     """The slope of the response curve at a multiplier of 1."""
-    if data.is_rf[c]:
+    if data.is_straight[c]:
         return _total(p, data, c)
     a = _adstocked(p, data, c, data.by_geo(data.media[:, c]))
     return _total(p, data, c) * _slope(p, data, c, a, a) / national_shape(p, data, c).sum()
@@ -132,7 +135,7 @@ def period_draw(p: dict, data: geo.GeoData, c: int, inside: np.ndarray, multipli
     x = data.by_geo(data.media[:, c])
     big_d = geo.sum_in_order(national_shape(p, data, c))
     zero = geo.sum_in_order(national_shape(p, data, c, np.where(inside, 0.0, x)))
-    if data.is_rf[c]:
+    if data.is_straight[c]:
         part = geo.sum_in_order(national_shape(p, data, c, np.where(inside, x, 0.0)))
         return [total * m * part / big_d for m in multipliers], [total * part / big_d for _ in multipliers]
     moving = _adstocked(p, data, c, np.where(inside, x, 0.0))
@@ -148,7 +151,7 @@ class Curves:
     """post_reference._Curves for a geo model: the response curve of channel `c` in every draw."""
 
     def __init__(self, draws: np.ndarray, data: geo.GeoData, c: int) -> None:
-        self.rf = bool(data.is_rf[c])
+        self.straight = bool(data.is_straight[c])
         self.parts = []
         for theta in draws:
             p = geo.constrain(theta, data)
@@ -159,7 +162,7 @@ class Curves:
 
     def values(self, m: float) -> list[float]:
         """The curve at multiplier m in each draw."""
-        if self.rf:
+        if self.straight:
             return [total * m for *_, total in self.parts]
         return [beta * geo.sum_in_order(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta, _ in self.parts]
 

@@ -102,7 +102,7 @@ The input of a geo model (MODEL.md "Geography"). It is in the reference (`prepar
 
 ## Mediators
 
-The input of a full funnel (MODEL.md "Full funnel"). Specified 2026-12-23, **not in the reference or the engine yet**; the exports and the worker messages are written here with the step that adds them.
+The input of a full funnel (MODEL.md "Full funnel"). Specified 2026-12-23, **not in the preparation, its reference or the engine yet**; the exports and the worker messages are written here with the step that adds them.
 
 - **The `mediator` role**: a count between the advertising and the KPI, such as searches for the brand's name, visits or registrations. A project may have several; two columns of the role are two mediators. It is a sum. The same column cannot also be a `control` or a channel's: as a control it would hide what the advertising did through it.
 - **Prepared as the KPI is**: a blank or a missing date is refused (`missing_mediator`), a coarser row is spread over its days ("Data preparation" 4), and its dates count for the periods kept (3). A negative value is refused (`negative`). A mediator that is the same in every kept period is refused (`constant_mediator`): nothing can be learnt of what moves it.

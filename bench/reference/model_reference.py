@@ -95,6 +95,7 @@ class ModelData:
     frequency: np.ndarray | None = None
     is_rf: np.ndarray | None = None
     is_share: np.ndarray | None = None
+    is_linear: np.ndarray | None = None
     kpi_total: float = 0.0
     kpi_value: float = 1.0
     roi_mu: np.ndarray | None = None
@@ -125,6 +126,8 @@ class ModelData:
             self.is_rf = np.zeros(c, dtype=bool)
         if self.is_share is None:
             self.is_share = np.zeros(c, dtype=bool)
+        if self.is_linear is None:
+            self.is_linear = np.zeros(c, dtype=bool)
         defaults = {
             "roi_mu": ROI_MU,
             "roi_sd": ROI_SD,
@@ -160,8 +163,18 @@ class ModelData:
         return int(self.is_rf.sum())
 
     @property
+    def n_ec(self) -> int:
+        """The channels with an `ec`: all but the linear ones."""
+        return int((~self.is_linear).sum())
+
+    @property
+    def is_straight(self) -> np.ndarray:
+        """The channels whose shape is proportional to their variable: their curve is a line."""
+        return self.is_rf | self.is_linear
+
+    @property
     def n_params(self) -> int:
-        return 3 * self.n_channels + self.n_rf + self.n_base + 1
+        return 2 * self.n_channels + self.n_ec + self.n_rf + self.n_base + 1
 
     @property
     def effect_scale(self) -> np.ndarray:
@@ -250,8 +263,9 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
         return data
     if len(channels) != data.n_channels:
         raise ValueError("channels must describe every column")
-    data.is_rf = np.array([ch.get("variable", "media") == "reach_frequency" for ch in channels])
-    data.is_share = np.array([ch.get("effect", "roi") == "share" for ch in channels])
+    data.is_rf = np.array([ch.get("variable", "media") == "reach_frequency" for ch in channels], dtype=bool)
+    data.is_linear = np.array([ch.get("variable", "media") == "linear" for ch in channels], dtype=bool)
+    data.is_share = np.array([ch.get("effect", "roi") == "share" for ch in channels], dtype=bool)
     data.ec_mu = np.where(data.is_rf, RF_EC_MU, EC_MU)
     data.ec_sd = np.where(data.is_rf, RF_EC_SD, EC_SD)
     for i, ch in enumerate(channels):
@@ -263,7 +277,7 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
         values = {key: float(getattr(data, key)[i]) for key in PRIOR_KEYS}
         if not all(math.isfinite(v) for v in values.values()) or any(values[key] <= 0.0 for key in positive):
             raise ValueError(f"channel {i} has a prior parameter out of range")
-        if not data.is_rf[i]:
+        if not data.is_straight[i]:
             mass = norm_cdf((EC_HI - values["ec_mu"]) / values["ec_sd"]) - norm_cdf((EC_LO - values["ec_mu"]) / values["ec_sd"])
             if mass < EC_MASS_MIN:
                 raise ValueError(f"channel {i} has a prior of ec outside its range")
@@ -429,31 +443,38 @@ def _log_sigmoid(v: np.ndarray) -> np.ndarray:
 def unpack(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
     """Splits the unconstrained vector of a model of `data` (MODEL.md "Priors") into blocks named
     as for spend alone: `log_roi` holds every effect coordinate, `ec_raw` every ec coordinate."""
-    c, n_rf, n_base = data.n_channels, data.n_rf, data.n_base
+    c, n_ec, n_rf, n_base = data.n_channels, data.n_ec, data.n_rf, data.n_base
+    before_b = 2 * c + n_ec + n_rf
     theta = np.asarray(theta, dtype=np.float64)
-    if theta.size != 3 * c + n_rf + n_base + 1:
+    if theta.size != before_b + n_base + 1:
         raise ValueError("theta has the wrong length")
     return {
         "log_roi": theta[:c],
         "logit_alpha": theta[c : 2 * c],
-        "ec_raw": theta[2 * c : 3 * c],
-        "log_slope": theta[3 * c : 3 * c + n_rf],
-        "b": theta[3 * c + n_rf : 3 * c + n_rf + n_base],
-        "log_sigma": theta[3 * c + n_rf + n_base :],
+        "ec_raw": theta[2 * c : 2 * c + n_ec],
+        "log_slope": theta[2 * c + n_ec : before_b],
+        "b": theta[before_b : before_b + n_base],
+        "log_sigma": theta[before_b + n_base :],
     }
+
+
+def per_channel_ec(ec_raw: np.ndarray, data: ModelData) -> np.ndarray:
+    """The `ec` coordinates as one per channel, NaN for a linear channel, which has none."""
+    out = np.full(data.n_channels, np.nan)
+    out[~data.is_linear] = ec_raw
+    return out
 
 
 def constrain(theta: np.ndarray, data: ModelData) -> dict[str, np.ndarray]:
     """Unconstrained vector to the parameters of a model of `data`: `effect` is each channel's ROI
     or share, which `roi` (NaN without spend) and `share` restate; `slope` is 1 outside reach and
-    frequency."""
+    frequency, `ec` NaN for a linear channel."""
     n_channels = data.n_channels
     p = unpack(theta, data)
     with np.errstate(over="ignore"):
         effect = np.where(data.is_share, sigmoid(p["log_roi"]), np.exp(p["log_roi"]))
-        ec = np.where(
-            data.is_rf, RF_EC_SHIFT + np.exp(p["ec_raw"]), EC_LO + (EC_HI - EC_LO) * sigmoid(p["ec_raw"])
-        )
+        ec_raw = per_channel_ec(p["ec_raw"], data)
+        ec = np.where(data.is_rf, RF_EC_SHIFT + np.exp(ec_raw), EC_LO + (EC_HI - EC_LO) * sigmoid(ec_raw))
     slope = np.ones(n_channels)
     slope[data.is_rf] = np.exp(p["log_slope"])
     total = effect * data.effect_scale
@@ -495,7 +516,7 @@ def unconstrain(
         [
             effect_raw,
             np.log(alpha) - np.log1p(-alpha),
-            ec_raw,
+            ec_raw[~data.is_linear],
             slope_raw,
             np.asarray(b, dtype=np.float64),
             [math.log(sigma)],
@@ -535,8 +556,9 @@ def parameter_values(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.
     with np.errstate(over="ignore"):
         effect = np.where(share, sigmoid(p["log_roi"]), np.exp(p["log_roi"]))
         alpha = sigmoid(p["logit_alpha"])
-        ec_frac = sigmoid(p["ec_raw"])
-        ec = np.where(rf, RF_EC_SHIFT + np.exp(p["ec_raw"]), EC_LO + (EC_HI - EC_LO) * ec_frac)
+        ec_raw = per_channel_ec(p["ec_raw"], data)
+        ec_frac = sigmoid(ec_raw)
+        ec = np.where(rf, RF_EC_SHIFT + np.exp(ec_raw), EC_LO + (EC_HI - EC_LO) * ec_frac)
     return {
         "effect": effect,
         "alpha": alpha,
@@ -548,14 +570,16 @@ def parameter_values(p: dict[str, np.ndarray], data: ModelData) -> dict[str, np.
 
 
 def channel_shape(
-    x: np.ndarray, frequency: np.ndarray | None, alpha: float, ec: float, slope: float, max_lag: int, history: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+    x: np.ndarray, frequency: np.ndarray | None, alpha: float, ec: float | None, slope: float, max_lag: int, history: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray | None]:
     """A channel's shape `h` on its scaled series `x` (MODEL.md "Media transforms") and its
-    derivatives by alpha, ec and, for reach and frequency (a `frequency` given), the slope: one
-    value a period after the first `history` of `x`."""
+    derivatives by alpha, by ec (none for a linear channel, whose `ec` is None) and, for reach and
+    frequency (a `frequency` given), by the slope: one value a period after the first `history`."""
     if frequency is None:
         a = adstock(x, alpha, max_lag, history)
         da = adstock_dalpha(x, alpha, max_lag, history)
+        if ec is None:
+            return a, da, None, None
         den = a + ec
         return a / den, ec / (den * den) * da, -a / (den * den), None
     seen = frequency > 0.0
@@ -581,16 +605,17 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
     mean = data.base @ p["b"]
     q = np.empty((t, c))
     dq_dalpha = np.empty((t, c))
-    dq_dec = np.empty((t, c))
+    dq_dec = np.zeros((t, c))
     dq_dslope = np.empty((t, data.n_rf))
     j = 0
     for i in range(c):
         f = data.frequency[:, i] if data.is_rf[i] else None
-        h, dh_dalpha, dh_dec, dh_dslope = channel_shape(data.media[:, i], f, alpha[i], ec[i], slope[j] if data.is_rf[i] else 1.0, data.max_lag, data.history)
+        h, dh_dalpha, dh_dec, dh_dslope = channel_shape(data.media[:, i], f, alpha[i], None if data.is_linear[i] else ec[i], slope[j] if data.is_rf[i] else 1.0, data.max_lag, data.history)
         total = h.sum()
         q[:, i] = h / total
         dq_dalpha[:, i] = dh_dalpha / total - h * dh_dalpha.sum() / (total * total)
-        dq_dec[:, i] = dh_dec / total - h * dh_dec.sum() / (total * total)
+        if dh_dec is not None:
+            dq_dec[:, i] = dh_dec / total - h * dh_dec.sum() / (total * total)
         if data.is_rf[i]:
             dq_dslope[:, j] = dh_dslope / total - h * dh_dslope.sum() / (total * total)
             j += 1
@@ -617,10 +642,12 @@ def assemble(
     `n_obs[i]` are the residual sum of squares and the count of the observations of `sigma[i]`."""
     c = data.n_channels
     log_roi, logit_alpha, ec_raw, b, log_slope = p["log_roi"], p["logit_alpha"], p["ec_raw"], p["b"], p["log_slope"]
-    effect, alpha, ec_frac, ec, slope = v["effect"], v["alpha"], v["ec_frac"], v["ec"], v["slope"]
-    share, rf = data.is_share, data.is_rf
+    effect, alpha, slope = v["effect"], v["alpha"], v["slope"]
+    share, rf, saturates = data.is_share, data.is_rf, ~data.is_linear
+    ec_frac, ec, ec_mu, ec_sd = v["ec_frac"][saturates], v["ec"][saturates], data.ec_mu[saturates], data.ec_sd[saturates]
+    ec_rf = rf[saturates]
     log_roi_sd = np.array([math.log(s) for s in data.roi_sd])
-    log_ec_sd = np.array([math.log(s) for s in data.ec_sd])
+    log_ec_sd = np.array([math.log(s) for s in ec_sd])
     share_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.share_a, data.share_b)])
     alpha_norm = np.array([log_beta(a, b_) for a, b_ in zip(data.alpha_a, data.alpha_b)])
     pooled = grouped_roi(data)
@@ -645,12 +672,12 @@ def assemble(
     lp += float(
         np.sum(
             np.where(
-                rf,
-                -0.5 * ((ec_raw - data.ec_mu) / data.ec_sd) ** 2 - log_ec_sd - 0.5 * LOG_2PI,
-                -0.5 * ((ec - data.ec_mu) / data.ec_sd) ** 2
+                ec_rf,
+                -0.5 * ((ec_raw - ec_mu) / ec_sd) ** 2 - log_ec_sd - 0.5 * LOG_2PI,
+                -0.5 * ((ec - ec_mu) / ec_sd) ** 2
                 - log_ec_sd
                 - 0.5 * LOG_2PI
-                - data.ec_log_norm
+                - data.ec_log_norm[saturates]
                 + math.log(EC_HI - EC_LO)
                 + _log_sigmoid(ec_raw)
                 + _log_sigmoid(-ec_raw),
@@ -671,7 +698,7 @@ def assemble(
         sigma_grad.append(-n + ieee_divide(ss_i, var) - var / SIGMA_SD**2 + 1.0)
 
     dec_draw = (EC_HI - EC_LO) * ec_frac * (1.0 - ec_frac)
-    pull, pull_ec = pulls["effect"], pulls["ec"]
+    pull, pull_ec = pulls["effect"], pulls["ec"][saturates]
     grad_parts = [
         np.where(
             share,
@@ -680,9 +707,9 @@ def assemble(
         ),
         pulls["alpha"] * alpha * (1.0 - alpha) + (data.alpha_a - (data.alpha_a + data.alpha_b) * alpha),
         np.where(
-            rf,
-            pull_ec * (ec - RF_EC_SHIFT) - (ec_raw - data.ec_mu) / data.ec_sd**2,
-            (pull_ec - (ec - data.ec_mu) / data.ec_sd**2) * dec_draw + (1.0 - 2.0 * ec_frac),
+            ec_rf,
+            pull_ec * (ec - RF_EC_SHIFT) - (ec_raw - ec_mu) / ec_sd**2,
+            (pull_ec - (ec - ec_mu) / ec_sd**2) * dec_draw + (1.0 - 2.0 * ec_frac),
         ),
     ]
     if data.n_rf > 0:
@@ -706,7 +733,7 @@ def quick_start(data: ModelData) -> np.ndarray:
         [
             np.where(data.is_share, np.log(data.share_a) - np.log(data.share_b), data.roi_mu),
             np.log(data.alpha_a) - np.log(data.alpha_b),
-            ec_start,
+            ec_start[~data.is_linear],
             data.slope_mu[data.is_rf],
             np.zeros(data.n_base),
             [0.0],
