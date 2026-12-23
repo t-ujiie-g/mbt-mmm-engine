@@ -28,8 +28,9 @@ MEDIATORS = {
 }
 # What each type changes: the factor of the mediators' effect (`effect`) and of the direct one
 # (`direct`), whether the model is given the demand behind the spend and the mediators, the share of
-# the visits the searches bring, the weeks.
-_BASE = {"effect": 1.0, "direct": 1.0, "demand_known": True, "linked": 0.0, "weeks": 156}
+# the visits the searches bring, the factor of what the channels make of the mediators, whether the
+# visits follow the sales instead of bringing them, the weeks.
+_BASE = {"effect": 1.0, "direct": 1.0, "demand_known": True, "linked": 0.0, "moved": 1.0, "follows_sales": False, "weeks": 156}
 KINDS = {
     "usual": dict(_BASE),
     "strong": {**_BASE, "effect": 2.0},
@@ -39,7 +40,11 @@ KINDS = {
     "hidden_demand": {**_BASE, "demand_known": False},
     "linked": {**_BASE, "linked": 0.3},
     "short": {**_BASE, "weeks": 104},
+    "mostly_paid": {**_BASE, "moved": 3.0},
+    "follows_sales": {**_BASE, "follows_sales": True},
 }
+# Of the visits that follow the sales: how many a unit of sales has, and their noise by the seed.
+VISITS_PER_SALE, FOLLOWING_NOISE = 0.2, (0.002, 0.01, 0.02, 0.03, 0.04)
 LEVEL = 100000.0
 NOISE = 3000.0
 START = dt.date(2023, 12, 4)
@@ -104,7 +109,7 @@ def funnel_trial(kind: str, seed: int, plan: np.ndarray | None = None, noise_see
     series, moved = {}, {}
     for key, m in MEDIATORS.items():
         whole = m["level"] * t
-        moved[key] = {c: _Path(spend[c], t, s * whole, alpha, ec)(spend[c]) for c, (s, alpha, ec) in m["moved_by"].items()}
+        moved[key] = {c: _Path(spend[c], t, s * spec["moved"] * whole, alpha, ec)(spend[c]) for c, (s, alpha, ec) in m["moved_by"].items()}
         without = m["level"] * (1.0 + wave * season + 0.05 * demand) + m["noise"] * normal()
         if key == "visits" and spec["linked"] > 0.0:
             link = _Path(series["searches"], t, spec["linked"] * whole, 0.0)
@@ -119,12 +124,16 @@ def funnel_trial(kind: str, seed: int, plan: np.ndarray | None = None, noise_see
     parts = {c: {"direct": _Path(spend[c], t, share[c] * sales, *DIRECT[c][2:])(spend[c])} for c in CHANNELS}
     own = {}
     for key, m in MEDIATORS.items():
-        path = _Path(series[key], t, m["effect"] * spec["effect"] * sales, m["alpha"])
+        effect = 0.0 if key == "visits" and spec["follows_sales"] else m["effect"] * spec["effect"]
+        path = _Path(series[key], t, effect * sales, m["alpha"])
         for c, x in moved[key].items():
             parts[c][key] = path(x)
         own[key] = path(series[key]) - sum(path(x) for x in moved[key].values())
     baseline = LEVEL * (0.7 + 0.05 * week / t + wave * season + 0.015 * demand)
     kpi = np.round(baseline + sum(sum(x.values()) for x in parts.values()) + sum(own.values()) + NOISE * normal(), 2)
+    if spec["follows_sales"]:
+        noise = FOLLOWING_NOISE[seed % len(FOLLOWING_NOISE)]
+        series["visits"] = np.round(VISITS_PER_SALE * kpi * (1.0 + noise * normal()))
     within = lambda x: float(x[:t].sum())  # noqa: E731
     return {
         "name": f"{kind}_{seed}",

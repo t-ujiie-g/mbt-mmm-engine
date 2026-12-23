@@ -1,6 +1,6 @@
 """How a full funnel answers on trials with a known truth (funnel_trials.py), under several priors of
 a mediator's share of the KPI, beside the model without mediators. funnel_report.py reads the runs.
-    .venv/bin/python bench/decisions/funnel.py --cache DIR [--seeds N] [--first-seed F]"""
+    .venv/bin/python bench/decisions/funnel.py --cache DIR [--seeds N] [--first-seed F] [--kinds K ...]"""
 
 from __future__ import annotations
 
@@ -46,6 +46,19 @@ def fit(inputs: dict, flags: list[list[str]]) -> dict:
     return json.loads(out.stdout)
 
 
+def joined(dataset: dict, share_b: float, its_mediators: list[dict]) -> tuple[funnel.Funnel, dict]:
+    """The models of the dataset put together, and the fit of the outcome model."""
+    inputs = synthetic_funnel.funnel_inputs(dataset)
+    for spec in inputs[0]["specs"][len(dataset["channels"]) :]:
+        spec["share_b"] = share_b
+    return synthetic_funnel.joined_models(dataset, inputs), fit(inputs[0], [*dataset["flags"], *([] for _ in dataset["mediators"])])
+
+
+def fit_mediators(dataset: dict) -> list[dict]:
+    """The fit of each mediator's model."""
+    return [fit(x, [[] for _ in x["specs"]]) for x in synthetic_funnel.funnel_inputs(dataset)[1:]]
+
+
 def spread(values: np.ndarray, truth: float) -> dict:
     q05, q50, q95 = np.quantile(values, [0.05, 0.5, 0.95])
     return {"truth": truth, "q05": float(q05), "q50": float(q50), "q95": float(q95)}
@@ -62,12 +75,8 @@ def run_of(fitted: dict) -> dict:
 def answer(dataset: dict, share_b: float, its_mediators: list[dict]) -> dict:
     """What a full funnel says under one prior of the mediators: each channel's total and parts and
     each mediator's own part, all in units of sales, with the truth and the labels of the parts."""
-    inputs = synthetic_funnel.funnel_inputs(dataset)
     names, mediators, truth = dataset["channels"], dataset["mediators"], dataset["true"]
-    for spec in inputs[0]["specs"][len(names) :]:
-        spec["share_b"] = share_b
-    models = synthetic_funnel.joined_models(dataset, inputs)
-    outcome = fit(inputs[0], [*dataset["flags"], *([] for _ in mediators)])
+    models, outcome = joined(dataset, share_b, its_mediators)
     draws = zip(np.array(outcome["draws"]), *(np.array(m["draws"]) for m in its_mediators))
     parts = [funnel.decompose(theta, list(at), models) for theta, *at in draws]
     sums = np.array([p.sums(0, models.outcome.n_times) for p in parts])
@@ -116,7 +125,7 @@ def run_trial(kind: str, seed: int, cache: Path) -> None:
     if file.exists():
         return
     dataset = funnel_trial(kind, seed)
-    its_mediators = [fit(x, [[] for _ in x["specs"]]) for x in synthetic_funnel.funnel_inputs(dataset)[1:]]
+    its_mediators = fit_mediators(dataset)
     out = {
         "name": dataset["name"],
         "kind": kind,
@@ -137,10 +146,11 @@ def main() -> None:
     parser.add_argument("--cache", type=Path, required=True, help="where each trial's answer is kept, so that a stopped run goes on")
     parser.add_argument("--seeds", type=int, default=5)
     parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--kinds", nargs="+", choices=list(KINDS), default=list(KINDS))
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
     subprocess.run(["npm", "run", "build"], cwd=ROOT / "npm", check=True, stdout=subprocess.DEVNULL)
-    work = [(k, s) for s in range(args.first_seed, args.first_seed + args.seeds) for k in KINDS]
+    work = [(k, s) for s in range(args.first_seed, args.first_seed + args.seeds) for k in args.kinds]
     with ThreadPoolExecutor(THREADS) as pool:
         list(pool.map(lambda trial: run_trial(*trial, args.cache), work))
 
