@@ -11,8 +11,16 @@ priv struct FunnelSplit {
 
 ///|
 #derive(FromJson)
-priv struct FunnelRunTotals {
+priv struct FunnelOwnTotal {
   own_total : GoldenSummary
+}
+
+///|
+/// What a forecast has besides a `GoldenForecast`.
+#derive(FromJson)
+priv struct FunnelForecastOwn {
+  own : GoldenSummary
+  own_totals : GoldenSummary
 }
 
 ///|
@@ -31,21 +39,6 @@ priv struct FunnelPlan {
 
 ///|
 #derive(FromJson)
-priv struct FunnelForecast {
-  baseline : GoldenSummary
-  own : GoldenSummary
-  contributions : GoldenSummary
-  expected : GoldenSummary
-  predicted : GoldenSummary
-  own_totals : GoldenSummary
-  channel_totals : GoldenSummary
-  uplift : GoldenSummary
-  expected_total : GoldenSummary
-  predicted_total : GoldenSummary
-}
-
-///|
-#derive(FromJson)
 priv struct FunnelNextMove {
   points : Array[Array[FixedArray[Double]]]
   seed : Int32
@@ -55,8 +48,8 @@ priv struct FunnelNextMove {
 }
 
 ///|
-/// An entry of funnel_results.json; `results` and `spans` are read twice, once
-/// for what a model alone has too.
+/// An entry of funnel_results.json; `results`, `spans` and `forecast` are read
+/// twice, once for what a model alone has too.
 #derive(FromJson)
 priv struct FunnelEntry {
   dataset : String
@@ -65,13 +58,13 @@ priv struct FunnelEntry {
   draws : Array[Array[FixedArray[Double]]]
   multipliers : FixedArray[Double]
   results : Json
-  pooled_roi : Array[GeoPooled]
+  pooled_roi : Array[GoldenPooled]
   spans : Array[Json]
   period_multipliers : FixedArray[Double]
-  period_sets : Array[GeoPeriodSet]
-  reallocation : Array[GeoReallocation]
+  period_sets : Array[GoldenPeriodSet]
+  reallocation : Array[GoldenReallocation]
   plan : FunnelPlan
-  forecast : FunnelForecast
+  forecast : Json
   held_out : Array[Double]
   next_move : FunnelNextMove?
 }
@@ -132,28 +125,6 @@ fn FunnelRun::spend(self : FunnelRun) -> Array[FixedArray[Double]] {
 }
 
 ///|
-/// Whether `got`, channel by part, is `expected`, a value per part in a row per
-/// channel.
-fn parts_close(
-  got : Array[Array[@post.Summary]],
-  expected : GoldenSummary,
-) -> Bool raise {
-  for i, parts in got {
-    for part, summary in parts {
-      guard summary_close(
-        summary,
-        expected,
-        v => item(item(v, i), part),
-        1.0e-10,
-      ) else {
-        return false
-      }
-    }
-  }
-  got.length() > 0
-}
-
-///|
 test "the results of a full funnel match funnel_results.json within 1e-10" {
   let runs = funnel_runs()
   assert_eq(runs.map(r => (r.golden.dataset, r.golden.weeks_before)), [
@@ -169,7 +140,7 @@ test "the results of a full funnel match funnel_results.json within 1e-10" {
     assert_eq(got.channels.length(), run.n_channels())
     check_results(got, @json.from_json(golden.results))
     let split : FunnelSplit = @json.from_json(golden.results)
-    let totals : FunnelRunTotals = @json.from_json(golden.results)
+    let totals : FunnelOwnTotal = @json.from_json(golden.results)
     assert_eq(got.mediators.length(), 2)
     assert_true(
       by_period_close(got.mediators.map(m => m.own), split.own, 1.0e-10),
@@ -185,13 +156,13 @@ test "the results of a full funnel match funnel_results.json within 1e-10" {
       got.channels.map(c => c.parts.map(value))
     }
     assert_true(
-      parts_close(each(p => p.contribution), split.contribution_parts),
+      rows_close(each(p => p.contribution), split.contribution_parts, 1.0e-10),
     )
-    assert_true(parts_close(each(p => p.roi), split.roi_parts))
-    assert_true(parts_close(each(p => p.share), split.share_parts))
+    assert_true(rows_close(each(p => p.roi), split.roi_parts, 1.0e-10))
+    assert_true(rows_close(each(p => p.share), split.share_parts, 1.0e-10))
     for pooled in golden.pooled_roi {
       let roi = @post.pooled_roi(draws, model, pooled.members, mediators~)
-      assert_true(summary_close(roi, pooled.roi, whole, 1.0e-10))
+      assert_true(summary_close(roi, pooled.roi, 1.0e-10))
     }
   }
 }
@@ -203,7 +174,9 @@ test "the spans, period curves, trials and reallocation of a full funnel match f
     let draws = golden.draws[0]
     let kpi = country_kpi(inputs[0])
     let spend = run.spend()
-    let alone : Array[GeoSpan] = golden.spans.map(span => @json.from_json(span))
+    let alone : Array[GoldenSpan] = golden.spans.map(span => {
+      @json.from_json(span)
+    })
     check_spans(draws, model, kpi, spend, alone, mediators~)
     let ranges = alone.map(s => (s.first, s.periods))
     let got = @post.spans(draws, model, kpi, spend, ranges, mediators~)
@@ -215,11 +188,11 @@ test "the spans, period curves, trials and reallocation of a full funnel match f
         got[j].parts.map(parts => parts.map(value))
       }
       assert_true(
-        parts_close(each(p => p.contribution), split.contribution_parts),
+        rows_close(each(p => p.contribution), split.contribution_parts, 1.0e-10),
       )
-      assert_true(parts_close(each(p => p.activity), activity_parts))
-      assert_true(parts_close(each(p => p.roi), split.roi_parts))
-      assert_true(parts_close(each(p => p.share), split.share_parts))
+      assert_true(rows_close(each(p => p.activity), activity_parts, 1.0e-10))
+      assert_true(rows_close(each(p => p.roi), split.roi_parts, 1.0e-10))
+      assert_true(rows_close(each(p => p.share), split.share_parts, 1.0e-10))
     }
     check_period_sets(
       draws,
@@ -230,22 +203,15 @@ test "the spans, period curves, trials and reallocation of a full funnel match f
       mediators~,
     )
     for want in golden.reallocation {
-      check_reallocation(draws, model, want, mediators~)
+      check_reallocation(run_reallocation(draws, model, want, mediators~), want)
     }
   }
-}
-
-///|
-/// The rows of a golden, one per period, as columns.
-fn columns(values : Array[Array[Double]]) -> Array[FixedArray[Double]] {
-  Array::makei(values[0].length(), i => column(values, i))
 }
 
 ///|
 test "the forecast of a full funnel matches funnel_results.json within 1e-10" {
   for run in funnel_runs() {
     let { golden, model, mediators, .. } = run
-    let want = golden.forecast
     let got = @post.forecast(
       golden.draws[0],
       model,
@@ -254,22 +220,13 @@ test "the forecast of a full funnel matches funnel_results.json within 1e-10" {
       noise_seed=golden.plan.noise_seed.to_uint64(),
       mediators~,
     )
-    let close = (a : Array[@post.Summary], b : GoldenSummary) => {
-      assert_true(summaries_close(a, b, 1.0e-10))
-    }
-    close(got.baseline, want.baseline)
-    close(got.expected, want.expected)
-    close(got.predicted.unwrap(), want.predicted)
-    close(got.own_totals, want.own_totals)
-    close(got.channel_totals, want.channel_totals)
-    assert_true(by_period_close(got.own, want.own, 1.0e-10))
-    assert_true(by_period_close(got.contributions, want.contributions, 1.0e-10))
-    let one = (a : @post.Summary, b : GoldenSummary) => {
-      assert_true(summary_close(a, b, whole, 1.0e-10))
-    }
-    one(got.uplift, want.uplift)
-    one(got.expected_total, want.expected_total)
-    one(got.predicted_total.unwrap(), want.predicted_total)
+    assert_true(got.predicted is Some(_))
+    check_forecast(got, @json.from_json(golden.forecast))
+    let { own, own_totals, } : FunnelForecastOwn = @json.from_json(
+      golden.forecast,
+    )
+    assert_true(by_period_close(got.own, own, 1.0e-10))
+    assert_true(summaries_close(got.own_totals, own_totals, 1.0e-10))
   }
 }
 
@@ -381,15 +338,25 @@ test "a model without mediators has no parts and no line of a mediator" {
 }
 
 ///|
+/// The error the results of these models raise, if any.
+fn refusal(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  mediators : Array[@post.Mediator],
+) -> Error? {
+  try @post.results(draws, model, [1.0], mediators~) catch {
+    error => Some(error)
+  } noraise {
+    _ => None
+  }
+}
+
+///|
 test "models that do not make a full funnel are refused" {
   let runs = funnel_runs()
   let { golden, model, mediators, .. } = runs[0]
   let refused = (mediators : Array[@post.Mediator]) => {
-    try @post.results(golden.draws[0], model, [1.0], mediators~) catch {
-      error => Some(error)
-    } noraise {
-      _ => None
-    }
+    refusal(golden.draws[0], model, mediators)
   }
   guard mediators is [first, second] else { fail("not two mediators") }
   assert_true(refused(mediators) is None)
@@ -404,6 +371,13 @@ test "models that do not make a full funnel are refused" {
       is Some(@post.MovedBy(mediator=1)),
     )
   }
+  // As many channels, but the first is reach and frequency in the mediator's model alone.
+  let { inputs, config, .. } = runs[0]
+  let other_kind = seen_once(inputs[2], [ReachFrequency, Media]).model(config~)
+  assert_true(
+    refused([first, { ..second, model: other_kind, }])
+    is Some(@post.MovedBy(mediator=1)),
+  )
   assert_true(
     refused([second, first]) is Some(@post.MediatorSeries(mediator=0)),
   )
@@ -414,14 +388,23 @@ test "models that do not make a full funnel are refused" {
   // The visits are one series for the country in both models, the searches one per geo.
   let geos = runs[2]
   let visits = geos.mediators[1]
-  let error = try
-    @post.results(geos.golden.draws[0], geos.model, [1.0], mediators=[
-      visits, visits,
-    ])
-  catch {
-    error => Some(error)
-  } noraise {
-    _ => None
-  }
+  let error = refusal(geos.golden.draws[0], geos.model, [visits, visits])
   assert_true(error is Some(@post.MediatorSeries(mediator=0)))
+}
+
+///|
+test "a mediator's model of another number of periods is refused" {
+  let { golden, inputs, model, mediators, config, } = funnel_runs()[0]
+  let draws = golden.draws[0]
+  let t = inputs[0].kpi[0].length()
+  let cut = inputs[2].head(t - 1).model(config~)
+  let shorter = [mediators[0], { ..mediators[1], model: cut, }]
+  assert_true(
+    refusal(draws, model, shorter) is Some(@post.MediatorSeries(mediator=1)),
+  )
+  // This outcome model reads the mediators' own values, but for one period less.
+  let outcome = inputs[0].head(t - 1).model(config~)
+  assert_true(
+    refusal(draws, outcome, mediators) is Some(@post.MediatorSeries(mediator=0)),
+  )
 }

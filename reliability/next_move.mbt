@@ -38,7 +38,7 @@ pub fn next_move_flags(
   if !(effective_draws >= NEXT_MOVE_ESS_SHARE * draws.to_double()) {
     flags.push(FewEffectiveDraws)
   }
-  let whole = periods_per_year.floor().to_int()
+  let whole = periods_in_year(periods_per_year)
   if n_times < whole && whole <= n_times + horizon {
     flags.push(FormChanges)
   }

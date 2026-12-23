@@ -33,46 +33,25 @@ priv struct EventGolden {
 }
 
 ///|
-/// The model of daily.json with its channel, which event.json is evaluated on.
-fn event_model() -> (@model.ModelData, FixedArray[Double]) raise {
-  let golden : DailyGolden = @json.from_json(
+/// event.json, with the model of daily.json with its channel, which it is evaluated on, and the
+/// spend of that channel.
+fn event_case() -> (EventGolden, @model.ModelData, FixedArray[Double]) raise {
+  let golden : EventGolden = @json.from_json(
+    @json.parse(@testdata.event_golden),
+  )
+  let { dataset, .. } : DailyGolden = @json.from_json(
     @json.parse(@testdata.daily_golden),
   )
-  let d = golden.dataset
-  let c = d.config
-  let config : @model.Config = {
-    n_knots: c.n_knots,
-    fourier_order: c.fourier_order,
-    period: c.period,
-    max_lag: c.max_lag,
-    season_sd: c.season_sd,
-    season_power: c.season_power,
-    group_rho: 0.0,
-    first_weekday: c.first_weekday,
-  }
-  let base = @model.base_design(d.kpi.length(), config, [])
-  let data = @model.build_model_data(
-    d.kpi,
-    [d.spend],
-    base,
-    config.max_lag,
-    coef_sd=@model.coef_sd(config, base.length()),
-  )
-  (data, d.spend)
+  (golden, dataset.model([dataset.spend]), dataset.spend)
 }
 
 ///|
 test "event_effect matches event.json within 1e-10, and the pace is its mean before" {
-  let golden : EventGolden = @json.from_json(
-    @json.parse(@testdata.event_golden),
-  )
-  let (data, spend) = event_model()
+  let (golden, data, spend) = event_case()
   assert_true(
     @num.within(@post.event_pace(spend, spend.length()), golden.pace, 1.0e-12),
   )
-  let base = Array::makei(data.n_base(), j => {
-    FixedArray::makei(golden.future_base.length(), h => golden.future_base[h][j])
-  })
+  let base = columns(golden.future_base)
   let got = @post.event_effect(
     golden.draws,
     data,
@@ -87,11 +66,9 @@ test "event_effect matches event.json within 1e-10, and the pace is its mean bef
     let found = got[j]
     assert_eq((found.first, found.days), (want.first, want.days))
     assert_true(@num.within(found.actual, want.actual, 1.0e-12))
-    assert_true(summary_close(found.baseline, want.baseline, whole, 1.0e-10))
-    assert_true(
-      summary_close(found.multiplier, want.multiplier, whole, 1.0e-10),
-    )
-    assert_true(summary_close(found.uplift, want.uplift, whole, 1.0e-10))
+    assert_true(summary_close(found.baseline, want.baseline, 1.0e-10))
+    assert_true(summary_close(found.multiplier, want.multiplier, 1.0e-10))
+    assert_true(summary_close(found.uplift, want.uplift, 1.0e-10))
   }
 }
 
@@ -122,14 +99,9 @@ test "event_pace over fewer days than the pace takes and over none" {
 
 ///|
 test "event_effect refuses an actual KPI or a segment that does not fit the plan" {
-  let golden : EventGolden = @json.from_json(
-    @json.parse(@testdata.event_golden),
-  )
-  let (data, _) = event_model()
+  let (golden, data, _) = event_case()
   let h = golden.future_base.length()
-  let base = Array::makei(data.n_base(), j => {
-    FixedArray::makei(h, i => golden.future_base[i][j])
-  })
+  let base = columns(golden.future_base)
   let run = (actual : FixedArray[Double], segments : Array[(Int32, Int32)]) => {
     Ok(
       @post.event_effect(
@@ -197,14 +169,9 @@ test "check_windows of an event of one day, and a declared period that starts wh
 
 ///|
 test "event_effect reads a segment of one day" {
-  let golden : EventGolden = @json.from_json(
-    @json.parse(@testdata.event_golden),
-  )
-  let (data, _) = event_model()
+  let (golden, data, _) = event_case()
   let h = golden.future_base.length()
-  let base = Array::makei(data.n_base(), j => {
-    FixedArray::makei(h, i => golden.future_base[i][j])
-  })
+  let base = columns(golden.future_base)
   let got = @post.event_effect(
     golden.draws[:2].to_owned(),
     data,

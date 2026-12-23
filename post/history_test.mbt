@@ -5,12 +5,12 @@ priv struct HistoryResults {
   config : GoldenConfig
   draws : Array[FixedArray[Double]]
   multipliers : FixedArray[Double]
-  results : GeoRun
-  spans : Array[GeoSpan]
+  results : GoldenResults
+  spans : Array[GoldenSpan]
   period_multipliers : FixedArray[Double]
-  period_sets : Array[GeoPeriodSet]
-  reallocation : Array[GeoReallocation]
-  forecast : Array[GeoForecast]
+  period_sets : Array[GoldenPeriodSet]
+  reallocation : Array[GoldenReallocation]
+  forecast : Array[Json]
 }
 
 ///|
@@ -32,10 +32,17 @@ test "the results with media before the KPI match history.json within 1e-10" {
       golden.period_sets,
     )
     for want in golden.reallocation {
-      check_reallocation(draws, model, want)
+      check_reallocation(run_reallocation(draws, model, want), want)
     }
     for want in golden.forecast {
-      check_forecast(want, draws, model, kpi.length(), controls, golden.config)
+      check_planned_forecast(
+        want,
+        draws,
+        model,
+        kpi.length(),
+        controls,
+        golden.config,
+      )
     }
   }
 }

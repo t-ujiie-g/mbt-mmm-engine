@@ -31,10 +31,7 @@ test "control_correlations and kpi_like_controls match controls.json: correlatio
     let r = @reliability.control_correlations(kpi, controls)
     assert_eq(r.length(), case_.correlations.length())
     for k, want in case_.correlations {
-      match want {
-        Number(x, ..) => assert_true(@num.within(r[k], x, 1.0e-12))
-        _ => assert_true(r[k].is_nan())
-      }
+      assert_true(same_number(r[k], want, 1.0e-12))
     }
     assert_eq(@reliability.kpi_like_controls(kpi, controls), case_.kpi_like)
     assert_eq(

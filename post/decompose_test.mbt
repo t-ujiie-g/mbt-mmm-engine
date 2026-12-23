@@ -10,11 +10,6 @@ priv struct DecomposeGolden {
 }
 
 ///|
-fn rows(values : Array[Array[Double]], column : Int32) -> Array[Double] {
-  values.map(row => row[column])
-}
-
-///|
 test "decompose and response_curve match decompose.json within 1e-10" {
   let golden : DecomposeGolden = @json.from_json(
     @json.parse(@testdata.decompose_golden),
@@ -31,7 +26,11 @@ test "decompose and response_curve match decompose.json within 1e-10" {
   assert_true(all_close(parts.baseline, golden.baseline, 1.0e-10))
   for i in 0..<data.n_channels() {
     assert_true(
-      all_close(parts.contributions[i], rows(golden.contributions, i), 1.0e-10),
+      all_close(
+        parts.contributions[i],
+        column(golden.contributions, i),
+        1.0e-10,
+      ),
     )
     assert_true(
       close(
@@ -56,7 +55,11 @@ test "decompose and response_curve match channels.json within 1e-10, for every k
     assert_true(all_close(parts.baseline, want.baseline, 1.0e-10))
     for i in 0..<data.n_channels() {
       assert_true(
-        all_close(parts.contributions[i], rows(want.contributions, i), 1.0e-10),
+        all_close(
+          parts.contributions[i],
+          column(want.contributions, i),
+          1.0e-10,
+        ),
       )
       assert_true(
         close(
@@ -78,6 +81,7 @@ test "contributions sum to the channel total, which is ROI times spend in KPI un
     for theta in expected.draws {
       let params = @model.constrain(theta, data)
       let draw = national_draw(theta, data)
+      let marginal = marginal_rois(theta, National(data))
       let parts = draw.decompose()
       for i in 0..<data.n_channels() {
         let total = draw.channel_total(i)
@@ -97,7 +101,7 @@ test "contributions sum to the channel total, which is ROI times spend in KPI un
           )
         } else {
           assert_true(params.roi[i].is_nan())
-          assert_true(draw.marginal_roi(i).is_nan())
+          assert_true(marginal[i].is_nan())
         }
       }
     }
@@ -151,20 +155,21 @@ test "a response curve is 0 at no spend and the channel total at the spend of th
 }
 
 ///|
-test "marginal_roi is the slope of the response curve at 1, in value per spend" {
+test "the marginal ROI is the slope of the response curve at 1, in value per spend" {
   for case_ in results_cases() {
     let (data, expected) = case_
     let params = @model.constrain(expected.draws[1], data)
     let draw = national_draw(expected.draws[1], data)
+    let marginal = marginal_rois(expected.draws[1], National(data))
     for i in 0..<data.n_channels() {
       guard data.spec.spend_total[i] > 0.0 else { continue }
       let h = 1.0e-5
       let curve = draw.response_curve(i, [1.0 - h, 1.0 + h])
       let slope = (curve[1] - curve[0]) / (2.0 * h)
       let expected_roi = slope * data.spec.kpi_value / data.spec.spend_total[i]
-      assert_true(@num.within(draw.marginal_roi(i), expected_roi, 1.0e-7))
+      assert_true(@num.within(marginal[i], expected_roi, 1.0e-7))
       if data.spec.is_rf[i] {
-        assert_true(@num.within(draw.marginal_roi(i), params.roi[i], 1.0e-12))
+        assert_true(@num.within(marginal[i], params.roi[i], 1.0e-12))
       }
     }
   }
@@ -200,7 +205,7 @@ test "without carry-over two periods of the same reach and frequency contribute 
 }
 
 ///|
-test "marginal_roi is in currency per currency whatever a unit of the KPI is worth" {
+test "the marginal ROI is in currency per currency whatever a unit of the KPI is worth" {
   let (_, expected) = results_cases()[1]
   let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
   let config = to_config(expected.config)
@@ -208,12 +213,10 @@ test "marginal_roi is in currency per currency whatever a unit of the KPI is wor
   let valued = { ..dataset, kpi_value: Some(4.0), }.model(config)
   assert_eq(valued.spec.kpi_value, 4.0)
   let theta = expected.draws[0]
-  let at_unit = national_draw(theta, unit)
-  let at_value = national_draw(theta, valued)
+  let at_unit = marginal_rois(theta, National(unit))
+  let at_value = marginal_rois(theta, National(valued))
   for i in 0..<unit.n_channels() {
     guard unit.spec.spend_total[i] > 0.0 else { continue }
-    assert_true(
-      @num.within(at_value.marginal_roi(i), at_unit.marginal_roi(i), 1.0e-12),
-    )
+    assert_true(@num.within(at_value[i], at_unit[i], 1.0e-12))
   }
 }

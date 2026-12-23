@@ -99,48 +99,26 @@ pub fn event_effect(
   guard actual.length() == horizon && actual.iter().all(v => v.is_finite()) else {
     raise ActualKpi
   }
-  for segment in segments {
-    let (first, days) = segment
-    guard days >= 1 && first >= 0 && days <= horizon - first else {
-      raise Segment(first~, days~)
-    }
-  }
+  check_segments(segments, horizon)
   let n = draws.length()
   let later = source.planned(future_base, media, frequency, horizon)
   let rng = @num.Rng::new(noise_seed, chain=0)
   let baselines = Array::makei(segments.length(), _ => FixedArray::make(n, 0.0))
-  let expected = FixedArray::make(horizon, 0.0)
   let predicted = FixedArray::make(horizon, 0.0)
   for d, theta in draws {
     let draw = source.draw(theta)
-    let { baseline, contributions, } = draw.later_parts(later)
-    for h in 0..<horizon {
-      expected[h] = baseline[h]
-    }
-    for i in 0..<c {
-      for h in 0..<horizon {
-        expected[h] += contributions[i][h]
-      }
-    }
+    let expected = draw.later_parts(later).expected()
     let noise = draw.noise[0]
     for h in 0..<horizon {
       predicted[h] = expected[h] + noise * rng.normal()
     }
     for j, segment in segments {
-      let (first, days) = segment
-      let mut sum = 0.0
-      for h in first..<(first + days) {
-        sum += predicted[h]
-      }
-      baselines[j][d] = sum
+      baselines[j][d] = sum_over(predicted, segment)
     }
   }
   segments.mapi((j, segment) => {
     let (first, days) = segment
-    let mut a = 0.0
-    for h in first..<(first + days) {
-      a += actual[h]
-    }
+    let a = sum_over(actual, segment)
     let b = baselines[j]
     let baseline = summarize(b)
     {

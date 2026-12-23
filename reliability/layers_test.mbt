@@ -63,22 +63,13 @@ test "trade_offs match layers.json: partners and flags identical, correlations w
     for i, want in case_.trade_offs {
       assert_eq(got[i].partner, want.partner)
       assert_eq(got[i].trades_off, want.trades_off)
-      assert_true(same_correlation(got[i].correlation, want.correlation))
+      assert_true(same_number(got[i].correlation, want.correlation, 1.0e-12))
       if want.trades_off {
         flagged += 1
       }
     }
   }
   assert_true(flagged > 0)
-}
-
-///|
-fn same_correlation(got : Double, want : Json) -> Bool {
-  match want {
-    Null => got.is_nan()
-    Number(w, ..) => @num.within(got, w, 1.0e-12)
-    _ => false
-  }
 }
 
 ///|

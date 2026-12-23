@@ -92,6 +92,18 @@ fn Source::per_capita(self : Source, i : Int32) -> FixedArray[Double] {
 }
 
 ///|
+/// What one unit of series `s` of channel `i` is in the model: per person of its geo, or of the
+/// country for a national channel, and over the channel's median.
+fn Source::unit_of(self : Source, i : Int32, s : Int32) -> Double {
+  let people = if self.is_nationwide(i) {
+    @num.sum(self.population)
+  } else {
+    self.population[s]
+  }
+  1.0 / people / self.spec.media_median[i]
+}
+
+///|
 /// One draw of a model with what its results need: channel totals, the parameters, `spread` the
 /// `w[g,c]` (channel by geo), `noise` per geo in KPI units, and what counts for how much: `people`
 /// one unit per person of each geo, `weights` each series' shape, `tail` the last periods in a sum.

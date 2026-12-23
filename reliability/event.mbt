@@ -68,7 +68,7 @@ pub fn event_label(
 ) -> EventLabel {
   let flags = []
   let mut level = High
-  if n_times < periods_per_year.floor().to_int() {
+  if n_times < periods_in_year(periods_per_year) {
     flags.push(ShortHistory)
     level = Low
   }

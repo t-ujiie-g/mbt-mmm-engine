@@ -20,7 +20,9 @@ priv struct FunnelTheta {
 test "the parts and curves of a full funnel's models match funnel.json within 1e-10" {
   for case_ in @testdata.funnel_cases() {
     let want : FunnelResults = @json.from_json(case_.golden)
-    let draw = @post.Source::new(case_.model).draw(want.points[0].theta)
+    let theta = want.points[0].theta
+    let draw = @post.Source::new(case_.model).draw(theta)
+    let marginal = marginal_rois(theta, case_.model)
     let parts = draw.decompose()
     assert_true(@testdata.all_within(parts.baseline, want.baseline, 1.0e-10))
     assert_eq(parts.contributions.length(), want.contributions.length())
@@ -30,9 +32,7 @@ test "the parts and curves of a full funnel's models match funnel.json within 1e
       )
       let curve = draw.response_curve(i, want.multipliers)
       assert_true(@testdata.all_within(curve, want.response_curves[i], 1.0e-10))
-      assert_true(
-        close(draw.marginal_roi(i), number(want.marginal_roi[i]), 1.0e-10),
-      )
+      assert_true(close(marginal[i], number(want.marginal_roi[i]), 1.0e-10))
     }
   }
 }

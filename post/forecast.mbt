@@ -144,6 +144,58 @@ fn Draw::later_parts(self : Draw, later : Later) -> Decomposition {
 }
 
 ///|
+/// What a mediator is expected to be in the `later` periods, and what each of its
+/// channels adds to it from the first period of the data on.
+fn Draw::later_mediator(
+  self : Draw,
+  later : Later,
+) -> (FixedArray[Double], Array[FixedArray[Double]]) {
+  let t = self.source.n_times
+  let expected = self.baseline(later.shared, later.controls, later.horizon)
+  let paths = Array::makei(self.source.n_channels(), k => {
+    let path = self.extended_contribution(k, later, 0)
+    for h in 0..<later.horizon {
+      expected[h] += path[t + h]
+    }
+    path
+  })
+  (expected, paths)
+}
+
+///|
+/// The linear channel `i` in units of the KPI before its adstock, from the
+/// history on.
+fn Draw::incoming(self : Draw, i : Int32) -> FixedArray[Double] {
+  let gain = self.total[i] / self.shape_sum(i)
+  let out = FixedArray::make(self.source.media[i][0].length(), 0.0)
+  for s, weight in self.weights[i] {
+    for t, x in self.source.media[i][s] {
+      out[t] += gain * weight * x
+    }
+  }
+  out
+}
+
+///|
+/// The split of the expected KPI in the periods after the data, `later` as each model reads them:
+/// a mediator is its own model's expected value there, never an observed one (MODEL.md "Results of
+/// a full funnel", "Forecast").
+fn FunnelDraw::ahead(self : FunnelDraw, later : Array[Later]) -> Split {
+  let outcome = self.parts[0]
+  let { baseline, contributions, } = outcome.later_parts(later[0])
+  let added = []
+  for j in 0..<self.funnel.mediators.length() {
+    let i = self.funnel.n_channels() + j
+    let (expected, paths) = self.parts[1 + j].later_mediator(later[1 + j])
+    let brought = FixedArray::make(baseline.length(), 0.0)
+    outcome.carry(i, joined(outcome.incoming(i), expected), brought)
+    contributions.push(brought)
+    added.push(paths)
+  }
+  self.split({ baseline, contributions, }, added)
+}
+
+///|
 /// The number of periods of a plan, after checking it as `forecast` does: one series of the same
 /// length per baseline column of the model, and one non-negative finite value per period for each
 /// variable of its first `c` channels and each frequency of those of reach and frequency.
@@ -187,12 +239,12 @@ fn Funnel::planned(
   frequency : Array[FixedArray[Double]],
 ) -> Array[Later] raise PlanError {
   let c = self.n_channels()
-  let spec = self.outcome.spec
+  let spec = self.sources[0].spec
   let horizon = check_plan(spec, c, future_base, media, frequency)
   let media = Array::makei(c, i => media[i])
-  let later = [self.outcome.planned(future_base, media, frequency, horizon)]
+  let later = [self.sources[0].planned(future_base, media, frequency, horizon)]
   for j, mediator in self.mediators {
-    let source = self.sources[j]
+    let source = self.sources[1 + j]
     let media = mediator.moved_by.map(i => media[i])
     let frequency = mediator.moved_by.map(i => {
       if spec.is_rf[i] {

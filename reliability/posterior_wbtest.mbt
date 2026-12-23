@@ -8,18 +8,18 @@ fn mixed_model() -> @model.ModelData raise {
 ///|
 test "effect_prior_variance: roi_sd squared, or the variance of a Beta share's logit" {
   let data = mixed_model()
-  let got = effect_prior_variance(data.spec)
   for i in 0..<data.n_channels() {
+    let got = effect_prior_variance(data.spec, i)
     if data.spec.is_share[i] {
       assert_true(
         @num.within(
-          got[i],
+          got,
           @num.trigamma(@model.SHARE_A) + @num.trigamma(@model.SHARE_B),
           1.0e-15,
         ),
       )
     } else {
-      assert_eq(got[i], data.spec.roi_sd[i] * data.spec.roi_sd[i])
+      assert_eq(got, data.spec.roi_sd[i] * data.spec.roi_sd[i])
     }
   }
 }

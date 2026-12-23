@@ -49,18 +49,11 @@ fn baseline_share(
   own : Array[Double],
   totals : FixedArray[Double],
 ) -> Double {
-  let mut b = 0.0
-  for x in baseline {
-    b += x
-  }
+  let mut b = @num.sum(baseline)
   for x in own {
     b += x
   }
-  let mut c = 0.0
-  for x in totals {
-    c += x
-  }
-  b / (b + c)
+  b / (b + @num.sum(totals))
 }
 
 ///|
@@ -74,9 +67,10 @@ pub fn results(
   mediators~ : Array[Mediator] = [],
 ) -> Results raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let { spend_total, kpi_value, kpi_total, .. } = funnel.outcome.spec
+  let outcome = funnel.sources[0]
+  let { spend_total, kpi_value, kpi_total, .. } = outcome.spec
   let n = draws.length()
-  let t = funnel.outcome.n_times
+  let t = outcome.n_times
   let c = funnel.n_channels()
   let j_all = mediators.length()
   let m = multipliers.length()

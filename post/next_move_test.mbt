@@ -50,9 +50,8 @@ fn next_move_cases() -> Array[(@model.ModelData, NextMoveEntry)] raise {
 }
 
 ///|
-/// The plan of a case, one series per channel and per baseline column.
+/// The plan of a case, one series per baseline column and per channel.
 fn next_move_plan(
-  data : @model.ModelData,
   entry : NextMoveEntry,
   want : NextMoveCase,
 ) -> (
@@ -60,14 +59,8 @@ fn next_move_plan(
   Array[FixedArray[Double]],
   Array[FixedArray[Double]],
 ) {
-  let c = data.n_channels()
-  let base = Array::makei(data.n_base(), j => column_of(entry.future_base, j))
-  let media = Array::makei(c, i => column_of(want.media, i))
-  let frequency = match entry.frequency {
-    Some(table) => Array::makei(c, i => column_of(table, i))
-    None => []
-  }
-  (base, media, frequency)
+  let frequency = entry.frequency.map_or([], columns)
+  (columns(entry.future_base), columns(want.media), frequency)
 }
 
 ///|
@@ -76,7 +69,7 @@ test "next_move matches next_move.json within 1e-9" {
   for case_ in next_move_cases() {
     let (data, entry) = case_
     for want in entry.cases {
-      let (base, media, frequency) = next_move_plan(data, entry, want)
+      let (base, media, frequency) = next_move_plan(entry, want)
       let got = @post.next_move(
         entry.draws,
         data,
@@ -117,7 +110,7 @@ test "a plan of no periods leaves every interval as it is" {
 test "next_move follows its seed, and refuses no draws, no replication and a bad plan" {
   let (data, entry) = next_move_cases()[0]
   let want = entry.cases[0]
-  let (base, media, _) = next_move_plan(data, entry, want)
+  let (base, media, _) = next_move_plan(entry, want)
   let draws = entry.draws[:40].to_owned()
   let run = seed => {
     @post.next_move(draws, data, base, media, seed~, replications=4)
@@ -151,7 +144,7 @@ test "next_move follows its seed, and refuses no draws, no replication and a bad
 ///|
 test "next_move takes a single draw and a single replication" {
   let (data, entry) = next_move_cases()[0]
-  let (base, media, _) = next_move_plan(data, entry, entry.cases[0])
+  let (base, media, _) = next_move_plan(entry, entry.cases[0])
   let one = @post.next_move(
     [entry.draws[0]],
     data,
@@ -182,7 +175,7 @@ test "next_move takes a single draw and a single replication" {
 ///|
 test "an interval of no width before has no ratio" {
   let (data, entry) = next_move_cases()[0]
-  let (base, media, _) = next_move_plan(data, entry, entry.cases[0])
+  let (base, media, _) = next_move_plan(entry, entry.cases[0])
   let same = Array::make(20, entry.draws[0])
   let got = @post.next_move(same, data, base, media, seed=7, replications=2)
   for ratio in got.ratio {

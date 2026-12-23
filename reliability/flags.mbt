@@ -93,6 +93,16 @@ pub fn Level::name(self : Level) -> String {
 }
 
 ///|
+/// The lower of two labels (MODEL.md "Layers").
+fn Level::lower(self : Level, other : Level) -> Level {
+  match (self, other) {
+    (Low, _) | (_, Low) => Low
+    (Medium, _) | (_, Medium) => Medium
+    _ => High
+  }
+}
+
+///|
 /// What lowers a channel's label (MODEL.md "Reliability labels" says where each comes from). The
 /// order is that of the bits of the engine's flag word (FORMATS.md "Engine exports"), which the
 /// worker glue reads by position: a new flag goes at the end.
