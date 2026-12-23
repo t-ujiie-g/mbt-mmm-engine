@@ -64,18 +64,18 @@ fn geo_table(
     { name: control.source, values, }
   })
   controls.push_iter(interval_controls(spec, starts, period).iter())
-  let table : Prepared = {
-    period,
-    periods_per_year: period.periods_per_year(),
+  let kpi = kpi.flatten()
+  let table = assembled(
+    spec,
+    used,
     starts,
-    kpi: kpi.flatten(),
-    channels,
-    controls,
-    left_out,
-    dropped_days: dropped_days(used, starts, period, history),
-    spread: spread(used, period),
-    overlap_days: overlaps(spec),
-  }
+    period,
+    history,
+    kpi~,
+    channels~,
+    controls~,
+    left_out~,
+  )
   (table, national_only)
 }
 

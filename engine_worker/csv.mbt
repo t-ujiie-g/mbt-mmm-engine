@@ -2,6 +2,11 @@
 // rows split into channels (FORMATS.md "Input files", "Column roles").
 
 ///|
+/// The most UTF-8 bytes a file of `MAX_FILE_BYTES` can become: a half-width katakana is one byte in
+/// Shift_JIS and three in UTF-8 (FORMATS.md "Input files", "Limits").
+const MAX_TEXT_BYTES : Int32 = 3 * @table.MAX_FILE_BYTES
+
+///|
 /// The CSV file read last: its rows, the header first.
 let csv : Ref[@table.CsvTable?] = Ref(None)
 
@@ -12,7 +17,7 @@ let csv : Ref[@table.CsvTable?] = Ref(None)
 #export_name("mmm_read_csv")
 pub fn read_csv(delimiter : Int32) -> Int32 {
   csv.val = None
-  guard @wasmio.input_length() <= @table.MAX_FILE_BYTES else {
+  guard @wasmio.input_length() <= MAX_TEXT_BYTES else {
     return refused_csv(TooLarge)
   }
   let text = @utf8.decode(@wasmio.input_bytes()) catch {
@@ -160,18 +165,35 @@ fn read_groups(r : @wasmio.Reader) -> Array[(String, String)] {
 }
 
 ///|
-/// Splits the long rows of the CSV file read last by the values of column
-/// `column` (FORMATS.md "Column roles", `split`). Returns the number of bytes,
-/// `ERROR_PREPARE`, or `ERROR_INPUT` for input that does not match its rows.
-#export_name("mmm_split")
-pub fn split(column : Int32) -> Int32 {
-  guard file_with([column]) is Some(read) else { return ERROR_INPUT }
+/// The long rows in the input of a split: their days, values and groups, or `None` when it is not
+/// packed so or has not one day and one value per data row of `read`.
+fn split_input(read : @table.CsvTable) -> SplitInput? {
   let n = read.rows.length() - 1
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
   let days = r.i32s()
   let values = r.f64s().map(nan_to_none)
   let groups = read_groups(r)
   guard r.ok() && r.at_end() && days.length() == n && values.length() == n else {
+    return None
+  }
+  Some({ days, values, groups, })
+}
+
+///|
+priv struct SplitInput {
+  days : Array[Int32]
+  values : Array[Double?]
+  groups : Array[(String, String)]
+}
+
+///|
+/// Splits the long rows of the CSV file read last by the values of column
+/// `column` (FORMATS.md "Column roles", `split`). Returns the number of bytes,
+/// `ERROR_PREPARE`, or `ERROR_INPUT` for input that does not match its rows.
+#export_name("mmm_split")
+pub fn split(column : Int32) -> Int32 {
+  guard file_with([column]) is Some(read) &&
+    split_input(read) is Some({ days, values, groups, }) else {
     return ERROR_INPUT
   }
   let cells = column_cells(read, column)

@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # entry.test.mjs imports TypeScript from npm/src, which Node strips from 22.18 on.
+      # inputs.test.mjs imports TypeScript from npm/src, which Node strips from 22.18 on.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -50,7 +50,7 @@ jobs:
       - name: moon test (js)
         run: moon test --target js
       - name: The wasm-gc entry in Node (engine_worker/js)
-        run: node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs
+        run: node --test engine_worker/js/*.test.mjs
       - name: moon fmt
         run: moon fmt --check
       - name: Public interfaces (.mbti) are up to date

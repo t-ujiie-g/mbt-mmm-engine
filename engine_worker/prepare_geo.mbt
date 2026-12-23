@@ -23,15 +23,8 @@ pub fn read_geos(column : Int32) -> Int32 {
 /// Returns the number of bytes, `ERROR_PREPARE`, or `ERROR_INPUT`.
 #export_name("mmm_split_geos")
 pub fn split_geos(column : Int32, geo_column : Int32) -> Int32 {
-  guard file_with([column, geo_column]) is Some(read) else {
-    return ERROR_INPUT
-  }
-  let n = read.rows.length() - 1
-  let r = @wasmio.Reader::new(@wasmio.input_bytes())
-  let days = r.i32s()
-  let values = r.f64s().map(nan_to_none)
-  let groups = read_groups(r)
-  guard r.ok() && r.at_end() && days.length() == n && values.length() == n else {
+  guard file_with([column, geo_column]) is Some(read) &&
+    split_input(read) is Some({ days, values, groups, }) else {
     return ERROR_INPUT
   }
   let (names, geos, parts) = @table.split_geos(

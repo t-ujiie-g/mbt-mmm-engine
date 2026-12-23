@@ -24,7 +24,7 @@ extern "wasm" fn memory_grow(pages : Int32) -> Int32 =
 
 ///|
 /// Where input starts: one 64 KiB page in.
-pub const PAGE : Int32 = 65536
+const PAGE : Int32 = 65536
 
 ///|
 /// The largest input accepted, in bytes: a series is at most a few thousand
@@ -33,7 +33,7 @@ pub const MAX_INPUT_BYTES : Int32 = 256 * 1024 * 1024
 
 ///|
 /// The largest output written, in bytes.
-pub const MAX_OUTPUT_BYTES : Int32 = 512 * 1024 * 1024
+const MAX_OUTPUT_BYTES : Int32 = 512 * 1024 * 1024
 
 ///|
 let input_len : Ref[Int32] = Ref(0)

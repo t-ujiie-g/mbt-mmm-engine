@@ -65,6 +65,12 @@ export interface Source {
   values: ArrayLike<number | null>;
 }
 
+/**
+ * The kinds of a channel the engine reads: `search` gives `no_search_volume` without a control of
+ * the volume of search queries, `brand_search` and `retargeting` give `demand_harvesting`.
+ */
+export type FlaggedKind = "search" | "brand_search" | "retargeting";
+
 /** A channel and the sources it is made of (FORMATS.md "Channels"). */
 export interface ChannelSpec {
   name: string;
@@ -74,7 +80,8 @@ export interface ChannelSpec {
   media: string[];
   reach: string | null;
   frequency: string | null;
-  kind: string;
+  /** One of `FLAGGED_KINDS`, which can give the channel a flag, or any other text, which gives none. */
+  kind: FlaggedKind | (string & {});
   outcome: boolean;
 }
 

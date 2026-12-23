@@ -40,8 +40,9 @@ fn flag_bit(flag : @reliability.Flag) -> Int32 {
 }
 
 ///|
-fn flag_word(flags : Array[@reliability.Flag]) -> Double {
-  flags.fold(init=0, (word, flag) => word | (1 << flag_bit(flag))).to_double()
+/// The word of `flags`, each at the bit `bit_of` gives it.
+fn[Flag] flag_word(flags : Array[Flag], bit_of : (Flag) -> Int32) -> Double {
+  flags.fold(init=0, (word, flag) => word | (1 << bit_of(flag))).to_double()
 }
 
 ///|

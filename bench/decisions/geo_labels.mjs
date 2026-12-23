@@ -78,7 +78,7 @@ function runTrial(e, trial) {
   whole.channels.forEach((c, i) => Object.assign(c, { engine_label: results.channels[i].reliability.label, engine_flags: results.channels[i].reliability.flags }));
 
   const channels = trial.spend.map((spend) => ({ variable: "media", effect: "roi", spend, media: spend, frequency: null }));
-  const params = glue.buildGeo(e, { kpi: trial.kpi, population: trial.population, controls: [], channels, periodsPerYear: trial.periods_per_year });
+  const params = glue.build(e, { kpi: trial.kpi, population: trial.population, controls: [], channels, periodsPerYear: trial.periods_per_year });
   const chains = Array.from({ length: sampler.chains }, (_, c) => glue.chain(e, chainOptions(sampler, c)));
   const geo = measured(chains, params, C, kpiTotal, spendTotals, roiSd);
   // log_eta follows the national vector (MODEL.md "Parameter vector").

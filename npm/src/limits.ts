@@ -1,6 +1,6 @@
 // The limits the engine holds inputs and runs to (FORMATS.md "Engine exports", `mmm_limits`),
 // copied so that a page can word its messages without starting the engine. The copy is checked
-// against the engine's own constants by engine_worker/js/entry.test.mjs.
+// against the engine's own constants by engine_worker/js/inputs.test.mjs.
 
 /** The engine's limits, in the order `mmm_limits` writes them. */
 export const LIMITS = {

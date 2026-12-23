@@ -28,13 +28,41 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     }
   }
   let (channels, history) = with_history(spec, kept, starts, period)
+  let controls = prepare_controls(spec, starts, period)
+  assembled(
+    spec,
+    used,
+    starts,
+    period,
+    history,
+    kpi=kpi_values,
+    channels~,
+    controls~,
+    left_out~,
+  )
+}
+
+///|
+/// The table of the series prepared, with what is reported of the sources `used` (FORMATS.md
+/// "Data preparation", 10); `history` as `with_history` gives it.
+fn assembled(
+  spec : Spec,
+  used : Array[Source],
+  starts : Array[Int32],
+  period : Granularity,
+  history : Array[(String, Int32)],
+  kpi~ : Array[Double],
+  channels~ : Array[PreparedChannel],
+  controls~ : Array[PreparedControl],
+  left_out~ : Array[String],
+) -> Prepared raise PrepareError {
   {
     period,
     periods_per_year: period.periods_per_year(),
     starts,
-    kpi: kpi_values,
+    kpi,
     channels,
-    controls: prepare_controls(spec, starts, period),
+    controls,
     left_out,
     dropped_days: dropped_days(used, starts, period, history),
     spread: spread(used, period),
