@@ -18,7 +18,7 @@ compare the engine with other implementations. The third-party code that is dist
   the media effects with non-centred deviations, the intercepts per geo with a baseline geo, the
   hierarchy of the control coefficients and the defaults of their priors (MODEL.md "Geography").
   No code of Meridian is copied. The geo datasets of `bench/fixtures/synthetic/` (`geo_small`,
-  `geo_skewed`) are drawn by `synthetic.py` from seeded generators; their populations are invented.
+  `geo_skewed`) are drawn by `synthetic_geo.py` from seeded generators; their populations are invented.
 - `diagnostics_reference.py`, `rhat` and `ess_bulk`: the algorithms of Vehtari, Gelman, Simpson,
   Carpenter and Buerkner, "Rank-normalization, folding, and localization: An improved R-hat for
   assessing convergence of MCMC" (Bayesian Analysis, 2021), written to compute as ArviZ
@@ -48,7 +48,7 @@ SciPy (BSD 3-Clause), PyMC (Apache License 2.0), PyTensor (BSD 3-Clause), ArviZ 
 
 - `bench/fixtures/synthetic/`: the CSV datasets, `weekly_10ch_mixed.json` (the description of
   that dataset's channels) and `event_base_large_0.json` (a daily event trial), written by
-  `bench/reference/make_fixtures.py` with `synthetic.py` from seeded random numbers. No external
+  `bench/reference/make_fixtures.py` with `synthetic*.py` and `trials.py` from seeded random numbers. No external
   or real data.
 
 ## Development dependencies

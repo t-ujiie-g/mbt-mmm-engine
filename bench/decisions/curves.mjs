@@ -8,7 +8,7 @@ import { option } from "../lib/args.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { nearestRank, share } from "../lib/stats.mjs";
 import { DEFINITIONS, SEED, answerJobs, judged, modelOf, readTrials, runAll, sample, summarised, trialData } from "../lib/trials.mjs";
-import { LEVELS } from "../../engine_worker/js/engine.mjs";
+import { LEVELS } from "../../engine_worker/js/codes.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const MULTIPLIERS = [0.5, 1, 1.5, 2, 3, 5];

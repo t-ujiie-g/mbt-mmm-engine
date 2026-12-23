@@ -7,7 +7,8 @@ import { writeResult } from "../lib/results.mjs";
 import { nearestRank } from "../lib/stats.mjs";
 import { DEFINITIONS, SEED, answerJobs, fullRun, judged, modelOf, rates, runAll, trialData } from "../lib/trials.mjs";
 import { EVALUATION_SAMPLERS, PERIODS_PER_YEAR, evaluated, rates as eventRates } from "../lib/event.mjs";
-import * as glue from "../../engine_worker/js/engine.mjs";
+import { LEVELS } from "../../engine_worker/js/codes.mjs";
+import { eventLabel } from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const MEASURES = ["level", "log", "change", "rest"];
@@ -36,11 +37,11 @@ function run(e, job) {
     };
   }
   const r = evaluated(e, trial, control.series === null ? [] : [control.series]);
-  const label = glue.eventLabel(e, r.days_fitted, PERIODS_PER_YEAR, r.checks.map((c) => [c.engine.q05, c.engine.q95]));
+  const label = eventLabel(e, r.days_fitted, PERIODS_PER_YEAR, r.checks.map((c) => [c.engine.q05, c.engine.q95]));
   return { ...head, lift: trial.lift, days_fitted: r.days_fitted, event: r.event, checks: r.checks, label: label.label, flags: label.flags };
 }
 
-const capped = (label, cap) => (glue.LEVELS.indexOf(label) < glue.LEVELS.indexOf(cap) ? cap : label);
+const capped = (label, cap) => (LEVELS.indexOf(label) < LEVELS.indexOf(cap) ? cap : label);
 
 if (!isMainThread) answerJobs(run);
 else {
