@@ -142,7 +142,7 @@ pub fn push_control(national : Int32, kind : Int32) -> Int32 {
 /// (FORMATS.md "Engine exports"). Returns the number of channels, or `ERROR_INPUT`.
 #export_name("mmm_push_channel")
 pub fn push_channel(
-  reach_frequency : Int32,
+  variable : Int32,
   share : Int32,
   flags : Int32,
   national : Int32,
@@ -151,7 +151,7 @@ pub fn push_channel(
   let values = @wasmio.input_f64s()
   guard pushed_rows(national) is Some(rows) &&
     channel_fits(values.length(), rows, history) &&
-    channel_of(reach_frequency, share, values) is Some(channel) &&
+    channel_of(variable, share, values) is Some(channel) &&
     input_flags_of(flags) is Some(channel_flags) else {
     return ERROR_INPUT
   }
@@ -182,21 +182,29 @@ fn channel_fits(length : Int32, rows : Int32, history : Int32) -> Bool {
 }
 
 ///|
-/// The channel whose priors start `values`: of reach and frequency when
-/// `reach_frequency` is 1, with a share for an effect when `share` is 1; `None`
-/// when either is not 0 or 1.
+/// The variable an export takes as a number, or `None`: 0 `Media`, 1 `ReachFrequency`, 2 `Linear`.
+fn variable_of(code : Int32) -> @model.Variable? {
+  match code {
+    0 => Some(Media)
+    1 => Some(ReachFrequency)
+    2 => Some(Linear)
+    _ => None
+  }
+}
+
+///|
+/// The channel of the variable numbered `variable` whose priors start `values`, with a share for an
+/// effect when `share` is 1; `None` when either is not one of its values.
 fn channel_of(
-  reach_frequency : Int32,
+  variable : Int32,
   share : Int32,
   values : FixedArray[Double],
 ) -> @model.Channel? {
-  guard reach_frequency is (0 | 1) && share is (0 | 1) else { return None }
+  guard variable_of(variable) is Some(variable) && share is (0 | 1) else {
+    return None
+  }
   Some({
-    variable: if reach_frequency == 1 {
-      ReachFrequency
-    } else {
-      Media
-    },
+    variable,
     effect: if share == 1 {
       Share
     } else {

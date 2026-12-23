@@ -1,7 +1,7 @@
 // The engine's exports on a model as functions of plain values (docs/dev/FORMATS.md "Engine
 // exports"): the layouts each export reads and writes, in one place for the worker and the tests.
 // Uses nothing but the web platform. The exports on files and tables are in table.mjs.
-import { ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
+import { ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, VARIABLES, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
 import { writeInput } from "./host.mjs";
 
 // The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
@@ -12,7 +12,7 @@ const CURRENCY_KPI_VALUE = 1;
 const CHAIN_STEP = 25;
 
 export function defaultPriors(e, variable) {
-  const values = f64s(e, e.mmm_default_priors(variable === "reach_frequency" ? 1 : 0));
+  const values = f64s(e, e.mmm_default_priors(VARIABLES.indexOf(variable)));
   return Object.fromEntries(PRIOR_KEYS.map((key, i) => [key, values[i]]));
 }
 
@@ -136,7 +136,7 @@ export function build(e, model) {
       ...withHistory(rows(frequency), c.frequencyHistory, H),
     ]);
     const flags = (c.flags ?? []).filter((flag) => !(perGeo && flag === NATIONAL_ONLY));
-    check(e, e.mmm_push_channel(c.variable === "reach_frequency" ? 1 : 0, c.effect === "share" ? 1 : 0, flagWord(flags), national ? 1 : 0, H));
+    check(e, e.mmm_push_channel(VARIABLES.indexOf(c.variable), c.effect === "share" ? 1 : 0, flagWord(flags), national ? 1 : 0, H));
   }
   return buildPushed(e, model, T);
 }

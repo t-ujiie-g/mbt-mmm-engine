@@ -3,16 +3,11 @@
 
 ///|
 /// Writes the default priors of a channel, `@model.PRIORS_PER_CHANNEL` f64s in the
-/// order `mmm_push_channel` reads them; `reach_frequency` is 0 or 1. Returns
-/// their number, or `ERROR_INPUT`.
+/// order `mmm_push_channel` reads them, of the `variable` it takes. Returns their
+/// number, or `ERROR_INPUT`.
 #export_name("mmm_default_priors")
-pub fn default_priors(reach_frequency : Int32) -> Int32 {
-  guard reach_frequency is (0 | 1) else { return ERROR_INPUT }
-  let variable : @model.Variable = if reach_frequency == 1 {
-    ReachFrequency
-  } else {
-    Media
-  }
+pub fn default_priors(variable : Int32) -> Int32 {
+  guard variable_of(variable) is Some(variable) else { return ERROR_INPUT }
   written(@model.Priors::default(variable~).to_array())
 }
 

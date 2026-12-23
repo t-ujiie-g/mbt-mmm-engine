@@ -295,14 +295,14 @@ test("a geo dataset's inputs are checked against its geos and periods, and its d
   const spend = model.channels[0].spend.flatMap((row) => Array.from(row));
   const perGeo = [...priors, ...spend, ...spend, ...spend.map(() => 0)];
   const national = [...priors, ...spend.slice(0, T), ...spend.slice(0, T), ...spend.slice(0, T).map(() => 0)];
-  const pushed = (values, reachFrequency, isNational) => {
+  const pushed = (values, variable, isNational) => {
     writeInput(engine, values);
-    return engine.mmm_push_channel(reachFrequency, 0, 0, isNational, 0);
+    return engine.mmm_push_channel(variable, 0, 0, isNational, 0);
   };
   assert.equal(pushed(perGeo, 0, 1), ERROR_INPUT);
   assert.equal(pushed(national, 0, 0), ERROR_INPUT);
   assert.equal(pushed(perGeo, 0, 2), ERROR_INPUT);
-  assert.equal(pushed(perGeo, 2, 0), ERROR_INPUT);
+  assert.equal(pushed(perGeo, 3, 0), ERROR_INPUT);
   assert.equal(pushed(perGeo, 0, 0), 1);
   // No population yet, then one that is not positive.
   assert.equal(buildPushed(), ERROR_INPUT);
