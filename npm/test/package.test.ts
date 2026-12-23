@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import * as glue from "../../engine_worker/js/engine.mjs";
-import { EFFECTS, EVENT_FLAGS, FLAGS, GRANULARITIES, INPUT_FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, ROLES, VARIABLES } from "../src/names.ts";
+import * as codes from "../../engine_worker/js/codes.mjs";
+import { EFFECTS, FLAGGED_KINDS, GRANULARITIES, LEVELS, NATIONAL_ONLY, VARIABLES } from "../src/names.ts";
 import { DEFAULT_SAMPLER, MAX_CHAINS, MAX_TRANSITIONS, isWhole, samplerSettings } from "../src/settings.ts";
 import { ENGINE_VERSION } from "../src/version.ts";
 
@@ -34,29 +34,51 @@ test("the engine version is the version of moon.mod", () => {
   assert.equal(source("moon.mod").match(/^version = "([^"]+)"$/m)?.[1], ENGINE_VERSION);
 });
 
-test("each list of names is the glue's, the engine's in the order of its codes, and the union of types.ts", () => {
-  const lists: [readonly string[], readonly string[], string[], string][] = [
-    [LEVELS, glue.LEVELS, byCode("level_code", namesOf("reliability/flags.mbt", "Level")), "Level"],
-    [FLAGS, glue.FLAGS, byCode("flag_bit", namesOf("reliability/flags.mbt", "Flag")), "Flag"],
-    [INPUT_FLAGS, glue.INPUT_FLAGS, byCode("input_flag_code", snake), "InputFlag"],
-    [NEXT_MOVE_FLAGS, glue.NEXT_MOVE_FLAGS, byCode("next_move_bit", namesOf("reliability/next_move.mbt", "NextMoveFlag")), "NextMoveFlag"],
-    [EVENT_FLAGS, glue.EVENT_FLAGS, byCode("event_bit", namesOf("reliability/event.mbt", "EventFlag")), "EventFlag"],
-    [ROLES, glue.ROLES, byCode("role_code", snake), "Role"],
-    [GRANULARITIES, glue.GRANULARITIES, byCode("granularity_code", (v) => ({ Daily: "day", Weekly: "week", Monthly: "month" })[v] ?? v), "Granularity"],
+// The keys of an interface of types.ts, in order.
+const keysOf = (name: string) => [...(source("npm/src/types.ts").match(new RegExp(`export interface ${name} \\{([^}]+)\\}`))?.[1] ?? "").matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1]);
+
+test("each list of names of the glue is the engine's in the order of its codes, and the union of types.ts", () => {
+  const lists: [readonly string[], string[], string][] = [
+    [codes.LEVELS, byCode("level_code", namesOf("reliability/flags.mbt", "Level")), "Level"],
+    [codes.FLAGS, byCode("flag_bit", namesOf("reliability/flags.mbt", "Flag")), "Flag"],
+    [codes.INPUT_FLAGS, byCode("input_flag_code", snake), "InputFlag"],
+    [codes.NEXT_MOVE_FLAGS, byCode("next_move_bit", namesOf("reliability/next_move.mbt", "NextMoveFlag")), "NextMoveFlag"],
+    [codes.EVENT_FLAGS, byCode("event_bit", namesOf("reliability/event.mbt", "EventFlag")), "EventFlag"],
+    [codes.ROLES, byCode("role_code", snake), "Role"],
+    [codes.GRANULARITIES, byCode("granularity_code", (v) => ({ Daily: "day", Weekly: "week", Monthly: "month" })[v] ?? v), "Granularity"],
   ];
-  for (const [list, ofGlue, ofEngine, type] of lists) {
-    assert.ok(list.length > 0, type);
-    assert.deepEqual([...list], [...ofGlue], type);
-    assert.deepEqual([...list], ofEngine, type);
-    assert.deepEqual([...list], union(type), type);
+  for (const [ofGlue, ofEngine, type] of lists) {
+    assert.ok(ofGlue.length > 0, type);
+    assert.deepEqual([...ofGlue], ofEngine, type);
+    assert.deepEqual([...ofGlue], union(type), type);
   }
-  assert.deepEqual([...PRIOR_KEYS], [...glue.PRIOR_KEYS]);
+  assert.deepEqual([[...LEVELS], [...GRANULARITIES]], [codes.LEVELS, codes.GRANULARITIES]);
   // What a geo table says of a national channel is not one of the flags a label reads.
-  assert.deepEqual([[NATIONAL_ONLY], [glue.NATIONAL_ONLY]], [union("GeoInputFlag"), union("GeoInputFlag")]);
-  assert.ok(!([...FLAGS, ...INPUT_FLAGS] as string[]).includes(NATIONAL_ONLY));
+  assert.deepEqual([[NATIONAL_ONLY], [codes.NATIONAL_ONLY]], [union("GeoInputFlag"), union("GeoInputFlag")]);
+  assert.ok(![...codes.FLAGS, ...codes.INPUT_FLAGS].includes(NATIONAL_ONLY));
   // The glue codes a variable and an effect by their place in these lists.
-  assert.deepEqual([...VARIABLES], ["media", "reach_frequency"]);
-  assert.deepEqual([...EFFECTS], ["roi", "share"]);
+  assert.deepEqual([[...VARIABLES], union("Variable")], [["media", "reach_frequency"], ["media", "reach_frequency"]]);
+  assert.deepEqual([[...EFFECTS], union("Effect")], [["roi", "share"], ["roi", "share"]]);
+});
+
+test("the fields of the priors are the engine's, in the order it reads them", () => {
+  const read = source("model/priors.mbt").match(/fn Priors::to_array\([^)]*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+  assert.deepEqual([...codes.PRIOR_KEYS], [...read.matchAll(/self\.(\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...codes.PRIOR_KEYS], keysOf("Priors"));
+});
+
+test("the error codes of the glue are the engine's", () => {
+  const constants = [...source("engine_worker/io.mbt").matchAll(/^pub const ERROR_(\w+) : Int32 = (-\d+)$/gm)];
+  assert.ok(constants.length > 0);
+  assert.deepEqual(codes.ERRORS, Object.fromEntries(constants.map((m) => [m[1].toLowerCase(), Number(m[2])])));
+});
+
+test("the kinds of a channel that give it a flag are the engine's", () => {
+  const spec = source("table/spec.mbt");
+  const search = spec.match(/^pub const SEARCH : String = "(\w+)"$/m)?.[1];
+  const demand = [...(spec.match(/^pub let demand_kinds [^=]*= \[([^\]]*)\]$/m)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...FLAGGED_KINDS], [search, ...demand]);
+  assert.deepEqual([...FLAGGED_KINDS], union("FlaggedKind"));
 });
 
 test("the sampler's defaults are the engine's constants", () => {

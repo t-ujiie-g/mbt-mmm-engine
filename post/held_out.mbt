@@ -154,11 +154,11 @@ pub fn held_out(
   let funnel = Funnel::new(draws, model, mediators.map(m => m.0))
   let c = funnel.n_channels()
   let later = [
-    funnel.outcome.happened(config, controls, actual, c, horizon, per_capita),
+    funnel.sources[0].happened(config, controls, actual, c, horizon, per_capita),
   ]
   for j, entry in mediators {
     let (_, { controls, per_capita, actual, }) = entry
-    let source = funnel.sources[j]
+    let source = funnel.sources[1 + j]
     let c = source.n_channels()
     later.push(
       source.happened(config, controls, actual, c, horizon, per_capita),
@@ -166,13 +166,7 @@ pub fn held_out(
   }
   let sums = FixedArray::make(horizon, 0.0)
   for d in 0..<draws.length() {
-    let split = funnel.draw(d).ahead(later)
-    let brought = Array::makei(c, i => split.total(i))
-    for h in 0..<horizon {
-      let mut expected = split.baseline[h]
-      for series in [..brought, ..split.own] {
-        expected += series[h]
-      }
+    for h, expected in funnel.draw(d).ahead(later).expected() {
       sums[h] += expected
     }
   }

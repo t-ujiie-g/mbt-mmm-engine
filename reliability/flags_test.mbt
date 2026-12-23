@@ -30,27 +30,29 @@ test "label: what makes a channel low, medium or high" {
   assert_eq(label(High, [DemandHarvesting]), Medium)
   assert_eq(label(High, [DivergentTransitions]), Medium)
   assert_eq(label(High, [FewActivePeriods]), Medium)
-  let lowering : Array[@reliability.Flag] = [
+  let lowering = every_flag().filter(flag => label(High, [flag]) == Low)
+  assert_eq(lowering, [
+    ReportedOutcome,
     PriorDominated,
     WideInterval,
     NotConverged,
-    ReportedOutcome,
     ManyDivergentTransitions,
     SeasonalOverlap,
     SeasonUnchecked,
     SmallEffect,
     ReportedKpi,
     NegativeBaseline,
-  ]
+    KpiLikeControl,
+  ])
   for flag in lowering {
-    assert_eq(label(High, [flag]), Low)
     assert_eq(label(Medium, [Collinear, flag]), Low)
   }
 }
 
 ///|
-test "every flag and level has the name MODEL.md gives it" {
-  let flags : Array[@reliability.Flag] = [
+/// Every flag, in the order of its declaration.
+fn every_flag() -> Array[@reliability.Flag] {
+  [
     FewActivePeriods,
     LowVariation,
     Collinear,
@@ -68,14 +70,20 @@ test "every flag and level has the name MODEL.md gives it" {
     DemandHarvesting,
     ReportedKpi,
     NegativeBaseline,
+    TradesOff,
     KpiLikeControl,
     NoGeoVariation,
   ]
+}
+
+///|
+test "every flag and level has the name MODEL.md gives it" {
+  let flags = every_flag()
   assert_eq(flags.map(flag => flag.name()), [
     "few_active_periods", "low_variation", "collinear", "reported_outcome", "no_search_volume",
     "prior_dominated", "wide_interval", "moderate_interval", "not_converged", "divergent_transitions",
     "many_divergent_transitions", "seasonal_overlap", "season_unchecked", "small_effect",
-    "demand_harvesting", "reported_kpi", "negative_baseline", "kpi_like_control",
+    "demand_harvesting", "reported_kpi", "negative_baseline", "trades_off", "kpi_like_control",
     "no_geo_variation",
   ])
   let levels : Array[@reliability.Level] = [High, Medium, Low]

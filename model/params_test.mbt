@@ -42,6 +42,6 @@ test "constrain refuses a theta of the wrong length" {
     [[1.0, 1.0], [0.0, 1.0]],
     2,
   )
-  let short = Ok(@model.constrain([0.0, 0.0, 0.0], data)) catch { e => Err(e) }
-  assert_true(short is Err(ThetaLength(expected=6, got=3)))
+  let short = refusal(() => @model.constrain([0.0, 0.0, 0.0], data))
+  assert_true(short is Some(@model.ThetaLength(expected=6, got=3)))
 }

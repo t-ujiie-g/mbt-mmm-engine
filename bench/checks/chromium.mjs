@@ -10,6 +10,7 @@ import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
+import * as tables from "../../engine_worker/js/table.mjs";
 import { checkGeo } from "./chromium_geo.mjs";
 
 buildPackage();
@@ -44,11 +45,11 @@ const strict = await serve(STRICT);
 function inNode() {
   const wasm = readFileSync(join(dist, "engine.wasm"));
   return instantiate(wasm).then((e) => {
-    const file = engine.readCsv(e, new Uint8Array(csv));
-    const dates = engine.readDates(e, 0);
-    const columns = [1, 2, 3, 4, 5].map((c) => Array.from(engine.readNumbers(e, c).values));
+    const file = tables.readCsv(e, new Uint8Array(csv));
+    const dates = tables.readDates(e, 0);
+    const columns = [1, 2, 3, 4, 5].map((c) => Array.from(tables.readNumbers(e, c).values));
     const roles = ["kpi", "spend", "spend", "spend", "control"];
-    const table = engine.prepare(e, {
+    const table = tables.prepare(e, {
       sources: roles.map((role, i) => ({ name: file.header[i + 1], role, granularity: "week", days: dates.days, values: columns[i] })),
       channels: file.header.slice(2, 5).map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
       controls: [{ source: file.header[5], mean: false, search_volume: false }],

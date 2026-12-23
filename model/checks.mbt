@@ -1,4 +1,34 @@
 ///|
+/// A series handed to the model: the KPI, or the spend, variable, frequency
+/// or base column with this index.
+pub(all) enum Series {
+  Kpi
+  Spend(Int32)
+  Media(Int32)
+  Frequency(Int32)
+  Base(Int32)
+}
+
+///|
+/// Inputs no model can be built from (MODEL.md "Input errors"). `Series` names
+/// the series at fault and `channel` the channel; `CoefSd` is for prior widths
+/// of the baseline that are not one positive, finite number per column.
+pub suberror DataError {
+  SeriesLength(Series)
+  NotFinite(Series)
+  Negative(Series)
+  MaxLag(Int32)
+  History(Int32)
+  KpiValue
+  FrequencyWithoutReach(channel~ : Int32)
+  ShareOfNoKpi(channel~ : Int32)
+  SeasonPrior
+  CoefSd
+  GroupRho
+  Group
+}
+
+///|
 /// A series as long as `n_times`, of finite numbers that, unless `negative`,
 /// are not negative.
 fn check_series(

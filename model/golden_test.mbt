@@ -49,3 +49,18 @@ fn cases() -> Array[(@testdata.Dataset, LogpCase)] raise {
     ),
   ]
 }
+
+///|
+/// The settings of a golden, with the prior of the fixtures on the seasons.
+fn GoldenConfig::model_config(self : GoldenConfig) -> @model.Config {
+  {
+    n_knots: self.n_knots,
+    fourier_order: self.fourier_order,
+    period: self.period,
+    max_lag: self.max_lag,
+    season_sd: @model.COEF_SD,
+    season_power: 0.0,
+    group_rho: 0.0,
+    first_weekday: @transform.NO_WEEKDAY,
+  }
+}

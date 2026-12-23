@@ -48,8 +48,13 @@ priv struct Curves {
 }
 
 ///|
-fn Curves::new(path : Path, read : Array[FunnelDraw]) -> Curves {
-  let { source, channel, part, } = path
+fn Curves::new(
+  funnel : Funnel,
+  path : Path,
+  read : Array[FunnelDraw],
+) -> Curves {
+  let { part, channel, } = path
+  let source = funnel.sources[part]
   let draws = read.map(draw => draw.parts[part])
   let straight = source.spec.is_straight(channel)
   let adstocked = []
@@ -124,7 +129,7 @@ pub fn reallocate(
   mediators~ : Array[Mediator] = [],
 ) -> Reallocation raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let { spend_total, kpi_value, .. } = funnel.outcome.spec
+  let { spend_total, kpi_value, .. } = funnel.sources[0].spec
   let c = funnel.n_channels()
   let spend = FixedArray::makei(c, i => spend_total[i])
   let n = draws.length()
@@ -161,7 +166,7 @@ pub fn reallocate(
   // Only the channels in `moving` have curves and are evaluated.
   let curves = Array::makei(c, i => {
     if spend[i] > 0.0 {
-      funnel.paths(i).map(path => Curves::new(path, read))
+      funnel.paths(i).map(path => Curves::new(funnel, path, read))
     } else {
       []
     }

@@ -1,8 +1,7 @@
 ///|
-/// The parameters on their own scales, one value per channel but for `b` and
-/// `sigma`. `effect` is each channel's ROI or share, which `roi` (NaN without
-/// spend) and `share` restate; `slope` is 1 outside reach and frequency and
-/// `ec` NaN for a linear channel.
+/// The parameters on their own scales, one per channel but for `b` and `sigma`.
+/// `effect` is the ROI or share, which `roi` (NaN without spend) and `share`
+/// restate; `slope` is 1 without a frequency, `ec` NaN for a linear channel.
 pub(all) struct Params {
   effect : FixedArray[Double]
   roi : FixedArray[Double]

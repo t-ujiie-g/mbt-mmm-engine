@@ -1,23 +1,5 @@
 ///|
 #derive(FromJson)
-priv struct GoldenMetrics {
-  r2 : Json
-  mape : Json
-  mape_excluded : Int32
-  wmape : Json
-}
-
-///|
-#derive(FromJson)
-priv struct GoldenHoldout {
-  length : Int32
-  draws : Array[FixedArray[Double]]
-  fitted : Array[Double]
-  metrics : GoldenMetrics
-}
-
-///|
-#derive(FromJson)
 priv struct FitEntry {
   config : GoldenConfig
   draws : Array[FixedArray[Double]]
@@ -31,18 +13,6 @@ priv struct FitEntry {
 priv struct FitGolden {
   weekly_3ch : FitEntry
   weekly_mixed : FitEntry
-}
-
-///|
-fn metrics_close(
-  got : @post.FitMetrics,
-  want : GoldenMetrics,
-  tolerance : Double,
-) -> Bool raise {
-  got.mape_excluded == want.mape_excluded &&
-  close(got.r2, number(want.r2), tolerance) &&
-  close(got.mape, number(want.mape), tolerance) &&
-  close(got.wmape, number(want.wmape), tolerance)
 }
 
 ///|

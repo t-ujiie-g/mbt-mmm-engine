@@ -106,11 +106,11 @@ pub fn event_label(
     checks,
     kpi_like=kpi_like == 1,
   )
-  let mut bits = 0
-  for flag in found.flags {
-    bits = bits | (1 << event_bit(flag))
-  }
-  written([level_code(found.level), bits.to_double(), found.off.to_double()])
+  written([
+    level_code(found.level),
+    flag_word(found.flags, event_bit),
+    found.off.to_double(),
+  ])
 }
 
 ///|

@@ -24,8 +24,7 @@ pub struct DataFlags {
 }
 
 ///|
-/// The whole number of periods in a year, `floor(periods_per_year)`: the bins
-/// of `calendar_share`.
+/// The whole number of periods in a year, `floor(periods_per_year)`.
 fn periods_in_year(periods_per_year : Double) -> Int32 {
   periods_per_year.floor().to_int()
 }

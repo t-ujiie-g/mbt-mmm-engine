@@ -16,10 +16,10 @@ const nationalOf = (series) => (isRows(series) ? sumRows(series) : series);
 // The run of `model` through the exports, its draws left pooled.
 function runInNode(e, model) {
   const chains = Array.from({ length: SETTINGS.chains }, (_, chain) => {
-    engine.buildGeo(e, model);
+    engine.build(e, model);
     return engine.chain(e, { ...SETTINGS, chain });
   });
-  engine.buildGeo(e, model);
+  engine.build(e, model);
   engine.pool(e, chains);
   return chains;
 }
@@ -37,7 +37,7 @@ function inNode(e, d, spans) {
     periodsPerYear: WEEKS_PER_YEAR,
   };
   const named = (channels) => channels.map((c, i) => ({ name: NAMES[i], ...c }));
-  engine.buildGeo(e, model);
+  engine.build(e, model);
   const mode = Array.from(engine.quick(e));
   const atMode = engine.summarise(e, [{ draws: Float64Array.from(mode), divergent: 0 }], [1], T, C);
   const chains = runInNode(e, model);
@@ -117,7 +117,7 @@ export async function checkGeo(page, e) {
   assert.deepEqual(late.table.channels.map((c) => c.media_history), d.media.map((m) => weeks(m, 0, 10)));
   assert.deepEqual(late.table.channels.map((c) => c.media), d.media.map((m) => weeks(m, 10)));
   const channels = NAMES.map((_, i) => ({ variable: "media", effect: "roi", spend: weeks(d.spend[i], 10), media: weeks(d.media[i], 10), frequency: null, mediaHistory: weeks(d.media[i], 0, 10) }));
-  engine.buildGeo(e, { kpi: weeks(d.kpi, 10), population: d.population, controls: d.controls.map((c) => weeks(c, 10)), controlsPerCapita: [true, false], channels, periodsPerYear: WEEKS_PER_YEAR });
+  engine.build(e, { kpi: weeks(d.kpi, 10), population: d.population, controls: d.controls.map((c) => weeks(c, 10)), controlsPerCapita: [true, false], channels, periodsPerYear: WEEKS_PER_YEAR });
   assert.deepEqual(late.mode, Array.from(engine.quick(e)));
   assert.deepEqual(late.runs, [8, 8, 8]);
   assert.equal(late.perCapitaCountry.code, "national_per_capita");

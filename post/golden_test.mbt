@@ -71,14 +71,15 @@ fn all_close(
 }
 
 ///|
-/// The summaries of one quantity in results.json: four arrays of the same
-/// shape, null where the value is not a number.
-#derive(FromJson)
-priv struct GoldenSummary {
-  mean : Json
-  q05 : Json
-  q50 : Json
-  q95 : Json
+/// Column `i` of a table a golden holds by rows.
+fn column(table : Array[Array[Double]], i : Int32) -> Array[Double] {
+  table.map(row => row[i])
+}
+
+///|
+/// The columns of a table a golden holds by rows.
+fn columns(table : Array[Array[Double]]) -> Array[FixedArray[Double]] {
+  Array::makei(table[0].length(), i => FixedArray::from_array(column(table, i)))
 }
 
 ///|
@@ -88,14 +89,6 @@ priv struct ResultsCase {
   multipliers : FixedArray[Double]
   draws : Array[FixedArray[Double]]
   marginal_roi_first : Array[Json]
-  baseline : GoldenSummary
-  contributions : GoldenSummary
-  baseline_share : GoldenSummary
-  contribution : GoldenSummary
-  roi : GoldenSummary
-  share : GoldenSummary
-  marginal_roi : GoldenSummary
-  response_curves : GoldenSummary
 }
 
 ///|
@@ -176,34 +169,19 @@ fn channel_cases() -> Array[(@model.ModelData, ChannelCase)] raise {
 }
 
 ///|
-/// Whether `got` is the summary at `at` of `expected`, within `tolerance`:
-/// `at` picks one value out of each of its four arrays.
-fn summary_close(
-  got : @post.Summary,
-  expected : GoldenSummary,
-  at : (Json) -> Json raise,
-  tolerance : Double,
-) -> Bool raise {
-  close(got.mean, number(at(expected.mean)), tolerance) &&
-  close(got.q05, number(at(expected.q05)), tolerance) &&
-  close(got.q50, number(at(expected.q50)), tolerance) &&
-  close(got.q95, number(at(expected.q95)), tolerance)
-}
-
-///|
-/// Element `i` of a JSON array.
-fn item(value : Json, i : Int32) -> Json raise {
-  guard value is Array(values) && i < values.length() else {
-    fail("no element \{i}")
-  }
-  values[i]
-}
-
-///|
 /// The draw at `theta` of the national model `data`.
 fn national_draw(
   theta : FixedArray[Double],
   data : @model.ModelData,
 ) -> @post.Draw raise {
   @post.Source::new(National(data)).draw(theta)
+}
+
+///|
+/// The marginal ROI of each channel at the one draw `theta`.
+fn marginal_rois(
+  theta : FixedArray[Double],
+  model : @model.Model,
+) -> Array[Double] raise {
+  @post.results([theta], model, []).channels.map(c => c.marginal_roi.mean)
 }

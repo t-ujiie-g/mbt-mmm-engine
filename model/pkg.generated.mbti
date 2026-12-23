@@ -132,8 +132,6 @@ pub fn logp_and_grad(FixedArray[Double], ModelData, Workspace, FixedArray[Double
 
 pub fn paid_total_prior(Double, FixedArray[Double]) -> (Double, Double)?
 
-pub fn quick_estimate(ModelData, max_iterations? : Int32) -> QuickEstimate
-
 pub fn roi_prior_above(Double, Double, value? : Double) -> Double
 
 pub fn roi_prior_from_estimate(Double, Double) -> (Double, Double)?
@@ -206,7 +204,6 @@ pub(all) enum Effect {
 pub struct GeoData {
   spec : ModelSpec
   population : FixedArray[Double]
-  total_population : Double
   national : FixedArray[Bool]
   baseline_geo : Int32
   sigma_per_geo : Bool

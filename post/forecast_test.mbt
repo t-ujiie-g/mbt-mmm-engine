@@ -1,22 +1,6 @@
 ///|
-#derive(FromJson)
-priv struct ForecastCase {
-  future_base : Array[Array[Double]]
-  assumed : Array[Int32]
-  baseline : GoldenSummary
-  contributions : GoldenSummary
-  expected : GoldenSummary
-  channel_totals : GoldenSummary
-  uplift : GoldenSummary
-  expected_total : GoldenSummary
-  predicted : GoldenSummary?
-  predicted_total : GoldenSummary?
-  noise_seed : Int32?
-  controls_future : Array[FixedArray[Double]]?
-}
-
-///|
-/// `media` and `frequency` are periods x channels.
+/// `media` and `frequency` are periods x channels; each of `cases` is a
+/// `GoldenPlan` and the `GoldenForecast` of it.
 #derive(FromJson)
 priv struct ForecastEntry {
   config : GoldenConfig
@@ -24,7 +8,22 @@ priv struct ForecastEntry {
   draws : Array[FixedArray[Double]]
   media : Array[Array[Double]]
   frequency : Array[Array[Double]]?
-  cases : Array[ForecastCase]
+  cases : Array[Json]
+}
+
+///|
+/// The baseline columns of the first case, and the media and frequency of all of
+/// them, one series per channel.
+fn ForecastEntry::first_plan(
+  self : ForecastEntry,
+) -> (
+  Array[FixedArray[Double]],
+  Array[FixedArray[Double]],
+  Array[FixedArray[Double]],
+) raise {
+  let plan : GoldenPlan = @json.from_json(self.cases[0])
+  let frequency = self.frequency.map_or([], columns)
+  (columns(plan.future_base), columns(self.media), frequency)
 }
 
 ///|
@@ -58,29 +57,6 @@ fn forecast_cases() -> Array[
 }
 
 ///|
-/// Column `column` of a table of periods x columns.
-fn column_of(
-  table : Array[Array[Double]],
-  column : Int32,
-) -> FixedArray[Double] {
-  FixedArray::makei(table.length(), h => table[h][column])
-}
-
-///|
-/// The plan of an entry, one series per channel.
-fn planned(
-  entry : ForecastEntry,
-  c : Int32,
-) -> (Array[FixedArray[Double]], Array[FixedArray[Double]]) {
-  let media = Array::makei(c, i => column_of(entry.media, i))
-  let frequency = match entry.frequency {
-    Some(table) => Array::makei(c, i => column_of(table, i))
-    None => []
-  }
-  (media, frequency)
-}
-
-///|
 test "the median media is scaled by is the one forecast.json reads" {
   for case_ in forecast_cases() {
     let (data, _, entry) = case_
@@ -111,26 +87,17 @@ fn future_base_design(
 test "future_base_design matches forecast.json within 1e-12, controls assumed as there" {
   for case_ in forecast_cases() {
     let (data, history, entry) = case_
-    for want in entry.cases {
-      let plan : Array[FixedArray[Double]?] = match want.controls_future {
-        Some(series) => series.map(values => Some(values))
-        None => Array::make(history.controls.length(), None)
-      }
-      let horizon = want.future_base.length()
-      let (base, assumed) = future_base_design(
+    for golden in entry.cases {
+      let plan : GoldenPlan = @json.from_json(golden)
+      let design = future_base_design(
         data.n_times(),
         to_config(entry.config),
-        horizon,
+        plan.future_base.length(),
         history.controls,
-        plan,
+        plan.controls(),
       )
-      assert_eq(assumed, want.assumed)
-      assert_eq(base.length(), data.n_base())
-      for j, column in base {
-        assert_true(
-          all_close(column, want.future_base.map(row => row[j]), 1.0e-12),
-        )
-      }
+      assert_eq(design.0.length(), data.n_base())
+      plan.check_base(design)
     }
   }
 }
@@ -139,71 +106,18 @@ test "future_base_design matches forecast.json within 1e-12, controls assumed as
 test "forecast matches forecast.json within 1e-10" {
   for case_ in forecast_cases() {
     let (data, _, entry) = case_
-    let c = data.n_channels()
-    let (media, frequency) = planned(entry, c)
-    for want in entry.cases {
-      let horizon = want.future_base.length()
-      let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
+    for golden in entry.cases {
+      let plan : GoldenPlan = @json.from_json(golden)
       let got = @post.forecast(
         entry.draws,
         National(data),
-        base,
-        media,
-        frequency~,
-        noise_seed?=want.noise_seed.map(seed => seed.to_uint64()),
+        columns(plan.future_base),
+        columns(entry.media),
+        frequency=entry.frequency.map_or([], columns),
+        noise_seed?=plan.seed(),
       )
-      let tolerance = 1.0e-10
-      for h in 0..<horizon {
-        let at = v => item(v, h)
-        assert_true(
-          summary_close(got.baseline[h], want.baseline, at, tolerance),
-        )
-        assert_true(
-          summary_close(got.expected[h], want.expected, at, tolerance),
-        )
-        for i in 0..<c {
-          assert_true(
-            summary_close(
-              got.contributions[i][h],
-              want.contributions,
-              v => item(item(v, h), i),
-              tolerance,
-            ),
-          )
-        }
-      }
-      for i in 0..<c {
-        assert_true(
-          summary_close(
-            got.channel_totals[i],
-            want.channel_totals,
-            v => item(v, i),
-            tolerance,
-          ),
-        )
-      }
-      assert_true(summary_close(got.uplift, want.uplift, whole, tolerance))
-      assert_true(
-        summary_close(got.expected_total, want.expected_total, whole, tolerance),
-      )
-      match
-        (
-          got.predicted,
-          want.predicted,
-          got.predicted_total,
-          want.predicted_total,
-        ) {
-        (None, None, None, None) => assert_true(want.noise_seed is None)
-        (Some(series), Some(expected), Some(total), Some(expected_total)) => {
-          for h in 0..<horizon {
-            assert_true(
-              summary_close(series[h], expected, v => item(v, h), tolerance),
-            )
-          }
-          assert_true(summary_close(total, expected_total, whole, tolerance))
-        }
-        _ => fail("predicted where forecast.json has none, or the reverse")
-      }
+      assert_eq(got.predicted is Some(_), plan.seed() is Some(_))
+      check_forecast(got, @json.from_json(golden))
     }
   }
 }
@@ -212,9 +126,7 @@ test "forecast matches forecast.json within 1e-10" {
 test "expected is baseline plus contributions, and the totals add up, in each draw" {
   let (data, _, entry) = forecast_cases()[1]
   let c = data.n_channels()
-  let (media, frequency) = planned(entry, c)
-  let want = entry.cases[0]
-  let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
+  let (base, media, frequency) = entry.first_plan()
   for theta in entry.draws[:3] {
     let got = @post.forecast([theta], National(data), base, media, frequency~)
     let mut total = 0.0
@@ -264,9 +176,7 @@ test "with no planned spend only the carryover remains, and it fades" {
 ///|
 test "the same noise seed gives the same predicted KPI, another seed another" {
   let (data, _, entry) = forecast_cases()[0]
-  let (media, _) = planned(entry, data.n_channels())
-  let want = entry.cases[0]
-  let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
+  let (base, media, _) = entry.first_plan()
   let run = (seed : UInt64) => {
     @post.forecast(entry.draws, National(data), base, media, noise_seed=seed).predicted_total.unwrap().mean
   }
@@ -278,9 +188,7 @@ test "the same noise seed gives the same predicted KPI, another seed another" {
 test "forecast refuses a plan it cannot use" {
   let (data, _, entry) = forecast_cases()[1]
   let c = data.n_channels()
-  let (media, frequency) = planned(entry, c)
-  let want = entry.cases[0]
-  let base = Array::makei(data.n_base(), j => column_of(want.future_base, j))
+  let (base, media, frequency) = entry.first_plan()
   let draws = [entry.draws[0]]
   let refused = (
     base : Array[FixedArray[Double]],
@@ -341,16 +249,12 @@ test "forecast refuses a plan it cannot use" {
 
 ///|
 test "future_base_design: the trend at its last knot, controls at their mean unless planned" {
-  let config : @model.Config = {
+  let config = to_config({
     n_knots: 3,
     fourier_order: 1,
     period: 4.0,
     max_lag: 0,
-    season_sd: @model.COEF_SD,
-    season_power: 0.0,
-    group_rho: 0.0,
-    first_weekday: @transform.NO_WEEKDAY,
-  }
+  })
   let controls : Array[FixedArray[Double]] = [
     [1.0, 3.0, 1.0, 3.0],
     [5.0, 5.0, 5.0, 5.0],
@@ -416,16 +320,12 @@ test "future_base_design refuses a control's plan of the wrong length or not fin
 
 ///|
 test "future_base_design standardises a control far from 0 around its mean" {
-  let config : @model.Config = {
+  let config = to_config({
     n_knots: 1,
     fourier_order: 0,
     period: 52.0,
     max_lag: 0,
-    season_sd: @model.COEF_SD,
-    season_power: 0.0,
-    group_rho: 0.0,
-    first_weekday: @transform.NO_WEEKDAY,
-  }
+  })
   let level = 1.0e8
   let history : FixedArray[Double] = [
     level + 0.1,
@@ -444,16 +344,12 @@ test "future_base_design standardises a control far from 0 around its mean" {
 ///|
 test "forecast of a model with a single baseline column" {
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
-  let config : @model.Config = {
+  let config = to_config({
     n_knots: 1,
     fourier_order: 0,
     period: 52.0,
     max_lag: @model.MAX_LAG,
-    season_sd: @model.COEF_SD,
-    season_power: 0.0,
-    group_rho: 0.0,
-    first_weekday: @transform.NO_WEEKDAY,
-  }
+  })
   let data = { ..dataset, controls: [], }.model(config)
   assert_eq(data.n_base(), 1)
   let theta = FixedArray::make(data.n_params(), 0.0)

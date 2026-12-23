@@ -1,4 +1,4 @@
-// The types of engine.mjs for TypeScript (npm/). Values the worker passes through untouched are
+// The types of what npm/ uses of engine.mjs. Values the worker passes through untouched are
 // `unknown`; the npm package gives them their types.
 
 type Exports = WebAssembly.Exports;
@@ -48,59 +48,34 @@ export interface PriorValues {
   slope_sd: number;
 }
 
-export interface ChannelValues<S> {
+// A series of a model: one of `T` values for the country, or a row of them per geo.
+export type GeoSeries = Series | Series[];
+
+export interface ChannelValues {
   variable: string;
   effect: string;
-  spend: S;
-  media: S;
-  frequency: S | null;
-  mediaHistory?: S;
-  frequencyHistory?: S | null;
+  spend: GeoSeries;
+  media: GeoSeries;
+  frequency: GeoSeries | null;
+  mediaHistory?: GeoSeries;
+  frequencyHistory?: GeoSeries | null;
   priors?: PriorValues;
   flags?: readonly string[];
   group?: number;
 }
 
+// A model, national or of geos; one of geos has a KPI per geo and `population`.
 export interface ModelValues {
-  kpi: Series;
-  controls: Series[];
-  channels: ChannelValues<Series>[];
-  periodsPerYear: number;
-  config?: Config;
-  kpiValue?: number;
-  firstWeekday?: number;
-}
-
-// A series of a geo model: one of `T` values that every geo reads (national), or one per geo.
-export type GeoSeries = Series | Series[];
-
-export interface GeoModelValues {
-  kpi: Series[];
-  population: Series;
+  kpi: GeoSeries;
+  population?: Series;
   controls: GeoSeries[];
   controlsPerCapita?: boolean[];
-  channels: ChannelValues<GeoSeries>[];
+  controlsMean?: boolean[];
+  channels: ChannelValues[];
   periodsPerYear: number;
   config?: Config;
   kpiValue?: number;
   firstWeekday?: number;
-}
-
-export const LEVELS: readonly string[];
-export const FLAGS: readonly string[];
-export const INPUT_FLAGS: readonly string[];
-export const NATIONAL_ONLY: string;
-export const NEXT_MOVE_FLAGS: readonly string[];
-export const EVENT_FLAGS: readonly string[];
-export const ROLES: readonly string[];
-export const GRANULARITIES: readonly string[];
-export const PRIOR_KEYS: readonly string[];
-export const CSV_PREVIEW_ROWS: number;
-
-export class EngineError extends Error {
-  constructor(code: string, detail?: unknown);
-  readonly code: string;
-  readonly detail: unknown;
 }
 
 export function defaultPriors(e: Exports, variable: string): PriorValues;
@@ -116,7 +91,6 @@ export function calendarShare(e: Exports, series: Series, periodsPerYear: number
 export function isPerGeo(series: GeoSeries): series is Series[];
 export function rowsOf(series: GeoSeries): Series[];
 export function build(e: Exports, model: ModelValues): number;
-export function buildGeo(e: Exports, model: GeoModelValues): number;
 export function quick(e: Exports): Float64Array;
 export function chain(
   e: Exports,
@@ -124,7 +98,6 @@ export function chain(
   progress?: (done: number, total: number) => void,
   step?: number,
 ): ChainDraws & { step: number };
-export function flagWord(flags: string[]): number;
 export function pool(e: Exports, chains: ChainDraws[]): void;
 export function summarise(
   e: Exports,
@@ -134,43 +107,6 @@ export function summarise(
   C: number,
 ): { channels: { name?: string; contribution: Summary; roi: Summary; share: Summary }[]; layers?: unknown };
 export function layers(e: Exports, groupOf: number[], C: number): unknown;
-export function readCsv(e: Exports, utf8: Uint8Array, delimiter?: string | null, preview?: number): object;
-export function readNumbers(e: Exports, column: number): { values: Float64Array; bad_count: number; bad_rows: number[] };
-export function dropCsv(e: Exports): void;
-export function readDates(e: Exports, column: number): unknown;
-export function split(e: Exports, column: number, days: number[], values: (number | null)[], groups?: [string, string][]): unknown;
-export function splitValues(e: Exports, column: number, values: (number | null)[]): unknown;
-export function packSpec(spec: unknown): Uint8Array;
-export function unpackPrepared(bytes: Uint8Array): unknown;
-export function prepare(e: Exports, spec: unknown): unknown;
-// The geo of each row of a source, as an index into the geos its file names.
-export interface GeoColumn {
-  names: string[];
-  index: number[];
-}
-
-export function readGeos(e: Exports, column: number): GeoColumn;
-export function splitGeos(
-  e: Exports,
-  column: number,
-  geoColumn: number,
-  days: number[],
-  values: (number | null)[],
-  groups?: [string, string][],
-): { names: string[]; series: { days: number[]; geos: GeoColumn; values: number[] }[] };
-export function packGeoSpec(spec: unknown): Uint8Array;
-// The table of a geo model has its series as `GeoModelValues` takes them; `geos` is empty for a
-// national table.
-export interface PreparedGeo {
-  geos: string[];
-  population: number[];
-  ignored_population: string[];
-  ignored_population_count: number;
-  absent_geos: { source: string; geos: string[] }[];
-  table: unknown;
-}
-export function prepareGeo(e: Exports, spec: unknown): PreparedGeo;
-export function limits(e: Exports): Record<string, number>;
 export function defaultReallocation(e: Exports): { range: number; steps: number };
 export function reallocate(
   e: Exports,
@@ -190,5 +126,5 @@ export function periodCurves(e: Exports, periods: number[], multipliers: number[
 export function periodTrial(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function fit(e: Exports, T: number): { fitted: Float64Array; metrics: unknown };
 export function fitMetrics(e: Exports, actual: Series, fitted: Series): unknown;
-export function heldOut(e: Exports, actual: Pick<ModelValues, "kpi" | "controls" | "channels"> | Pick<GeoModelValues, "kpi" | "controls" | "channels">): Float64Array<ArrayBuffer>;
+export function heldOut(e: Exports, actual: Pick<ModelValues, "kpi" | "controls" | "channels">): Float64Array<ArrayBuffer>;
 export function holdoutLength(e: Exports, nTimes: number): number;

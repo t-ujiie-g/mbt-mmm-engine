@@ -25,7 +25,7 @@ moon check --target all      # wasm, wasm-gc, js, native; --deny-warn after a re
 moon test --target all       # one package: moon test <pkg-dir> --target all [-F "glob"]
 moon fmt
 moon info                    # commit .mbti diffs with the code; a diff means the public API changed
-node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs   # the wasm-gc entry
+node --test engine_worker/js/*.test.mjs   # the wasm-gc entry
 (cd bench/reference && python3 -m unittest)   # when MODEL.md, the reference or a golden changed
 ```
 

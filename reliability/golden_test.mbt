@@ -93,11 +93,12 @@ fn names(flags : Array[@reliability.Flag]) -> Array[String] {
 }
 
 ///|
-/// A calendar share as the golden writes it: null where it is not a number.
-fn same_share(got : Double, want : Json) -> Bool {
+/// Whether `got` is within `tolerance` of a golden's number, or not a number
+/// where the golden has null.
+fn same_number(got : Double, want : Json, tolerance : Double) -> Bool {
   match want {
     Null => got.is_nan()
-    Number(w, ..) => @num.within(got, w, 1.0e-9)
+    Number(w, ..) => @num.within(got, w, tolerance)
     _ => false
   }
 }
@@ -122,7 +123,11 @@ test "data_flags match reliability.json: flags, counts and partners identical, v
     let got = inputs_of(dataset, expected)
     assert_eq(got.data_level.name(), expected.data.data_level)
     assert_true(
-      same_share(got.kpi_calendar_share, expected.data.kpi_calendar_share),
+      same_number(
+        got.kpi_calendar_share,
+        expected.data.kpi_calendar_share,
+        1.0e-9,
+      ),
     )
     assert_true(
       @num.within(
@@ -141,7 +146,9 @@ test "data_flags match reliability.json: flags, counts and partners identical, v
       assert_true(
         @num.within(channel.max_correlation, want.max_correlation, 1.0e-9),
       )
-      assert_true(same_share(channel.calendar_share, want.calendar_share))
+      assert_true(
+        same_number(channel.calendar_share, want.calendar_share, 1.0e-9),
+      )
     }
   }
 }

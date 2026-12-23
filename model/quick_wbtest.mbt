@@ -47,7 +47,7 @@ test "quick_estimate returns its start when the density is not finite" {
   let base = base_design(3, default_config(3, 52.0), [])
   let built = build_model_data([1.0, 3.0, 2.0], [[1.0, 2.0, 3.0]], base, 3)
   let data = { ..built, y: [0.0, not_a_number, 1.0], }
-  let found = quick_estimate(data)
+  let found = Model::National(data).quick_estimate()
   assert_true(found.stop is LineSearch)
   assert_eq(found.iterations, 0)
   assert_eq(found.evaluations, 1 + QUICK_MAX_HALVINGS)

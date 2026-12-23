@@ -35,15 +35,7 @@ test "the prior of a group matches group_prior.json" {
   for g, members in golden.pooled {
     assert_eq(data.spec.pools[g], FixedArray::from_array(members))
   }
-  let work = @model.Workspace::new(data)
-  let grad = FixedArray::make(data.n_params(), 0.0)
-  for point in golden.points {
-    let logp = @model.logp_and_grad(point.theta, data, work, grad)
-    assert_true(@num.within(logp, point.logp, 1.0e-10))
-    for i, value in point.grad {
-      assert_true(@num.within(grad[i], value, 1.0e-8))
-    }
-  }
+  assert_density_matches(National(data), golden.points)
 }
 
 ///|
@@ -84,7 +76,7 @@ test "rho 0 is the independent prior exactly" {
 }
 
 ///|
-test "the builders refuse a rho outside [0, 1) and groups that do not fit" {
+test "a model refuses a rho outside [0, 1) and groups that do not fit" {
   let dataset = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture)
   let config = @testdata.fixture_config(
     dataset.kpi.length(),
@@ -92,44 +84,20 @@ test "the builders refuse a rho outside [0, 1) and groups that do not fit" {
   )
   let base = @model.base_design(dataset.kpi.length(), config, dataset.controls)
   let build = (group : FixedArray[Int32], group_rho : Double) => {
-    let spend_only = Ok(
-      @model.build_model_data(
-        dataset.kpi,
-        dataset.spend,
-        base,
-        config.max_lag,
-        group~,
-        group_rho~,
-      ),
-    ) catch {
-      e => Err(e)
-    }
-    let described = Ok(
-      @model.build_channel_model_data(
-        dataset.kpi,
-        dataset.spend,
-        base,
-        config.max_lag,
-        Array::makei(dataset.spend.length(), _ => @model.Channel::new()),
-        media=dataset.spend,
-        group~,
-        group_rho~,
-      ),
-    ) catch {
-      e => Err(e)
-    }
-    (spend_only, described)
+    @model.build_model_data(
+      dataset.kpi,
+      dataset.spend,
+      base,
+      config.max_lag,
+      group~,
+      group_rho~,
+    )
   }
   for rho in [-0.1, 1.0, @double.not_a_number] {
-    let (a, b) = build([], rho)
-    assert_true(a is Err(@model.GroupRho))
-    assert_true(b is Err(@model.GroupRho))
+    assert_true(refusal(() => build([], rho)) is Some(@model.GroupRho))
   }
   for group in [FixedArray::make(2, 0), [0], [0, -2, 0]] {
-    let (a, b) = build(group, 0.5)
-    assert_true(a is Err(@model.Group))
-    assert_true(b is Err(@model.Group))
+    assert_true(refusal(() => build(group, 0.5)) is Some(@model.Group))
   }
-  let (a, _) = build([0, 0, -1], 0.5)
-  assert_true(a is Ok(data) && data.spec.pools.length() == 1)
+  assert_eq(build([0, 0, -1], 0.5).spec.pools.length(), 1)
 }

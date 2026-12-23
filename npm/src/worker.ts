@@ -1,7 +1,9 @@
 // The worker: one engine wasm, answering `{type: "call", id, op, ...}` with
 // `{type: "result", id, value}` or `{type: "result", id, error}`, and `{type: "progress", id, done,
 // total}` while a chain runs (docs/dev/FORMATS.md "Worker messages"). Unknown messages are ignored.
+import { EngineError } from "../../engine_worker/js/codes.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
+import * as tables from "../../engine_worker/js/table.mjs";
 import { decode, type Encoding } from "./decode.ts";
 import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
@@ -25,27 +27,27 @@ const PROGRESS_STEPS = 100;
 const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readCsv(e, m) {
     const { text, encoding } = decode(m.bytes as Uint8Array, m.encoding as Encoding | undefined);
-    const file = engine.readCsv(e, new TextEncoder().encode(text), m.delimiter ?? null, m.preview ?? engine.CSV_PREVIEW_ROWS);
+    const file = tables.readCsv(e, new TextEncoder().encode(text), m.delimiter ?? null, m.preview ?? tables.CSV_PREVIEW_ROWS);
     return [{ ...file, encoding }, []];
   },
   readNumbers(e, m) {
-    const column = engine.readNumbers(e, m.column);
+    const column = tables.readNumbers(e, m.column);
     return [column, [column.values.buffer]];
   },
-  readDates: (e, m) => [engine.readDates(e, m.column), []],
-  split: (e, m) => [engine.split(e, m.column, m.days, m.values, m.groups ?? []), []],
-  splitValues: (e, m) => [engine.splitValues(e, m.column, m.values), []],
+  readDates: (e, m) => [tables.readDates(e, m.column), []],
+  split: (e, m) => [tables.split(e, m.column, m.days, m.values, m.groups ?? []), []],
+  splitValues: (e, m) => [tables.splitValues(e, m.column, m.values), []],
   dropCsv(e) {
-    engine.dropCsv(e);
+    tables.dropCsv(e);
     return [null, []];
   },
-  prepare: (e, m) => [engine.prepare(e, m.spec), []],
-  readGeos: (e, m) => [engine.readGeos(e, m.column), []],
-  splitGeos: (e, m) => [engine.splitGeos(e, m.column, m.geoColumn, m.days, m.values, m.groups), []],
+  prepare: (e, m) => [tables.prepare(e, m.spec), []],
+  readGeos: (e, m) => [tables.readGeos(e, m.column), []],
+  splitGeos: (e, m) => [tables.splitGeos(e, m.column, m.geoColumn, m.days, m.values, m.groups), []],
   prepareGeo(e, m) {
-    const { geos, population, table, ...reported } = engine.prepareGeo(e, m.spec);
+    const { geos, population, table, ...reported } = tables.prepareGeo(e, m.spec);
     // Without geos it is a national table, as `prepare` makes it.
-    return [{ table: geos.length > 0 ? { ...(table as object), geos, population } : table, ...reported }, []];
+    return [{ table: geos.length > 0 ? { ...table, geos, population } : table, ...reported }, []];
   },
   quick(e, m) {
     build(e, m.model);
@@ -161,7 +163,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
       build(e, model);
     } catch (error) {
       // The earlier periods cannot make a model: there is no holdout (MODEL.md "Model comparison").
-      if (error instanceof engine.EngineError && UNMODELLABLE.has(error.code)) return [null, []];
+      if (error instanceof EngineError && UNMODELLABLE.has(error.code)) return [null, []];
       throw error;
     }
     return [{ length, model }, []];
@@ -190,10 +192,10 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
 // Builds `model`, national or of geos, for the exports that follow. The glue checks the rows of a
 // geo model against its geos and periods; the engine checks the rest.
 function build(e: Exports, model: AnyModel) {
-  if (!isGeoModel(model)) return engine.build(e, model);
-  const { population } = model;
-  if (!Array.isArray(population) || !population.every((p) => typeof p === "number")) throw new TypeError("a geo model has the population of each geo");
-  return engine.buildGeo(e, model);
+  if (isGeoModel(model) && !(Array.isArray(model.population) && model.population.every((p) => typeof p === "number"))) {
+    throw new TypeError("a geo model has the population of each geo");
+  }
+  return engine.build(e, model);
 }
 
 // Builds `model` and pools the draws of its chains.

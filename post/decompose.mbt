@@ -7,6 +7,24 @@ pub struct Decomposition {
 }
 
 ///|
+/// The expected KPI in each period: the baseline plus every contribution.
+fn Decomposition::expected(self : Decomposition) -> FixedArray[Double] {
+  sum_of([self.baseline, ..self.contributions])
+}
+
+///|
+/// The sum of the `series`, value by value.
+fn sum_of(series : Array[FixedArray[Double]]) -> FixedArray[Double] {
+  let sum = FixedArray::make(series[0].length(), 0.0)
+  for values in series {
+    for s, x in values {
+      sum[s] += x
+    }
+  }
+  sum
+}
+
+///|
 /// The total contribution of channel `channel` over the data, in KPI units:
 /// its effect times its effect scale.
 pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
@@ -260,14 +278,4 @@ fn Draw::curve_slope(self : Draw, channel : Int32) -> Double {
     sum += weight * self.slope_sum(series[p], series[p], ec)
   }
   self.beta(channel, series) * sum
-}
-
-///|
-/// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
-/// (MODEL.md "Results"); for a straight line it is the ROI. NaN for a channel without spend.
-pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
-  let { spend_total, kpi_value, .. } = self.source.spec
-  let spend = spend_total[channel]
-  guard spend > 0.0 else { return @double.not_a_number }
-  self.curve_slope(channel) * kpi_value / spend
 }

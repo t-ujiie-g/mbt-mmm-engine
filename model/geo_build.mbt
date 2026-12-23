@@ -338,7 +338,6 @@ fn several_geos(
   {
     spec,
     population: population.copy(),
-    total_population,
     national,
     baseline_geo: most_populous(population),
     sigma_per_geo,

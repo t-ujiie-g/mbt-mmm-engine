@@ -100,11 +100,11 @@ fn MoveDraw::new(
   later : Array[Later],
 ) -> MoveDraw raise @model.ParamsError {
   let outcome = draw.parts[0]
-  let { baseline: rest, contributions, } = outcome.later_parts(later[0])
-  let horizon = rest.length()
+  let parts = outcome.later_parts(later[0])
+  let horizon = later[0].horizon
   let mediators = []
   for j, mediator in funnel.mediators {
-    let own = funnel.sources[j].draw(mediator.draws[d])
+    let own = funnel.sources[1 + j].draw(mediator.draws[d])
     let (expected, _) = own.later_mediator(later[1 + j])
     let i = funnel.n_channels() + j
     mediators.push({
@@ -117,14 +117,9 @@ fn MoveDraw::new(
     let left = FixedArray::make(horizon, 0.0)
     let nothing = FixedArray::make(horizon, 0.0)
     outcome.carry(i, joined(outcome.incoming(i), nothing), left)
-    contributions.push(left)
+    parts.contributions.push(left)
   }
-  for series in contributions {
-    for h, x in series {
-      rest[h] += x
-    }
-  }
-  { rest, noise: outcome.noise[0], mediators, }
+  { rest: parts.expected(), noise: outcome.noise[0], mediators, }
 }
 
 ///|

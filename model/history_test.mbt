@@ -26,13 +26,7 @@ test "models with media before the KPI match history.json: value within 1e-10, g
     assert_true(
       @testdata.all_within(spec.media_median, want.media_medians, 1.0e-12),
     )
-    let density = model.density()
-    let grad = FixedArray::make(model.n_params(), 0.0)
-    for point in want.points {
-      let logp = density(point.theta, grad)
-      assert_true(@num.within(logp, point.logp, 1.0e-10))
-      assert_true(@testdata.all_within(grad, point.grad, 1.0e-8))
-    }
+    assert_density_matches(model, want.points)
   }
 }
 
@@ -41,11 +35,7 @@ test "the quick estimate with media before the KPI follows history.json" {
   for case_ in @testdata.history_cases() {
     let model = case_.model
     let want : HistoryGolden = @json.from_json(case_.golden)
-    for step in want.quick.path {
-      let early = model.quick_estimate(max_iterations=step.iterations)
-      assert_eq(early.evaluations, step.evaluations)
-      assert_true(@num.within(early.logp, step.logp, 1.0e-9))
-    }
+    assert_follows_path(model, want.quick.path)
     guard (want.quick.logp, want.quick.theta)
       is (Some(want_logp), Some(want_theta)) else {
       continue
@@ -158,11 +148,7 @@ test "the model reads the last max_lag periods before the KPI and no earlier one
 ///|
 test "media before the KPI that is no series of the model is refused" {
   let refused = (change : (@testdata.Dataset) -> @testdata.Dataset) => {
-    let built = Ok(build_with_history(change)) catch { e => Err(e) }
-    match built {
-      Err(e) => Some(e)
-      Ok(_) => None
-    }
+    refusal(() => build_with_history(change))
   }
   assert_true(
     refused(dataset => { ..dataset, history: -1, }) is Some(@model.History(-1)),
@@ -201,9 +187,7 @@ test "media before the KPI that is no series of the model is refused" {
       })
     }),
   }
-  assert_true(
-    (Ok(early.model()) catch { e => Err(e) }) is Err(@transform.NoSpend),
-  )
+  assert_true(refusal(() => early.model()) is Some(@transform.NoSpend))
 }
 
 ///|
@@ -223,9 +207,7 @@ test "a control per capita is that of its values over the population of their ge
   assert_eq(grad, grad_by_hand)
   assert_not_eq(logp, dataset.model().density()(theta, grad))
   assert_true(
-    (Ok({ ..dataset, per_capita: [false, true], }.model()) catch {
-      e => Err(e)
-    })
-    is Err(@model.NationalPerCapita(control=1)),
+    refusal(() => { ..dataset, per_capita: [false, true], }.model())
+    is Some(@model.NationalPerCapita(control=1)),
   )
 }

@@ -228,7 +228,7 @@ fn Funnel::over_set(
   let curves = Array::makei(k, _ => FixedArray::make(read.length(), 0.0))
   let slopes = Array::makei(k, _ => FixedArray::make(read.length(), 0.0))
   for path in self.paths(i) {
-    let w = PeriodScratch::new(inside, path.source.spec.history, k)
+    let w = PeriodScratch::new(inside, self.sources[path.part].spec.history, k)
     for d, draw in read {
       period_draw(draw.parts[path.part], path.channel, multipliers, w)
       for j in 0..<k {
@@ -237,7 +237,7 @@ fn Funnel::over_set(
       }
     }
   }
-  let kpi_value = self.outcome.spec.kpi_value
+  let kpi_value = self.sources[0].spec.kpi_value
   (curves, slopes.map(slope => returns(slope, kpi_value, spent)))
 }
 
@@ -254,12 +254,12 @@ pub fn period_curves(
   mediators~ : Array[Mediator] = [],
 ) -> Array[PeriodCurve] raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let inside = period_set(funnel.outcome.n_times, periods, multipliers)
+  let outcome = funnel.sources[0]
+  let inside = period_set(outcome.n_times, periods, multipliers)
   let read = funnel.read()
   let out = []
   for i in 0..<funnel.n_channels() {
-    guard period_channel(funnel.outcome, spend, inside, i)
-      is Some((spent, boundary)) else {
+    guard period_channel(outcome, spend, inside, i) is Some((spent, boundary)) else {
       continue
     }
     let (curves, marginals) = funnel.over_set(
@@ -289,11 +289,12 @@ pub fn period_trial(
   mediators~ : Array[Mediator] = [],
 ) -> PeriodTrial raise {
   let funnel = Funnel::new(draws, model, mediators)
+  let outcome = funnel.sources[0]
   let c = funnel.n_channels()
   guard multipliers.length() == c else {
     raise MultiplierCount(expected=c, got=multipliers.length())
   }
-  let inside = period_set(funnel.outcome.n_times, periods, multipliers)
+  let inside = period_set(outcome.n_times, periods, multipliers)
   let n = draws.length()
   let read = funnel.read()
   let totals = FixedArray::make(n, 0.0)
@@ -301,8 +302,7 @@ pub fn period_trial(
   let mut tried = 0.0
   let channels = []
   for i in 0..<c {
-    guard period_channel(funnel.outcome, spend, inside, i)
-      is Some((spent, boundary)) else {
+    guard period_channel(outcome, spend, inside, i) is Some((spent, boundary)) else {
       continue
     }
     let m = multipliers[i]

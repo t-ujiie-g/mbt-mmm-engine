@@ -388,6 +388,38 @@ test "the search for the first step doubles a step that is too short" {
 }
 
 ///|
+/// A chain at 0 on a density that is 0 there and `elsewhere` at any other point.
+fn flat_chain(elsewhere : Double) -> Chain {
+  let density = (x : FixedArray[Double], grad : FixedArray[Double]) => {
+    grad[0] = 0.0
+    if x[0] == 0.0 {
+      0.0
+    } else {
+      elsewhere
+    }
+  }
+  Chain::with_density(density, @num.Rng::new(5), [0.0], Settings::default())
+}
+
+///|
+test "the search for the first step stops doubling above STEP_SEARCH_MAX when every step is accepted" {
+  let chain = flat_chain(0.0)
+  // 0.1 doubled 20 times is the first step above 1e5.
+  assert_eq(STEP_SEARCH_MAX, 1.0e5)
+  assert_eq(chain.find_step(), 0.1 * 1048576.0)
+  assert_eq(chain.dual.log_step, @num.log(0.1 * 1048576.0))
+}
+
+///|
+test "the search for the first step stops halving below STEP_SEARCH_MIN when no step is accepted" {
+  let chain = flat_chain(@double.neg_infinity)
+  // 0.1 halved 30 times is the first step below 1e-10.
+  assert_eq(STEP_SEARCH_MIN, 1.0e-10)
+  assert_eq(chain.find_step(), 0.1 / 1073741824.0)
+  assert_eq(chain.dual.log_step, @num.log(0.1 / 1073741824.0))
+}
+
+///|
 test "update_scale waits for 3 draws and keeps the scale where the estimate is 0 or not finite" {
   let chain = gaussian_chain([1.0, 1.0, 1.0], 5, Settings::default())
   for i in 0..<3 {

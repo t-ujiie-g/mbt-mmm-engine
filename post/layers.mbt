@@ -9,7 +9,7 @@ pub fn pooled_roi(
   mediators~ : Array[Mediator] = [],
 ) -> Summary raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let { spend_total, kpi_value, .. } = funnel.outcome.spec
+  let { spend_total, kpi_value, .. } = funnel.sources[0].spec
   let paid = members.filter(c => spend_total[c] > 0.0)
   if paid.is_empty() {
     return Summary::missing()

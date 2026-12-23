@@ -5,6 +5,7 @@ import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { chainsOf, labelsOf, plain, planMessage } from "./model.ts";
+import { RunProgress } from "./progress.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
   AnyModel,
@@ -53,7 +54,7 @@ export { toCsv } from "./csv.ts";
 export { CancelledError, EngineError } from "./client.ts";
 export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 
-export { EFFECTS, GRANULARITIES, VARIABLES } from "./names.ts";
+export { EFFECTS, FLAGGED_KINDS, GRANULARITIES, VARIABLES } from "./names.ts";
 export { modelOf, monthSpans } from "./model.ts";
 export { GeoModelError, isGeoModel, isGeoTable, nationalFrequency, nationalSeries } from "./geo.ts";
 export { movedWithEvent } from "./event.ts";
@@ -71,7 +72,7 @@ export interface EngineOptions {
   wasm?: WebAssembly.Module | BufferSource;
 }
 
-/** A run of the sampler: its progress as an async iterator, its run as a promise, and a way to stop it. */
+/** A run of the sampler: its progress as an async iterator (any number at once), its run as a promise, and a way to stop it. */
 export interface Sampling extends AsyncIterable<Progress> {
   readonly result: Promise<Run>;
   cancel(): void;
@@ -194,17 +195,8 @@ export class Engine {
     const multipliers = settings.multipliers;
     const message = plain(model);
     const total = settings.warmup + settings.draws;
-    const done = new Array<number>(settings.chains).fill(0);
-    const workers = done.map(() => new WorkerClient(this.#workerUrl, this.#module));
-    // Progress goes to the iterators waiting for it; the latest is kept for the next to ask.
-    let version = 0;
-    let finished = false;
-    let wake: (() => void) | null = null;
-    const notify = () => {
-      version++;
-      wake?.();
-      wake = null;
-    };
+    const progress = new RunProgress(settings.chains, total);
+    const workers = Array.from({ length: settings.chains }, () => new WorkerClient(this.#workerUrl, this.#module));
     const cancel = () => workers.forEach((w) => w.stop("the run was cancelled"));
     if (options.signal?.aborted) cancel();
     options.signal?.addEventListener("abort", cancel, { once: true });
@@ -212,10 +204,9 @@ export class Engine {
       try {
         const chains = await Promise.all(
           workers.map((w, chain) =>
-            w.call<Chain>("chain", { model: message, settings: { seed: settings.seed, chain, warmup: settings.warmup, draws: settings.draws, targetAccept: settings.targetAccept } }, [], (n) => {
-              done[chain] = n;
-              notify();
-            }),
+            w.call<Chain>("chain", { model: message, settings: { seed: settings.seed, chain, warmup: settings.warmup, draws: settings.draws, targetAccept: settings.targetAccept } }, [], (done) =>
+              progress.update(chain, done),
+            ),
           ),
         );
         workers.forEach((w) => w.stop("finished"));
@@ -225,25 +216,10 @@ export class Engine {
       } finally {
         cancel();
         options.signal?.removeEventListener("abort", cancel);
-        finished = true;
-        notify();
+        progress.finish();
       }
     })();
-    return {
-      result,
-      cancel,
-      async *[Symbol.asyncIterator]() {
-        let seen = -1;
-        while (true) {
-          if (version !== seen) {
-            seen = version;
-            yield { done: [...done], total };
-          }
-          if (finished) return;
-          await new Promise<void>((resolve) => (wake = resolve));
-        }
-      },
-    };
+    return { result, cancel, [Symbol.asyncIterator]: () => progress[Symbol.asyncIterator]() };
   }
 
   /** The default priors of a channel whose variable is `variable` (MODEL.md "Priors"). */

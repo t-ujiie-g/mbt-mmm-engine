@@ -23,7 +23,7 @@ It is under development and not yet released. Version 0.1.0 is to have a geo-lev
 ```sh
 scripts/setup.sh --python                       # the pinned toolchain, npm dependencies, Chromium, the reference's .venv
 moon test --target all
-node --test engine_worker/js/entry.test.mjs engine_worker/js/table.test.mjs
+node --test engine_worker/js/*.test.mjs
 (cd bench/reference && ../../.venv/bin/python -m unittest)
 (cd npm && npm run build && npm test)
 ```

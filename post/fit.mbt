@@ -40,12 +40,7 @@ pub fn fitted(
   let t = source.n_times
   let fits = Array::makei(t, _ => FixedArray::make(draws.length(), 0.0))
   for d, theta in draws {
-    let parts = source.draw(theta).decompose()
-    for s in 0..<t {
-      let mut fit = parts.baseline[s]
-      for series in parts.contributions {
-        fit += series[s]
-      }
+    for s, fit in source.draw(theta).decompose().expected() {
       fits[s][d] = fit
     }
   }
@@ -64,11 +59,7 @@ pub fn fit_metrics(
   guard fitted.length() == n else {
     raise FitLength(expected=n, got=fitted.length())
   }
-  let mut total = 0.0
-  for y in actual {
-    total += y
-  }
-  let mean = total / n.to_double()
+  let mean = @num.mean(actual)
   let mut residual = 0.0
   let mut spread = 0.0
   let mut relative = 0.0

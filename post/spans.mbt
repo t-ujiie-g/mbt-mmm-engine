@@ -36,16 +36,12 @@ pub fn spans(
   mediators~ : Array[Mediator] = [],
 ) -> Array[SpanResults] raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let kpi_value = funnel.outcome.spec.kpi_value
-  let t = funnel.outcome.n_times
+  let outcome = funnel.sources[0]
+  let kpi_value = outcome.spec.kpi_value
+  let t = outcome.n_times
   let c = funnel.n_channels()
   let j_all = mediators.length()
-  for span in ranges {
-    let (first, days) = span
-    guard days >= 1 && first >= 0 && days <= t - first else {
-      raise Segment(first~, days~)
-    }
-  }
+  check_segments(ranges, t)
   let n = draws.length()
   let make = () => FixedArray::make(n, 0.0)
   let per_span = ranges.map(_ => {
@@ -59,7 +55,8 @@ pub fn spans(
     funnel
     .paths(i)
     .map(path => {
-      (path, ranges.map(span => path.source.without(path.channel, span)))
+      let source = funnel.sources[path.part]
+      (path, ranges.map(span => source.without(path.channel, span)))
     })
   })
   let h = FixedArray::make(t, 0.0)
@@ -80,9 +77,9 @@ pub fn spans(
     }
     for i in 0..<c {
       for entry in paths[i] {
-        let ({ part, channel, .. }, masked) = entry
+        let ({ part, channel, }, masked) = entry
         let one = draw.parts[part]
-        let big = one.reach(channel)
+        let big = one.shape_sum(channel)
         let total = one.channel_total(channel)
         for j, held in masked {
           one.shape_with(channel, held, h)
@@ -139,6 +136,21 @@ priv struct SpanDraws {
 }
 
 ///|
+/// Raises `Segment` for a segment (first period, number of periods) that is empty
+/// or not within `n` periods.
+fn check_segments(
+  segments : Array[(Int32, Int32)],
+  n : Int32,
+) -> Unit raise PlanError {
+  for segment in segments {
+    let (first, days) = segment
+    guard days >= 1 && first >= 0 && days <= n - first else {
+      raise Segment(first~, days~)
+    }
+  }
+}
+
+///|
 /// The sum of `x` over the periods of `span` (first period, number of periods).
 fn sum_over(x : FixedArray[Double], span : (Int32, Int32)) -> Double {
   let (first, days) = span
@@ -147,18 +159,6 @@ fn sum_over(x : FixedArray[Double], span : (Int32, Int32)) -> Double {
     total += x[s]
   }
   total
-}
-
-///|
-/// The sum of the `series`, value by value.
-fn sum_of(series : Array[FixedArray[Double]]) -> FixedArray[Double] {
-  let sum = FixedArray::make(series[0].length(), 0.0)
-  for values in series {
-    for s, x in values {
-      sum[s] += x
-    }
-  }
-  sum
 }
 
 ///|

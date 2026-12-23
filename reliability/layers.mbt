@@ -8,14 +8,8 @@ pub const TRADE_OFF_CORRELATION : Double = -0.5
 /// from the first value; NaN when either has no spread.
 fn correlation(a : FixedArray[Double], b : FixedArray[Double]) -> Double {
   let n = a.length()
-  let mut ma = 0.0
-  let mut mb = 0.0
-  for i in 0..<n {
-    ma += a[i]
-    mb += b[i]
-  }
-  ma = ma / n.to_double()
-  mb = mb / n.to_double()
+  let ma = @num.mean(a)
+  let mb = @num.mean(b)
   let mut ab = 0.0
   let mut aa = 0.0
   let mut bb = 0.0
@@ -71,16 +65,6 @@ pub fn trade_offs(
       trades_off: partner >= 0 && lowest < TRADE_OFF_CORRELATION,
     }
   })
-}
-
-///|
-/// The lower of two labels (MODEL.md "Layers").
-fn Level::lower(self : Level, other : Level) -> Level {
-  match (self, other) {
-    (Low, _) | (_, Low) => Low
-    (Medium, _) | (_, Medium) => Medium
-    _ => High
-  }
 }
 
 ///|

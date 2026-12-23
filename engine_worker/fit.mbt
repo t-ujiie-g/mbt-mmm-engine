@@ -63,31 +63,26 @@ pub fn held_out(horizon : Int32) -> Int32 {
     return ERROR_INPUT
   }
   let values = @wasmio.input_f64s()
-  let of_channel = (i : Int32) => {
-    match b.model {
-      National(_) => true
-      Geo(data) => data.national[i]
+  let c = b.media.length()
+  let n_rows = (series : @model.GeoSeries) => {
+    match series {
+      Nationwide(_) => 1
+      PerGeo(rows) => rows.length()
     }
   }
-  let c = b.media.length()
-  let n_geos = match b.model {
-    National(_) => 1
-    Geo(data) => data.population.length()
+  let rows = b.controls.map(n_rows)
+  for media in inputs.media {
+    let of_channel = n_rows(media)
+    rows.append([of_channel, of_channel])
   }
-  let rows = [
-    ..b.controls.map(series => series is Nationwide(_)),
-    ..Array::makei(2 * c, i => of_channel(i / 2)),
-  ]
-  let n_rows = rows.fold(init=0, (n, national) => {
-    n + (if national { 1 } else { n_geos })
-  })
-  guard values.length().to_int64() == n_rows.to_int64() * horizon.to_int64() else {
+  let total = rows.fold(init=0, (sum, n) => sum + n)
+  guard values.length().to_int64() == total.to_int64() * horizon.to_int64() else {
     return ERROR_INPUT
   }
   let mut at = 0
-  let series = rows.map(national => {
-    let found = geo_series_at(values, at, horizon, national)
-    at += horizon * (if national { 1 } else { n_geos })
+  let series = rows.map(n => {
+    let found = series_at(values, at, horizon, n)
+    at += horizon * n
     found
   })
   let k = b.controls.length()

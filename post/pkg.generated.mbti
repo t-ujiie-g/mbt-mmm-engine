@@ -112,7 +112,6 @@ pub struct Decomposition {
 type Draw
 pub fn Draw::channel_total(Self, Int32) -> Double
 pub fn Draw::decompose(Self) -> Decomposition
-pub fn Draw::marginal_roi(Self, Int32) -> Double
 pub fn Draw::response_curve(Self, Int32, FixedArray[Double]) -> FixedArray[Double]
 
 pub struct EventEffect {

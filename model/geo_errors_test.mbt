@@ -63,19 +63,12 @@ priv struct GeoInputs {
 ///|
 /// The error `build_with(change)` raises, if any.
 fn refused(change : (GeoInputs) -> GeoInputs) -> Error? {
-  try {
-    let _ = build_with(change)
-    None
-  } catch {
-    e => Some(e)
-  }
+  refusal(() => build_with(change))
 }
 
 ///|
 test "geo_small builds as a model of several geos" {
-  assert_true(
-    (Ok(build_with(inputs => inputs)) catch { e => Err(e) }) is Ok(Geo(_)),
-  )
+  assert_true(build_with(inputs => inputs) is Geo(_))
 }
 
 ///|
@@ -433,33 +426,32 @@ test "a model of one geo refuses a series with more than one row" {
       Nationwide(_) => series
     }
   }
-  let built = Ok(
-    build_with(inputs => {
-      ..inputs,
-      kpi: [inputs.kpi[0]],
-      population: [-1.0],
-      spend: inputs.spend.map(one),
-      media: inputs.media.map(one),
-      controls: inputs.controls.map(one),
-    }),
-  ) catch {
-    e => Err(e)
-  }
-  assert_true(built is Ok(National(_)))
+  let built = build_with(inputs => {
+    ..inputs,
+    kpi: [inputs.kpi[0]],
+    population: [-1.0],
+    spend: inputs.spend.map(one),
+    media: inputs.media.map(one),
+    controls: inputs.controls.map(one),
+  })
+  assert_true(built is National(_))
 }
 
 ///|
 test "the parameters and decomposition of a geo model refuse a vector of the wrong length" {
   let data = geo_data(@testdata.GeoDataset::parse(@testdata.geo_small_fixture))
   let short : FixedArray[Double] = [1.0, 2.0, 3.0]
-  let expected = data.n_params()
-  let constrained = Ok(@model.geo_constrain(short, data)) catch { e => Err(e) }
-  assert_true(constrained is Err(ThetaLength(expected=53, got=3)))
-  assert_eq(expected, 53)
-  let baseline = Ok(@model.geo_baseline(short, data)) catch { e => Err(e) }
-  assert_true(baseline is Err(ThetaLength(expected=53, got=3)))
-  let contributions = Ok(@model.geo_contributions(short, data)) catch {
-    e => Err(e)
-  }
-  assert_true(contributions is Err(ThetaLength(expected=53, got=3)))
+  assert_eq(data.n_params(), 53)
+  assert_true(
+    refusal(() => @model.geo_constrain(short, data))
+    is Some(@model.ThetaLength(expected=53, got=3)),
+  )
+  assert_true(
+    refusal(() => @model.geo_baseline(short, data))
+    is Some(@model.ThetaLength(expected=53, got=3)),
+  )
+  assert_true(
+    refusal(() => @model.geo_contributions(short, data))
+    is Some(@model.ThetaLength(expected=53, got=3)),
+  )
 }

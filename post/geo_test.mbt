@@ -39,6 +39,7 @@ test "the contributions of a geo model sum to the ROI times the spend, its curve
     for theta in golden.draws {
       let params = @model.geo_constrain(theta, data)
       let draw = source.draw(theta)
+      let marginal = marginal_rois(theta, model)
       let parts = draw.decompose()
       for i, series in parts.contributions {
         let total = params.roi[i] *
@@ -54,7 +55,7 @@ test "the contributions of a geo model sum to the ROI times the spend, its curve
           (2.0 * h) *
           data.spec.kpi_value /
           data.spec.spend_total[i]
-        assert_true(@num.within(draw.marginal_roi(i), slope, 1.0e-7))
+        assert_true(@num.within(marginal[i], slope, 1.0e-7))
       }
     }
   }

@@ -20,10 +20,9 @@ pub suberror FunnelError {
 }
 
 ///|
-/// The models a result is computed from: the outcome model, whose last channels are the mediators,
-/// and the models of those; without mediators the one model alone.
+/// The models a result is computed from: `sources[0]` is the outcome model, whose last channels are
+/// the mediators, and `sources[1 + j]` that of mediator `j`; `draws` are the outcome model's.
 priv struct Funnel {
-  outcome : Source
   draws : Array[FixedArray[Double]]
   mediators : Array[Mediator]
   sources : Array[Source]
@@ -36,31 +35,32 @@ fn Funnel::new(
   mediators : Array[Mediator],
 ) -> Funnel raise FunnelError {
   let outcome = Source::new(model)
-  let sources = mediators.map(m => Source::new(m.model))
+  let sources = [outcome, ..mediators.map(m => Source::new(m.model))]
   let c = outcome.n_channels() - mediators.length()
   for j, mediator in mediators {
     let i = c + j
     guard c >= 0 && outcome.spec.is_linear[i] && outcome.spec.is_share[i] else {
       raise MediatorChannel(mediator=j)
     }
+    let source = sources[1 + j]
     let { moved_by, .. } = mediator
-    guard moved_by.length() == sources[j].n_channels() else {
+    guard moved_by.length() == source.n_channels() else {
       raise MovedBy(mediator=j)
     }
     for k, i in moved_by {
       guard i >= 0 &&
         i < c &&
         moved_by.search(i) == Some(k) &&
-        sources[j].spec.is_rf[k] == outcome.spec.is_rf[i] else {
+        source.spec.is_rf[k] == outcome.spec.is_rf[i] else {
         raise MovedBy(mediator=j)
       }
     }
-    guard outcome.reads(i, sources[j]) else { raise MediatorSeries(mediator=j) }
+    guard outcome.reads(i, source) else { raise MediatorSeries(mediator=j) }
     guard mediator.draws.length() == draws.length() else {
       raise MediatorDraws(mediator=j)
     }
   }
-  { outcome, draws, mediators, sources, }
+  { draws, mediators, sources, }
 }
 
 ///|
@@ -94,39 +94,26 @@ fn Source::reads(self : Source, i : Int32, mediator : Source) -> Bool {
 }
 
 ///|
-/// What one unit of series `s` of channel `i` is in the model: per person of its geo, or of the
-/// country for a national channel, and over the channel's median.
-fn Source::unit_of(self : Source, i : Int32, s : Int32) -> Double {
-  let people = if self.is_nationwide(i) {
-    @num.sum(self.population)
-  } else {
-    self.population[s]
-  }
-  1.0 / people / self.spec.media_median[i]
-}
-
-///|
 /// The number of channels of advertising, without the mediators.
 fn Funnel::n_channels(self : Funnel) -> Int32 {
-  self.outcome.n_channels() - self.mediators.length()
+  self.sources[0].n_channels() - self.mediators.length()
 }
 
 ///|
 /// One way from a channel to the KPI: `part` 0 directly, `1 + j` through mediator `j`; `channel` is
-/// its number in the model of `source`.
+/// its number in the model of that part, `sources[part]`.
 priv struct Path {
   part : Int32
-  source : Source
   channel : Int32
 }
 
 ///|
 /// The ways from channel `i` to the KPI, the direct one first.
 fn Funnel::paths(self : Funnel, i : Int32) -> Array[Path] {
-  let paths = [{ part: 0, source: self.outcome, channel: i, }]
+  let paths = [{ part: 0, channel: i, }]
   for j, mediator in self.mediators {
     if mediator.moved_by.search(i) is Some(channel) {
-      paths.push({ part: 1 + j, source: self.sources[j], channel, })
+      paths.push({ part: 1 + j, channel, })
     }
   }
   paths
@@ -146,10 +133,10 @@ fn Funnel::draw(
   self : Funnel,
   d : Int32,
 ) -> FunnelDraw raise @model.ParamsError {
-  let outcome = self.outcome.draw(self.draws[d])
+  let outcome = self.sources[0].draw(self.draws[d])
   let parts = [outcome]
   for j, mediator in self.mediators {
-    let draw = self.sources[j].draw(mediator.draws[d])
+    let draw = self.sources[1 + j].draw(mediator.draws[d])
     parts.push(draw.through(outcome, self.n_channels() + j))
   }
   { funnel: self, parts, }
@@ -186,14 +173,16 @@ fn Draw::through(self : Draw, outcome : Draw, i : Int32) -> Draw {
   }
   {
     ..in_kpi,
-    total: self.total.mapi((k, total) => total * in_kpi.reach(k) / self.reach(k)),
+    total: self.total.mapi((k, total) => {
+      total * in_kpi.shape_sum(k) / self.shape_sum(k)
+    }),
   }
 }
 
 ///|
 /// The sum over the periods of the shape of channel `i`, which its total is
 /// spread over.
-fn Draw::reach(self : Draw, i : Int32) -> Double {
+fn Draw::shape_sum(self : Draw, i : Int32) -> Double {
   let h = FixedArray::make(self.source.n_times, 0.0)
   self.channel_shape(i, h)
   self.over_periods(h)
@@ -203,7 +192,7 @@ fn Draw::reach(self : Draw, i : Int32) -> Double {
 /// What one unit of each series of the linear channel `i` brings to the KPI once
 /// its adstock has run out.
 fn Draw::worth(self : Draw, i : Int32) -> FixedArray[Double] {
-  let gain = self.total[i] / self.reach(i)
+  let gain = self.total[i] / self.shape_sum(i)
   self.weights[i].mapi((s, weight) => gain * weight * self.source.unit_of(i, s))
 }
 
@@ -248,6 +237,14 @@ priv struct Split {
 /// The contribution of channel `i` in each period: the sum of its parts.
 fn Split::total(self : Split, i : Int32) -> FixedArray[Double] {
   sum_of(self.parts[i])
+}
+
+///|
+/// The expected KPI in each period: the baseline, then every channel, then what
+/// the mediators bring by themselves.
+fn Split::expected(self : Split) -> FixedArray[Double] {
+  let channels = Array::makei(self.parts.length(), i => self.total(i))
+  sum_of([self.baseline, ..channels, ..self.own])
 }
 
 ///|
@@ -304,56 +301,4 @@ fn FunnelDraw::decompose(self : FunnelDraw) -> Split {
     Array::makei(draw.source.n_channels(), k => draw.contribution(k))
   })
   self.split(self.parts[0].decompose(), added)
-}
-
-///|
-/// The split of the expected KPI in the periods after the data, `later` as each model reads them:
-/// a mediator is its own model's expected value there, never an observed one (MODEL.md "Results of
-/// a full funnel", "Forecast").
-fn FunnelDraw::ahead(self : FunnelDraw, later : Array[Later]) -> Split {
-  let outcome = self.parts[0]
-  let { baseline, contributions, } = outcome.later_parts(later[0])
-  let added = []
-  for j in 0..<self.funnel.mediators.length() {
-    let i = self.funnel.n_channels() + j
-    let (expected, paths) = self.parts[1 + j].later_mediator(later[1 + j])
-    let brought = FixedArray::make(baseline.length(), 0.0)
-    outcome.carry(i, joined(outcome.incoming(i), expected), brought)
-    contributions.push(brought)
-    added.push(paths)
-  }
-  self.split({ baseline, contributions, }, added)
-}
-
-///|
-/// What a mediator is expected to be in the `later` periods, and what each of its
-/// channels adds to it from the first period of the data on.
-fn Draw::later_mediator(
-  self : Draw,
-  later : Later,
-) -> (FixedArray[Double], Array[FixedArray[Double]]) {
-  let t = self.source.n_times
-  let expected = self.baseline(later.shared, later.controls, later.horizon)
-  let paths = Array::makei(self.source.n_channels(), k => {
-    let path = self.extended_contribution(k, later, 0)
-    for h in 0..<later.horizon {
-      expected[h] += path[t + h]
-    }
-    path
-  })
-  (expected, paths)
-}
-
-///|
-/// The linear channel `i` in units of the KPI before its adstock, from the
-/// history on.
-fn Draw::incoming(self : Draw, i : Int32) -> FixedArray[Double] {
-  let gain = self.total[i] / self.reach(i)
-  let out = FixedArray::make(self.source.media[i][0].length(), 0.0)
-  for s, weight in self.weights[i] {
-    for t, x in self.source.media[i][s] {
-      out[t] += gain * weight * x
-    }
-  }
-  out
 }

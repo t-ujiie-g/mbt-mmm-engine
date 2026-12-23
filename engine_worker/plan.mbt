@@ -171,15 +171,11 @@ pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 
     horizon,
     b.config.period,
   )
-  let mut bits = 0
-  for flag in flags {
-    bits = bits | (1 << next_move_bit(flag))
-  }
   let out = []
   push_all(out, found.ratio)
   out.push(found.effective_draws)
   out.push(found.draws.to_double())
-  out.push(bits.to_double())
+  out.push(flag_word(flags, next_move_bit))
   out.push(level_code(@reliability.next_move_label(High, flags)))
   written(FixedArray::from_array(out))
 }

@@ -209,6 +209,13 @@ pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
 }
 
 ///|
+/// The mass of Normal(`ec_mu`, `ec_sd`) within `[EC_LO, EC_HI]`.
+fn ec_mass(ec_mu : Double, ec_sd : Double) -> Double {
+  @num.norm_cdf((EC_HI - ec_mu) / ec_sd) -
+  @num.norm_cdf((EC_LO - ec_mu) / ec_sd)
+}
+
+///|
 /// Whether a channel of this variable can be modelled under these priors
 /// (MODEL.md "Priors as they are asked", "Input errors").
 fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
@@ -245,10 +252,7 @@ fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
   }
   match variable {
     ReachFrequency | Linear => true
-    Media =>
-      @num.norm_cdf((EC_HI - self.ec_mu) / self.ec_sd) -
-      @num.norm_cdf((EC_LO - self.ec_mu) / self.ec_sd) >=
-      EC_MASS_MIN
+    Media => ec_mass(self.ec_mu, self.ec_sd) >= EC_MASS_MIN
   }
 }
 
