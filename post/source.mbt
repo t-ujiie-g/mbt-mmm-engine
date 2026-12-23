@@ -92,14 +92,12 @@ fn Source::per_capita(self : Source, i : Int32) -> FixedArray[Double] {
 }
 
 ///|
-/// One draw of a model with what its results need of it: the channels' parameters (as in
-/// `@model.Params`), the baseline's `b`, `tau` per geo and `gamma` per geo and control, `noise` the
-/// standard deviation of the KPI per geo in KPI units, `weights` what each series' shape counts for.
+/// One draw of a model with what its results need: channel totals, the parameters, `spread` the
+/// `w[g,c]` (channel by geo), `noise` per geo in KPI units, and what counts for how much: `people`
+/// one unit per person of each geo, `weights` each series' shape, `tail` the last periods in a sum.
 struct Draw {
   source : Source
-  effect : FixedArray[Double]
-  roi : FixedArray[Double]
-  share : FixedArray[Double]
+  total : FixedArray[Double]
   alpha : FixedArray[Double]
   ec : FixedArray[Double]
   slope : FixedArray[Double]
@@ -107,7 +105,10 @@ struct Draw {
   tau : FixedArray[Double]
   gamma : FixedArray[Double]
   noise : FixedArray[Double]
+  spread : Array[FixedArray[Double]]
+  people : FixedArray[Double]
   weights : Array[FixedArray[Double]]
+  tail : FixedArray[Double]
 }
 
 ///|
@@ -116,26 +117,33 @@ pub fn Source::draw(
   self : Source,
   theta : FixedArray[Double],
 ) -> Draw raise @model.ParamsError {
+  let { effect_scale, y_std, .. } = self.spec
+  let people = self.population
   match self.model {
     National(data) => {
       let p = @model.constrain(theta, data)
+      let spread = Array::make(self.n_channels(), FixedArray::make(1, 1.0))
       {
         source: self,
-        effect: p.effect,
-        roi: p.roi,
-        share: p.share,
+        total: FixedArray::makei(self.n_channels(), i => {
+          p.effect[i] * effect_scale[i]
+        }),
         alpha: p.alpha,
         ec: p.ec,
         slope: p.slope,
         b: p.b,
         tau: [0.0],
         gamma: [],
-        noise: [p.sigma * data.spec.y_std],
-        weights: Array::make(data.n_channels(), [1.0]),
+        noise: [p.sigma * y_std],
+        spread,
+        people,
+        weights: self.weights(spread, people),
+        tail: [],
       }
     }
     Geo(data) => {
       let p = @model.geo_constrain(theta, data)
+      let c = self.n_channels()
       let sigma = (g : Int32) => {
         if data.sigma_per_geo {
           p.sigma[g]
@@ -143,41 +151,46 @@ pub fn Source::draw(
           p.sigma[0]
         }
       }
+      let spread = Array::makei(c, i => {
+        FixedArray::makei(people.length(), g => {
+          @num.exp(p.eta[i] * p.z[g * c + i])
+        })
+      })
       {
         source: self,
-        effect: p.effect,
-        roi: p.roi,
-        share: p.share,
+        total: FixedArray::makei(c, i => p.effect[i] * effect_scale[i]),
         alpha: p.alpha,
         ec: p.ec,
         slope: p.slope,
         b: p.b,
         tau: p.tau,
         gamma: p.gamma,
-        noise: FixedArray::makei(data.n_geos(), g => {
-          sigma(g) * data.spec.y_std * data.population[g]
+        noise: FixedArray::makei(people.length(), g => {
+          sigma(g) * y_std * people[g]
         }),
-        weights: Array::makei(data.n_channels(), i => geo_weights(p, data, i)),
+        spread,
+        people,
+        weights: self.weights(spread, people),
+        tail: [],
       }
     }
   }
 }
 
 ///|
-/// `pop[g] w[g,c]` of channel `i`, `w[g,c] = exp(eta[c] z[g,c])` (MODEL.md "Results of a geo
-/// model"): one per geo, or their sum for a national channel, whose shape is the same in every geo.
-fn geo_weights(
-  p : @model.GeoParams,
-  data : @model.GeoData,
-  i : Int32,
-) -> FixedArray[Double] {
-  let c = data.n_channels()
-  let weights = FixedArray::makei(data.n_geos(), g => {
-    data.population[g] * @num.exp(p.eta[i] * p.z[g * c + i])
+/// `people[g] w[g,c]` of each channel (MODEL.md "Results of a geo model"): one per geo, or their
+/// sum for a national channel, whose shape is the same in every geo.
+fn Source::weights(
+  self : Source,
+  spread : Array[FixedArray[Double]],
+  people : FixedArray[Double],
+) -> Array[FixedArray[Double]] {
+  spread.mapi((i, w) => {
+    let weights = FixedArray::makei(people.length(), g => people[g] * w[g])
+    if self.is_nationwide(i) {
+      [@num.sum(weights)]
+    } else {
+      weights
+    }
   })
-  if data.national[i] {
-    [@num.sum(weights)]
-  } else {
-    weights
-  }
 }

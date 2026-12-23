@@ -62,13 +62,27 @@ test "spans matches spans.json within 1e-10" {
       for i in 0..<data.n_channels() {
         let at = v => item(v, i)
         assert_true(
-          summary_close(found.contribution[i], want.contribution, at, tolerance),
+          summary_close(
+            found.channels[i].contribution,
+            want.contribution,
+            at,
+            tolerance,
+          ),
         )
         assert_true(
-          summary_close(found.activity[i], want.activity, at, tolerance),
+          summary_close(
+            found.channels[i].activity,
+            want.activity,
+            at,
+            tolerance,
+          ),
         )
-        assert_true(summary_close(found.roi[i], want.roi, at, tolerance))
-        assert_true(summary_close(found.share[i], want.share, at, tolerance))
+        assert_true(
+          summary_close(found.channels[i].roi, want.roi, at, tolerance),
+        )
+        assert_true(
+          summary_close(found.channels[i].share, want.share, at, tolerance),
+        )
       }
     }
   }
@@ -124,11 +138,13 @@ test "spans reads a span of one period, and its ROI is in currency per currency 
   let whole = got[1]
   let mut checked = 0
   for i in 0..<data.n_channels() {
-    guard whole.spend[i] > 0.0 && whole.roi[i].q50.is_finite() else { continue }
+    guard whole.spend[i] > 0.0 && whole.channels[i].roi.q50.is_finite() else {
+      continue
+    }
     assert_true(
       @num.within(
-        whole.roi[i].q50,
-        whole.activity[i].q50 * 4.0 / whole.spend[i],
+        whole.channels[i].roi.q50,
+        whole.channels[i].activity.q50 * 4.0 / whole.spend[i],
         1.0e-12,
       ),
     )

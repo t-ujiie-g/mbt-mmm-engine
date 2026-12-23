@@ -43,6 +43,11 @@ class Goldens(unittest.TestCase):
             got = json.loads(json.dumps(make_fixtures.funnel_golden(make())))
             assert_same(self, got, golden("funnel.json")[make.__name__], make.__name__)
 
+    def test_the_results_of_a_full_funnel(self):
+        for case, want in zip(make_fixtures.FUNNEL_CASES, golden("funnel_results.json"), strict=True):
+            got = json.loads(json.dumps(make_fixtures.funnel_results_golden(*case)))
+            assert_same(self, got, want, f"{want['dataset']} {want['weeks_before']}")
+
     def test_transforms(self):
         g = golden("transforms.json")
         for case in g["adstock"]:

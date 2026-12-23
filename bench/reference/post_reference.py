@@ -258,10 +258,11 @@ def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray,
     return row, slope_row
 
 
-def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multipliers) -> list[dict]:
+def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multipliers, at_draw=None) -> list[dict]:
     """The response curve of each channel over the set of periods `periods`, summarised over the
     unconstrained draws, as MODEL.md "Response curves over periods" reports it; `spend` (T x C) is
-    the data's, unscaled."""
+    the data's, unscaled. `at_draw` replaces _period_draw() at the draw of that number."""
+    at_draw = at_draw or (lambda d, *rest: _period_draw(draws[d], data, *rest))
     draws = np.asarray(draws, dtype=np.float64)
     spend_all, inside, multipliers = _period_set(data, spend, periods, multipliers)
     out = []
@@ -270,7 +271,7 @@ def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multiplier
         if found is None:
             continue
         spent, boundary = found
-        rows = [_period_draw(theta, data, i, inside, spent, multipliers) for theta in draws]
+        rows = [at_draw(d, i, inside, spent, multipliers) for d in range(len(draws))]
         out.append(
             {
                 "channel": i,
@@ -283,9 +284,11 @@ def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multiplier
     return out
 
 
-def period_trial(draws: np.ndarray, data: ModelData, spend, periods, multipliers) -> dict:
+def period_trial(draws: np.ndarray, data: ModelData, spend, periods, multipliers, at_draw=None) -> dict:
     """New amounts tried over the set of periods `periods`, one multiplier per channel of the
-    model, reported as MODEL.md "Response curves over periods", "Trying amounts" says."""
+    model, reported as MODEL.md "Response curves over periods", "Trying amounts" says; `at_draw` as
+    period_curves() takes it."""
+    at_draw = at_draw or (lambda d, *rest: _period_draw(draws[d], data, *rest))
     draws = np.asarray(draws, dtype=np.float64)
     if len(multipliers) != data.n_channels:
         raise ValueError("not one multiplier per channel")
@@ -302,8 +305,8 @@ def period_trial(draws: np.ndarray, data: ModelData, spend, periods, multipliers
         present += spent
         tried += m * spent
         curve, change, marginal = [], [], []
-        for d, theta in enumerate(draws):
-            (now, at), (_, slope) = _period_draw(theta, data, i, inside, spent, [1.0, m])
+        for d in range(len(draws)):
+            (now, at), (_, slope) = at_draw(d, i, inside, spent, [1.0, m])
             curve.append(at)
             change.append(at - now)
             marginal.append(slope)
@@ -355,10 +358,11 @@ class _Curves:
 
     def __init__(self, draws: np.ndarray, data: ModelData, channel: int) -> None:
         self.straight = bool(data.is_straight[channel])
-        self.parts = []
+        self.parts, self.totals = [], []
         for theta in draws:
             p = constrain(theta, data)
             total = float(p["effect"][channel] * data.effect_scale[channel])
+            self.totals.append(total)
             if self.straight:
                 self.parts.append((None, 0.0, total))
                 continue
@@ -398,13 +402,16 @@ def reallocate(
     lower: np.ndarray | None = None,
     upper: np.ndarray | None = None,
     steps: int = REALLOCATION_STEPS,
+    curves_of=None,
+    n_channels: int | None = None,
 ) -> dict:
     """The spend of each channel that gives the most KPI, on average over the draws, for a total
     budget, each channel between lower and upper times its present spend scaled to the budget
-    (MODEL.md "Budget reallocation"), and what it gives, summarised over the draws."""
+    (MODEL.md "Budget reallocation"), and what it gives, summarised over the draws. `curves_of`
+    replaces the curves of _Curves, for the first `n_channels` channels."""
     draws = np.asarray(draws, dtype=np.float64)
-    c = data.n_channels
-    spend = data.spend_total
+    c = data.n_channels if n_channels is None else n_channels
+    spend = data.spend_total[:c]
     lower = np.full(c, 1.0 - REALLOCATION_RANGE) if lower is None else np.asarray(lower, dtype=np.float64)
     upper = np.full(c, 1.0 + REALLOCATION_RANGE) if upper is None else np.asarray(upper, dtype=np.float64)
     if lower.shape != (c,) or upper.shape != (c,):
@@ -438,8 +445,9 @@ def reallocate(
         """Channel i's spend after k steps."""
         return low[i] + k * step
 
-    curves_of = geo_post.Curves if isinstance(data, GeoData) else _Curves
-    curves = {i: curves_of(draws, data, i) for i in moving}
+    one = geo_post.Curves if isinstance(data, GeoData) else _Curves
+    curves_of = curves_of or (lambda i: one(draws, data, i))
+    curves = {i: curves_of(i) for i in moving}
     current = {i: curves[i].values(at(i, 0) / spend[i]) for i in moving}
 
     def gain(i: int) -> float:
@@ -461,7 +469,7 @@ def reallocate(
             current[best] = curves[best].values(at(best, taken[best]) / spend[best])
             gains[best] = gain(best)
     after = np.array([at(i, taken[i]) if spend[i] > 0.0 else 0.0 for i in range(c)])
-    before_draws = np.array([[float(p["effect"][i] * data.effect_scale[i]) for i in range(c)] for p in (constrain(t, data) for t in draws)])
+    before_draws = np.array([(curves[i] if i in curves else curves_of(i)).totals for i in range(c)]).T
     after_draws = before_draws.copy()
     for i in moving:
         after_draws[:, i] = curves[i].values(after[i] / spend[i])

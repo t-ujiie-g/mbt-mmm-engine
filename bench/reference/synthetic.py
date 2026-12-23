@@ -1318,7 +1318,12 @@ def funnel_inputs(dataset: dict) -> list[dict]:
 
 def funnel_models(dataset: dict) -> funnel.Funnel:
     """The models of a full-funnel dataset."""
-    outcome, *mediators = [geo_model_data(inputs) for inputs in funnel_inputs(dataset)]
+    return joined_models(dataset, funnel_inputs(dataset))
+
+
+def joined_models(dataset: dict, inputs: list[dict]) -> funnel.Funnel:
+    """The models of the `inputs`, funnel_inputs() of the dataset, put together."""
+    outcome, *mediators = [geo_model_data(its) for its in inputs]
     moved_by = [[dataset["channels"].index(c) for c in m["moved_by"]] for m in dataset["mediators"].values()]
     return funnel.Funnel(outcome, [funnel.Mediator(data, by) for data, by in zip(mediators, moved_by)])
 

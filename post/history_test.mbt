@@ -54,7 +54,7 @@ test "a curve scales the media before the KPI with the rest, a span leaves it ou
       let curve = draw.response_curve(i, [0.0, 1.0])
       assert_eq(curve[0], 0.0)
       assert_true(@num.within(curve[1], total, 1.0e-12))
-      let activity = whole.activity[i].mean
+      let activity = whole.channels[i].activity.mean
       assert_true(activity <= total * (1.0 + 1.0e-12))
       carried = carried || activity < total * (1.0 - 1.0e-6)
     }

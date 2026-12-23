@@ -36,7 +36,7 @@ pub struct Reallocation {
 }
 
 ///|
-/// One channel's response curve in every draw, kept in the form a step needs: for a media channel
+/// One path's response curve in every draw, kept in the form a step needs: for a media channel
 /// `beta` and its adstocked variable, but not with a series per geo, which `values` computes again
 /// (too much memory); for a straight line its total (`beta`), the curve being `m total`.
 priv struct Curves {
@@ -48,7 +48,9 @@ priv struct Curves {
 }
 
 ///|
-fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves {
+fn Curves::new(path : Path, read : Array[FunnelDraw]) -> Curves {
+  let { source, channel, part, } = path
+  let draws = read.map(draw => draw.parts[part])
   let straight = source.spec.is_straight(channel)
   let adstocked = []
   let beta = FixedArray::makei(draws.length(), d => {
@@ -67,10 +69,10 @@ fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves 
 }
 
 ///|
-/// The curve at multiplier `m` in each draw, written into `out`.
-fn Curves::values(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
+/// Adds the curve at multiplier `m` in each draw to `out`.
+fn Curves::add(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
   for d, draw in self.draws {
-    out[d] = if self.straight {
+    out[d] += if self.straight {
       self.beta[d] * m
     } else {
       let a = if self.adstocked.is_empty() {
@@ -110,7 +112,8 @@ fn check_reallocation(
 ///|
 /// The spend of each channel that gives the most KPI over the unconstrained `draws` for a `budget`
 /// (the present total by default, brought within the bounds), each within `lower` to `upper` times
-/// its present spend scaled to the budget, in `steps` equal steps (MODEL.md "Budget reallocation").
+/// its present spend scaled to the budget, in `steps` equal steps (MODEL.md "Budget reallocation"),
+/// by the total effects with the `mediators` of a full funnel.
 pub fn reallocate(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -118,15 +121,17 @@ pub fn reallocate(
   lower? : FixedArray[Double],
   upper? : FixedArray[Double],
   steps~ : Int32 = REALLOCATION_STEPS,
+  mediators~ : Array[Mediator] = [],
 ) -> Reallocation raise {
-  let source = Source::new(model)
-  let { spend_total: spend, kpi_value, .. } = source.spec
-  let c = source.n_channels()
+  let funnel = Funnel::new(draws, model, mediators)
+  let { spend_total, kpi_value, .. } = funnel.outcome.spec
+  let c = funnel.n_channels()
+  let spend = FixedArray::makei(c, i => spend_total[i])
   let n = draws.length()
   let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
   let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
   check_reallocation(c, lower, upper, budget, steps)
-  let read = draws.map(theta => source.draw(theta))
+  let read = funnel.read()
   let moving = Array::makei(c, i => i).filter(i => spend[i] > 0.0)
   let mut present = 0.0
   for i in moving {
@@ -153,17 +158,18 @@ pub fn reallocate(
   let step = (used - low_total) / steps.to_double()
   let taken = FixedArray::make(c, 0)
   let at = (i : Int32, k : Int32) => low[i] + k.to_double() * step
-  let curves : Array[Curves?] = Array::makei(c, i => {
+  // Only the channels in `moving` have curves and are evaluated.
+  let curves = Array::makei(c, i => {
     if spend[i] > 0.0 {
-      Some(Curves::new(source, read, i))
+      funnel.paths(i).map(path => Curves::new(path, read))
     } else {
-      None
+      []
     }
   })
-  // Only the channels in `moving` have curves and are evaluated.
   let curve_at = (i : Int32, k : Int32, out : FixedArray[Double]) => {
-    if curves[i] is Some(curve) {
-      curve.values(at(i, k) / spend[i], out)
+    out.fill(0.0)
+    for curve in curves[i] {
+      curve.add(at(i, k) / spend[i], out)
     }
   }
   // `current[i]` is channel i's curve at its steps taken, `ahead[i]` one step
@@ -222,13 +228,7 @@ pub fn reallocate(
     }
   })
   let roi_after = Array::makei(c, i => {
-    FixedArray::makei(n, d => {
-      if spend_after[i] > 0.0 {
-        after[i][d] * kpi_value / spend_after[i]
-      } else {
-        @double.not_a_number
-      }
-    })
+    returns(after[i], kpi_value, spend_after[i])
   })
   let sum_over_channels = (series : Array[FixedArray[Double]]) => {
     FixedArray::makei(n, d => {
@@ -243,7 +243,7 @@ pub fn reallocate(
   let total_after = sum_over_channels(after)
   {
     budget: used,
-    spend_before: spend.copy(),
+    spend_before: spend,
     spend_after,
     steps_taken: taken,
     contribution_before: before.map(summarize),

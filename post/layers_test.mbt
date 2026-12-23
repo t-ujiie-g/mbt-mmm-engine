@@ -86,7 +86,7 @@ test "pooled_roi raises on a draw of the wrong length" {
     let _ = @post.pooled_roi(short, National(data), [0])
     false
   } catch {
-    ThetaLength(..) => true
+    error => error is @model.ThetaLength(..)
   }
   assert_true(raised)
 }

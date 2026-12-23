@@ -82,11 +82,21 @@ test "over the whole data a span and the period curves of a geo model are the ru
     assert_eq(whole.length(), run.channels.length())
     for i, channel in run.channels {
       let total = channel.contribution.mean
-      assert_true(@num.within(spans[0].contribution[i].mean, total, 1.0e-12))
-      assert_true(@num.within(spans[0].activity[i].mean, total, 1.0e-12))
-      assert_true(@num.within(spans[0].roi[i].mean, channel.roi.mean, 1.0e-12))
       assert_true(
-        @num.within(spans[0].share[i].mean, channel.share.mean, 1.0e-12),
+        @num.within(spans[0].channels[i].contribution.mean, total, 1.0e-12),
+      )
+      assert_true(
+        @num.within(spans[0].channels[i].activity.mean, total, 1.0e-12),
+      )
+      assert_true(
+        @num.within(spans[0].channels[i].roi.mean, channel.roi.mean, 1.0e-12),
+      )
+      assert_true(
+        @num.within(
+          spans[0].channels[i].share.mean,
+          channel.share.mean,
+          1.0e-12,
+        ),
       )
       assert_eq(whole[i].boundary, 1.0)
       for k, point in whole[i].curve {
@@ -108,7 +118,7 @@ test "over the whole data a span and the period curves of a geo model are the ru
     assert_true(some.length() >= 2)
     for curve in some {
       assert_eq(curve.curve[0].mean, 0.0)
-      let activity = spans[1].activity[curve.channel].mean
+      let activity = spans[1].channels[curve.channel].activity.mean
       assert_true(@num.within(curve.curve[1].mean, activity, 1.0e-10))
     }
   }
@@ -221,7 +231,7 @@ test "a geo model's results refuse a short draw, and periods past those of a geo
     let _ = @post.results(short, model, [1.0])
     false
   } catch {
-    ThetaLength(expected~, got=3) => expected == model.n_params()
+    @model.ThetaLength(expected~, got=3) => expected == model.n_params()
     _ => false
   }
   assert_true(raised)

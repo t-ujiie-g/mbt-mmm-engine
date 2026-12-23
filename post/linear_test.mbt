@@ -133,8 +133,11 @@ test "a linear channel gives what reach at a constant frequency gives, in every 
   let ranges = [(0, 88), (20, 9)]
   let spans = @post.spans(draws, linear, kpi, spend, ranges)
   for j, want in @post.spans(twins, twin, kpi, spend, ranges) {
-    assert_alike(spans[j].contribution, want.contribution)
-    assert_alike(spans[j].activity, want.activity)
+    let of_spans = (value : (@post.SpanChannel) -> @post.Summary) => {
+      assert_alike(spans[j].channels.map(value), want.channels.map(value))
+    }
+    of_spans(c => c.contribution)
+    of_spans(c => c.activity)
   }
   let periods = Array::makei(12, t => 20 + t)
   let curves = @post.period_curves(draws, linear, spend, periods, [

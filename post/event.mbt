@@ -95,7 +95,7 @@ pub fn event_effect(
 ) -> Array[EventEffect] raise {
   let source = Source::new(National(data))
   let c = data.n_channels()
-  let horizon = check_plan(data.spec, future_base, media, frequency)
+  let horizon = check_plan(data.spec, c, future_base, media, frequency)
   guard actual.length() == horizon && actual.iter().all(v => v.is_finite()) else {
     raise ActualKpi
   }
@@ -113,13 +113,13 @@ pub fn event_effect(
   let predicted = FixedArray::make(horizon, 0.0)
   for d, theta in draws {
     let draw = source.draw(theta)
-    let (baseline, parts) = draw.later_parts(later)
+    let { baseline, contributions, } = draw.later_parts(later)
     for h in 0..<horizon {
       expected[h] = baseline[h]
     }
     for i in 0..<c {
       for h in 0..<horizon {
-        expected[h] += parts[i][h]
+        expected[h] += contributions[i][h]
       }
     }
     let noise = draw.noise[0]

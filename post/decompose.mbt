@@ -10,7 +10,22 @@ pub struct Decomposition {
 /// The total contribution of channel `channel` over the data, in KPI units:
 /// its effect times its effect scale.
 pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
-  self.effect[channel] * self.source.spec.effect_scale[channel]
+  self.total[channel]
+}
+
+///|
+/// The sum over the periods of the data of `h`, the last ones counted for `tail`.
+fn Draw::over_periods(self : Draw, h : FixedArray[Double]) -> Double {
+  let n = self.source.n_times
+  let whole = n - self.tail.length()
+  let mut sum = 0.0
+  for s in 0..<whole {
+    sum += h[s]
+  }
+  for s in whole..<n {
+    sum += self.tail[s - whole] * h[s]
+  }
+  sum
 }
 
 ///|
@@ -99,7 +114,7 @@ fn Draw::baseline(
       common += column[s] * self.b[j]
     }
     let mut sum = 0.0
-    for g, pop in self.source.population {
+    for g, pop in self.people {
       let mut fit = common + self.tau[g]
       for k, control in controls {
         fit += control[g][s] * self.gamma[g * kc + k]
@@ -115,18 +130,20 @@ fn Draw::baseline(
 /// `contribution[t, c] = total[c] h[t, c] / sum_t h[t, c]`.
 pub fn Draw::decompose(self : Draw) -> Decomposition {
   let source = self.source
-  let t = source.n_times
-  let contributions = Array::makei(source.n_channels(), channel => {
-    let h = FixedArray::make(t, 0.0)
-    self.channel_shape(channel, h)
-    let total = @num.sum(h)
-    let gain = self.channel_total(channel)
-    for s in 0..<t {
-      h[s] = gain * h[s] / total
-    }
-    h
-  })
-  { baseline: self.baseline(source.shared, source.controls, t), contributions, }
+  {
+    baseline: self.baseline(source.shared, source.controls, source.n_times),
+    contributions: Array::makei(source.n_channels(), i => self.contribution(i)),
+  }
+}
+
+///|
+/// The contribution of channel `channel` in each period.
+fn Draw::contribution(self : Draw, channel : Int32) -> FixedArray[Double] {
+  let h = FixedArray::make(self.source.n_times, 0.0)
+  self.channel_shape(channel, h)
+  let sum = self.over_periods(h)
+  let total = self.channel_total(channel)
+  h.map(x => total * x / sum)
 }
 
 ///|
@@ -140,8 +157,8 @@ fn Draw::adstocked(self : Draw, channel : Int32) -> Array[FixedArray[Double]] {
 }
 
 ///|
-/// `sum_t hill(m a[t], ec)` of each series `a` of a media channel, summed with
-/// their weights.
+/// `sum_t hill(m a[t], ec)` of each series `a` of a media channel, summed
+/// with their weights.
 fn Draw::saturated(
   self : Draw,
   channel : Int32,
@@ -150,7 +167,7 @@ fn Draw::saturated(
 ) -> Double {
   let mut sum = 0.0
   for p, weight in self.weights[channel] {
-    sum += weight * saturated_sum(a[p], m, self.ec[channel])
+    sum += weight * saturated_sum(a[p], m, self.ec[channel], self.tail)
   }
   sum
 }
@@ -167,13 +184,24 @@ fn Draw::beta(
 }
 
 ///|
-/// `sum_t hill(m a[t], ec)`, the saturated variable at multiplier `m`, summed
-/// from the first period.
-fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
+/// `sum_t hill(m a[t], ec)`, the saturated variable at multiplier `m`, summed from the first
+/// period, the last ones counted for `tail`.
+fn saturated_sum(
+  a : FixedArray[Double],
+  m : Double,
+  ec : Double,
+  tail : FixedArray[Double],
+) -> Double {
+  let n = a.length()
+  let whole = n - tail.length()
   let mut sum = 0.0
-  for x in a {
-    let scaled = m * x
+  for s in 0..<whole {
+    let scaled = m * a[s]
     sum += scaled / (scaled + ec)
+  }
+  for s in whole..<n {
+    let scaled = m * a[s]
+    sum += tail[s - whole] * (scaled / (scaled + ec))
   }
   sum
 }
@@ -199,28 +227,47 @@ pub fn Draw::response_curve(
 }
 
 ///|
-/// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
-/// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2`, or the total when the curve is a
-/// straight line (the marginal ROI is then the ROI). NaN for a channel without spend.
-pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
-  let spec = self.source.spec
-  let spend = spec.spend_total[channel]
-  guard spend > 0.0 else { return @double.not_a_number }
-  let slope = if spec.is_straight(channel) {
-    self.channel_total(channel)
-  } else {
-    let series = self.adstocked(channel)
-    let ec = self.ec[channel]
-    let mut sum = 0.0
-    for p, weight in self.weights[channel] {
-      let mut part = 0.0
-      for x in series[p] {
-        let den = x + ec
-        part += x * ec / (den * den)
-      }
-      sum += weight * part
-    }
-    self.beta(channel, series) * sum
+/// `sum_t moving[t] ec / (a[t] + ec)^2`, the derivative of the saturated variable of the adstocked
+/// `a` along `moving`, summed as `over_periods` does.
+fn Draw::slope_sum(
+  self : Draw,
+  a : FixedArray[Double],
+  moving : FixedArray[Double],
+  ec : Double,
+) -> Double {
+  let n = a.length()
+  let whole = n - self.tail.length()
+  let mut sum = 0.0
+  for s in 0..<n {
+    let den = a[s] + ec
+    let slope = moving[s] * ec / (den * den)
+    sum += if s < whole { slope } else { self.tail[s - whole] * slope }
   }
-  slope * spec.kpi_value / spend
+  sum
+}
+
+///|
+/// The slope of the response curve at 1 (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2`,
+/// or the total when the curve is a straight line.
+fn Draw::curve_slope(self : Draw, channel : Int32) -> Double {
+  if self.source.spec.is_straight(channel) {
+    return self.channel_total(channel)
+  }
+  let series = self.adstocked(channel)
+  let ec = self.ec[channel]
+  let mut sum = 0.0
+  for p, weight in self.weights[channel] {
+    sum += weight * self.slope_sum(series[p], series[p], ec)
+  }
+  self.beta(channel, series) * sum
+}
+
+///|
+/// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
+/// (MODEL.md "Results"); for a straight line it is the ROI. NaN for a channel without spend.
+pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
+  let { spend_total, kpi_value, .. } = self.source.spec
+  let spend = spend_total[channel]
+  guard spend > 0.0 else { return @double.not_a_number }
+  self.curve_slope(channel) * kpi_value / spend
 }
