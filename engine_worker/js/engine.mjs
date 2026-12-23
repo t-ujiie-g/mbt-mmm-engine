@@ -4,8 +4,6 @@
 import { ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
 import { writeInput } from "./host.mjs";
 
-export { LEVELS };
-
 // The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
 const NO_WEEKDAY = -1;
 // The value of one unit of the KPI when the model does not say: a KPI in currency.

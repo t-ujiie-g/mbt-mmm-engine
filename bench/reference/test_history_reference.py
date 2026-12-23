@@ -8,12 +8,13 @@ import unittest
 
 import numpy as np
 
+import dataset_models
 import geo_post_reference as geo_post
 import geo_reference as geo
-import make_fixtures
+import goldens_funnel
 import model_reference as model
 import post_reference as post
-import synthetic
+import synthetic_geo
 import transform_reference as transform
 from reference_testing import assert_quick_estimate, assert_same, golden
 from test_geo_reference import finite_differences
@@ -28,13 +29,13 @@ GEO = ("geo_small", "geo_skewed")
 
 
 def build(dataset: dict) -> model.ModelData:
-    return synthetic.geo_model_data(dataset) if "geos" in dataset else synthetic.model_data(dataset)
+    return dataset_models.geo_model_data(dataset) if "geos" in dataset else dataset_models.model_data(dataset)
 
 
 def before_the_kpi(dataset: dict, value: float) -> dict:
     """The dataset, cut or whole, with HISTORY_WEEKS periods of the reach or media `value` (frequency
     1 where it is above 0) in front of its first period of media."""
-    n = make_fixtures.HISTORY_WEEKS
+    n = goldens_funnel.HISTORY_WEEKS
     axis = 1 if "geos" in dataset else 0
 
     def put(x, fill):
@@ -77,7 +78,7 @@ class History(unittest.TestCase):
 
     def test_gradient_matches_finite_differences(self):
         for name in (*NATIONAL, *GEO):
-            data = build(make_fixtures.history_dataset(name))
+            data = build(goldens_funnel.history_dataset(name))
             self.assertEqual(data.history, 8)
             for theta in points(data, 2, 17):
                 _, grad = geo.logp_and_grad(theta, data)
@@ -85,7 +86,7 @@ class History(unittest.TestCase):
 
     def test_zeros_before_the_kpi_are_no_history_bit_for_bit(self):
         for name in (*NATIONAL, *GEO):
-            plain = {**make_fixtures.history_dataset(name), "history": 0}
+            plain = {**goldens_funnel.history_dataset(name), "history": 0}
             plain["media"] = [x[..., 10:] for x in plain["media"]] if name in GEO else plain["media"][10:]
             plain["frequency"] = [None if f is None else f[..., 10:] for f in plain["frequency"]] if name in GEO else plain["frequency"][10:]
             without, zeros = build(plain), build(before_the_kpi(plain, 0.0))
@@ -101,13 +102,13 @@ class History(unittest.TestCase):
 
     def test_media_more_than_max_lag_before_the_kpi_is_not_read(self):
         for name in (*NATIONAL, *GEO):
-            dataset = make_fixtures.history_dataset(name)
+            dataset = goldens_funnel.history_dataset(name)
             data, more = build(dataset), build(before_the_kpi(dataset, 1e6))
             np.testing.assert_array_equal(data.media, more.media)
             np.testing.assert_array_equal(data.media_median, more.media_median)
 
     def test_the_shape_is_the_end_of_that_of_the_longer_series(self):
-        dataset = make_fixtures.history_dataset("weekly_mixed")
+        dataset = goldens_funnel.history_dataset("weekly_mixed")
         data = build(dataset)
         theta = points(data, 1, 23)[0]
         p = model.constrain(theta, data)
@@ -123,7 +124,7 @@ class History(unittest.TestCase):
 
     def test_a_channel_active_only_before_the_kpi_is_refused(self):
         for name in ("weekly_3ch", "geo_small"):
-            dataset = make_fixtures.history_dataset(name)
+            dataset = goldens_funnel.history_dataset(name)
             if name in GEO:
                 dataset["media"][0] = np.where(np.arange(dataset["media"][0].shape[1]) < 10, 1.0, 0.0) * np.ones((5, 1))
             else:
@@ -135,12 +136,12 @@ class History(unittest.TestCase):
         for name in ("weekly_3ch", "geo_small"):
             for history in (0, 5, 11, -1):
                 with self.assertRaises(ValueError):
-                    build({**make_fixtures.history_dataset(name), "history": history})
+                    build({**goldens_funnel.history_dataset(name), "history": history})
 
     @unittest.skipIf(pymc_model is None, "pymc is not installed")
     def test_logp_and_gradient_match_pymc(self):
         for name in (*NATIONAL, *GEO):
-            data = build(make_fixtures.history_dataset(name))
+            data = build(goldens_funnel.history_dataset(name))
             pm_model = pymc_model.build_geo(data) if name in GEO else pymc_model.build(data)
             for theta in points(data, 3, 29):
                 lp, grad = geo.logp_and_grad(theta, data)
@@ -152,7 +153,7 @@ class History(unittest.TestCase):
 class Results(unittest.TestCase):
     def test_curves_scale_the_history_with_the_periods(self):
         for name in (*NATIONAL, *GEO):
-            data = build(make_fixtures.history_dataset(name))
+            data = build(goldens_funnel.history_dataset(name))
             theta = points(data, 1, 31)[0]
             total = post.decompose(theta, data)[1].sum(axis=0)
             for c in range(data.n_channels):
@@ -166,7 +167,7 @@ class Results(unittest.TestCase):
 
     def test_a_reallocation_that_moves_nothing_gives_the_present(self):
         for name in ("weekly_3ch", "geo_small"):
-            data = build(make_fixtures.history_dataset(name))
+            data = build(goldens_funnel.history_dataset(name))
             draws = points(data, 2, 37)
             ones = np.ones(data.n_channels)
             got = post.reallocate(draws, data, None, ones, ones)
@@ -176,7 +177,7 @@ class Results(unittest.TestCase):
 
     def test_the_activity_of_a_span_leaves_out_the_history(self):
         for name in (*NATIONAL, *GEO):
-            dataset = make_fixtures.history_dataset(name)
+            dataset = goldens_funnel.history_dataset(name)
             data = build(dataset)
             draws = points(data, 1, 41)
             kpi, spend = national(dataset)
@@ -195,7 +196,7 @@ class Results(unittest.TestCase):
 
 class PerCapita(unittest.TestCase):
     def test_a_control_per_capita_is_the_control_divided_by_hand(self):
-        dataset = {**synthetic.geo_small(), "per_capita": [True, False]}
+        dataset = {**synthetic_geo.geo_small(), "per_capita": [True, False]}
         first, *rest = dataset["controls"]
         divided = {first: dataset["controls"][first] / dataset["population"][:, None], **{k: dataset["controls"][k] for k in rest}}
         asked, by_hand = build(dataset), build({**dataset, "per_capita": None, "controls": divided})
@@ -208,22 +209,22 @@ class PerCapita(unittest.TestCase):
 
     def test_a_national_control_cannot_be_per_capita(self):
         with self.assertRaisesRegex(ValueError, "national"):
-            build({**synthetic.geo_small(), "per_capita": [False, True]})
+            build({**synthetic_geo.geo_small(), "per_capita": [False, True]})
         with self.assertRaises(ValueError):
-            build({**synthetic.geo_small(), "per_capita": [True]})
+            build({**synthetic_geo.geo_small(), "per_capita": [True]})
 
 
 class Golden(unittest.TestCase):
     def test_history_json_is_what_the_reference_makes(self):
         kept = golden("history.json")
-        self.assertEqual(list(kept), list(make_fixtures.HISTORY_DATASETS))
+        self.assertEqual(list(kept), list(goldens_funnel.HISTORY_DATASETS))
         for name, want in kept.items():
-            got = json.loads(json.dumps(make_fixtures.history_golden(name), default=np.ndarray.tolist))
+            got = json.loads(json.dumps(goldens_funnel.history_golden(name), default=np.ndarray.tolist))
             self.assertEqual(list(got), list(want))
             del got["quick"]
             quick = want.pop("quick")
             assert_same(self, got, want, name)
-            data = build(make_fixtures.history_dataset(name))
+            data = build(goldens_funnel.history_dataset(name))
             if name in GEO:
                 assert_quick_estimate(self, quick, data, geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
             else:

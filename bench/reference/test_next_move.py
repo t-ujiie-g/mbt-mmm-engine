@@ -9,12 +9,12 @@ import model_reference as model
 import next_move
 import post_reference as post
 import reliability_reference as reliability
-import synthetic
 import transform_reference as transform
+import trials
 
 
 def trial_model(kind: str = "no_season") -> tuple[dict, model.ModelData, dict]:
-    trial = synthetic.trial(kind, "large", 0)
+    trial = trials.trial(kind, "large", 0)
     t = trial["kpi"].size
     config = model.default_config(t, trial["periods_per_year"])
     base = np.column_stack([transform.knot_design(t, config["n_knots"]), transform.fourier_design(t, config["period"], config["fourier_order"])])
@@ -23,17 +23,17 @@ def trial_model(kind: str = "no_season") -> tuple[dict, model.ModelData, dict]:
 
 class NextMove(unittest.TestCase):
     def test_a_trial_continues_from_its_truth(self):
-        trial = synthetic.trial("seasonal_spend", "large", 1)
+        trial = trials.trial("seasonal_spend", "large", 1)
         medians, factor = trial["process"]["medians"], trial["process"]["factor"]
         for c in range(3):
-            shape = transform.hill(transform.adstock(trial["spend"][:, c] / medians[c], synthetic._TRIAL_ALPHA[c], model.MAX_LAG), synthetic._TRIAL_EC[c])
+            shape = transform.hill(transform.adstock(trial["spend"][:, c] / medians[c], trials._TRIAL_ALPHA[c], model.MAX_LAG), trials._TRIAL_EC[c])
             np.testing.assert_allclose(factor[c] * shape, trial["contribution"][:, c], rtol=1e-12)
         plan = np.tile(trial["spend"][-52:].mean(axis=0), (13, 1))
-        kpi = synthetic.continue_trial("seasonal_spend", "large", 1, plan, noise_seed=3)
+        kpi = trials.continue_trial("seasonal_spend", "large", 1, plan, noise_seed=3)
         self.assertEqual(kpi.shape, (13,))
-        np.testing.assert_array_equal(kpi, synthetic.continue_trial("seasonal_spend", "large", 1, plan, noise_seed=3))
+        np.testing.assert_array_equal(kpi, trials.continue_trial("seasonal_spend", "large", 1, plan, noise_seed=3))
         # Without spend the KPI falls back toward the baseline as the carryover wears off.
-        paused = synthetic.continue_trial("seasonal_spend", "large", 1, np.zeros((13, 3)), noise_seed=3)
+        paused = trials.continue_trial("seasonal_spend", "large", 1, np.zeros((13, 3)), noise_seed=3)
         self.assertLess(paused.sum(), kpi.sum())
 
     def test_log_width_weighs_its_values(self):

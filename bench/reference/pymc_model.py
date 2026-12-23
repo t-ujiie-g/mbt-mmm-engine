@@ -1,7 +1,5 @@
 """The mbt-mmm v1 model stated in PyMC, independently of model_reference.py, which the tests compare
-it with; make_fixtures.py samples it for the posterior golden. Needs pymc (requirements.txt);
-nothing else in bench/reference/ does.
-"""
+it with; make_fixtures.py samples it for the posterior goldens. Needs pymc."""
 
 from __future__ import annotations
 

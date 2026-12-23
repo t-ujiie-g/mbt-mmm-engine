@@ -5,25 +5,20 @@ import { isMainThread } from "node:worker_threads";
 import { fixtureConfig } from "../lib/harness.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { medianAndQ90 } from "../lib/stats.mjs";
-import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, modelOf, rates, readLayeredTrials, runAll } from "../lib/trials.mjs";
-import { groupModel, layered, mediaModel } from "../../npm/src/layers.ts";
+import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, layeredModels, rates, readLayeredTrials, runAll } from "../lib/trials.mjs";
+import { layered } from "../../npm/src/layers.ts";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const RHOS = [0, 0.3, 0.5, 0.7, 0.9];
 
 function runTrial(e, trial) {
-  const grouping = { groupOf: trial.group_of, names: trial.groups };
   const config = fixtureConfig(trial.kpi.length, trial.periods_per_year);
-  const base = modelOf(e, trial, config);
-  base.channels.forEach((c, i) => (c.name = trial.media[i]));
-  const summed = groupModel(base, grouping);
-  const groupsModel = modelOf(e, { ...trial, spend: summed.channels.map((c) => c.spend) }, config);
-  groupsModel.channels.forEach((c, g) => (c.name = summed.channels[g].name));
-  const groups = fullRunWithLayers(e, groupsModel);
+  const models = layeredModels(e, trial, config);
+  const groups = fullRunWithLayers(e, models.groups);
   const byRho = {};
   for (const rho of RHOS) {
-    const media = fullRunWithLayers(e, { ...mediaModel(base, grouping), config: { ...config, group_rho: rho } });
-    const got = layered(media, groups, grouping);
+    const media = fullRunWithLayers(e, { ...models.media, config: { ...config, group_rho: rho } });
+    const got = layered(media, groups, models.grouping);
     byRho[rho] = {
       media: got.media.map((m, i) => ({
         roi: { q05: m.roi.q05, q50: m.roi.q50, q95: m.roi.q95 },

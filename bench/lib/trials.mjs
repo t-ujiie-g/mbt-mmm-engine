@@ -9,6 +9,7 @@ import { buildPackage } from "./repo.mjs";
 import { share, sum } from "./stats.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
+import { groupModel, mediaModel } from "../../npm/src/layers.ts";
 import { DEFAULT_MULTIPLIERS, DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 export const SEED = 1;
@@ -29,11 +30,11 @@ export const DEFINITIONS = {
 // The output of a command of bench/decisions/trial_data.py.
 export const trialData = (...args) => pythonJson("decisions/trial_data.py", args);
 
-// The weekly trials (synthetic.trial) of seeds `first` to `first + count - 1` (count defaults to
+// The weekly trials (trials.trial of bench/reference) of seeds `first` to `first + count - 1` (count defaults to
 // TRIAL_SEEDS), with the range of seeds they cover.
 export const readTrials = (first, count = null) => trialData("weekly", "--first", first, ...(count === null ? [] : ["--count", count]));
 
-// The trials with two media per group (synthetic.layered_trial), every seed.
+// The trials with two media per group (trials.layered_trial), every seed.
 export const readLayeredTrials = () => trialData("layered");
 
 // A trial's model as the application builds it: the default priors, or for a count KPI the prior
@@ -51,6 +52,18 @@ export function modelOf(e, trial, config = null) {
     periodsPerYear: trial.periods_per_year,
   };
   return config === null ? model : { ...model, config };
+}
+
+// The models of an analysis in layers of a trial with named media: that of the media and that of
+// the groups, whose prior of a count KPI is made again for the groups' spend.
+export function layeredModels(e, trial, config = null) {
+  const grouping = { groupOf: trial.group_of, names: trial.groups };
+  const base = modelOf(e, trial, config);
+  base.channels.forEach((c, i) => (c.name = trial.media[i]));
+  const summed = groupModel(base, grouping).channels;
+  const groups = modelOf(e, { ...trial, spend: summed.map((c) => c.spend) }, config);
+  groups.channels.forEach((c, g) => (c.name = summed[g].name));
+  return { grouping, media: mediaModel(base, grouping), groups };
 }
 
 // The options of chain `c` under `sampler` (its chains, warm-up and draws), the default target

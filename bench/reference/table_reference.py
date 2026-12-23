@@ -1,7 +1,6 @@
 """Reference for the text layer of data preparation (FORMATS.md "Input files"), which the MoonBit
 package `table` ports line by line: standard library only, no `csv`, `float()` of a text or
-`datetime`; integers below 2^63, divisions and remainders on non-negative operands.
-"""
+`datetime`; integers below 2^63, divisions and remainders on non-negative operands."""
 
 from __future__ import annotations
 

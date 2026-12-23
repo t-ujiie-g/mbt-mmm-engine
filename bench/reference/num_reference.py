@@ -57,10 +57,8 @@ def _horner(coef: tuple, x: float) -> float:
 
 
 def norm_ppf(p: float) -> float:
-    """Inverse of the standard normal CDF by P. J. Acklam's rational approximation.
-
-    Relative error below 1.2e-9, which is ample for the rank normalisation it serves.
-    """
+    """Inverse of the standard normal CDF by P. J. Acklam's rational approximation: its relative
+    error, below 1.2e-9, is ample for the rank normalisation it serves."""
     if p < _PPF_LOW:
         q = math.sqrt(-2.0 * math.log(p))
         return _horner(_PPF_C, q) / _horner(_PPF_D, q)

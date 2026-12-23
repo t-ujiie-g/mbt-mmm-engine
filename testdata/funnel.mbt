@@ -8,7 +8,7 @@ pub struct FunnelCase {
 
 ///|
 /// The inputs of the models of a dataset of funnel.json, `funnel_weekly` (national) or `funnel_geo`:
-/// the outcome model's, then each mediator's (`synthetic.funnel_inputs` of the reference).
+/// the outcome model's, then each mediator's (`synthetic_funnel.funnel_inputs` of the reference).
 pub fn funnel_inputs(dataset : String) -> Array[GeoDataset] raise {
   funnel_goldens(dataset).map(golden => golden.0)
 }

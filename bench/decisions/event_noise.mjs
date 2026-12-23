@@ -1,16 +1,11 @@
 // The label of an evaluated event when the days jump: the rule decided and candidates that also
-// read a check window's median or width, on synthetic.event_noisy_trials.
+// read a check window's median or width, on trials.event_noisy_trials.
 //   node bench/decisions/event_noise.mjs [--trials N | --relabel]
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { flag, option } from "../lib/args.mjs";
-import { root } from "../lib/repo.mjs";
-import { writeResult } from "../lib/results.mjs";
+import { readResult, writeResult } from "../lib/results.mjs";
 import { median, round3 } from "../lib/stats.mjs";
-import { SEED, answerJobs, runAll } from "../lib/trials.mjs";
-import { WINDOW_SAMPLER, YEAR, evaluated, ratesByRule, readEventTrials } from "../lib/event.mjs";
-import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
+import { answerJobs } from "../lib/trials.mjs";
+import { EVALUATION_SAMPLERS, YEAR, evaluated, evaluatedTrials, ratesByRule } from "../lib/event.mjs";
 
 const BAND = 0.1; // EVENT_CHECK_BAND
 // A check window is off when its interval leaves out 1 ± BAND, or is not a number.
@@ -55,10 +50,6 @@ const DESCRIPTIONS = {
   median_25_width_150: "median_25 and width_150 together",
 };
 
-// JSON has no infinity and no NaN: they are written as strings.
-const write = (_, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v);
-const read = (_, v) => (v === "Infinity" ? Infinity : v === "NaN" ? NaN : v);
-
 // Of the check windows of `runs`, by type: how many, how often the interval holds the truth, how
 // often the window is off under the rule decided, and the median of the widths and of how far the
 // medians are from 1 (as a ratio at or above 1).
@@ -84,22 +75,13 @@ function checksByType(runs) {
   );
 }
 
-if (!isMainThread) answerJobs((e, trial) => evaluated(e, trial));
+if (!isMainThread) answerJobs(evaluated);
 else {
-  const kept = flag("--relabel") ? JSON.parse(readFileSync(join(root, "bench/results/event_noise.json"), "utf8"), read) : null;
-  let done = kept?.runs;
-  if (kept === null) {
-    const trials = readEventTrials(option("--trials", null), true);
-    const fmt = (r) => `${r.q50.toFixed(2)} (${r.q05.toFixed(2)}–${r.q95.toFixed(2)})${r.covered ? "" : "×"}`;
-    done = await runAll(new URL(import.meta.url), trials, (progress, r) => {
-      console.log(`${progress} ${r.name}: truth ${r.event.engine.truth.toFixed(2)} ${fmt(r.event.engine)} | checks ${r.checks.map((c) => fmt(c.engine)).join(" ")}`);
-    });
-  }
-
-  const quiet = JSON.parse(readFileSync(join(root, "bench/results/event_labels.json"), "utf8"));
+  const { head, runs: done } = await evaluatedTrials("event_noise", new URL(import.meta.url), true);
+  const quiet = readResult("event_labels");
   const out = {
-    ...(kept && { measured: kept.measured, engine_commit: kept.engine_commit }),
-    samplers: { event: { ...DEFAULT_SAMPLER, seed: SEED }, checks: { ...WINDOW_SAMPLER, seed: SEED } },
+    ...head,
+    samplers: EVALUATION_SAMPLERS,
     rules: DESCRIPTIONS,
     trials: done.length,
     quiet: { from: "bench/results/event_labels.json", engine_commit: quiet.engine_commit, trials: quiet.runs.length },
@@ -114,5 +96,5 @@ else {
     console.log(name, "noisy", JSON.stringify(out.by_rule[name].all));
     console.log(name, "both ", JSON.stringify(out.by_rule_both[name]));
   }
-  writeResult("event_noise", out, write);
+  writeResult("event_noise", out);
 }

@@ -9,25 +9,32 @@ import unittest
 import numpy as np
 
 import dataset_files
+import dataset_models
 import diagnostics_reference as diagnostics
 import geo_reference as geo
+import goldens_common
+import goldens_funnel
+import goldens_geo
+import goldens_model
+import goldens_posterior
+import goldens_reliability
+import goldens_results
 import make_fixtures
 import model_reference as model
 import num_reference as num
 import post_reference as post
 import reliability_reference as reliability
 import synthetic
+import synthetic_geo
 import transform_reference as transform
-from reference_testing import assert_quick_estimate, assert_same, golden, plain_model_data
+from reference_testing import assert_density, assert_quick_estimate, assert_same, golden, plain_model_data
 
 
 class Goldens(unittest.TestCase):
     """The committed fixtures and goldens are what the reference computes today."""
 
-    MODELLED = (synthetic.weekly_3ch, synthetic.weekly_low, synthetic.weekly_short)
-
     def test_fixtures_match_the_generators(self):
-        for make in (*self.MODELLED, synthetic.daily_2ch, synthetic.weekly_10ch):
+        for make in (*make_fixtures.MODELLED, synthetic.daily_2ch, synthetic.weekly_10ch):
             dataset = make()
             read = dataset_files.read_csv(dataset)
             self.assertEqual(read["dates"], dataset["dates"])
@@ -39,13 +46,13 @@ class Goldens(unittest.TestCase):
             self.assertEqual(path.read_text(), source, path.name)
 
     def test_the_models_of_a_full_funnel(self):
-        for make in make_fixtures.FUNNEL_DATASETS:
-            got = json.loads(json.dumps(make_fixtures.funnel_golden(make())))
+        for make in goldens_funnel.FUNNEL_DATASETS:
+            got = json.loads(json.dumps(goldens_funnel.funnel_golden(make())))
             assert_same(self, got, golden("funnel.json")[make.__name__], make.__name__)
 
     def test_the_results_of_a_full_funnel(self):
-        for case, want in zip(make_fixtures.FUNNEL_CASES, golden("funnel_results.json"), strict=True):
-            got = json.loads(json.dumps(make_fixtures.funnel_results_golden(*case)))
+        for case, want in zip(goldens_funnel.FUNNEL_CASES, golden("funnel_results.json"), strict=True):
+            got = json.loads(json.dumps(goldens_funnel.funnel_results_golden(*case)))
             assert_same(self, got, want, f"{want['dataset']} {want['weeks_before']}")
 
     def test_transforms(self):
@@ -67,7 +74,7 @@ class Goldens(unittest.TestCase):
 
     def test_quick_estimate(self):
         g = golden("quick.json")
-        for make in self.MODELLED:
+        for make in make_fixtures.MODELLED:
             dataset = dataset_files.read_csv(make())
             assert_quick_estimate(self, g[dataset["name"]], plain_model_data(dataset))
 
@@ -80,9 +87,9 @@ class Goldens(unittest.TestCase):
         settings = g["settings"]
         total = settings["warmup"] + settings["draws"]
         self.assertEqual(
-            [(t["dataset"], t["scale_from"]) for t in g["traces"]], [tuple(t) for t in make_fixtures.SAMPLER_TRACES]
+            [(t["dataset"], t["scale_from"]) for t in g["traces"]], [tuple(t) for t in goldens_model.SAMPLER_TRACES]
         )
-        makers = {make.__name__: make for make in self.MODELLED}
+        makers = {make.__name__: make for make in make_fixtures.MODELLED}
 
         def close(got, want):
             np.testing.assert_allclose(got, want, rtol=1e-6, atol=1e-6)
@@ -94,7 +101,7 @@ class Goldens(unittest.TestCase):
             self.assertEqual(len(entry["transitions"]), total)
             self.assertEqual([t["warmup"] for t in entry["transitions"]], [i < settings["warmup"] for i in range(total)])
             self.assertEqual(len(entry["final_scale"]), data.n_params)
-            trace = make_fixtures.sampler_trace(
+            trace = goldens_model.sampler_trace(
                 data, mode, entry["scale_from"], settings["warmup"], settings["draws"], transitions=compared
             )
             close(trace["start"], entry["start"])
@@ -109,42 +116,33 @@ class Goldens(unittest.TestCase):
 
     def test_logp_and_gradient(self):
         g = golden("logp_grad.json")
-        for make in self.MODELLED:
+        for make in make_fixtures.MODELLED:
             dataset = dataset_files.read_csv(make())
             entry = g[dataset["name"]]
             data = plain_model_data(dataset)
             self.assertEqual(entry["n_params"], data.n_params)
-            for point in entry["points"]:
-                lp, grad = model.logp_and_grad(np.array(point["theta"]), data)
-                self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
-                np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+            assert_density(self, entry["points"], data)
 
     def test_a_seasonal_prior(self):
         g = golden("season_prior.json")
         dataset = dataset_files.read_csv(synthetic.weekly_3ch())
-        dataset["config"] = {**dataset["config"], **make_fixtures.SEASON_CONFIG}
+        dataset["config"] = {**dataset["config"], **goldens_model.SEASON_CONFIG}
         self.assertEqual(g["config"], dataset["config"])
-        data = synthetic.model_data(dataset)
+        data = dataset_models.model_data(dataset)
         np.testing.assert_allclose(data.coef_sd, g["coef_sd"], rtol=1e-15)
-        for point in g["points"]:
-            lp, grad = model.logp_and_grad(np.array(point["theta"]), data)
-            self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
-            np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+        assert_density(self, g["points"], data)
 
     def test_a_prior_of_a_group(self):
         g = golden("group_prior.json")
         mixed = synthetic.weekly_mixed()
         dataset = dataset_files.read_csv(mixed)
         dataset["group"] = g["group"]
-        dataset["config"] = {**dataset["config"], "group_rho": make_fixtures.GROUP_RHO}
+        dataset["config"] = {**dataset["config"], "group_rho": goldens_model.GROUP_RHO}
         self.assertEqual(g["config"], dataset["config"])
-        data = synthetic.model_data(dataset)
+        data = dataset_models.model_data(dataset)
         self.assertEqual(model.grouped_roi(data), g["pooled"])
         self.assertEqual(data.n_params, g["n_params"])
-        for point in g["points"]:
-            lp, grad = model.logp_and_grad(np.array(point["theta"]), data)
-            self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
-            np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+        assert_density(self, g["points"], data)
 
     def test_decomposition(self):
         g = golden("decompose.json")
@@ -160,16 +158,13 @@ class Goldens(unittest.TestCase):
 
     def test_results(self):
         g = golden("results.json")
-        datasets = [dataset_files.read_csv(synthetic.weekly_3ch())] + [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS
-        ]
+        datasets = make_fixtures.files_of(make_fixtures.ALL_KINDS)
         self.assertEqual(sorted(g), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g[dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             draws = np.array(entry["draws"])
-            self.assertEqual(draws.shape, (make_fixtures.RESULTS_DRAWS, data.n_params))
+            self.assertEqual(draws.shape, (goldens_common.RESULTS_DRAWS, data.n_params))
             got = post.results(draws, data, np.array(entry["multipliers"]))
             for name, summary in got.items():
                 for stat, values in summary.items():
@@ -180,16 +175,13 @@ class Goldens(unittest.TestCase):
 
     def test_reallocation(self):
         g = golden("reallocation.json")
-        datasets = [dataset_files.read_csv(synthetic.weekly_3ch())] + [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS[:1]
-        ]
+        datasets = make_fixtures.files_of(make_fixtures.ROI_AND_MIXED)
         self.assertEqual(sorted(g), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g[dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             draws = np.array(entry["draws"])
-            self.assertEqual([c["name"] for c in entry["cases"]], [c["name"] for c in make_fixtures.REALLOCATION_CASES])
+            self.assertEqual([c["name"] for c in entry["cases"]], [c["name"] for c in goldens_results.REALLOCATION_CASES])
             for case in entry["cases"]:
                 lower = np.array(case["lower"]) if "lower" in case else None
                 upper = np.array(case["upper"]) if "upper" in case else None
@@ -205,14 +197,11 @@ class Goldens(unittest.TestCase):
     def test_next_move(self):
         g = golden("next_move.json")
         self.assertEqual(g["ess_share"], reliability.NEXT_MOVE_ESS_SHARE)
-        datasets = [dataset_files.read_csv(synthetic.weekly_3ch())] + [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS[:1]
-        ]
+        datasets = make_fixtures.files_of(make_fixtures.ROI_AND_MIXED)
         self.assertEqual(sorted(g["datasets"]), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g["datasets"][dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             frequency = np.array(entry["frequency"]) if "frequency" in entry else None
             for case in entry["cases"]:
                 got = post.next_move(
@@ -229,14 +218,11 @@ class Goldens(unittest.TestCase):
 
     def test_forecast(self):
         g = golden("forecast.json")
-        datasets = [dataset_files.read_csv(synthetic.weekly_3ch())] + [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS[:1]
-        ]
+        datasets = make_fixtures.files_of(make_fixtures.ROI_AND_MIXED)
         self.assertEqual(sorted(g), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g[dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             np.testing.assert_allclose(data.media_median, entry["media_median"], rtol=1e-15)
             controls = [np.asarray(v, dtype=np.float64) for v in dataset["controls"].values()]
             frequency = np.array(entry["frequency"]) if "frequency" in entry else None
@@ -259,14 +245,11 @@ class Goldens(unittest.TestCase):
 
     def test_fit(self):
         g = golden("fit.json")
-        datasets = [dataset_files.read_csv(synthetic.weekly_3ch())] + [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS[:1]
-        ]
+        datasets = make_fixtures.files_of(make_fixtures.ROI_AND_MIXED)
         self.assertEqual(sorted(g), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g[dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             kpi = np.asarray(dataset["kpi"], dtype=np.float64)
             got = post.fitted(np.array(entry["draws"]), data)
             np.testing.assert_allclose(got, entry["fitted"], rtol=1e-11)
@@ -274,7 +257,7 @@ class Goldens(unittest.TestCase):
             h = post.holdout_length(data.n_times)
             self.assertEqual(h, entry["holdout"]["length"])
             n = data.n_times - h
-            train = make_fixtures.model_data(make_fixtures.head(dataset, n))[0]
+            train = dataset_models.model_data(dataset_models.head(dataset, n))
             self.assertEqual(train.n_times, n)
             controls = [np.asarray(v, dtype=np.float64) for v in dataset["controls"].values()]
             base, _ = post.future_base_design(n, entry["config"], h, [v[:n] for v in controls], [v[n:] for v in controls])
@@ -297,7 +280,7 @@ class Goldens(unittest.TestCase):
             self.assertAlmostEqual(diagnostics.ess_bulk(chains), case["ess_bulk"], delta=1e-9 * case["ess_bulk"])
 
     def test_random(self):
-        kept, now = golden("random.json")["streams"], make_fixtures.random_golden()["streams"]
+        kept, now = golden("random.json")["streams"], goldens_model.random_golden()["streams"]
         self.assertEqual(len(kept), len(now))
         for a, b in zip(kept, now):
             for key in ("seed", "chain", "u64", "uniform", "after"):
@@ -307,22 +290,18 @@ class Goldens(unittest.TestCase):
 
     def test_reliability(self):
         g = golden("reliability.json")
-        channel_datasets = [
-            dataset_files.read_csv(make())
-            for make in dataset_files.CHANNEL_DATASETS
-        ]
-        datasets = [dataset_files.read_csv(make()) for make in self.MODELLED] + channel_datasets
+        datasets = make_fixtures.files_of((*make_fixtures.MODELLED, *dataset_files.CHANNEL_DATASETS))
         self.assertEqual(sorted(g), sorted(d["name"] for d in datasets))
         for dataset in datasets:
             entry = g[dataset["name"]]
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             flags = reliability.data_flags(
                 dataset.get("media", dataset["spend"]), entry["n_base"], dataset["kpi"], entry["periods_per_year"]
             )
             self.assertEqual(flags["data_level"], entry["data"]["data_level"])
             draws = np.array(entry["effect_draws"])
             posterior = reliability.posterior_flags(draws, data)
-            shares = make_fixtures.share_medians(draws, data)
+            shares = goldens_reliability.share_medians(draws, data)
             np.testing.assert_allclose(shares, entry["share_q50"], rtol=1e-12, atol=0)
             effect = [reliability.effect_flags(m) for m in shares]
             self.assertEqual(effect, entry["effect"])
@@ -342,7 +321,7 @@ class Goldens(unittest.TestCase):
 
     def test_peaks(self):
         g = golden("peaks.json")
-        self.assertEqual([c["name"] for c in g["cases"][: len(make_fixtures.PEAK_TRIALS)]], [f"{k}_{e}_{s}" for k, e, s in make_fixtures.PEAK_TRIALS])
+        self.assertEqual([c["name"] for c in g["cases"][: len(goldens_reliability.PEAK_TRIALS)]], [f"{k}_{e}_{s}" for k, e, s in goldens_reliability.PEAK_TRIALS])
         for case in g["cases"]:
             p = int(math.floor(case["periods_per_year"]))
             self.assertEqual(reliability.running_median(case["kpi"], max(3, (p // 4) | 1) // 2), case["running_median"])
@@ -369,19 +348,23 @@ class ChannelGoldens(unittest.TestCase):
     """The same for the datasets whose channels are more than spend with an ROI."""
 
     DATASETS = dataset_files.CHANNEL_DATASETS
+    WITH_TIMED = (*DATASETS, *dataset_files.TIMED_CHANNEL_DATASETS)
 
     @staticmethod
     def read(make) -> dict:
-        dataset = make()
-        return dataset_files.read_csv(dataset)
+        return dataset_files.read_csv(make())
 
     def test_fixtures_hold_the_values_of_the_generators(self):
         headers = {
             "weekly_mixed": "date,kpi,search,display_spend,display_impressions,video_spend,video_reach,"
             "video_frequency,posts,promo",
             "weekly_count": "date,kpi,search,social,video",
+            "weekly_10ch_mixed": "date,kpi,search,shopping,social,outdoor,affiliate,display_spend,display_impressions,"
+            "native_spend,native_impressions,video_spend,video_reach,video_frequency,tv_spend,tv_reach,tv_frequency,"
+            "posts,promo",
         }
-        for make in self.DATASETS:
+        self.assertEqual([make.__name__ for make in self.WITH_TIMED], list(headers))
+        for make in self.WITH_TIMED:
             dataset = make()
             read = self.read(make)
             path = dataset_files.csv_file(dataset["name"])
@@ -394,7 +377,7 @@ class ChannelGoldens(unittest.TestCase):
                 np.testing.assert_array_equal(read["controls"][name], values)
 
     def test_a_file_has_a_column_for_every_series_a_channel_needs(self):
-        for make in self.DATASETS:
+        for make in self.WITH_TIMED:
             dataset = make()
             columns = dataset_files.CHANNEL_COLUMNS[dataset["name"]]
             self.assertEqual(len(columns), len(dataset["channels"]))
@@ -422,8 +405,8 @@ class ChannelGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
-            _, names = synthetic.base_design(dataset)
+            data = dataset_models.model_data(dataset)
+            _, names = dataset_models.base_design(dataset)
             self.assertEqual(entry["base_columns"], names)
             self.assertEqual(entry["config"], dataset["config"])
             for key in ("n_times", "n_channels", "n_rf", "n_params"):
@@ -454,22 +437,19 @@ class ChannelGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
-            rng = np.random.default_rng(make_fixtures.POINT_SEED)
-            self.assertEqual(len(entry["points"]), make_fixtures.N_POINTS)
+            data = dataset_models.model_data(dataset)
+            rng = np.random.default_rng(goldens_common.POINT_SEED)
+            self.assertEqual(len(entry["points"]), goldens_common.N_POINTS)
             for point in entry["points"]:
-                theta = np.array(point["theta"])
-                np.testing.assert_allclose(make_fixtures.theta_near_start(rng, data), theta, rtol=0, atol=1e-13)
-                lp, grad = model.logp_and_grad(theta, data)
-                self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
-                np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+                np.testing.assert_allclose(goldens_common.theta_near_start(rng, data), point["theta"], rtol=0, atol=1e-13)
+            assert_density(self, entry["points"], data)
 
     def test_constrained_values(self):
         g = golden("channels.json")
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
+            data = dataset_models.model_data(dataset)
             for point in entry["points"]:
                 kept = point["constrained"]
                 p = model.constrain(np.array(point["theta"]), data)
@@ -489,7 +469,7 @@ class ChannelGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
+            data = dataset_models.model_data(dataset)
             kept = entry["decomposition"]
             point = entry["points"][kept["point"]]
             theta = np.array(point["theta"])
@@ -504,7 +484,7 @@ class ChannelGoldens(unittest.TestCase):
             np.testing.assert_allclose(
                 kept["contribution_totals"], np.array(point["constrained"]["effect"]) * entry["effect_scale"], rtol=1e-11
             )
-            self.assertEqual(kept["multipliers"], make_fixtures.MULTIPLIERS)
+            self.assertEqual(kept["multipliers"], goldens_common.MULTIPLIERS)
             for c, curve in enumerate(kept["response_curves"]):
                 np.testing.assert_allclose(
                     post.response_curve(theta, data, c, np.array(kept["multipliers"])), curve, rtol=1e-11, atol=1e-11
@@ -514,13 +494,13 @@ class ChannelGoldens(unittest.TestCase):
         g = golden("quick_channels.json")
         for make in self.DATASETS:
             dataset = self.read(make)
-            assert_quick_estimate(self, g[dataset["name"]], synthetic.model_data(dataset))
+            assert_quick_estimate(self, g[dataset["name"]], dataset_models.model_data(dataset))
 
     def test_draws_of_pymc_become_the_unconstrained_vector(self):
         for make in self.DATASETS:
-            data = synthetic.model_data(make())
+            data = dataset_models.model_data(make())
             rng = np.random.default_rng(5)
-            theta = np.array([[make_fixtures.theta_near_start(rng, data) for _ in range(3)] for _ in range(2)])
+            theta = np.array([[goldens_common.theta_near_start(rng, data) for _ in range(3)] for _ in range(2)])
             constrained = [model.constrain(row, data) for row in theta.reshape(-1, data.n_params)]
 
             def of(name: str, keep: np.ndarray, shift: float = 0.0) -> Values:
@@ -537,7 +517,7 @@ class ChannelGoldens(unittest.TestCase):
                 "b": Values(np.array([p["b"] for p in constrained]).reshape(2, 3, -1)),
                 "sigma": Values(np.array([p["sigma"][0] for p in constrained]).reshape(2, 3)),
             }
-            np.testing.assert_allclose(make_fixtures.unconstrained_draws(posterior, data), theta, rtol=1e-9, atol=1e-9)
+            np.testing.assert_allclose(goldens_posterior.unconstrained_draws(posterior, data), theta, rtol=1e-9, atol=1e-9)
 
     def test_posterior_golden_is_usable(self):
         g = golden("posterior_channels.json")
@@ -545,10 +525,10 @@ class ChannelGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = make()
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
-            _, names = synthetic.base_design(dataset)
-            self.assertEqual(entry["sampler"], {**make_fixtures.SAMPLER, "seed": make_fixtures.POSTERIOR_SEED})
-            self.assertEqual(entry["coordinates"], synthetic.coordinate_names(data, dataset["channels"], names))
+            data = dataset_models.model_data(dataset)
+            _, names = dataset_models.base_design(dataset)
+            self.assertEqual(entry["sampler"], {**goldens_posterior.SAMPLER, "seed": goldens_posterior.POSTERIOR_SEED})
+            self.assertEqual(entry["coordinates"], dataset_models.coordinate_names(data, dataset["channels"], names))
             self.assertEqual(len(entry["unconstrained"]), data.n_params)
             self.assertEqual([r is None for r in entry["roi"]], (data.spend_total <= 0.0).tolist())
             self.assertEqual([s is None for s in entry["slope"]], (~data.is_rf).tolist())
@@ -590,16 +570,16 @@ class GeoGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.geo_model_data(dataset)
+            data = dataset_models.geo_model_data(dataset)
             self.assertEqual(entry["config"], dataset["config"])
             self.assertEqual(entry["geos"], dataset["geos"])
             self.assertEqual(entry["population"], dataset["population"].tolist())
-            self.assertEqual(entry["base_columns"], synthetic.base_design({**dataset, "controls": {}})[1])
+            self.assertEqual(entry["base_columns"], dataset_models.base_design({**dataset, "controls": {}})[1])
             self.assertEqual(entry["control_names"], list(dataset["controls"]))
             self.assertEqual(entry["control_national"], [v.ndim == 1 for v in dataset["controls"].values()])
             for key in ("baseline_geo", "n_geos", "n_times", "n_channels", "n_rf", "n_shared", "n_controls", "n_sigma", "n_params"):
                 self.assertEqual(entry[key], getattr(data, key), key)
-            self.assertEqual(entry["coordinates"], synthetic.geo_coordinate_names(dataset, data))
+            self.assertEqual(entry["coordinates"], dataset_models.geo_coordinate_names(dataset, data))
             self.assertEqual(len(entry["coordinates"]), data.n_params)
             channels = entry["channels"]
             self.assertEqual([ch["name"] for ch in channels], dataset["channels"])
@@ -631,22 +611,19 @@ class GeoGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.geo_model_data(dataset)
-            rng = np.random.default_rng(make_fixtures.POINT_SEED)
-            self.assertEqual(len(entry["points"]), make_fixtures.N_POINTS)
+            data = dataset_models.geo_model_data(dataset)
+            rng = np.random.default_rng(goldens_common.POINT_SEED)
+            self.assertEqual(len(entry["points"]), goldens_common.N_POINTS)
             for point in entry["points"]:
-                theta = np.array(point["theta"])
-                np.testing.assert_allclose(make_fixtures.geo_theta_near_start(rng, data), theta, rtol=0, atol=1e-13)
-                lp, grad = geo.logp_and_grad(theta, data)
-                self.assertAlmostEqual(lp, point["logp"], delta=1e-11 * abs(point["logp"]))
-                np.testing.assert_allclose(grad, point["grad"], rtol=1e-9, atol=1e-9)
+                np.testing.assert_allclose(goldens_common.theta_near_start(rng, data), point["theta"], rtol=0, atol=1e-13)
+            assert_density(self, entry["points"], data)
 
     def test_constrained_values(self):
         g = golden("geo.json")
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.geo_model_data(dataset)
+            data = dataset_models.geo_model_data(dataset)
             for point in entry["points"]:
                 kept = point["constrained"]
                 p = geo.constrain(np.array(point["theta"]), data)
@@ -667,7 +644,7 @@ class GeoGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = self.read(make)
             entry = g[dataset["name"]]
-            data = synthetic.geo_model_data(dataset)
+            data = dataset_models.geo_model_data(dataset)
             kept = entry["decomposition"]
             point = entry["points"][kept["point"]]
             theta = np.array(point["theta"])
@@ -684,7 +661,7 @@ class GeoGoldens(unittest.TestCase):
         self.assertEqual(list(g), [make.__name__ for make in self.DATASETS])
         for make in self.DATASETS:
             dataset = self.read(make)
-            assert_same(self, make_fixtures.geo_results_golden(dataset), g[dataset["name"]], dataset["name"])
+            assert_same(self, goldens_geo.geo_results_golden(dataset), g[dataset["name"]], dataset["name"])
 
     def test_quick_estimate(self):
         g = golden("quick_geo.json")
@@ -693,7 +670,7 @@ class GeoGoldens(unittest.TestCase):
             dataset = self.read(make)
             entry = g[dataset["name"]]
             self.assertEqual(entry["stop"], "improvement")
-            assert_quick_estimate(self, entry, synthetic.geo_model_data(dataset), geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
+            assert_quick_estimate(self, entry, dataset_models.geo_model_data(dataset), geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
 
     def test_posterior_golden_is_usable(self):
         g = golden("posterior_geo.json")
@@ -702,9 +679,9 @@ class GeoGoldens(unittest.TestCase):
         for make in self.DATASETS:
             dataset = make()
             entry = g[dataset["name"]]
-            data = synthetic.geo_model_data(dataset)
-            self.assertEqual(entry["sampler"], {**make_fixtures.SAMPLER, "seed": make_fixtures.POSTERIOR_SEED})
-            self.assertEqual(entry["parameter_order"], make_fixtures.GEO_PARAMETER_ORDER)
+            data = dataset_models.geo_model_data(dataset)
+            self.assertEqual(entry["sampler"], {**goldens_posterior.SAMPLER, "seed": goldens_posterior.POSTERIOR_SEED})
+            self.assertEqual(entry["parameter_order"], goldens_geo.GEO_PARAMETER_ORDER)
             self.assertEqual(entry["coordinates"], described[dataset["name"]]["coordinates"])
             self.assertEqual(len(entry["unconstrained"]), data.n_params)
             self.assertEqual(entry["divergences"], 0)
@@ -714,46 +691,15 @@ class GeoGoldens(unittest.TestCase):
 
 
 class TimedChannelDatasets(unittest.TestCase):
-    """The committed files of the datasets that are only timed are what the reference writes."""
-
-    def test_fixture_holds_the_values_of_the_generator(self):
-        self.assertEqual([make.__name__ for make in dataset_files.TIMED_CHANNEL_DATASETS], ["weekly_10ch_mixed"])
-        header = (
-            "date,kpi,search,shopping,social,outdoor,affiliate,display_spend,display_impressions,native_spend,"
-            "native_impressions,video_spend,video_reach,video_frequency,tv_spend,tv_reach,tv_frequency,posts,promo"
-        )
-        for make in dataset_files.TIMED_CHANNEL_DATASETS:
-            dataset = make()
-            path = dataset_files.csv_file(dataset["name"])
-            read = dataset_files.read_csv(dataset)
-            self.assertEqual(path.read_text().split("\n")[0], header)
-            self.assertEqual(read["dates"], dataset["dates"])
-            for key in ("kpi", "spend", "media", "frequency"):
-                np.testing.assert_array_equal(read[key], dataset[key], key)
-            self.assertEqual(list(read["controls"]), list(dataset["controls"]))
-            for name, values in dataset["controls"].items():
-                np.testing.assert_array_equal(read["controls"][name], values)
-
-    def test_file_has_a_column_for_every_series_a_channel_needs(self):
-        for make in dataset_files.TIMED_CHANNEL_DATASETS:
-            dataset = make()
-            columns = dataset_files.CHANNEL_COLUMNS[dataset["name"]]
-            self.assertEqual(len(columns), len(dataset["channels"]))
-            for c, (spec, named) in enumerate(zip(dataset["specs"], columns)):
-                differs = not np.array_equal(dataset["media"][:, c], dataset["spend"][:, c])
-                self.assertEqual("spend" in named, bool((dataset["spend"][:, c] > 0.0).any()))
-                self.assertEqual("media" in named, differs)
-                self.assertEqual("frequency" in named, spec.get("variable") == "reach_frequency")
-                if "frequency" not in named:
-                    self.assertFalse(dataset["frequency"][:, c].any())
+    """The description of the datasets that are only timed; ChannelGoldens checks their files."""
 
     def test_description_is_what_the_model_reads(self):
         for make in dataset_files.TIMED_CHANNEL_DATASETS:
             dataset = make()
             read = dataset_files.read_csv(dataset)
             kept = json.loads(dataset_files.description_file(dataset["name"]).read_text())
-            self.assertEqual(kept, make_fixtures.timed_description(read))
-            data = synthetic.model_data(read)
+            self.assertEqual(kept, goldens_model.timed_description(read))
+            data = dataset_models.model_data(read)
             self.assertEqual(kept["n_params"], data.n_params)
             self.assertEqual([ch["variable"] == "reach_frequency" for ch in kept["channels"]], data.is_rf.tolist())
             self.assertEqual([ch["effect"] == "share" for ch in kept["channels"]], data.is_share.tolist())
@@ -767,7 +713,7 @@ class TimedChannelDatasets(unittest.TestCase):
         self.assertEqual(sum("frequency" in named for named in columns), 2)
         self.assertEqual(sum("spend" not in named for named in columns), 1)
         self.assertEqual(list(dataset["controls"]), ["promo"])
-        data = synthetic.model_data(dataset)
+        data = dataset_models.model_data(dataset)
         self.assertEqual((data.n_rf, int(data.is_share.sum()), data.n_params), (2, 1, 42))
         self.assertTrue(np.isfinite(model.logp_and_grad(model.quick_start(data), data)[0]))
         np.testing.assert_array_equal(synthetic.weekly_10ch_mixed()["kpi"], dataset["kpi"])
@@ -791,17 +737,17 @@ class TimedGeoDatasets(unittest.TestCase):
                     else:
                         np.testing.assert_array_equal(read[kind][c], value)
             kept = json.loads(dataset_files.description_file(dataset["name"]).read_text())
-            self.assertEqual(kept, make_fixtures.timed_geo_description(read))
-            self.assertEqual(kept["n_params"], synthetic.geo_model_data(read).n_params)
+            self.assertEqual(kept, goldens_geo.timed_geo_description(read))
+            self.assertEqual(kept["n_params"], dataset_models.geo_model_data(read).n_params)
 
     def test_geo_47_has_47_geos_skewed_as_japan(self):
-        dataset = synthetic.geo_47()
+        dataset = synthetic_geo.geo_47()
         pops = dataset["population"]
         self.assertEqual(dataset["kpi"].shape, (47, 104))
         self.assertTrue(np.all(np.diff(pops) <= 0.0))
         self.assertAlmostEqual(pops.max() / pops.sum(), 0.166, places=3)
         self.assertGreater(pops.max() / pops.min(), 17.0)
-        data = synthetic.geo_model_data(dataset)
+        data = dataset_models.geo_model_data(dataset)
         self.assertEqual((data.n_geos, data.n_channels, data.n_params), (47, 4, 357))
         self.assertTrue(np.isfinite(geo.logp_and_grad(geo.quick_start(data), data)[0]))
 

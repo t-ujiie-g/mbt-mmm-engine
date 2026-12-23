@@ -12,6 +12,8 @@ from unittest import mock
 import numpy as np
 
 import dataset_files
+import goldens_posterior
+import goldens_reliability
 import make_fixtures
 
 
@@ -80,14 +82,18 @@ class EffectDraws(unittest.TestCase):
             sampled[dataset["name"]] = np.round(rng.normal(0.0, 0.3, (4, 50, len(dataset["channels"]))), 6)
             return {"dataset": dataset["name"]}, sampled[dataset["name"]]
 
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(make_fixtures, "GOLDEN", Path(folder)), mock.patch.object(make_fixtures, "posterior_golden", posterior):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(make_fixtures, "GOLDEN", Path(folder)),
+            mock.patch.object(goldens_posterior, "posterior_golden", posterior),
+        ):
             self.assertEqual(make_fixtures.kept_effect_draws(), {})
             golden = make_fixtures.posterior_of_spend()
             made = make_fixtures.reliability_of_all()
         self.assertEqual(golden, {make.__name__: {"dataset": make.__name__} for make in make_fixtures.MODELLED})
         for name, draws in sampled.items():
             self.assertEqual(made[name]["effect_draws"], draws.tolist())
-        self.assertEqual(set(made), {*sampled, *make_fixtures.RELIABILITY_DRAWS})
+        self.assertEqual(set(made), {*sampled, *goldens_reliability.RELIABILITY_DRAWS})
 
 
 if __name__ == "__main__":

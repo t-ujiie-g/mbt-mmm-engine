@@ -9,12 +9,15 @@ import unittest
 
 import numpy as np
 
-import make_fixtures
+import dataset_files
+import dataset_models
+import goldens_text
 import model_reference as model
 import prepare_cases
 import prepare_reference as prep
 import reliability_reference as reliability
 import synthetic
+import synthetic_geo
 from reference_testing import EPOCH, golden
 
 D = prep.days_from_civil
@@ -345,7 +348,7 @@ class Tables(unittest.TestCase):
             specs = [{"variable": c["variable"], "effect": c["effect"]} for c in table["channels"]]
             config = model.default_config(n, table["periods_per_year"])
             controls = {c["name"]: np.array(c["values"]) for c in table["controls"]}
-            base, _ = synthetic.base_design({"config": config, "dates": table["starts"], "controls": controls})
+            base, _ = dataset_models.base_design({"config": config, "dates": table["starts"], "controls": controls})
             data = model.build_model_data(np.array(table["kpi"]), spend, base, min(config["max_lag"], n), specs, media, frequency)
             value, grad = model.logp_and_grad(model.quick_start(data), data)
             self.assertTrue(np.isfinite(value) and np.all(np.isfinite(grad)), name)
@@ -746,7 +749,7 @@ class Geography(unittest.TestCase):
             self.assertEqual([sum(v or 0.0 for d, v in zip(part["days"], part["values"]) if d == day) for day in days], want)
 
     def test_geo_small_from_its_files_is_the_dataset_of_the_model_tests(self):
-        dataset = make_fixtures.read_geo_csv(synthetic.geo_small())
+        dataset = dataset_files.read_geo_csv(synthetic_geo.geo_small())
         days = [dt.date.fromisoformat(d).toordinal() - EPOCH for d in dataset["dates"]]
         at = [(t, g) for t in range(len(days)) for g in range(5)]
 
@@ -786,12 +789,12 @@ class Geography(unittest.TestCase):
 class Golden(unittest.TestCase):
     def test_prepare_json_is_what_the_reference_makes(self):
         stored = golden("prepare.json")
-        made = json.loads(json.dumps(make_fixtures.prepare_golden()))
+        made = json.loads(json.dumps(goldens_text.prepare_golden()))
         self.assertEqual(stored, made)
 
     def test_prepare_geo_json_is_what_the_reference_makes(self):
         stored = golden("prepare_geo.json")
-        made = json.loads(json.dumps(make_fixtures.prepare_geo_golden()))
+        made = json.loads(json.dumps(goldens_text.prepare_geo_golden()))
         self.assertEqual(stored, made)
 
 

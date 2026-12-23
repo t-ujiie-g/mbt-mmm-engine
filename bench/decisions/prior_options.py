@@ -1,12 +1,8 @@
-"""How well each candidate default prior (paid channels of a count KPI, a channel without spend)
-recovers a known effect, fitted with PyMC. `smoke` runs a few short fits and writes nothing.
-
-    .venv/bin/python bench/decisions/prior_options.py [smoke]
-"""
+"""How well each candidate default prior recovers a known effect, fitted with PyMC.
+    .venv/bin/python bench/decisions/prior_options.py [smoke]   (a few short fits, nothing written)"""
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import platform
 import subprocess
@@ -19,14 +15,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 
+import dataset_models  # noqa: E402
 import model_reference as model  # noqa: E402
 import pymc as pm  # noqa: E402
 import pymc_model  # noqa: E402
 import pytensor  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic  # noqa: E402
+from results import head, write_result  # noqa: E402
 
-BENCH = Path(__file__).resolve().parent.parent
 DATASET_SEEDS = (101, 102, 103, 104, 105)
 SAMPLER_SEED = 20261206
 SETTINGS = {"chains": 4, "tune": 1000, "draws": 1000, "target_accept": 0.99}
@@ -133,7 +130,7 @@ def fit(dataset: dict, specs: list[dict], settings: dict, paid=None) -> dict:
     """One fit of a dataset under the priors of `specs`: the shares before any data and after,
     against the truth, and the convergence. `paid` selects the channels summed into
     `paid_total`: those with spend, unless given."""
-    data = synthetic.model_data(dataset, specs)
+    data = dataset_models.model_data(dataset, specs)
     names = dataset["channels"]
     if paid is None:
         paid = data.spend_total > 0.0
@@ -213,10 +210,6 @@ def summary(fits: list[dict], channels: list[str]) -> dict:
     }
 
 
-def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=BENCH, capture_output=True, text=True, check=True).stdout.strip()
-
-
 def machine() -> str:
     try:
         cpu = subprocess.run(
@@ -231,9 +224,7 @@ def header(settings: dict, seeds: tuple[int, ...], **more_settings) -> dict:
     """What every result file of the prior measurements starts with: when, where and with what
     it was measured, and the settings, to which a script adds its own."""
     return {
-        "measured": dt.date.today().isoformat(),
-        "reference_commit": git("rev-parse", "--short", "HEAD")
-        + (" with uncommitted changes" if git("status", "--porcelain") else ""),
+        **head(),
         "machine": machine(),
         "python": platform.python_version(),
         "numpy": np.__version__,
@@ -287,9 +278,7 @@ def main() -> None:
     if smoke:
         print(json.dumps({name: q["summary"] for name, q in out["questions"].items()}, indent=1))
         return
-    path = BENCH / "results" / "prior_options.json"
-    path.write_text(json.dumps(out, indent=1) + "\n")
-    print("wrote", path)
+    write_result("prior_options", out)
 
 
 if __name__ == "__main__":

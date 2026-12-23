@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 import synthetic
+import synthetic_geo
 
 BENCH = Path(__file__).resolve().parent.parent
 FIXTURES = BENCH / "fixtures" / "synthetic"
@@ -54,10 +55,10 @@ CHANNEL_COLUMNS = {
 # The datasets of several geos (MODEL.md "Geography"), each in three files as FORMATS.md
 # "Geography" reads them: `<name>.csv`, long, with a `geo` column (the KPI and what is per geo);
 # `<name>_national.csv`, the national channels and controls; `<name>_population.csv`.
-GEO_DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
+GEO_DATASETS = (synthetic_geo.geo_small, synthetic_geo.geo_skewed)
 # Geo datasets that are only timed. No golden holds them: the description of their channels is a
 # file beside their CSVs (description_file()).
-TIMED_GEO_DATASETS = (synthetic.geo_47,)
+TIMED_GEO_DATASETS = (synthetic_geo.geo_47,)
 _GEO_FOUR_CHANNELS = [
     {"spend": "search"},
     {"spend": "social"},

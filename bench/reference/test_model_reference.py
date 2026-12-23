@@ -7,7 +7,8 @@ import unittest
 
 import numpy as np
 
-import make_fixtures
+import dataset_models
+import goldens_common
 import model_reference as model
 import post_reference as post
 import synthetic
@@ -26,7 +27,7 @@ class Model(unittest.TestCase):
             data = plain_model_data(make())
             rng = np.random.default_rng(7)
             for _ in range(5):
-                theta = make_fixtures.random_theta(rng, data)
+                theta = goldens_common.random_theta(rng, data)
                 _, grad = model.logp_and_grad(theta, data)
                 numeric = np.empty_like(theta)
                 for i in range(theta.size):
@@ -52,10 +53,10 @@ class Model(unittest.TestCase):
 
         dataset = synthetic.weekly_3ch()
         dataset["config"] = {**dataset["config"], "fourier_order": 6, "season_sd": 0.5, "season_power": 1.0}
-        data = synthetic.model_data(dataset)
+        data = dataset_models.model_data(dataset)
         default = plain_model_data(dataset)
         rng = np.random.default_rng(11)
-        theta = make_fixtures.random_theta(rng, data)
+        theta = goldens_common.random_theta(rng, data)
         b = model.constrain(theta, data)["b"]
         lp, grad = model.logp_and_grad(theta, data)
         lp0, grad0 = model.logp_and_grad(theta, default)
@@ -71,7 +72,7 @@ class Model(unittest.TestCase):
         np.testing.assert_allclose(grad, numeric, rtol=2e-6, atol=1e-6)
         self.assertFalse(np.allclose(grad, grad0))
         with self.assertRaises(ValueError):
-            model.build_model_data(dataset["kpi"], dataset["spend"], synthetic.base_design(dataset)[0], 8, coef_sd=np.ones(3))
+            model.build_model_data(dataset["kpi"], dataset["spend"], dataset_models.base_design(dataset)[0], 8, coef_sd=np.ones(3))
 
     def test_the_log_rois_of_a_group_share_a_correlated_prior(self):
         rng = np.random.default_rng(13)
@@ -87,10 +88,10 @@ class Model(unittest.TestCase):
             np.testing.assert_allclose(grad, -np.linalg.solve(cov, d), rtol=1e-12, atol=1e-14)
 
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         build = lambda **more: model.build_model_data(dataset["kpi"], dataset["spend"], base, 8, **more)
         plain = build()
-        theta = make_fixtures.random_theta(rng, plain)
+        theta = goldens_common.random_theta(rng, plain)
         lp0, grad0 = model.logp_and_grad(theta, plain)
         # rho 0 is the independent prior exactly.
         lp, grad = model.logp_and_grad(theta, build(group=[0, 0, -1], group_rho=0.0))
@@ -172,7 +173,7 @@ class Model(unittest.TestCase):
             pm_model = pymc_model.build(data)
             rng = np.random.default_rng(11)
             for _ in range(5):
-                theta = make_fixtures.random_theta(rng, data)
+                theta = goldens_common.random_theta(rng, data)
                 lp, grad = model.logp_and_grad(theta, data)
                 lp_pymc, grad_pymc = pymc_model.logp_and_grad(pm_model, theta, data)
                 self.assertAlmostEqual(lp, lp_pymc, delta=1e-9 * max(1.0, abs(lp_pymc)))
@@ -181,7 +182,7 @@ class Model(unittest.TestCase):
     def test_contributions_and_baseline_sum_to_the_fit(self):
         dataset = synthetic.weekly_3ch()
         data = plain_model_data(dataset)
-        theta = make_fixtures.random_theta(np.random.default_rng(3), data)
+        theta = goldens_common.random_theta(np.random.default_rng(3), data)
         baseline, contrib = post.decompose(theta, data)
         p = model.constrain(theta, data)
         h = post.media_shapes(data, p["alpha"], p["ec"])
@@ -192,7 +193,7 @@ class Model(unittest.TestCase):
 
     def test_response_curve_at_the_actual_spend_is_roi_times_spend(self):
         data = plain_model_data(synthetic.weekly_3ch())
-        theta = make_fixtures.random_theta(np.random.default_rng(5), data)
+        theta = goldens_common.random_theta(np.random.default_rng(5), data)
         p = model.constrain(theta, data)
         for c in range(data.n_channels):
             curve = post.response_curve(theta, data, c, np.array([0.0, 0.5, 1.0, 2.0]))
@@ -205,7 +206,7 @@ def extended_data(kpi_value: float = 1.0) -> model.ModelData:
     """weekly_3ch with its channels changed: impressions with priors of their own, reach and
     frequency, and a channel without spend whose effect is a share of the KPI."""
     dataset = synthetic.weekly_3ch()
-    base, _ = synthetic.base_design(dataset)
+    base, _ = dataset_models.base_design(dataset)
     rng = np.random.default_rng(20261209)
     spend = dataset["spend"].copy()
     n_times = spend.shape[0]
@@ -229,12 +230,12 @@ def extended_data(kpi_value: float = 1.0) -> model.ModelData:
 class Channels(unittest.TestCase):
     def test_default_channels_are_spend_with_an_roi(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         plain = plain_model_data(dataset)
         described = model.build_model_data(
             dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], [{}, {}, {}]
         )
-        theta = make_fixtures.random_theta(np.random.default_rng(2), plain)
+        theta = goldens_common.random_theta(np.random.default_rng(2), plain)
         lp, grad = model.logp_and_grad(theta, plain)
         lp_described, grad_described = model.logp_and_grad(theta, described)
         self.assertEqual(lp, lp_described)
@@ -368,7 +369,7 @@ class Channels(unittest.TestCase):
         self.assertAlmostEqual(mean * spend_total.sum() / 20000.0, model.PAID_SHARE_MEAN, places=14)
         share_sd = math.sqrt(variance * float(np.sum(spend_total**2))) / 20000.0
         self.assertAlmostEqual(share_sd, model.PAID_SHARE_SD, places=14)
-        data = synthetic.model_data(synthetic.weekly_count())
+        data = dataset_models.model_data(synthetic.weekly_count())
         np.testing.assert_array_equal(data.is_share, [False, False, False])
         np.testing.assert_allclose(data.roi_mu, model.paid_total_prior(data.kpi_total, data.spend_total)[0])
 
@@ -424,7 +425,7 @@ class Channels(unittest.TestCase):
 
     def test_quick_start_keeps_ec_inside_its_range(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         specs = [{"ec_mu": -1.0, "ec_sd": 1.0}, {"ec_mu": 10.5, "ec_sd": 1.0}, {"ec_mu": 0.15}]
         data = model.build_model_data(dataset["kpi"], dataset["spend"], base, 8, specs)
         start = model.quick_start(data)
@@ -442,7 +443,7 @@ class Channels(unittest.TestCase):
 
     def test_prior_parameters_out_of_range_are_refused(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
 
         def build(spec):
             return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], [{}, spec, {}])
@@ -463,7 +464,7 @@ class Channels(unittest.TestCase):
 
     def test_inputs_that_cannot_be_modelled_are_refused(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         spend = dataset["spend"].copy()
         with self.assertRaises(ValueError):
             model.build_model_data(dataset["kpi"], spend, base, 8, [{}, {}])
@@ -476,7 +477,7 @@ class Channels(unittest.TestCase):
 
     def test_broken_series_and_settings_are_refused(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         kpi, spend = dataset["kpi"], dataset["spend"]
 
         def changed(array, at, value):
@@ -513,7 +514,7 @@ class Channels(unittest.TestCase):
 
     def test_a_frequency_that_does_not_fit_its_reach_is_refused(self):
         dataset = synthetic.weekly_mixed()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         video = 2
         reach = dataset["media"][:, video]
         on, off = int(np.flatnonzero(reach > 0.0)[0]), int(np.flatnonzero(reach == 0.0)[0])
@@ -534,7 +535,7 @@ class Channels(unittest.TestCase):
 
     def test_a_share_needs_a_positive_kpi_total_and_priors_that_give_finite_constants(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         kpi = dataset["kpi"] - dataset["kpi"].mean()
         with self.assertRaises(ValueError):
             model.build_model_data(kpi - 1.0, dataset["spend"], base, 8, [{}, {"effect": "share"}, {}])

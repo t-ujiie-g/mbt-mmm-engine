@@ -278,22 +278,9 @@ def constrain(theta: np.ndarray, data: model.ModelData) -> dict[str, np.ndarray]
     if not isinstance(data, GeoData):
         return model.constrain(theta, data)
     p = unpack(theta, data)
-    v = model.parameter_values(p, data)
-    slope = np.ones(data.n_channels)
-    slope[data.is_rf] = v["slope"]
-    total = v["effect"] * data.effect_scale
-    with np.errstate(divide="ignore", invalid="ignore"):
-        roi = np.where(data.spend_total > 0.0, total * data.kpi_value / data.spend_total, np.nan)
     xi = np.exp(p["log_xi"])
     return {
-        "effect": v["effect"],
-        "roi": roi,
-        "share": total / data.kpi_total,
-        "alpha": v["alpha"],
-        "ec": v["ec"],
-        "slope": slope,
-        "b": p["b"].copy(),
-        "sigma": np.exp(p["log_sigma"]),
+        **model.named_parameters(p, data),
         "eta": np.exp(p["log_eta"]),
         "z": p["z"].copy(),
         "tau": intercepts(p["tau"], data),

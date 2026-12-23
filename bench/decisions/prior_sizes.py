@@ -1,8 +1,5 @@
 """The recovery of prior_options.py for the count KPI at other sizes (many channels, few periods).
-`smoke` runs a few short fits and writes nothing.
-
-    .venv/bin/python bench/decisions/prior_sizes.py [smoke]
-"""
+    .venv/bin/python bench/decisions/prior_sizes.py [smoke]   (a few short fits, nothing written)"""
 
 from __future__ import annotations
 
@@ -17,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
 import model_reference as model  # noqa: E402
 import prior_options as po  # noqa: E402
 import synthetic  # noqa: E402
+from results import write_result  # noqa: E402
 
 SHAPES = {
     "10ch_156w": {"n_channels": 10, "weeks": 156},
@@ -94,9 +92,7 @@ def main() -> None:
     if smoke:
         print(json.dumps({name: s["summary"] for name, s in out["shapes"].items()}, indent=1))
         return
-    path = po.BENCH / "results" / "prior_sizes.json"
-    path.write_text(json.dumps(out, indent=1) + "\n")
-    print("wrote", path)
+    write_result("prior_sizes", out)
 
 
 if __name__ == "__main__":

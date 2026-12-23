@@ -1,7 +1,4 @@
-"""The channels beyond spend with an ROI, checked against PyMC. Run: python3 -m unittest -v.
-
-Skipped when pymc is not installed.
-"""
+"""The channels beyond spend with an ROI, checked against PyMC; skipped where it is not installed."""
 
 from __future__ import annotations
 
@@ -9,6 +6,7 @@ import unittest
 
 import numpy as np
 
+import dataset_models
 import model_reference as model
 import synthetic
 
@@ -21,7 +19,7 @@ except ImportError:
 def mixed_model() -> model.ModelData:
     """weekly_3ch as impressions with its own priors, reach and frequency, and a share without spend."""
     dataset = synthetic.weekly_3ch()
-    base, _ = synthetic.base_design(dataset)
+    base, _ = dataset_models.base_design(dataset)
     rng = np.random.default_rng(20261206)
     t = len(dataset["dates"])
     spend = dataset["spend"].copy()
@@ -51,7 +49,7 @@ def mixed_model() -> model.ModelData:
 def share_model() -> model.ModelData:
     """weekly_3ch with every effect a share of the KPI total, under the default priors."""
     dataset = synthetic.weekly_3ch()
-    base, _ = synthetic.base_design(dataset)
+    base, _ = dataset_models.base_design(dataset)
     return model.build_model_data(
         dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], channels=[{"effect": "share"}] * 3
     )
@@ -120,7 +118,7 @@ class PymcExtendedTest(unittest.TestCase):
 
     def test_spend_alone_keeps_its_variable_names(self):
         dataset = synthetic.weekly_3ch()
-        base, _ = synthetic.base_design(dataset)
+        base, _ = dataset_models.base_design(dataset)
         data = model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"])
         pm_model = pymc_model.build(data)
         self.assertEqual([v.name for v in pm_model.free_RVs], list(pymc_model.ORDER))

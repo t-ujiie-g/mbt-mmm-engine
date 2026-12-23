@@ -9,11 +9,14 @@ import unittest
 import numpy as np
 
 import dataset_files
+import dataset_models
+import goldens_common
 import make_fixtures
 import model_reference as model
 import post_reference as post
 import reliability_reference as reliability
 import synthetic
+import trials
 from reference_testing import golden, plain_model_data
 
 
@@ -34,8 +37,8 @@ class Results(unittest.TestCase):
 
     def test_marginal_roi_is_the_slope_of_the_response_curve(self):
         dataset = synthetic.weekly_mixed()
-        data = synthetic.model_data(dataset)
-        theta = make_fixtures.theta_near_start(np.random.default_rng(5), data)
+        data = dataset_models.model_data(dataset)
+        theta = goldens_common.theta_near_start(np.random.default_rng(5), data)
         p = model.constrain(theta, data)
         h = 1e-5
         for c in range(data.n_channels):
@@ -52,9 +55,9 @@ class Results(unittest.TestCase):
 
     def test_results_follow_the_draws(self):
         dataset = synthetic.weekly_count()
-        data = synthetic.model_data(dataset)
+        data = dataset_models.model_data(dataset)
         rng = np.random.default_rng(6)
-        draws = np.array([make_fixtures.theta_near_start(rng, data) for _ in range(5)])
+        draws = np.array([goldens_common.theta_near_start(rng, data) for _ in range(5)])
         got = post.results(draws, data, np.array([0.0, 1.0]))
         totals = np.array([model.constrain(t, data)["effect"] * data.effect_scale for t in draws])
         np.testing.assert_allclose(got["contribution"]["mean"], totals.mean(axis=0), rtol=1e-14)
@@ -76,9 +79,9 @@ class Results(unittest.TestCase):
 
 class Reallocation(unittest.TestCase):
     def draws(self, make, n: int = 9) -> tuple[model.ModelData, np.ndarray]:
-        data = synthetic.model_data(make())
+        data = dataset_models.model_data(make())
         rng = np.random.default_rng(12)
-        return data, np.array([make_fixtures.theta_near_start(rng, data) for _ in range(n)])
+        return data, np.array([goldens_common.theta_near_start(rng, data) for _ in range(n)])
 
     def test_the_present_budget_does_no_worse_than_the_present_spend(self):
         data, draws = self.draws(synthetic.weekly_3ch)
@@ -147,8 +150,8 @@ class Reallocation(unittest.TestCase):
 
 class ReallocationRefusals(unittest.TestCase):
     def test_bounds_budget_and_steps_it_cannot_use_are_refused(self):
-        data = synthetic.model_data(synthetic.weekly_3ch())
-        draws = np.array([make_fixtures.theta_near_start(np.random.default_rng(15), data)])
+        data = dataset_models.model_data(synthetic.weekly_3ch())
+        draws = np.array([goldens_common.theta_near_start(np.random.default_rng(15), data)])
         ones = np.ones(data.n_channels)
         bad = [
             {"lower": ones[:2]},
@@ -169,9 +172,9 @@ class ReallocationRefusals(unittest.TestCase):
 
 class Forecast(unittest.TestCase):
     def setUp(self):
-        self.data = synthetic.model_data(synthetic.weekly_3ch())
+        self.data = dataset_models.model_data(synthetic.weekly_3ch())
         rng = np.random.default_rng(13)
-        self.draws = np.array([make_fixtures.theta_near_start(rng, self.data) for _ in range(5)])
+        self.draws = np.array([goldens_common.theta_near_start(rng, self.data) for _ in range(5)])
 
     def plan(self, horizon: int, scale: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
         data = self.data
@@ -251,8 +254,8 @@ class Comparison(unittest.TestCase):
             post.fit_metrics(np.array([1.0, 2.0]), np.array([1.0]))
 
     def test_fitted_is_baseline_plus_contributions(self):
-        data = synthetic.model_data(synthetic.weekly_3ch())
-        theta = make_fixtures.theta_near_start(np.random.default_rng(14), data)
+        data = dataset_models.model_data(synthetic.weekly_3ch())
+        theta = goldens_common.theta_near_start(np.random.default_rng(14), data)
         baseline, contrib = post.decompose(theta, data)
         np.testing.assert_allclose(post.fitted(theta[None, :], data), baseline + contrib.sum(axis=1), rtol=1e-12)
 
@@ -299,7 +302,7 @@ class Spans(unittest.TestCase):
         for make in (synthetic.weekly_3ch, synthetic.weekly_mixed):
             dataset = dataset_files.read_csv(make())
             entry = g[dataset["name"]]
-            data = synthetic.model_data(dataset)
+            data = dataset_models.model_data(dataset)
             found = post.spans(np.array(entry["draws"]), data, dataset["kpi"], dataset["spend"], [(sp["first"], sp["periods"]) for sp in entry["spans"]])
             for got, want in zip(found, entry["spans"], strict=True):
                 self.assertEqual((got["first"], got["periods"]), (want["first"], want["periods"]))
@@ -311,9 +314,9 @@ class Spans(unittest.TestCase):
                         np.testing.assert_allclose(np.array(got[key][stat], dtype=np.float64), w, rtol=1e-10, atol=1e-10, err_msg=f"{key} {stat}")
 
     def test_the_truth_of_a_trial_over_spans(self):
-        trial = synthetic.trial("seasonal_flat", "large", 0)
+        trial = trials.trial("seasonal_flat", "large", 0)
         t = len(trial["kpi"])
-        whole, quarter = synthetic.span_truth(trial, [(0, t), (13, 13)])
+        whole, quarter = trials.span_truth(trial, [(0, t), (13, 13)])
         for i, row in enumerate(whole["channels"]):
             self.assertAlmostEqual(row["roi"], trial["true"]["roi"][i], delta=1e-9)
             self.assertAlmostEqual(row["activity"], row["within"], delta=1e-6 * row["within"])
@@ -324,7 +327,7 @@ class Spans(unittest.TestCase):
 
     def test_no_roi_without_spend_and_spans_outside_the_data_refused(self):
         mixed = synthetic.weekly_mixed()
-        data = synthetic.model_data(mixed)
+        data = dataset_models.model_data(mixed)
         theta = model.quick_start(data)
         (span,) = post.spans(np.array([theta, theta]), data, mixed["kpi"], mixed["spend"], [(10, 20)])
         spend = np.asarray(mixed["spend"])[10:30].sum(axis=0)
@@ -421,7 +424,7 @@ class EventEvaluation(unittest.TestCase):
 
     def test_the_event_fixture_is_the_trial(self):
         read = json.loads((dataset_files.FIXTURES / make_fixtures.EVENT_FIXTURE).read_text())
-        d = synthetic.event_trial("base", "large", 0)
+        d = trials.event_trial("base", "large", 0)
         self.assertEqual(read["declared"], d["declared"])
         self.assertEqual(read["event"]["start"], d["event"]["start"])
         self.assertAlmostEqual(read["event"]["truth"], d["event"]["truth"], delta=1e-12)
@@ -487,7 +490,7 @@ class PeriodCurves(unittest.TestCase):
 
     def setUp(self):
         self.d = dataset_files.read_csv(synthetic.weekly_mixed())
-        self.data = make_fixtures.model_data(self.d)[0]
+        self.data = dataset_models.model_data(self.d)
         rng = np.random.default_rng(2)
         theta = model.quick_estimate(self.data)["theta"]
         self.draws = theta + rng.normal(0.0, 0.02, (5, self.data.n_params))
@@ -621,7 +624,7 @@ class PeriodCurves(unittest.TestCase):
         g = golden("period_curves.json")
         for make in (synthetic.weekly_3ch, synthetic.weekly_mixed):
             dataset = dataset_files.read_csv(make())
-            data = make_fixtures.model_data(dataset)[0]
+            data = dataset_models.model_data(dataset)
             case = g[dataset["name"]]
             draws = np.array(case["draws"])
             for s in case["sets"]:

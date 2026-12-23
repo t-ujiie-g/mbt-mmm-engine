@@ -1,7 +1,6 @@
 """Three ways to say, before a test is run, how much each channel's ROI interval would narrow if
 the next periods followed a plan, as bench/decisions/next_move_methods.py measured them. The one
-chosen, importance weighting, is `next_move` in post_reference.py (MODEL.md "Next move").
-"""
+chosen, importance weighting, is `next_move` in post_reference.py (MODEL.md "Next move")."""
 
 from __future__ import annotations
 

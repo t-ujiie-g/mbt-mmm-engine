@@ -9,16 +9,19 @@ import unittest
 import numpy as np
 
 import dataset_files
+import dataset_models
 import geo_post_reference as geo_post
 import geo_reference as geo
-import make_fixtures
+import goldens_common
+import goldens_geo
 import post_reference as post
 import reliability_reference as reliability
 import synthetic
+import synthetic_geo
 from num_reference import Rng
 from test_geo_reference import own_priors_data
 
-DATASETS = (synthetic.geo_small, synthetic.geo_skewed)
+DATASETS = (synthetic_geo.geo_small, synthetic_geo.geo_skewed)
 
 
 def cases(seed: int, n: int = 3) -> list[tuple[dict, geo.GeoData, np.ndarray]]:
@@ -27,8 +30,8 @@ def cases(seed: int, n: int = 3) -> list[tuple[dict, geo.GeoData, np.ndarray]]:
     out = []
     for make in DATASETS:
         dataset = make()
-        data = synthetic.geo_model_data(dataset, sigma_per_geo=make is synthetic.geo_skewed)
-        out.append((dataset, data, np.array([make_fixtures.geo_theta_near_start(rng, data) for _ in range(n)])))
+        data = dataset_models.geo_model_data(dataset, sigma_per_geo=make is synthetic_geo.geo_skewed)
+        out.append((dataset, data, np.array([goldens_common.theta_near_start(rng, data) for _ in range(n)])))
     return out
 
 
@@ -68,7 +71,7 @@ class GeoResults(unittest.TestCase):
     def test_contributions_sum_to_the_totals(self):
         points = [(data, theta) for _, data, draws in cases(3) for theta in draws]
         own = own_priors_data()
-        points.append((own, make_fixtures.geo_theta_near_start(np.random.default_rng(4), own)))
+        points.append((own, goldens_common.theta_near_start(np.random.default_rng(4), own)))
         for data, theta in points:
             p = geo.constrain(theta, data)
             _, contrib = post.decompose(theta, data)
@@ -155,7 +158,7 @@ class GeoResults(unittest.TestCase):
         dataset, data, draws = cases(12, 1)[1]
         p = geo.constrain(draws[0], data)
         h, t = 6, data.n_times
-        media, frequency = make_fixtures.geo_national_plan(dataset, t - h)
+        media, frequency = dataset_models.geo_national_plan(dataset, t - h)
         controls = list(dataset["controls"].values())
         planned = [None, controls[1][-h:]]
         base, assumed = post.future_base_design(t, dataset["config"], h, controls, planned)
@@ -188,8 +191,8 @@ class GeoResults(unittest.TestCase):
         """A dataset, the model of all but its last 6 periods, a draw, the shared columns of those
         periods, the controls before them and what each geo had in them."""
         dataset, n = cases(15, 1)[i][0], 98
-        data = synthetic.geo_model_data(make_fixtures.geo_head(dataset, n))
-        draws = make_fixtures.geo_theta_near_start(np.random.default_rng(15), data)[None, :]
+        data = dataset_models.geo_model_data(dataset_models.geo_head(dataset, n))
+        draws = goldens_common.theta_near_start(np.random.default_rng(15), data)[None, :]
         shared, _ = post.future_base_design(n, dataset["config"], 6, [], [])
         controls = list(dataset["controls"].values())
         later = {
@@ -226,7 +229,7 @@ class GeoResults(unittest.TestCase):
 
     def test_held_out_periods_that_follow_the_plan_are_its_forecast(self):
         dataset, data, draws, shared, controls, later = self.held_out_case(0)
-        media, frequency = make_fixtures.geo_national_plan(dataset, data.n_times)
+        media, frequency = dataset_models.geo_national_plan(dataset, data.n_times)
         shares = [None if x.ndim == 1 else geo_post.geo_shares(data, c)[:, None] for c, x in enumerate(later["media"])]
         planned = [media[:, c] if s is None else s * media[:, c] for c, s in enumerate(shares)]
         at_mean = [x if x.ndim == 1 else np.full(x.shape, controls[k].mean()) for k, x in enumerate(later["controls"])]
@@ -247,7 +250,7 @@ class GeoResults(unittest.TestCase):
     def test_the_noise_is_drawn_draw_by_draw_then_geo_by_geo(self):
         for dataset, data, draws in cases(13, 2):
             h = 3
-            media, frequency = make_fixtures.geo_national_plan(dataset, data.n_times - h)
+            media, frequency = dataset_models.geo_national_plan(dataset, data.n_times - h)
             controls = list(dataset["controls"].values())
             base, _ = post.future_base_design(data.n_times, dataset["config"], h, controls, [])
             got = post.forecast(draws, data, base, media, frequency, 5)
@@ -293,9 +296,9 @@ class GeoLabels(unittest.TestCase):
         self.assertAlmostEqual(reliability.local_share(np.array([[1.0, 2.0] * 30, [2.0, 1.0] * 30])), 1.0, places=12)
 
     def test_the_geos_add_points_as_far_as_they_vary_apart(self):
-        dataset = synthetic.geo_small()
-        data = synthetic.geo_model_data(dataset)
-        flags = make_fixtures.geo_data_flags(dataset, data)
+        dataset = synthetic_geo.geo_small()
+        data = dataset_models.geo_model_data(dataset)
+        flags = goldens_geo.geo_data_flags(dataset, data)
         national = data.n_times / (data.n_channels + data.n_base)
         pop = dataset["population"]
         most = national * pop.sum() ** 2 / (pop**2).sum()
@@ -307,19 +310,19 @@ class GeoLabels(unittest.TestCase):
         self.assertEqual(reliability.label("high", ["no_geo_variation"]), "medium")
 
     def test_a_series_in_proportion_to_the_population_has_no_geo_variation(self):
-        dataset = synthetic.geo_small()
+        dataset = synthetic_geo.geo_small()
         pop = dataset["population"]
         dataset["media"][0] = np.outer(pop / pop.sum(), geo_post.national_series(dataset["media"][0]))
-        flags = make_fixtures.geo_data_flags(dataset, synthetic.geo_model_data(dataset))
+        flags = goldens_geo.geo_data_flags(dataset, dataset_models.geo_model_data(dataset))
         self.assertIn("no_geo_variation", flags["channels"][0]["flags"])
 
     def test_geos_that_cancel_out_in_the_country_clear_low_variation(self):
-        dataset = synthetic.geo_small()
+        dataset = synthetic_geo.geo_small()
         pop = dataset["population"]
         turns = np.where(np.arange(dataset["kpi"].shape[1]) % 2 == 0, 1.0, -1.0)
         for size, flat in [(0.5 * pop.min(), False), (0.0, True)]:
             dataset["media"][0] = pop[:, None] + size * np.outer([1.0, -1.0, 0.0, 0.0, 0.0], turns)
-            flags = make_fixtures.geo_data_flags(dataset, synthetic.geo_model_data(dataset))
+            flags = goldens_geo.geo_data_flags(dataset, dataset_models.geo_model_data(dataset))
             self.assertEqual("low_variation" in flags["channels"][0]["flags"], flat)
 
 
@@ -330,13 +333,13 @@ class OneGeo(unittest.TestCase):
     def setUp(self):
         dataset = dataset_files.read_csv(synthetic.weekly_mixed())
         self.dataset = dataset
-        self.national = synthetic.model_data(dataset)
+        self.national = dataset_models.model_data(dataset)
         per_geo = lambda x: np.asarray(x)[None, :]  # noqa: E731
         channels = range(self.national.n_channels)
         self.inputs = {
             "kpi": per_geo(dataset["kpi"]),
             "spend": [per_geo(dataset["spend"][:, c]) for c in channels],
-            "base": synthetic.geo_shared_design(dataset),
+            "base": dataset_models.geo_shared_design(dataset),
             "controls": [per_geo(v) for v in dataset["controls"].values()],
             "max_lag": dataset["config"]["max_lag"],
             "channels": dataset["specs"],
@@ -348,7 +351,7 @@ class OneGeo(unittest.TestCase):
             "group_rho": 0.0,
         }
         rng = np.random.default_rng(15)
-        self.draws = np.array([make_fixtures.theta_near_start(rng, self.national) for _ in range(3)])
+        self.draws = np.array([goldens_common.theta_near_start(rng, self.national) for _ in range(3)])
 
     def everything(self, data, draws) -> list:
         """Every result of the national exports, as a flat list of arrays."""

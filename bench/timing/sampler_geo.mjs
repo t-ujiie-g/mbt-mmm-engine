@@ -1,6 +1,4 @@
-// The sampler on geo models under the engine's defaults, for the time target of a geo run (VISION
-// §2): per chain its time and gradients, per run its ess_bulk and ess_bulk per second of the
-// slowest chain, which is the run's time with one worker per chain. Dev machine only, alone.
+// The sampler on geo models under the engine's defaults. Dev machine only, alone.
 //   node bench/timing/sampler_geo.mjs [--datasets geo_small,geo_skewed,geo_47] [--browsers]
 //   node bench/timing/sampler_geo.mjs --warmup W --draws D   (checks the script; writes nothing)
 import { option } from "../lib/args.mjs";

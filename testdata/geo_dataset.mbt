@@ -97,7 +97,7 @@ pub fn GeoDataset::channels(self : GeoDataset) -> Array[@model.Channel] {
 
 ///|
 /// The model of the geo dataset as the reference builds it
-/// (`synthetic.geo_model_data`): with the baseline of `fixture_config` and its
+/// (`dataset_models.geo_model_data`): with the baseline of `fixture_config` and its
 /// own channels unless `config` and `channels` replace them.
 pub fn GeoDataset::model(
   self : GeoDataset,

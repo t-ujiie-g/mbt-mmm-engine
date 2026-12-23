@@ -1,7 +1,5 @@
-// Which coordinates of geo_47 do not converge under the engine's defaults, whether the national
-// results are among them, why, and what some remedies do. Keeps every chain's draws in --cache, so
-// a stopped run goes on, and a setting of more draws gives the shorter run by its first draws.
-//   node bench/decisions/geo_convergence.mjs --cache DIR [--settings a,b] [--seeds 20261205,1]
+// Which coordinates of geo_47 do not converge under the engine's defaults, and what some remedies do.
+//   node bench/decisions/geo_convergence.mjs --cache DIR [--settings a,b] [--seeds 20261205,1]   (keeps every chain's draws in DIR)
 //   node bench/decisions/geo_convergence.mjs --cache DIR --report   (every run kept, no new one)
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +9,7 @@ import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { WEEKS_PER_YEAR, buildEntry, buildEntryWith, fixtureConfig, loadDataset, readDescription, readGeoDataset, replaced } from "../lib/harness.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { CHAINS, POSTERIOR_SEED } from "../lib/sampler_measure.mjs";
-import { quantile, short, sum } from "../lib/stats.mjs";
+import { correlation, quantile, short, sum } from "../lib/stats.mjs";
 import { answerJobs, runAll, trialData } from "../lib/trials.mjs";
 
 // `keep` reads only the first draws of a longer run; `variant` is the engine it runs on.
@@ -99,16 +97,6 @@ function runChain(_, job) {
 }
 
 const meanOf = (xs) => sum(xs) / xs.length;
-function correlation(a, b) {
-  const [ma, mb] = [meanOf(a), meanOf(b)];
-  let ab = 0, aa = 0, bb = 0;
-  for (let i = 0; i < a.length; i++) {
-    ab += (a[i] - ma) * (b[i] - mb);
-    aa += (a[i] - ma) ** 2;
-    bb += (b[i] - mb) ** 2;
-  }
-  return ab / Math.sqrt(aa * bb);
-}
 
 // The largest and smallest eigenvalue of the draws' correlation matrix by power iteration, with
 // the coordinates that weigh most in each direction: what a diagonal scale leaves to the tree.

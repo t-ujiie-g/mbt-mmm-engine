@@ -1,14 +1,9 @@
 // Rules of the label of an evaluated event, from the days fitted and its check windows.
 //   node bench/decisions/event_labels.mjs [--trials N | --relabel]
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { flag, option } from "../lib/args.mjs";
-import { root } from "../lib/repo.mjs";
 import { writeResult } from "../lib/results.mjs";
-import { SEED, answerJobs, runAll } from "../lib/trials.mjs";
-import { WINDOW_SAMPLER, YEAR, evaluated, ratesByRule, readEventTrials } from "../lib/event.mjs";
-import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
+import { answerJobs } from "../lib/trials.mjs";
+import { EVALUATION_SAMPLERS, YEAR, evaluated, evaluatedTrials, ratesByRule } from "../lib/event.mjs";
 
 // A check window that says something happened where nothing was declared: its 90% interval
 // leaves out 1 (`off`), or its 5% point is above 1 (`up`).
@@ -42,23 +37,14 @@ const RULES = {
   },
 };
 
-if (!isMainThread) answerJobs((e, trial) => evaluated(e, trial));
+if (!isMainThread) answerJobs(evaluated);
 else {
-  const kept = flag("--relabel") ? JSON.parse(readFileSync(join(root, "bench/results/event_labels.json"), "utf8")) : null;
-  let done = kept?.runs;
-  if (kept === null) {
-    const trials = readEventTrials(option("--trials", null));
-    const fmt = (r) => `${r.q50.toFixed(2)} (${r.q05.toFixed(2)}–${r.q95.toFixed(2)})${r.covered ? "" : "×"}`;
-    done = await runAll(new URL(import.meta.url), trials, (progress, r) => {
-      console.log(`${progress} ${r.name}: truth ${r.event.engine.truth.toFixed(2)} ${fmt(r.event.engine)} | checks ${r.checks.map((c) => fmt(c.engine)).join(" ")}`);
-    });
-  }
-
+  const { head, runs: done } = await evaluatedTrials("event_labels", new URL(import.meta.url));
   const byRule = ratesByRule(RULES, done);
   const checks = done.flatMap((t) => t.checks.map((c) => c.engine));
   const out = {
-    ...(kept && { measured: kept.measured, engine_commit: kept.engine_commit }),
-    samplers: { event: { ...DEFAULT_SAMPLER, seed: SEED }, checks: { ...WINDOW_SAMPLER, seed: SEED } },
+    ...head,
+    samplers: EVALUATION_SAMPLERS,
     rules: {
       none: "every event high",
       history: "low under a year of days fitted",

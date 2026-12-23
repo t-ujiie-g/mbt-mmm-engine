@@ -13,7 +13,8 @@ import geo_post_reference as geo_post
 import geo_reference as geo
 import model_reference as model
 import post_reference as post
-import synthetic
+import synthetic_funnel
+from dataset_models import geo_national_plan
 from transform_reference import adstock
 
 try:
@@ -21,7 +22,7 @@ try:
 except ImportError:
     pymc_model = None
 
-DATASETS = (synthetic.funnel_weekly, synthetic.funnel_geo)
+DATASETS = (synthetic_funnel.funnel_weekly, synthetic_funnel.funnel_geo)
 MULTIPLIERS = np.array([0.0, 0.5, 1.0, 2.0])
 
 
@@ -41,7 +42,6 @@ def with_history(dataset: dict, n: int) -> dict:
         **dataset,
         "dates": dataset["dates"][n:],
         "kpi": cut(dataset["kpi"]),
-        "media": dataset["spend"],
         "spend": [cut(x) for x in dataset["spend"]],
         "controls": {k: cut(v) for k, v in dataset["controls"].items()},
         "history": n,
@@ -50,9 +50,9 @@ def with_history(dataset: dict, n: int) -> dict:
 
 class Linear(unittest.TestCase):
     def cases(self) -> list[model.ModelData]:
-        with_priors = synthetic.funnel_weekly()
+        with_priors = synthetic_funnel.funnel_weekly()
         with_priors["specs"] = [{"alpha_a": 2.0, "alpha_b": 3.0}, {"variable": "linear"}, {"effect": "share"}, {}]
-        return [synthetic.funnel_models(d).outcome for d in (with_priors, synthetic.funnel_geo())]
+        return [synthetic_funnel.funnel_models(d).outcome for d in (with_priors, synthetic_funnel.funnel_geo())]
 
     def test_a_linear_channel_has_no_ec(self):
         national, geos = self.cases()
@@ -107,7 +107,7 @@ class Linear(unittest.TestCase):
 class FullFunnel(unittest.TestCase):
     def test_the_parts_add_up_to_the_fit(self):
         for dataset in (*(make() for make in DATASETS), *(with_history(make(), 10) for make in DATASETS)):
-            models = synthetic.funnel_models(dataset)
+            models = synthetic_funnel.funnel_models(dataset)
             self.assertEqual(models.outcome.history, 8 if "history" in dataset else 0)
             (theta,), mediators = draws_of(models, 7)
             parts = funnel.decompose(theta, [m[0] for m in mediators], models)
@@ -121,7 +121,7 @@ class FullFunnel(unittest.TestCase):
 
     def test_the_indirect_effect_is_kappa_times_the_adstock_of_the_contribution(self):
         for make in DATASETS:
-            models = synthetic.funnel_models(make())
+            models = synthetic_funnel.funnel_models(make())
             (theta,), mediators = draws_of(models, 8)
             parts = funnel.decompose(theta, [m[0] for m in mediators], models)
             data = models.outcome
@@ -149,7 +149,7 @@ class FullFunnel(unittest.TestCase):
     def test_curves_bend_down_and_meet_the_total(self):
         steps = np.arange(0.0, 2.01, 0.25)
         for make in DATASETS:
-            models = synthetic.funnel_models(make())
+            models = synthetic_funnel.funnel_models(make())
             (theta,), mediators = draws_of(models, 9)
             at = [m[0] for m in mediators]
             total = funnel.decompose(theta, at, models).total.sum(axis=0)
@@ -157,13 +157,16 @@ class FullFunnel(unittest.TestCase):
                 curve = funnel.response_curve(theta, at, models, c, steps)
                 self.assertEqual(curve[0], 0.0)
                 self.assertAlmostEqual(curve[4] / total[c], 1.0, places=11)
-                self.assertTrue(bool((np.diff(curve) > 0.0).all()) and bool((np.diff(curve, 2) < 0.0).all()))
+                self.assertTrue(bool((np.diff(curve) > 0.0).all()))
+                bend = np.diff(curve, 2) / total[c]
+                straight = models.outcome.is_straight[c]
+                self.assertTrue(bool((np.abs(bend) < 1e-12).all() if straight else (bend < 0.0).all()))
                 below, above = funnel.response_curve(theta, at, models, c, np.array([1.0 - 1e-5, 1.0 + 1e-5]))
                 slope = (above - below) / 2e-5 / models.outcome.spend_total[c]
                 self.assertAlmostEqual(funnel.marginal_roi(theta, at, models, c) / slope, 1.0, places=6)
 
     def test_results_summarise_the_draws(self):
-        models = synthetic.funnel_models(synthetic.funnel_weekly())
+        models = synthetic_funnel.funnel_models(synthetic_funnel.funnel_weekly())
         draws, mediators = draws_of(models, 10, 3)
         got = funnel.results(draws, mediators, models, MULTIPLIERS)
         parts = [funnel.decompose(theta, [m[d] for m in mediators], models) for d, theta in enumerate(draws)]
@@ -178,9 +181,9 @@ class FullFunnel(unittest.TestCase):
             funnel.results(draws, [mediators[0], mediators[1][:2]], models, MULTIPLIERS)
 
     def test_without_mediators_it_is_the_model_alone(self):
-        dataset = synthetic.funnel_weekly()
+        dataset = synthetic_funnel.funnel_weekly()
         dataset["mediators"] = {}
-        models = synthetic.funnel_models(dataset)
+        models = synthetic_funnel.funnel_models(dataset)
         draws, _ = draws_of(models, 11, 2)
         got, want = funnel.results(draws, [], models, MULTIPLIERS), post.results(draws, models.outcome, MULTIPLIERS)
         for key, summary in want.items():
@@ -188,12 +191,11 @@ class FullFunnel(unittest.TestCase):
                 np.testing.assert_allclose(got[key][name], value, rtol=1e-12)
 
     def test_a_mediator_nothing_moves_and_a_channel_without_spend(self):
-        dataset = synthetic.funnel_weekly()
-        dataset["media"] = list(dataset["spend"])
+        dataset = synthetic_funnel.funnel_weekly()
         dataset["spend"][2] = np.zeros(156)
         dataset["specs"][2] = {"effect": "share"}
         dataset["mediators"]["searches"]["moved_by"] = []
-        models = synthetic.funnel_models(dataset)
+        models = synthetic_funnel.funnel_models(dataset)
         self.assertEqual(models.mediators[0].data.n_channels, 0)
         self.assertEqual(models.mediators[1].data.is_share.tolist(), [False, True])
         draws, mediators = draws_of(models, 12, 2)
@@ -203,9 +205,9 @@ class FullFunnel(unittest.TestCase):
             np.testing.assert_array_equal(np.isnan(value), [False, False, True, False])
 
     def test_the_priors_of_a_mediators_model(self):
-        dataset = synthetic.funnel_weekly()
+        dataset = synthetic_funnel.funnel_weekly()
         dataset["specs"][0] = {"roi_mu": 1.5, "roi_sd": 0.1, "alpha_a": 3.0}
-        models = synthetic.funnel_models(dataset)
+        models = synthetic_funnel.funnel_models(dataset)
         spend = np.array([float(np.sum(x)) for x in dataset["spend"][:2]])
         searches = models.mediators[0].data
         mu, sd = model.paid_total_prior(float(dataset["mediators"]["searches"]["series"].sum()), spend)
@@ -222,7 +224,7 @@ class FullFunnel(unittest.TestCase):
         self.assertIs(funnel.country_channel(reach[0], frequency[0])[1].base, frequency)
 
     def test_models_that_do_not_belong_together_are_refused(self):
-        weekly, geos = (synthetic.funnel_models(make()) for make in DATASETS)
+        weekly, geos = (synthetic_funnel.funnel_models(make()) for make in DATASETS)
         first, second = weekly.mediators
         cases = [
             ([second, first], "not the series"),
@@ -241,7 +243,7 @@ class FullFunnel(unittest.TestCase):
 def all_cases() -> list[tuple[dict, funnel.Funnel]]:
     """The two datasets, and again with media before the KPI."""
     datasets = [*(make() for make in DATASETS), *(with_history(make(), 10) for make in DATASETS)]
-    return [(d, synthetic.funnel_models(d)) for d in datasets]
+    return [(d, synthetic_funnel.funnel_models(d)) for d in datasets]
 
 
 def country(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -249,10 +251,12 @@ def country(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
     return geo_post.national_series(dataset["kpi"]), np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
 
 
-def plan(dataset: dict, horizon: int) -> tuple[np.ndarray, np.ndarray]:
-    """The baseline columns of the periods after the data and the last spend again, a little more."""
+def plan(dataset: dict, horizon: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The baseline columns of the periods after the data, and the last media again, a little more of
+    them at the same frequency."""
     base, _ = post.future_base_design(len(dataset["dates"]), dataset["config"], horizon, list(dataset["controls"].values()), [])
-    return base, 1.1 * country(dataset)[1][-horizon:]
+    media, frequency = geo_national_plan(dataset, -horizon)
+    return base, 1.1 * media, frequency
 
 
 class Combined(unittest.TestCase):
@@ -305,23 +309,23 @@ class Combined(unittest.TestCase):
         horizon = 6
         for dataset, models in all_cases():
             draws, mediators = draws_of(models, 24, 1)
-            base, media = plan(dataset, horizon)
-            got = funnel.forecast(draws, mediators, models, base, media)
+            base, media, frequency = plan(dataset, horizon)
+            got = funnel.forecast(draws, mediators, models, base, media, frequency)
             parts = got["baseline"]["mean"] + got["contributions"]["mean"].sum(axis=1) + got["own"]["mean"].sum(axis=1)
             np.testing.assert_allclose(parts, got["expected"]["mean"], rtol=1e-12)
             self.assertAlmostEqual(got["uplift"]["mean"] / got["contributions"]["mean"].sum(), 1.0)
             if not isinstance(models.outcome, geo.GeoData):
-                its = [post.forecast(m, x.data, base, media[:, x.moved_by])["expected"]["mean"] for m, x in zip(mediators, models.mediators)]
-                want = post.forecast(draws, models.outcome, base, np.column_stack([media, *its]))
+                its = [post.forecast(m, x.data, base, media[:, x.moved_by], frequency[:, x.moved_by])["expected"]["mean"] for m, x in zip(mediators, models.mediators)]
+                want = post.forecast(draws, models.outcome, base, np.column_stack([media, *its]), np.hstack([frequency, np.zeros((horizon, 2))]))
                 np.testing.assert_allclose(got["expected"]["mean"], want["expected"]["mean"], rtol=1e-12)
 
     def test_the_noise_of_a_forecast_reads_every_model(self):
         for dataset, models in all_cases()[:2]:
             draws, mediators = draws_of(models, 25, 1)
-            base, media = plan(dataset, 5)
+            base, media, frequency = plan(dataset, 5)
             many = np.repeat(draws, 3000, axis=0), [np.repeat(m, 3000, axis=0) for m in mediators]
             # Every row is the same draw, so the spread of the first period is the noise alone.
-            got = funnel.forecast(*many, models, base, media, noise_seed=3)
+            got = funnel.forecast(*many, models, base, media, frequency, noise_seed=3)
             wide = (got["predicted"]["q95"][0] - got["predicted"]["q05"][0]) / (2.0 * 1.6448536)
             p = geo.constrain(draws[0], models.outcome)
             variance = float(np.sum(np.square(post._noise_scales(p, models.outcome))))
@@ -335,45 +339,45 @@ class Combined(unittest.TestCase):
             self.assertAlmostEqual(wide / np.sqrt(variance), 1.0, delta=0.05)
 
     def test_a_holdout_predicts_the_mediators(self):
-        dataset = synthetic.funnel_weekly()
-        models = synthetic.funnel_models(dataset)
+        dataset = synthetic_funnel.funnel_weekly()
+        models = synthetic_funnel.funnel_models(dataset)
         draws, mediators = draws_of(models, 26, 2)
-        base, media = plan(dataset, 4)
+        base, media, frequency = plan(dataset, 4)
         every = np.hstack([media, np.full((4, 2), 1e9)])
-        laters = [funnel.planned(models.outcome, base, every, np.zeros_like(every))]
-        laters += [funnel.planned(m.data, base, media[:, m.moved_by], np.zeros((4, 9))) for m in models.mediators]
-        want = funnel.forecast(draws, mediators, models, base, media)["expected"]["mean"]
+        laters = [funnel.planned(models.outcome, base, every, np.hstack([frequency, np.zeros((4, 2))]))]
+        laters += [funnel.planned(m.data, base, media[:, m.moved_by], frequency[:, m.moved_by]) for m in models.mediators]
+        want = funnel.forecast(draws, mediators, models, base, media, frequency)["expected"]["mean"]
         np.testing.assert_allclose(funnel.held_out(draws, mediators, models, laters), want, rtol=1e-12)
 
     def test_the_next_move(self):
-        dataset = synthetic.funnel_weekly()
-        models = synthetic.funnel_models(dataset)
+        dataset = synthetic_funnel.funnel_weekly()
+        models = synthetic_funnel.funnel_models(dataset)
         rng = np.random.default_rng(27)
         near = lambda data: geo.quick_start(data) + rng.normal(0.0, 0.05, (60, data.n_params))  # noqa: E731
         draws, mediators = near(models.outcome), [near(m.data) for m in models.mediators]
-        base, media = plan(dataset, 6)
-        got = funnel.next_move(draws, mediators, models, base, media, seed=5, replications=8)
+        base, media, frequency = plan(dataset, 6)
+        got = funnel.next_move(draws, mediators, models, base, media, frequency, seed=5, replications=8)
         self.assertTrue(bool((got["ratio"] > 0.0).all() and (got["ratio"] < 1.5).all()))
         self.assertTrue(1.0 <= got["effective_draws"] <= 60.0)
         still = [c for c in range(4) if all(c not in m.moved_by for m in models.mediators)]
         np.testing.assert_array_equal(got["ratio"][still], got["direct_ratio"][still])
         with self.assertRaisesRegex(ValueError, "national model"):
-            geos = synthetic.funnel_models(synthetic.funnel_geo())
+            geos = synthetic_funnel.funnel_models(synthetic_funnel.funnel_geo())
             funnel.next_move(*draws_of(geos, 1), geos, base, media)
 
     def test_without_mediators_they_are_those_of_the_model_alone(self):
-        dataset = synthetic.funnel_weekly()
+        dataset = synthetic_funnel.funnel_weekly()
         dataset["mediators"] = {}
-        models = synthetic.funnel_models(dataset)
+        models = synthetic_funnel.funnel_models(dataset)
         data, (draws, _) = models.outcome, draws_of(models, 28, 3)
         kpi, spend = country(dataset)
-        base, media = plan(dataset, 5)
+        base, media, frequency = plan(dataset, 5)
         cases = [
             (funnel.spans(draws, [], models, kpi, spend, [(3, 9)])[0], post.spans(draws, data, kpi, spend, [(3, 9)])[0]),
             (funnel.period_trial(draws, [], models, spend, [4, 5], [2.0] * 4), post.period_trial(draws, data, spend, [4, 5], [2.0] * 4)),
             (funnel.reallocate(draws, [], models, steps=50), post.reallocate(draws, data, steps=50)),
-            (funnel.forecast(draws, [], models, base, media, noise_seed=2), post.forecast(draws, data, base, media, noise_seed=2)),
-            (funnel.next_move(draws, [], models, base, media, seed=2), post.next_move(draws, data, base, media, seed=2)),
+            (funnel.forecast(draws, [], models, base, media, frequency, noise_seed=2), post.forecast(draws, data, base, media, frequency, noise_seed=2)),
+            (funnel.next_move(draws, [], models, base, media, frequency, seed=2), post.next_move(draws, data, base, media, frequency, seed=2)),
         ]
         for got, want in cases:
             self.assert_same(got, want)
@@ -392,7 +396,7 @@ class Combined(unittest.TestCase):
             np.testing.assert_allclose(got, want, rtol=1e-10, atol=1e-7)
 
     def test_the_pooled_roi_is_that_of_the_total(self):
-        models = synthetic.funnel_models(synthetic.funnel_weekly())
+        models = synthetic_funnel.funnel_models(synthetic_funnel.funnel_weekly())
         draws, mediators = draws_of(models, 29, 2)
         roi = funnel.results(draws, mediators, models, MULTIPLIERS)["roi"]
         np.testing.assert_allclose(funnel.pooled_roi(draws, mediators, models, [1])["mean"], roi["mean"][1], rtol=1e-12)
@@ -409,13 +413,13 @@ class Datasets(unittest.TestCase):
                 people = float(np.sum(dataset.get("population", 10000.0)))
                 sales = 100.0 * people * len(dataset["dates"])
                 whole = true["own"][key] + sum(true["indirect"][key].values())
-                self.assertAlmostEqual(whole / sales, synthetic._FUNNEL_MEDIATORS[key]["effect"])
+                self.assertAlmostEqual(whole / sales, synthetic_funnel._FUNNEL_MEDIATORS[key]["effect"])
             for name, spend in zip(names, dataset["spend"]):
-                roi = synthetic._FUNNEL_DIRECT[name][1]
+                roi = synthetic_funnel._FUNNEL_DIRECT[name][1]
                 self.assertAlmostEqual(true["direct"][name] / float(np.sum(spend)), roi, places=3)
 
     def test_the_quick_estimate_of_every_model_ends(self):
-        models = synthetic.funnel_models(synthetic.funnel_weekly())
+        models = synthetic_funnel.funnel_models(synthetic_funnel.funnel_weekly())
         for data in (models.outcome, *(m.data for m in models.mediators)):
             self.assertEqual(geo.quick_estimate(data)["stop"], "improvement")
 

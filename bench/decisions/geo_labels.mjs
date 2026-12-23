@@ -1,17 +1,13 @@
-// Rules of the reliability labels of a geo model, on geo trials whose national ROIs are known
-// (geo_trials.py), each also run summed to the country. Every trial is kept as it ends, so a
-// stopped run goes on where it was; the tables are made by geo_labels_report.mjs.
 //   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K]
-//   node bench/decisions/geo_labels.mjs --seeds N --eta-sd X --out DIR   (10 geos, 104 weeks, eta ~ HalfNormal(X))
-//   node bench/decisions/geo_labels.mjs --seeds N --noise shared|own   (steady, 10 geos, 104 weeks)
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+//   node bench/decisions/geo_labels.mjs --seeds N --eta-sd X --out DIR   (eta ~ HalfNormal(X); its wasm goes to DIR)
+//   node bench/decisions/geo_labels.mjs --seeds N --noise shared|own
+import { existsSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
 import { flag, option } from "../lib/args.mjs";
 import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { buildEntryWith, replaced } from "../lib/harness.mjs";
-import { engineCommit } from "../lib/results.mjs";
-import { root } from "../lib/repo.mjs";
+import { engineCommit, readResult, resultFile, stringify } from "../lib/results.mjs";
 import { quantile, short, sum } from "../lib/stats.mjs";
 import { SEED, answerJobs, chainOptions, modelOf, runAll, sample, summarised, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
@@ -87,37 +83,62 @@ function runTrial(e, trial) {
   return { name, kind, effect, geos, weeks, seed, population, channels: trial.channels, base_columns: columns, true: trial.true, inputs, national: { run: whole.run, channels: whole.channels }, geo: { run: geo.run, channels: geo.channels } };
 }
 
+// The trials kept in the result `name`, to add to, or a new result. One result holds the runs of
+// one engine and one sampler, so a kept one of another is refused.
+function keptOrNew(name, sampler) {
+  const head = { measured: new Date().toISOString().slice(0, 10), engine_commit: engineCommit(), sampler: { ...sampler, seed: SEED } };
+  if (!existsSync(resultFile(name))) return { ...head, runs: [] };
+  const kept = readResult(name);
+  for (const key of ["engine_commit", "sampler"]) {
+    if (stringify(kept[key]) !== stringify(head[key])) {
+      throw new Error(`bench/results/${name}.json was run with ${key} ${stringify(kept[key])}, not ${stringify(head[key])}: go on from that ${key}, or move the file away to start again`);
+    }
+  }
+  return kept;
+}
+
+// One run a line, written beside and renamed, so that a stop leaves the last whole file.
+function write(name, { runs, ...head }) {
+  const lines = Object.entries(head).map(([key, value]) => ` ${stringify(key)}: ${stringify(value)},`);
+  const file = resultFile(name);
+  writeFileSync(`${file}.tmp`, `{\n${lines.join("\n")}\n "runs": [\n${runs.map((r) => stringify(r)).join(",\n")}\n ]\n}\n`);
+  renameSync(`${file}.tmp`, file);
+}
+
 if (!isMainThread) answerJobs(runTrial);
 else {
   checkDiagnostics();
-  const sampler = flag("--default-sampler") ? DEFAULT_SAMPLER : SHORT_SAMPLER;
+  const defaultSampler = flag("--default-sampler");
+  const sampler = defaultSampler ? DEFAULT_SAMPLER : SHORT_SAMPLER;
   // Another prior on eta is another engine, built from a copy of the tree.
   const etaSd = option("--eta-sd", null);
-  const etaName = `geo_labels_eta_${String(etaSd).replace(".", "_")}`;
+  const out = option("--out", null, String);
   // The noise partly common to the geos, as in every other run, or each geo's own.
   const noise = option("--noise", null, String);
-  let wasm;
-  if (etaSd !== null) {
-    wasm = join(option("--out", null, String), `${etaName}.wasm`);
-    writeFileSync(wasm, buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", `ETA_SD : Double = ${etaSd}`), ENGINE));
-  }
-  const file = join(root, "bench/results", `${etaSd !== null ? etaName : noise !== null ? `geo_labels_noise_${noise}` : flag("--default-sampler") ? "geo_labels_default_sampler" : "geo_labels"}.json`);
-  const kept = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { measured: new Date().toISOString().slice(0, 10), engine_commit: engineCommit(), sampler: { ...sampler, seed: SEED }, runs: [] };
+  if (etaSd !== null && out === null) throw new Error("--eta-sd needs --out DIR, the directory its engine is written to");
+
+  let name = defaultSampler ? "geo_labels_default_sampler" : "geo_labels";
+  if (noise !== null) name = `geo_labels_noise_${noise}`;
+  if (etaSd !== null) name = `geo_labels_eta_${String(etaSd).replace(".", "_")}`;
+  const kept = keptOrNew(name, sampler);
   const have = new Set(kept.runs.map((r) => r.name));
-  const wanted = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1), ...(noise === "own" ? ["--own-noise"] : [])).filter((t, i) => i % option("--every", 1) === 0 && !have.has(t.name) && ((etaSd === null && noise === null) || (t.geos === 10 && t.weeks === 104)) && (noise === null || t.kind === "steady"));
+
+  const trials = trialData("geo", "--first", option("--first-seed", 0), "--count", option("--seeds", 1), ...(noise === "own" ? ["--own-noise"] : []));
+  const every = option("--every", 1);
+  const compared = (t) => (etaSd === null && noise === null) || (t.geos === 10 && t.weeks === 104 && (noise === null || t.kind === "steady"));
+  const wanted = trials.filter((t, i) => i % every === 0 && !have.has(t.name) && compared(t));
   console.log(`${wanted.length} trials to run, ${have.size} kept`);
   if (wanted.length > 0) {
-    await runAll(
-      new URL(import.meta.url),
-      wanted,
-      (progress, result) => {
-        kept.runs.push(result);
-        // Written beside and renamed, so that a stop leaves the last whole file.
-        writeFileSync(`${file}.tmp`, `{\n${Object.entries(kept).filter(([k]) => k !== "runs").map(([k, v]) => ` ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n")}\n "runs": [\n${kept.runs.map((r) => JSON.stringify(r)).join(",\n")}\n ]\n}\n`);
-        renameSync(`${file}.tmp`, file);
-        console.log(`${progress} ${result.name}: geo rhat ${result.geo.run.max_rhat} ess ${result.geo.run.min_ess_bulk} div ${result.geo.run.divergent}`);
-      },
-      { sampler, wasm },
-    );
+    let wasm;
+    if (etaSd !== null) {
+      wasm = join(out, `${name}.wasm`);
+      writeFileSync(wasm, buildEntryWith(replaced("model/geo_data.mbt", "ETA_SD : Double = 1.0", `ETA_SD : Double = ${etaSd}`), ENGINE));
+    }
+    const report = (progress, result) => {
+      kept.runs.push(result);
+      write(name, kept);
+      console.log(`${progress} ${result.name}: geo rhat ${result.geo.run.max_rhat} ess ${result.geo.run.min_ess_bulk} div ${result.geo.run.divergent}`);
+    };
+    await runAll(new URL(import.meta.url), wanted, report, { sampler, wasm });
   }
 }

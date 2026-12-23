@@ -2,25 +2,11 @@
 //   node bench/decisions/layers.mjs
 import { isMainThread } from "node:worker_threads";
 import { writeResult } from "../lib/results.mjs";
-import { quantile, round3, sum } from "../lib/stats.mjs";
+import { correlation, quantile, round3, sum } from "../lib/stats.mjs";
 import { DEFINITIONS, SEED, answerJobs, judged, modelOf, rates, readLayeredTrials, runAll, sample, summarised } from "../lib/trials.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const LAYERS = ["media", "group", "total"];
-
-function correlation(a, b) {
-  const ma = sum(a) / a.length;
-  const mb = sum(b) / b.length;
-  let ab = 0;
-  let aa = 0;
-  let bb = 0;
-  for (let i = 0; i < a.length; i++) {
-    ab += (a[i] - ma) * (b[i] - mb);
-    aa += (a[i] - ma) ** 2;
-    bb += (b[i] - mb) ** 2;
-  }
-  return ab / Math.sqrt(aa * bb);
-}
 
 // The spend series of each channel of `layer`: the media as they are, or summed over `members`.
 function layerSpend(trial, layer) {

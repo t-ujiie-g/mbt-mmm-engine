@@ -15,6 +15,7 @@ import model_reference as model  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic  # noqa: E402
 import transform_reference as transform  # noqa: E402
+import trials  # noqa: E402
 
 GEOS = (2, 3, 5, 10)
 WEEKS = (104, 156)
@@ -50,7 +51,7 @@ def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared
     year = synthetic.WEEKS_PER_YEAR
     week = np.arange(weeks)
     season = np.sin(2.0 * math.pi * week / year)
-    peak = synthetic._peaks("seasonal_flat", weeks)
+    peak = trials.trial_peaks("seasonal_flat", weeks)
     rank = np.arange(n_geos)
     pops = np.round(10000.0 / (rank + 1.0) ** 0.8 * rng.lognormal(0.0, 0.15, n_geos))
     size = np.log(pops) - np.log(pops).mean()

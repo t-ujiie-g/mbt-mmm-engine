@@ -9,10 +9,12 @@ import unittest
 import numpy as np
 
 import dataset_files
+import dataset_models
 import geo_reference as geo
-import make_fixtures
+import goldens_common
 import model_reference as model
 import synthetic
+import synthetic_geo
 
 try:
     import pymc_model
@@ -29,9 +31,9 @@ OWN_PRIORS = [
 
 
 def own_priors_data() -> geo.GeoData:
-    dataset = synthetic.geo_small()
+    dataset = synthetic_geo.geo_small()
     dataset = {**dataset, "group": [0, -1, 0], "config": {**dataset["config"], "group_rho": 0.5}}
-    return synthetic.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True)
+    return dataset_models.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True)
 
 
 def random_point(rng: np.random.Generator, data: geo.GeoData) -> np.ndarray:
@@ -66,7 +68,7 @@ def one_geo(dataset: dict) -> dict:
 
 class Geo(unittest.TestCase):
     def test_gradient_matches_finite_differences(self):
-        cases = [(synthetic.geo_model_data(make(), sigma_per_geo=per), 3) for make in dataset_files.GEO_DATASETS for per in (False, True)]
+        cases = [(dataset_models.geo_model_data(make(), sigma_per_geo=per), 3) for make in dataset_files.GEO_DATASETS for per in (False, True)]
         cases.append((own_priors_data(), 3))
         for data, points in cases:
             rng = np.random.default_rng(17)
@@ -77,9 +79,9 @@ class Geo(unittest.TestCase):
 
     def test_one_geo_is_the_national_model(self):
         dataset = dataset_files.read_csv(synthetic.weekly_mixed())
-        national = synthetic.model_data(dataset)
+        national = dataset_models.model_data(dataset)
         g = one_geo(dataset)
-        base = synthetic.geo_shared_design(dataset)
+        base = dataset_models.geo_shared_design(dataset)
         for population in (1.0, 3.7):
             data = geo.build_geo_data(
                 g["kpi"], [population], g["spend"], base, g["controls"], dataset["config"]["max_lag"], dataset["specs"],
@@ -89,7 +91,7 @@ class Geo(unittest.TestCase):
             self.assertEqual(data.n_params, national.n_params)
             rng = np.random.default_rng(19)
             for _ in range(4):
-                theta = make_fixtures.theta_near_start(rng, national)
+                theta = goldens_common.theta_near_start(rng, national)
                 lp, grad = geo.logp_and_grad(theta, data)
                 lp0, grad0 = model.logp_and_grad(theta, national)
                 self.assertEqual(lp, lp0)
@@ -98,9 +100,9 @@ class Geo(unittest.TestCase):
 
     def test_the_geo_formulas_reduce_to_the_national_ones_at_one_geo(self):
         dataset = dataset_files.read_csv(synthetic.weekly_mixed())
-        national = synthetic.model_data(dataset)
+        national = dataset_models.model_data(dataset)
         g = one_geo(dataset)
-        base = synthetic.geo_shared_design(dataset)
+        base = dataset_models.geo_shared_design(dataset)
         c, kc = national.n_channels, len(g["controls"])
         for population in (1.0, 3.7):
             data = geo._geo(
@@ -111,7 +113,7 @@ class Geo(unittest.TestCase):
             self.assertEqual(data.n_params, national.n_params + 2 * c + 2 * kc)
             rng = np.random.default_rng(23)
             for _ in range(4):
-                theta = make_fixtures.theta_near_start(rng, national)
+                theta = goldens_common.theta_near_start(rng, national)
                 log_eta, z, log_xi = rng.normal(0.0, 0.5, c), rng.normal(0.0, 1.0, c), rng.normal(0.0, 0.5, kc)
                 lp, grad = geo.logp_and_grad(np.concatenate([theta, log_eta, z, log_xi, np.zeros(kc)]), data)
                 lp0, grad0 = model.logp_and_grad(theta, national)
@@ -129,7 +131,7 @@ class Geo(unittest.TestCase):
                 np.testing.assert_allclose(grad[n + 2 * c : n + 2 * c + kc], 1.0 - xi**2 / geo.XI_SD**2, rtol=0, atol=1e-12)
 
     def test_contributions_sum_to_each_channels_total(self):
-        for data in [synthetic.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
+        for data in [dataset_models.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
             rng = np.random.default_rng(29)
             for _ in range(5):
                 theta = random_point(rng, data)
@@ -163,7 +165,7 @@ class Geo(unittest.TestCase):
         self.assertAlmostEqual(lp_moved - lp, expected, delta=1e-9)
 
     def test_constrain_inverts_unconstrain(self):
-        for data in [synthetic.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
+        for data in [dataset_models.geo_model_data(make()) for make in dataset_files.GEO_DATASETS] + [own_priors_data()]:
             theta = random_point(np.random.default_rng(37), data)
             p = geo.constrain(theta, data)
             rf = data.is_rf
@@ -175,8 +177,8 @@ class Geo(unittest.TestCase):
             np.testing.assert_allclose(p["gamma"], p["b"][data.n_shared :] + p["xi"] * p["dev"], rtol=1e-15)
 
     def test_scaling_per_capita(self):
-        dataset = synthetic.geo_skewed()
-        data = synthetic.geo_model_data(dataset)
+        dataset = synthetic_geo.geo_skewed()
+        data = dataset_models.geo_model_data(dataset)
         g, t = data.n_geos, data.n_times
         pop = dataset["population"]
         yp = (dataset["kpi"] / pop[:, None]).reshape(-1)
@@ -199,9 +201,9 @@ class Geo(unittest.TestCase):
         self.assertEqual(data.n_params, 3 * 4 + 1 + data.n_base + 1 + 4 + g * 4 + (g - 1) + 2 + g * 2)
 
     def test_the_baseline_geo_is_the_first_most_populous(self):
-        dataset = synthetic.geo_small()
+        dataset = synthetic_geo.geo_small()
         pop = np.array([1000.0, 3000.0, 2000.0, 3000.0, 500.0])
-        data = synthetic.geo_model_data({**dataset, "population": pop})
+        data = dataset_models.geo_model_data({**dataset, "population": pop})
         self.assertEqual(data.baseline_geo, 1)
         theta = random_point(np.random.default_rng(41), data)
         tau = geo.constrain(theta, data)["tau"]
@@ -209,7 +211,7 @@ class Geo(unittest.TestCase):
         np.testing.assert_array_equal(np.delete(tau, 1), geo.unpack(theta, data)["tau"])
 
     def test_quick_start(self):
-        data = synthetic.geo_model_data(synthetic.geo_skewed(), sigma_per_geo=True)
+        data = dataset_models.geo_model_data(synthetic_geo.geo_skewed(), sigma_per_geo=True)
         start = geo.quick_start(data)
         national = model.quick_start(data)
         self.assertEqual(start.size, data.n_params)
@@ -218,7 +220,7 @@ class Geo(unittest.TestCase):
 
     def test_far_points_give_a_density_that_is_not_finite(self):
         # Where sigma underflows or overflows, and from far starts that reach such points.
-        data = synthetic.geo_model_data(synthetic.geo_small())
+        data = dataset_models.geo_model_data(synthetic_geo.geo_small())
         at_sigma = 3 * data.n_channels + data.n_rf + data.n_base
         with np.errstate(all="ignore"):
             for log_sigma in (-800.0, 800.0):
@@ -231,8 +233,8 @@ class Geo(unittest.TestCase):
                 self.assertIn(found["stop"], ("line_search", "iterations"))
 
     def test_input_errors(self):
-        dataset = synthetic.geo_small()
-        base = synthetic.geo_shared_design(dataset)
+        dataset = synthetic_geo.geo_small()
+        base = dataset_models.geo_shared_design(dataset)
         controls = list(dataset["controls"].values())
 
         def build(**changes):
@@ -301,14 +303,14 @@ class GeoPymc(unittest.TestCase):
             np.testing.assert_allclose(grad, grad_pymc, rtol=1e-8, atol=1e-8)
 
     def test_geo_small_matches_pymc(self):
-        self.assert_matches_pymc(synthetic.geo_model_data(synthetic.geo_small()), 43)
+        self.assert_matches_pymc(dataset_models.geo_model_data(synthetic_geo.geo_small()), 43)
 
     def test_geo_skewed_with_a_sigma_per_geo_matches_pymc(self):
-        self.assert_matches_pymc(synthetic.geo_model_data(synthetic.geo_skewed(), sigma_per_geo=True), 47)
+        self.assert_matches_pymc(dataset_models.geo_model_data(synthetic_geo.geo_skewed(), sigma_per_geo=True), 47)
 
     def test_a_share_and_priors_of_their_own_match_pymc(self):
-        dataset = synthetic.geo_small()
-        self.assert_matches_pymc(synthetic.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True), 53)
+        dataset = synthetic_geo.geo_small()
+        self.assert_matches_pymc(dataset_models.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True), 53)
 
 
 if __name__ == "__main__":

@@ -405,10 +405,9 @@ def reallocate(
     curves_of=None,
     n_channels: int | None = None,
 ) -> dict:
-    """The spend of each channel that gives the most KPI, on average over the draws, for a total
-    budget, each channel between lower and upper times its present spend scaled to the budget
-    (MODEL.md "Budget reallocation"), and what it gives, summarised over the draws. `curves_of`
-    replaces the curves of _Curves, for the first `n_channels` channels."""
+    """The spend of each channel that gives the most KPI for a budget, each within `lower` to `upper`
+    times its present share of it, and what it gives over the draws (MODEL.md "Budget reallocation").
+    `curves_of` replaces the curves of _Curves, for the first `n_channels` channels."""
     draws = np.asarray(draws, dtype=np.float64)
     c = data.n_channels if n_channels is None else n_channels
     spend = data.spend_total[:c]
