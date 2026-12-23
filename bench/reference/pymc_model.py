@@ -21,7 +21,7 @@ def _groups(data: ModelData) -> dict[str, np.ndarray]:
     groups = {
         "log_roi": channels[~data.is_share],
         "share": channels[data.is_share],
-        "ec": channels[~data.is_rf],
+        "ec": channels[~data.is_straight],
         "ec_rf_excess": channels[data.is_rf],
         "slope": channels[data.is_rf],
     }
@@ -85,6 +85,8 @@ def _shape(v: dict, i: int, x: np.ndarray, f: np.ndarray | None, lags: int, hist
         return _adstock(reached * powered / (powered + v["ec_rf"][j] ** v["slope"][j]), alpha[i], lags)[history:]
     w = alpha[i] ** pt.arange(lags)
     a = pt.dot(_lagged(x, lags)[history:], w) / w.sum()
+    if i not in v["at"].get("ec", {}):
+        return a
     return a / (a + v["ec"][v["at"]["ec"][i]])
 
 
@@ -158,7 +160,7 @@ def logp_and_grad(model: pm.Model, theta: np.ndarray, data: ModelData) -> tuple[
     c, k, n_rf = data.n_channels, data.n_base, data.n_rf
     geo = isinstance(data, GeoData)
     theta = np.asarray(theta, dtype=np.float64)
-    sizes = [("effect", c), ("alpha", c), ("ec", c), ("slope", n_rf), ("b", k), ("sigma", data.n_sigma if geo else 1)]
+    sizes = [("effect", c), ("alpha", c), ("ec", data.n_ec), ("slope", n_rf), ("b", k), ("sigma", data.n_sigma if geo else 1)]
     shapes = {}
     if geo:
         g, kc = data.n_geos, data.n_controls
@@ -170,9 +172,10 @@ def logp_and_grad(model: pm.Model, theta: np.ndarray, data: ModelData) -> tuple[
         at += size
     groups = _groups(data)
     where = {name: blocks[name] for name in ("alpha", "b", "sigma", "eta", "z", "tau", "xi", "dev") if name in blocks and blocks[name].size > 0}
+    ec_at = np.cumsum(~data.is_linear) - 1
     for name, block in (("log_roi", "effect"), ("share", "effect"), ("ec", "ec"), ("ec_rf_excess", "ec")):
         if name in groups:
-            where[name] = blocks[block][groups[name]]
+            where[name] = blocks[block][ec_at[groups[name]] if block == "ec" else groups[name]]
     if "slope" in groups:
         where["slope"] = blocks["slope"]
 

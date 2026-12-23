@@ -15,12 +15,16 @@ from num_reference import Rng, sum_from_first
 from transform_reference import adstock, first_weekday, frequency_hill, hill, weekday_design
 
 
-def channel_shape(data: ModelData, c: int, alpha: float, ec: float, slope: float = 1.0) -> np.ndarray:
+def channel_shape(
+    data: ModelData, c: int, alpha: float, ec: float, slope: float = 1.0, x: np.ndarray | None = None, f: np.ndarray | None = None
+) -> np.ndarray:
     """The shape of channel `c` over time, before it is divided by its sum (MODEL.md "Media
-    transforms"): hill(adstock(media)), or adstock(reach * hill(frequency))."""
+    transforms"), on its scaled variable `x` and frequency `f` (the data's when not given)."""
+    x = data.media[:, c] if x is None else x
     if data.is_rf[c]:
-        return adstock(data.media[:, c] * frequency_hill(data.frequency[:, c], ec, slope), alpha, data.max_lag, data.history)
-    return hill(adstock(data.media[:, c], alpha, data.max_lag, data.history), ec)
+        x = x * frequency_hill(data.frequency[:, c] if f is None else f, ec, slope)
+    a = adstock(x, alpha, data.max_lag, data.history)
+    return a if data.is_straight[c] else hill(a, ec)
 
 
 def media_shapes(
@@ -48,14 +52,14 @@ def response_curve(
     theta: np.ndarray, data: ModelData, channel: int, multipliers: np.ndarray
 ) -> np.ndarray:
     """Incremental KPI of one channel when its variable in every period, those before the KPI
-    included, is scaled by each multiplier. For reach and frequency it is the reach that is scaled, at the frequency of
-    the data, so the curve is a straight line."""
+    included, is scaled by each multiplier. For reach and frequency it is the reach that is scaled,
+    at the frequency of the data, so the curve is a straight line, as a linear channel's is."""
     if isinstance(data, GeoData):
         return geo_post.response_curve(theta, data, channel, multipliers)
     p = constrain(theta, data)
     total = p["effect"][channel] * data.effect_scale[channel]
     multipliers = np.asarray(multipliers, dtype=np.float64)
-    if data.is_rf[channel]:
+    if data.is_straight[channel]:
         return total * multipliers
     a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)
     ec = p["ec"][channel]
@@ -72,7 +76,7 @@ def marginal_roi(theta: np.ndarray, data: ModelData, channel: int) -> float:
     total = p["effect"][channel] * data.effect_scale[channel]
     if isinstance(data, GeoData):
         slope = geo_post.curve_slope(p, data, channel)
-    elif data.is_rf[channel]:
+    elif data.is_straight[channel]:
         slope = total
     else:
         a = adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)
@@ -147,10 +151,7 @@ def _held_sums(p: dict, data: ModelData, i: int, first: int, end: int) -> tuple[
     h = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i])
     x = data.media[:, i].copy()
     x[data.history + first : data.history + end] = 0.0
-    if data.is_rf[i]:
-        hp = adstock(x * frequency_hill(data.frequency[:, i], p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag, data.history)
-    else:
-        hp = hill(adstock(x, p["alpha"][i], data.max_lag, data.history), p["ec"][i])
+    hp = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i], x)
     return sum_from_first(list(h)), sum_from_first(list(hp))
 
 
@@ -240,10 +241,9 @@ def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray,
     total = p["effect"][i] * data.effect_scale[i]
     alpha, ec = p["alpha"][i], p["ec"][i]
     x = data.media[:, i]
-    if data.is_rf[i]:
-        g = frequency_hill(data.frequency[:, i], ec, p["slope"][i])
-        big = sum_from_first(list(adstock(x * g, alpha, data.max_lag, data.history)))
-        part = sum_from_first(list(adstock(np.where(inside, x * g, 0.0), alpha, data.max_lag, data.history)))
+    if data.is_straight[i]:
+        big = sum_from_first(list(channel_shape(data, i, alpha, ec, p["slope"][i])))
+        part = sum_from_first(list(channel_shape(data, i, alpha, ec, p["slope"][i], np.where(inside, x, 0.0))))
         return [total * m * part / big for m in multipliers], [total * part / big * data.kpi_value / spent for _ in multipliers]
     big = sum_from_first(list(hill(adstock(x, alpha, data.max_lag, data.history), ec)))
     a_out = adstock(np.where(inside, 0.0, x), alpha, data.max_lag, data.history)
@@ -350,16 +350,16 @@ REALLOCATION_STEPS = 1000
 
 class _Curves:
     """The response curve of one channel in every draw, kept in the form a step needs: for a
-    media channel its adstocked variable, `ec` and `beta`, for reach and frequency its total.
+    media channel its adstocked variable, `ec` and `beta`, for one whose curve is a line its total.
     Sums run from the first period and the means from the first draw, as the engine adds them."""
 
     def __init__(self, draws: np.ndarray, data: ModelData, channel: int) -> None:
-        self.rf = bool(data.is_rf[channel])
+        self.straight = bool(data.is_straight[channel])
         self.parts = []
         for theta in draws:
             p = constrain(theta, data)
             total = float(p["effect"][channel] * data.effect_scale[channel])
-            if self.rf:
+            if self.straight:
                 self.parts.append((None, 0.0, total))
                 continue
             a = [float(x) for x in adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)]
@@ -537,11 +537,8 @@ def plan_parts(
     contrib = np.empty((horizon, c))
     for i in range(c):
         x = np.concatenate([data.media[:, i], scaled[:, i]])
-        if data.is_rf[i]:
-            f = np.concatenate([data.frequency[:, i], frequency[:, i]])
-            h = adstock(x * frequency_hill(f, p["ec"][i], p["slope"][i]), p["alpha"][i], data.max_lag, data.history)
-        else:
-            h = hill(adstock(x, p["alpha"][i], data.max_lag, data.history), p["ec"][i])
+        f = np.concatenate([data.frequency[:, i], frequency[:, i]]) if data.is_rf[i] else None
+        h = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i], x, f)
         total = p["effect"][i] * data.effect_scale[i]
         contrib[:, i] = total * h[data.n_times :] / h[: data.n_times].sum()
     return baseline, contrib
