@@ -356,3 +356,12 @@ test "the national series of a geo series is the sum over the geos, or the serie
   assert_eq(@model.GeoSeries::Nationwide([1.0, 2.0]).national(), [1.0, 2.0])
   assert_eq(@model.GeoSeries::PerGeo([]).national(), [])
 }
+
+///|
+test "the country's average weighs each geo by its population, a national series is itself" {
+  let series : @model.GeoSeries = PerGeo([[10.0, 20.0], [30.0, 0.0]])
+  assert_eq(series.average([3.0, 1.0]), [15.0, 15.0])
+  assert_eq(@model.GeoSeries::Nationwide([1.0, 2.0]).average([3.0, 1.0]), [
+    1.0, 2.0,
+  ])
+}

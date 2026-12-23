@@ -4,7 +4,7 @@
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { decode, type Encoding } from "./decode.ts";
 import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
-import { actualPlan, sliceModel } from "./model.ts";
+import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
 import type { AnyModel } from "./types.ts";
 
@@ -169,11 +169,9 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   holdoutFit(e, m) {
     const { length, model } = m.holdout;
     pooled(e, model, m.chains);
-    const T = periodsOf(m.model);
-    const heldOut = sliceModel(m.model as AnyModel, T - length);
-    const found = engine.forecast(e, heldOut.controls.length, heldOut.channels.length, actualPlan(heldOut));
-    const fitted = Float64Array.from(found.expected, (s) => s.mean);
-    return [{ fitted, metrics: engine.fitMetrics(e, nationalSeries(heldOut.kpi), fitted) }, [fitted.buffer]];
+    const actual = sliceModel(m.model as AnyModel, periodsOf(m.model) - length);
+    const fitted = engine.heldOut(e, actual);
+    return [{ fitted, metrics: engine.fitMetrics(e, nationalSeries(actual.kpi), fitted) }, [fitted.buffer]];
   },
 };
 

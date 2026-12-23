@@ -719,7 +719,8 @@ export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels"
   population: number[];
   kpi: number[][];
   channels: PreparedGeoChannel[];
-  controls: { name: string; values: number[] | number[][] }[];
+  /** `mean` as the project's control has it; a declared period is not. */
+  controls: { name: string; values: number[] | number[][]; mean: boolean }[];
 }
 
 /** What `Engine.prepareGeo` makes. */
@@ -755,6 +756,11 @@ export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels"> {
    * "Geography"): only for a control with a row per geo. None is when left out.
    */
   controlsPerCapita?: boolean[];
+  /**
+   * For each control whether it is a mean, as a price or a temperature is: the country's series the
+   * labels read (`kpi_like_control`) is then its average by population, not its sum. None when left out.
+   */
+  controlsMean?: boolean[];
   channels: GeoModelChannel[];
 }
 

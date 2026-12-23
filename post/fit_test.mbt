@@ -108,7 +108,7 @@ test "fitted and the in-sample metrics match fit.json within 1e-10" {
 }
 
 ///|
-test "the holdout, refitted on the earlier periods and forecast from the actual plan, matches fit.json within 1e-10" {
+test "the holdout, refitted on the earlier periods and given what happened in the rest, matches fit.json within 1e-10" {
   for case_ in fit_cases() {
     let (split, want) = case_
     let t = split.dataset.kpi.length()
@@ -116,22 +116,21 @@ test "the holdout, refitted on the earlier periods and forecast from the actual 
     assert_eq(h, want.holdout.length)
     let n = t - h
     let config = to_config(want.config)
-    let (base, assumed) = future_base_design(
-      n,
-      config,
-      h,
-      split.dataset.head(n).controls,
-      split.dataset.controls.map(v => Some(after(v, n))),
-    )
-    assert_eq(assumed, [])
-    let forecast = @post.forecast(
+    let national = (series : Array[FixedArray[Double]], from : Int32) => {
+      series.map(v => @model.GeoSeries::Nationwide(after(v, from)))
+    }
+    let held = @post.held_out(
       want.holdout.draws,
       National(split.train),
-      base,
-      split.dataset.media.map(v => after(v, n)),
-      frequency=split.dataset.frequency.map(v => after(v, n)),
+      config,
+      national(split.dataset.head(n).controls, 0),
+      {
+        controls: national(split.dataset.controls, n),
+        media: national(split.dataset.media, n),
+        frequency: national(split.dataset.frequency, n),
+      },
+      h,
     )
-    let held = FixedArray::makei(h, k => forecast.expected[k].mean)
     assert_true(all_close(held, want.holdout.fitted, 1.0e-10))
     let metrics = @post.fit_metrics(after(split.dataset.kpi, n), held)
     assert_true(metrics_close(metrics, want.holdout.metrics, 1.0e-10))

@@ -750,20 +750,23 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
   assert.equal(found.fitted.length, T);
   golden.fitted.forEach((v, t) => assert.ok(within(found.fitted[t], v, 1e-10)));
   metrics(found.metrics, golden.in_sample);
-  // The holdout: refit on the earlier periods, forecast the rest from its actual plan.
+  // The holdout: refit on the earlier periods, given what happened in the rest.
   const H = glue.holdoutLength(engine, T);
   assert.equal(H, golden.holdout.length);
   const n = T - H;
   pool(golden.holdout.draws, n);
   const tail = (series) => series.slice(n);
-  const forecast = glue.forecast(engine, dataset.controls.length, C, {
-    horizon: H,
-    controls: dataset.controls.map(tail),
-    media: dataset.spend.map(tail),
-  });
-  const expected = forecast.expected.map((s) => s.mean);
+  const actual = { kpi: tail(dataset.kpi), controls: dataset.controls.map(tail), channels: dataset.spend.map((x) => ({ media: tail(x) })) };
+  const expected = glue.heldOut(engine, actual);
+  assert.equal(expected.length, H);
+  // For a national model it is the mean of the forecast whose plan is those periods.
+  const forecast = glue.forecast(engine, dataset.controls.length, C, { horizon: H, controls: actual.controls, media: dataset.spend.map(tail) });
+  assert.deepEqual(Array.from(expected), forecast.expected.map((s) => s.mean));
   expected.forEach((v, h) => assert.ok(within(v, golden.holdout.fitted[h], 1e-10)));
   metrics(glue.fitMetrics(engine, tail(dataset.kpi), expected), golden.holdout.metrics);
+  assert.throws(() => glue.heldOut(engine, { ...actual, controls: [] }), { code: "input" });
+  assert.throws(() => glue.heldOut(engine, { ...actual, channels: actual.channels.map(() => ({ media: tail(dataset.kpi).map(() => -1) })) }), { code: "plan" });
+  assert.equal(engine.mmm_held_out(0), ERROR_INPUT);
   assert.throws(() => glue.holdoutLength(engine, 0), { code: "input" });
   writeInput(engine, [1, 2, 3]);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
@@ -1355,6 +1358,43 @@ test("a plan of a geo model is the country's: the forecasts of geo_results.json,
   assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [[0, H]], seed: 1 }), { code: "input" });
 });
 
+test("the held-out periods of geo_results.json from what each geo had in them, within 1e-10", () => {
+  const { d, model } = geoSmall();
+  const { holdout } = readGolden("geo_results.json").geo_small.fit;
+  const n = model.kpi[0].length - holdout.length;
+  const cut = (series, from, to) => (series === null ? null : glue.isPerGeo(series) ? series.map((row) => row.slice(from, to)) : series.slice(from, to));
+  const part = (from, to) => ({
+    ...model,
+    kpi: cut(model.kpi, from, to),
+    controls: model.controls.map((x) => cut(x, from, to)),
+    channels: model.channels.map((c) => ({ ...c, spend: cut(c.spend, from, to), media: cut(c.media, from, to), frequency: cut(c.frequency, from, to) })),
+  });
+  glue.buildGeo(engine, part(0, n));
+  writeInput(engine, holdout.draws.flat());
+  assert.equal(engine.mmm_pool_chain(0), 1);
+  const actual = part(n);
+  glue.heldOut(engine, actual).forEach((v, h) => assert.ok(within(v, holdout.fitted[h], 1e-10), `period ${h}`));
+  assert.throws(() => glue.heldOut(engine, { ...actual, controls: [d.controls[0].map((row) => row.slice(0, 3))] }), RangeError);
+});
+
+test("a control of a geo model that is a mean is averaged by population where the labels read it", () => {
+  const { model } = geoSmall();
+  const country = nationalSeries(model.kpi);
+  const people = model.population.reduce((a, b) => a + b, 0);
+  // Per geo the KPI of the country but for noise that cancels in the average by population, not in the sum.
+  const noise = country.map((v, t) => (t % 3 === 0 ? 5 : -2) * v);
+  const [first, second] = model.population;
+  const own = model.population.map((_, g) => country.map((v, t) => v + (g === 0 ? noise[t] / first : g === 1 ? -noise[t] / second : 0) * people));
+  const found = (options) => {
+    const n = glue.buildGeo(engine, { ...model, controls: [own], ...options });
+    const chains = [{ draws: new Float64Array(4 * n), divergent: 0 }];
+    return glue.summarise(engine, chains, [1], country.length, model.channels.length).run.kpi_like_controls;
+  };
+  assert.deepEqual(found({ controlsMean: [true] }), [0]);
+  assert.deepEqual(found({}), []);
+  assert.throws(() => glue.buildGeo(engine, { ...model, controlsPerCapita: [true], controlsMean: [true] }), RangeError);
+});
+
 test("a geo model runs from its series to its summary, whose reliability reads the country's series and what the geos add", () => {
   const { d, model } = geoSmall();
   const T = d.kpi[0].length;
@@ -1607,5 +1647,5 @@ test("a control is per capita only with a series per geo", () => {
   writeInput(engine, kpi);
   engine.mmm_set_geo_kpi(model.kpi.length);
   writeInput(engine, kpi);
-  assert.equal(engine.mmm_push_geo_control(0, 2), ERROR_INPUT);
+  assert.equal(engine.mmm_push_geo_control(0, 3), ERROR_INPUT);
 });

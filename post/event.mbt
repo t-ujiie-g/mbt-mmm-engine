@@ -106,16 +106,14 @@ pub fn event_effect(
     }
   }
   let n = draws.length()
-  let scaled = source.plan(media)
+  let later = source.planned(future_base, media, frequency, horizon)
   let rng = @num.Rng::new(noise_seed, chain=0)
   let baselines = Array::makei(segments.length(), _ => FixedArray::make(n, 0.0))
   let expected = FixedArray::make(horizon, 0.0)
   let predicted = FixedArray::make(horizon, 0.0)
   for d, theta in draws {
     let draw = source.draw(theta)
-    let (baseline, parts) = draw.plan_parts(
-      future_base, scaled, frequency, horizon,
-    )
+    let (baseline, parts) = draw.later_parts(later)
     for h in 0..<horizon {
       expected[h] = baseline[h]
     }

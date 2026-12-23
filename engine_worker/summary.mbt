@@ -75,7 +75,7 @@ pub fn summarise() -> Int32 {
   }
   let spec = b.model.spec()
   let c = spec.n_channels()
-  let controls = b.controls.map(series => series.national())
+  let controls = b.country_controls
   let country = @reliability.data_flags(
     b.media,
     spec.n_base(),

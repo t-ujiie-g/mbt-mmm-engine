@@ -413,6 +413,8 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
     if (G > 0) {
       const T = table.starts.length;
       assert.deepEqual(table.kpi.map((row) => row.length), new Array(G).fill(T));
+      // The project's controls come first, then the declared periods, which are no means.
+      assert.deepEqual(table.controls.map((c) => c.mean), table.controls.map((_, k) => spec.controls[k]?.mean ?? false), name);
       // A national channel is one series, any other a row per geo.
       for (const c of table.channels) assert.equal(c.spend.length, c.flags.includes("national_only") ? T : G, c.name);
       // So is its media before the KPI, as long in every geo and for every channel.

@@ -60,8 +60,8 @@ function inNode(e, d, spans) {
     forecast: engine.forecast(e, K, C, { horizon: H, controls: [null, new Array(H).fill(0)], media: d.media.map((m) => nationalOf(m).slice(-H)), noiseSeed: 7 }),
     fits: [engine.fit(e, T)],
   };
-  // The holdout: the earlier periods of every geo with the baseline of the whole, then the country's
-  // actual media and national controls as the plan.
+  // The holdout: the earlier periods of every geo with the baseline of the whole, then what
+  // happened in each geo.
   const h = engine.holdoutLength(e, T);
   const head = (series) => (isRows(series) ? series.map((row) => row.slice(0, T - h)) : series.slice(0, T - h));
   const early = {
@@ -72,10 +72,9 @@ function inNode(e, d, spans) {
     channels: model.channels.map((c) => ({ ...c, spend: head(c.spend), media: head(c.media) })),
   };
   runInNode(e, early);
-  const tail = (series) => nationalOf(series).slice(T - h);
-  const held = engine.forecast(e, K, C, { horizon: h, controls: d.controls.map((c) => (isRows(c) ? null : tail(c))), media: d.media.map(tail) });
-  const fitted = Float64Array.from(held.expected, (s) => s.mean);
-  found.fits.push({ fitted, metrics: engine.fitMetrics(e, tail(d.kpi), fitted) });
+  const tail = (series) => (isRows(series) ? series.map((row) => row.slice(T - h)) : series.slice(T - h));
+  const fitted = engine.heldOut(e, { kpi: tail(d.kpi), controls: d.controls.map(tail), channels: d.media.map((m) => ({ media: tail(m) })) });
+  found.fits.push({ fitted, metrics: engine.fitMetrics(e, nationalOf(d.kpi).slice(T - h), fitted) });
   found.fits = found.fits.map((f) => ({ fitted: Array.from(f.fitted), metrics: f.metrics }));
   found.holdout = { length: h, rows: early.kpi.map((row) => row.length) };
   return found;
@@ -90,6 +89,7 @@ export async function checkGeo(page, e) {
   assert.deepEqual([table.geos, table.population, got.ignored_population, got.absent_geos], [d.geos, d.population, [], []]);
   assert.deepEqual([table.period, table.periods_per_year, got.T], ["week", WEEKS_PER_YEAR, d.kpi[0].length]);
   assert.deepEqual([table.kpi, table.channels.map((c) => c.media), table.controls.map((c) => c.values)], [d.kpi, d.media, d.controls]);
+  assert.deepEqual(table.controls.map((c) => c.mean), [true, false]);
 
   const want = inNode(e, d, got.spans.map((s) => [s.first, s.periods]));
   for (const key of Object.keys(want)) assert.deepEqual(got[key], want[key], key);
