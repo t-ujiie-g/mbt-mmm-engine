@@ -368,7 +368,7 @@ test "logp_and_grad gives the same answer when the workspace of every kind of ch
 /// The priors of a channel, none at its default.
 fn moved_priors(variable : @model.Variable) -> @model.Priors {
   let (ec_mu, ec_sd) = match variable {
-    Media => (1.3, 0.5)
+    Media | Linear => (1.3, 0.5)
     ReachFrequency => (0.4, 0.6)
   }
   {

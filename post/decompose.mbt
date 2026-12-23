@@ -15,8 +15,8 @@ pub fn Draw::channel_total(self : Draw, channel : Int32) -> Double {
 
 ///|
 /// The shape of channel `channel` into `out`, in the last `out.length()` periods of its series `x`:
-/// the weighted sum over them of `hill(adstock(x))` or, for reach and frequency only, which read `f`
-/// and `log_f`, `adstock(x * hill(f))` (MODEL.md "Media transforms", "Results of a geo model").
+/// the weighted sum over them of `hill(adstock(x))`, `adstock(x)` for a linear channel or, reading
+/// `f` and `log_f`, `adstock(x * hill(f))` for reach and frequency (MODEL.md "Media transforms").
 fn Draw::shape_of(
   self : Draw,
   channel : Int32,
@@ -46,6 +46,8 @@ fn Draw::shape_of(
         reached[s] = x[p][s] * reached[s]
       }
       @transform.adstock(reached, alpha, max_lag, h)
+    } else if self.source.spec.is_linear[channel] {
+      @transform.adstock(x[p], alpha, max_lag, h)
     } else {
       @transform.adstock(x[p], alpha, max_lag, a)
       @transform.hill(a, ec, h)
@@ -179,13 +181,13 @@ fn saturated_sum(a : FixedArray[Double], m : Double, ec : Double) -> Double {
 ///|
 /// The total contribution of a channel if its variable in every period (and geo), those before the
 /// KPI included, were multiplied by each `m` of `multipliers` (MODEL.md "Results"):
-/// `beta sum_t hill(m a[t], ec)` for a media channel, `m total` for reach and frequency.
+/// `beta sum_t hill(m a[t], ec)`, or `m total` for a channel whose curve is a straight line.
 pub fn Draw::response_curve(
   self : Draw,
   channel : Int32,
   multipliers : FixedArray[Double],
 ) -> FixedArray[Double] {
-  if self.source.spec.is_rf[channel] {
+  if self.source.spec.is_straight(channel) {
     let total = self.channel_total(channel)
     return FixedArray::makei(multipliers.length(), k => total * multipliers[k])
   }
@@ -198,13 +200,13 @@ pub fn Draw::response_curve(
 
 ///|
 /// The slope of the response curve at 1 times `v / S`, the KPI value of the last unit of spend
-/// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2` for a media channel, the total for
-/// reach and frequency (its marginal ROI is its ROI). NaN for a channel without spend.
+/// (MODEL.md "Results"): `beta sum_t a[t] ec / (a[t] + ec)^2`, or the total when the curve is a
+/// straight line (the marginal ROI is then the ROI). NaN for a channel without spend.
 pub fn Draw::marginal_roi(self : Draw, channel : Int32) -> Double {
   let spec = self.source.spec
   let spend = spec.spend_total[channel]
   guard spend > 0.0 else { return @double.not_a_number }
-  let slope = if spec.is_rf[channel] {
+  let slope = if spec.is_straight(channel) {
     self.channel_total(channel)
   } else {
     let series = self.adstocked(channel)

@@ -149,10 +149,10 @@ pub(all) struct Priors {
 ///|
 /// The default priors of a channel. `ec_mu` and `ec_sd` depend on its
 /// variable: they describe `ec` itself for `Media` and `log(ec - RF_EC_SHIFT)`
-/// for `ReachFrequency`.
+/// for `ReachFrequency`; `Linear` does not read them.
 pub fn Priors::default(variable~ : Variable = Media) -> Priors {
   let (ec_mu, ec_sd) = match variable {
-    Media => (EC_MU, EC_SD)
+    Media | Linear => (EC_MU, EC_SD)
     ReachFrequency => (RF_EC_MU, RF_EC_SD)
   }
   {
@@ -244,7 +244,7 @@ fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
     }
   }
   match variable {
-    ReachFrequency => true
+    ReachFrequency | Linear => true
     Media =>
       @num.norm_cdf((EC_HI - self.ec_mu) / self.ec_sd) -
       @num.norm_cdf((EC_LO - self.ec_mu) / self.ec_sd) >=

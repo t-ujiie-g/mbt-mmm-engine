@@ -280,6 +280,7 @@ pub struct ModelSpec {
   max_lag : Int32
   history : Int32
   is_rf : FixedArray[Bool]
+  is_linear : FixedArray[Bool]
   is_share : FixedArray[Bool]
   kpi_total : Double
   kpi_value : Double
@@ -295,6 +296,8 @@ pub struct ModelSpec {
   slope_sd : FixedArray[Double]
   rf_channels : FixedArray[Int32]
   slope_index : FixedArray[Int32]
+  ec_index : FixedArray[Int32]
+  n_ec : Int32
   effect_scale : FixedArray[Double]
   log_roi_sd : FixedArray[Double]
   log_ec_sd : FixedArray[Double]
@@ -311,6 +314,7 @@ pub struct ModelSpec {
   pool_of : FixedArray[Int32]
 }
 pub fn ModelSpec::in_periods(Self, FixedArray[Double]) -> FixedArray[Double]
+pub fn ModelSpec::is_straight(Self, Int32) -> Bool
 pub fn ModelSpec::n_base(Self) -> Int32
 pub fn ModelSpec::n_channels(Self) -> Int32
 
@@ -367,6 +371,7 @@ pub(all) enum Series {
 pub(all) enum Variable {
   Media
   ReachFrequency
+  Linear
 }
 
 type Workspace

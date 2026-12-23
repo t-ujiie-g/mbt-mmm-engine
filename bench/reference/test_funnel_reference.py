@@ -205,9 +205,9 @@ class FullFunnel(unittest.TestCase):
         dataset = synthetic.funnel_weekly()
         dataset["specs"][0] = {"roi_mu": 1.5, "roi_sd": 0.1, "alpha_a": 3.0}
         models = synthetic.funnel_models(dataset)
-        spend = models.outcome.spend_total
+        spend = np.array([float(np.sum(x)) for x in dataset["spend"][:2]])
         searches = models.mediators[0].data
-        mu, sd = model.paid_total_prior(float(dataset["mediators"]["searches"]["series"].sum()), spend[:2])
+        mu, sd = model.paid_total_prior(float(dataset["mediators"]["searches"]["series"].sum()), spend)
         self.assertEqual((searches.roi_mu.tolist(), searches.roi_sd.tolist(), searches.alpha_a.tolist()), ([mu, mu], [sd, sd], [1.0, 1.0]))
         self.assertEqual(models.outcome.roi_mu[0], 1.5)
         self.assertEqual((models.outcome.share_a[4], models.outcome.share_b[4]), (model.SHARE_A, model.SHARE_B))

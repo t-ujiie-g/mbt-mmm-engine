@@ -38,6 +38,11 @@ class Goldens(unittest.TestCase):
         for path, source in make_fixtures.embedded().items():
             self.assertEqual(path.read_text(), source, path.name)
 
+    def test_the_models_of_a_full_funnel(self):
+        for make in make_fixtures.FUNNEL_DATASETS:
+            got = json.loads(json.dumps(make_fixtures.funnel_golden(make())))
+            assert_same(self, got, golden("funnel.json")[make.__name__], make.__name__)
+
     def test_transforms(self):
         g = golden("transforms.json")
         for case in g["adstock"]:

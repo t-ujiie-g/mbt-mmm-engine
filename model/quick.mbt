@@ -67,11 +67,11 @@ fn quick_start(spec : ModelSpec, n_params : Int32) -> FixedArray[Double] {
     }
     start[c + i] = @num.log(spec.alpha_a[i]) - @num.log(spec.alpha_b[i])
     if spec.is_rf[i] {
-      start[2 * c + i] = spec.ec_mu[i]
-      start[3 * c + spec.slope_index[i]] = spec.slope_mu[i]
-    } else {
+      start[spec.ec_at(i)] = spec.ec_mu[i]
+      start[spec.slope_at(i)] = spec.slope_mu[i]
+    } else if !spec.is_linear[i] {
       let share = (spec.ec_mu[i] - EC_LO) / (EC_HI - EC_LO)
-      start[2 * c + i] = logit(
+      start[spec.ec_at(i)] = logit(
         @num.clamp(share, EC_START_INSET, 1.0 - EC_START_INSET),
       )
     }

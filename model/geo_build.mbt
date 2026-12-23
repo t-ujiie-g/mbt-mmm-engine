@@ -46,7 +46,7 @@ pub fn build_geo_model(
     match (channel.variable, frequency.get(i)) {
       (ReachFrequency, Some(Some(series))) => rf_frequency.push(Some(series))
       (ReachFrequency, _) => raise MissingFrequency(channel=i)
-      (Media, _) => rf_frequency.push(None)
+      (Media | Linear, _) => rf_frequency.push(None)
     }
   }
   let per_capita = if per_capita.is_empty() {

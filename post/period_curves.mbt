@@ -143,17 +143,21 @@ fn period_draw(
   let alpha = draw.alpha[i]
   let ec = draw.ec[i]
   let mut big = 0.0
-  if is_rf[i] {
+  if source.spec.is_straight(i) {
     let mut reached = 0.0
     for p, weight in draw.weights[i] {
       let x = source.media[i][p]
-      @transform.frequency_hill(
-        source.frequency[i][p],
-        source.log_frequency[i][p],
-        ec,
-        draw.slope[i],
-        w.g,
-      )
+      if is_rf[i] {
+        @transform.frequency_hill(
+          source.frequency[i][p],
+          source.log_frequency[i][p],
+          ec,
+          draw.slope[i],
+          w.g,
+        )
+      } else {
+        w.g.fill(1.0)
+      }
       for s in 0..<n {
         w.scaled[s] = x[s] * w.g[s]
       }

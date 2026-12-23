@@ -164,10 +164,10 @@ pub fn geo_logp_and_grad(
   geo_baseline_into(theta, data, work.shared, work.mean)
   for i in 0..<c {
     let alpha = @num.sigmoid(theta[c + i])
-    let ec = channel_ec(spec, i, theta[2 * c + i])
+    let ec = channel_ec(spec, i, theta)
     let j = spec.slope_index[i]
     let rf = spec.is_rf[i]
-    let slope = if rf { @num.exp(theta[3 * c + j]) } else { 1.0 }
+    let slope = if rf { @num.exp(theta[spec.slope_at(i)]) } else { 1.0 }
     let big_h = work.big_h[i]
     for p in 0..<data.media[i].length() {
       let h = work.h[i][p]
@@ -178,6 +178,7 @@ pub fn geo_logp_and_grad(
         alpha,
         ec,
         slope,
+        spec.is_linear[i],
         spec.max_lag,
         work.a,
         work.da,

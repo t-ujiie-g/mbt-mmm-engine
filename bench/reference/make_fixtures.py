@@ -117,6 +117,7 @@ EMBEDDED = [
     "quick_geo.json",
     "geo_results.json",
     "history.json",
+    "funnel.json",
     "geo_small",
     "geo_skewed",
 ]
@@ -292,7 +293,7 @@ def theta_near_start(rng: np.random.Generator, data: model.ModelData) -> np.ndar
     widths = [
         np.full(c, 0.5),
         np.full(c, 1.0),
-        np.where(data.is_rf, 0.4, 1.0),
+        np.where(data.is_rf, 0.4, 1.0)[~data.is_linear],
         np.full(data.n_rf, 0.4),
         np.full(data.n_base, 0.5),
         np.full(1, 0.3),
@@ -1389,7 +1390,7 @@ def geo_theta_near_start(rng: np.random.Generator, data: geo.GeoData) -> np.ndar
     widths = [
         np.full(c, 0.5),
         np.full(c, 1.0),
-        np.where(data.is_rf, 0.4, 1.0),
+        np.where(data.is_rf, 0.4, 1.0)[~data.is_linear],
         np.full(data.n_rf, 0.4),
         np.full(data.n_base, 0.5),
         np.full(data.n_sigma, 0.3),
@@ -1649,6 +1650,47 @@ def geo_results_golden(dataset: dict) -> dict:
         "controls": geo_controls_case(dataset, data),
     }
     return nan_to_none(golden)
+
+
+# funnel.json: the models of the full-funnel datasets, with their inputs, at a few points.
+FUNNEL_DATASETS = (synthetic.funnel_weekly, synthetic.funnel_geo)
+FUNNEL_POINTS = 3
+
+
+def funnel_golden(dataset: dict) -> list[dict]:
+    """The outcome model of a full-funnel dataset, then each mediator's: the inputs, the log density
+    and gradient at points around the start with the parameters there, and the results of the
+    country at the first point. What is not a number is null: the `ec` of a linear channel."""
+    return [funnel_model_golden(inputs) for inputs in synthetic.funnel_inputs(dataset)]
+
+
+def funnel_model_golden(inputs: dict) -> dict:
+    data = synthetic.geo_model_data(inputs)
+    near_start = geo_theta_near_start if isinstance(data, geo.GeoData) else theta_near_start
+    rng = np.random.default_rng(POINT_SEED)
+    points = []
+    for _ in range(FUNNEL_POINTS):
+        theta = near_start(rng, data)
+        lp, grad = geo.logp_and_grad(theta, data)
+        points.append({"theta": theta, "logp": lp, "grad": grad, "ec": geo.constrain(theta, data)["ec"]})
+    theta = points[0]["theta"]
+    baseline, contrib = post.decompose(theta, data)
+    channels = range(data.n_channels)
+    keys = ("name", "geos", "population", "kpi", "channels", "specs", "kpi_value", "spend", "media", "frequency")
+    return nan_to_none(
+        {
+            "inputs": {**{key: inputs[key] for key in keys}, "controls": list(inputs["controls"].values())},
+            "n_params": data.n_params,
+            "n_ec": data.n_ec,
+            "start": geo.quick_start(data),
+            "points": points,
+            "baseline": baseline,
+            "contributions": contrib.T,
+            "multipliers": MULTIPLIERS,
+            "response_curves": [post.response_curve(theta, data, c, np.array(MULTIPLIERS)) for c in channels],
+            "marginal_roi": [post.marginal_roi(theta, data, c) for c in channels],
+        }
+    )
 
 
 # history.json: datasets whose first weeks lose their KPI, more of them than max_lag so that the
@@ -2024,6 +2066,7 @@ GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "forecast.json": (None, lambda: forecast_golden(files_of(ROI_AND_MIXED))),
     "spans.json": ("--spans", lambda: spans_golden(files_of(ROI_AND_MIXED))),
     "period_curves.json": ("--period-curves", lambda: period_curves_golden(files_of(ROI_AND_MIXED))),
+    "funnel.json": ("--funnel", lambda: {make.__name__: funnel_golden(make()) for make in FUNNEL_DATASETS}),
     "history.json": ("--history", lambda: {name: history_golden(name) for name in HISTORY_DATASETS}),
     "daily.json": ("--daily", daily_golden),
     "event.json": ("--event", event_golden),

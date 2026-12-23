@@ -38,22 +38,22 @@ pub struct Reallocation {
 ///|
 /// One channel's response curve in every draw, kept in the form a step needs: for a media channel
 /// `beta` and its adstocked variable, but not with a series per geo, which `values` computes again
-/// (too much memory); for reach and frequency its total (`beta`), the curve being `m total`.
+/// (too much memory); for a straight line its total (`beta`), the curve being `m total`.
 priv struct Curves {
   draws : Array[Draw]
   channel : Int32
-  rf : Bool
+  straight : Bool
   adstocked : Array[Array[FixedArray[Double]]]
   beta : FixedArray[Double]
 }
 
 ///|
 fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves {
-  let rf = source.spec.is_rf[channel]
+  let straight = source.spec.is_straight(channel)
   let adstocked = []
   let beta = FixedArray::makei(draws.length(), d => {
     let draw = draws[d]
-    if rf {
+    if straight {
       draw.channel_total(channel)
     } else {
       let a = draw.adstocked(channel)
@@ -63,14 +63,14 @@ fn Curves::new(source : Source, draws : Array[Draw], channel : Int32) -> Curves 
       draw.beta(channel, a)
     }
   })
-  { draws, channel, rf, adstocked, beta, }
+  { draws, channel, straight, adstocked, beta, }
 }
 
 ///|
 /// The curve at multiplier `m` in each draw, written into `out`.
 fn Curves::values(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
   for d, draw in self.draws {
-    out[d] = if self.rf {
+    out[d] = if self.straight {
       self.beta[d] * m
     } else {
       let a = if self.adstocked.is_empty() {

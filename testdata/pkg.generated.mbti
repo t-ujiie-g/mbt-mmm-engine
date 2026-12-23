@@ -31,6 +31,10 @@ pub fn fixture_config(Int32, Double) -> @model.Config
 
 pub let forecast_golden : String
 
+pub fn funnel_cases() -> Array[FunnelCase] raise
+
+pub let funnel_golden : String
+
 pub let geo_golden : String
 
 pub let geo_results_golden : String
@@ -115,6 +119,11 @@ pub fn Dataset::head(Self, Int32) -> Self
 pub fn Dataset::model(Self, @model.Config, channels? : Array[@model.Channel], group? : FixedArray[Int32]) -> @model.ModelData raise
 pub fn Dataset::parse(String) -> Self raise
 pub fn Dataset::with_history(Self, Int32) -> Self
+
+pub struct FunnelCase {
+  model : @model.Model
+  golden : @json.Json
+}
 
 pub(all) struct GeoDataset {
   name : String
