@@ -15,6 +15,8 @@ pub const EVENT_CHECK_WIDTH : Double = 1.25
 
 pub const EVENT_USUAL_CHANGE : Double = 0.05
 
+pub const FUNNEL_NEXT_MOVE_ESS_SHARE : Double = 0.01
+
 pub const INTERVAL_LOW : Double = 6.0
 
 pub const INTERVAL_MEDIUM : Double = 3.0
@@ -77,15 +79,21 @@ pub fn label(Level, Array[Flag]) -> Level
 
 pub fn lowest(Array[Level]) -> Level
 
-pub fn next_move_flags(Double, Int32, Int32, Int32, Double) -> Array[NextMoveFlag]
+pub fn mediator_flags(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Flag]
+
+pub fn next_move_flags(Double, Int32, Int32, Int32, Double, full_funnel? : Bool) -> Array[NextMoveFlag]
 
 pub fn next_move_label(Level, Array[NextMoveFlag]) -> Level
+
+pub fn own_flags(Double) -> Array[Flag]
 
 pub fn posterior_flags(Array[FixedArray[Double]], @model.ModelSpec, Int32) -> PosteriorFlags
 
 pub fn recurring_peaks(FixedArray[Double], Double) -> Array[PeakRun]
 
 pub fn run_flags(Int32, Int32) -> Array[Flag]
+
+pub fn total_flags(Array[Flag], Array[Array[Flag]], Double, Double) -> Array[Flag]
 
 pub fn trade_offs(Array[FixedArray[Double]], FixedArray[Int32]) -> Array[TradeOff]
 
@@ -148,6 +156,8 @@ pub(all) enum Flag {
   TradesOff
   KpiLikeControl
   NoGeoVariation
+  KpiLikeMediator
+  NegativeOwn
 }
 pub fn Flag::name(Self) -> String
 

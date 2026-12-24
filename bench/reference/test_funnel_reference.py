@@ -213,7 +213,7 @@ class FullFunnel(unittest.TestCase):
         mu, sd = model.paid_total_prior(float(dataset["mediators"]["searches"]["series"].sum()), spend)
         self.assertEqual((searches.roi_mu.tolist(), searches.roi_sd.tolist(), searches.alpha_a.tolist()), ([mu, mu], [sd, sd], [1.0, 1.0]))
         self.assertEqual(models.outcome.roi_mu[0], 1.5)
-        self.assertEqual((models.outcome.share_a[4], models.outcome.share_b[4]), (model.SHARE_A, model.SHARE_B))
+        self.assertEqual((models.outcome.share_a[4], models.outcome.share_b[4]), (model.SHARE_A, model.MEDIATOR_SHARE_B))
 
     def test_a_channel_for_the_country(self):
         reach = np.array([[100.0, 0.0, 50.0], [300.0, 0.0, 0.0]])

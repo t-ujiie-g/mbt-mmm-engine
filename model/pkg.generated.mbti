@@ -50,6 +50,8 @@ pub const MAX_GEOS : Int32 = 50
 
 pub const MAX_LAG : Int32 = 8
 
+pub const MEDIATOR_SHARE_B : Double = 9.0
+
 pub const PAID_SHARE_MEAN : Double = 0.4
 
 pub const PAID_SHARE_SD : Double = 0.2

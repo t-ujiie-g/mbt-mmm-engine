@@ -339,5 +339,30 @@ class Layers(unittest.TestCase):
         self.assertEqual(reliability.lower_label(), "low")
 
 
+class FullFunnelTest(unittest.TestCase):
+    """MODEL.md "Reliability labels of a full funnel"."""
+
+    def test_a_mediator_that_is_the_kpi_again_makes_every_channel_low(self):
+        kpi = np.array([10.0, 12.0, 9.0, 15.0, 11.0, 14.0])
+        flags = reliability.mediator_flags(kpi, [np.arange(6.0), 0.2 * kpi])
+        self.assertEqual((flags, reliability.label("high", flags)), (["kpi_like_mediator"], "low"))
+        self.assertEqual(reliability.mediator_flags(kpi, [np.arange(6.0), -kpi, np.ones(6)]), [])
+        self.assertEqual(reliability.mediator_flags(kpi, []), [])
+
+    def test_a_mediator_the_channels_are_given_more_of_than_there_is_is_low(self):
+        self.assertEqual((reliability.own_flags(-0.1), reliability.label("high", ["negative_own"])), (["negative_own"], "low"))
+        self.assertEqual((reliability.own_flags(0.0), reliability.own_flags(math.nan)), ([], []))
+
+    def test_the_total_leaves_what_is_about_one_part(self):
+        of_one_part = ["prior_dominated", "wide_interval", "moderate_interval", "small_effect"]
+        self.assertEqual(reliability.total_flags(of_one_part, [[*of_one_part, "negative_own", "collinear"]], 2.0, 0.1), [])
+        self.assertEqual(reliability.total_flags(["collinear"], [], 6.5, 0.01), ["collinear", "wide_interval", "small_effect"])
+        self.assertEqual(reliability.total_flags([], [], 3.5, 0.1), ["moderate_interval"])
+
+    def test_the_total_takes_what_the_runs_of_its_paths_say_once(self):
+        paths = [["not_converged"], ["not_converged", "divergent_transitions"]]
+        self.assertEqual(reliability.total_flags(["divergent_transitions"], paths, 2.0, 0.1), ["divergent_transitions", "not_converged"])
+
+
 if __name__ == "__main__":
     unittest.main()

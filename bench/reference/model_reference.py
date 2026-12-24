@@ -23,6 +23,8 @@ GROUP_RHO = 0.5
 # The priors (MODEL.md "Priors").
 ROI_MU, ROI_SD = 0.2, 0.9
 SHARE_A, SHARE_B = 1.0, 99.0
+# The share_b of a linear channel, a mediator (MODEL.md "Priors of a full funnel").
+MEDIATOR_SHARE_B = 9.0
 PAID_SHARE_MEAN, PAID_SHARE_SD = 0.4, 0.2
 ALPHA_A, ALPHA_B = 1.0, 1.0
 EC_MU, EC_SD, EC_LO, EC_HI = 0.8, 0.8, 0.1, 10.0
@@ -132,7 +134,7 @@ class ModelData:
             "roi_mu": ROI_MU,
             "roi_sd": ROI_SD,
             "share_a": SHARE_A,
-            "share_b": SHARE_B,
+            "share_b": np.where(self.is_linear, MEDIATOR_SHARE_B, SHARE_B),
             "alpha_a": ALPHA_A,
             "alpha_b": ALPHA_B,
             "slope_mu": RF_SLOPE_MU,
@@ -266,6 +268,7 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
     data.is_rf = np.array([ch.get("variable", "media") == "reach_frequency" for ch in channels], dtype=bool)
     data.is_linear = np.array([ch.get("variable", "media") == "linear" for ch in channels], dtype=bool)
     data.is_share = np.array([ch.get("effect", "roi") == "share" for ch in channels], dtype=bool)
+    data.share_b = np.where(data.is_linear, MEDIATOR_SHARE_B, SHARE_B)
     data.ec_mu = np.where(data.is_rf, RF_EC_MU, EC_MU)
     data.ec_sd = np.where(data.is_rf, RF_EC_SD, EC_SD)
     for i, ch in enumerate(channels):

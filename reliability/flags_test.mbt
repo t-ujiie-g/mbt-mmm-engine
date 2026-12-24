@@ -43,6 +43,8 @@ test "label: what makes a channel low, medium or high" {
     ReportedKpi,
     NegativeBaseline,
     KpiLikeControl,
+    KpiLikeMediator,
+    NegativeOwn,
   ])
   for flag in lowering {
     assert_eq(label(Medium, [Collinear, flag]), Low)
@@ -73,6 +75,8 @@ fn every_flag() -> Array[@reliability.Flag] {
     TradesOff,
     KpiLikeControl,
     NoGeoVariation,
+    KpiLikeMediator,
+    NegativeOwn,
   ]
 }
 
@@ -84,7 +88,7 @@ test "every flag and level has the name MODEL.md gives it" {
     "prior_dominated", "wide_interval", "moderate_interval", "not_converged", "divergent_transitions",
     "many_divergent_transitions", "seasonal_overlap", "season_unchecked", "small_effect",
     "demand_harvesting", "reported_kpi", "negative_baseline", "trades_off", "kpi_like_control",
-    "no_geo_variation",
+    "no_geo_variation", "kpi_like_mediator", "negative_own",
   ])
   let levels : Array[@reliability.Level] = [High, Medium, Low]
   assert_eq(levels.map(level => level.name()), ["high", "medium", "low"])

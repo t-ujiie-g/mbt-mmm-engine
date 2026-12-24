@@ -28,7 +28,8 @@ test("the default config and priors are those of MODEL.md", () => {
   assert.notDeepEqual(absent, quickWith(5, 0, 0));
   assert.equal(call(engine, "mmm_default_priors", [], 0).length, PRIOR_KEYS.length);
   assert.equal(call(engine, "mmm_default_priors", [], 1).length, PRIOR_KEYS.length);
-  assert.equal(engine.mmm_default_priors(2), ERROR_INPUT);
+  assert.equal(call(engine, "mmm_default_priors", [], 2).length, PRIOR_KEYS.length);
+  assert.equal(engine.mmm_default_priors(3), ERROR_INPUT);
   assert.equal(engine.mmm_default_config(0, WEEKS_PER_YEAR), ERROR_INPUT);
   assert.equal(engine.mmm_default_config(T, 0.5), ERROR_INPUT);
 });
@@ -123,7 +124,7 @@ test("inputs it cannot use are refused with an error code, and nothing is comput
   writeInput(engine, [...priors, ...dataset.spend[0], ...dataset.spend[0]]);
   assert.equal(engine.mmm_push_channel(0, 0, 0, 1, 0), ERROR_INPUT);
   writeInput(engine, [...priors, ...dataset.spend[0], ...dataset.spend[0], ...zeros]);
-  assert.equal(engine.mmm_push_channel(2, 0, 0, 1, 0), ERROR_INPUT);
+  assert.equal(engine.mmm_push_channel(3, 0, 0, 1, 0), ERROR_INPUT);
   // A flag word with a bit that is not a flag from the inputs.
   assert.equal(engine.mmm_push_channel(0, 0, 1 << 0, 1, 0), ERROR_INPUT);
   assert.equal(engine.mmm_push_channel(0, 0, 1 << 16, 1, 0), ERROR_INPUT);

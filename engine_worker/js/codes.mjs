@@ -26,6 +26,8 @@ export const FLAGS = [
   "trades_off",
   "kpi_like_control",
   "no_geo_variation",
+  "kpi_like_mediator",
+  "negative_own",
 ];
 export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"];
 // The flag `prepareGeo` gives a channel without a series per geo (FORMATS.md "Geography"). It is not
@@ -33,6 +35,8 @@ export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harv
 export const NATIONAL_ONLY = "national_only";
 export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
 export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
+// The variables of a channel (MODEL.md "Channels"), by the number an export takes.
+export const VARIABLES = ["media", "reach_frequency", "linear"];
 export const ROLES = ["kpi", "spend", "media", "reach", "frequency", "control"];
 export const GRANULARITIES = ["day", "week", "month"];
 // The order of the fields of a channel's priors (MODEL.md "Priors").

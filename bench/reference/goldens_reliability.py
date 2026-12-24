@@ -1,8 +1,9 @@
 """The goldens of the reliability labels: the flags, the recurring peaks, the trade-offs of the
-layers and the controls that are the KPI again."""
+layers, the total effect of a full funnel and the controls that are the KPI again."""
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
@@ -150,6 +151,35 @@ def layers_golden(datasets: list[dict], thinned: dict) -> dict:
         else:
             case["effect"] = case["effect"].tolist()
     return {"trade_off_correlation": reliability.TRADE_OFF_CORRELATION, "pooled_roi": pooled, "trade_offs": cases}
+
+
+# The labels of the total effect of a full funnel: direct parts, paths through mediators, interval
+# ratios and shares around the thresholds.
+TOTAL_DIRECT = (
+    [],
+    ["prior_dominated", "wide_interval", "small_effect"],
+    ["collinear", "moderate_interval"],
+    ["demand_harvesting", "not_converged"],
+    ["low_variation", "kpi_like_mediator"],
+    ["divergent_transitions"],
+)
+TOTAL_PATHS = (
+    [],
+    [["wide_interval", "low_variation"]],
+    [["negative_own"], ["not_converged"]],
+    [["divergent_transitions", "many_divergent_transitions"], ["divergent_transitions"]],
+)
+TOTAL_SIZES = ((1.5, 0.1), (3.0, 0.02), (3.1, 0.1), (6.1, 0.1), (1.5, 0.01), (1.0e300, 0.0))
+
+
+def funnel_labels_golden() -> list[dict]:
+    """The flags and the label of a total effect for every combination of the cases above."""
+    cases = []
+    for direct, paths, (ratio, share) in itertools.product(TOTAL_DIRECT, TOTAL_PATHS, TOTAL_SIZES):
+        flags = reliability.total_flags(direct, paths, ratio, share)
+        of = {"direct": direct, "paths": paths, "interval_ratio": ratio, "share": share}
+        cases.append({**of, "flags": flags, "label": reliability.label("high", flags)})
+    return nan_to_none(cases)
 
 
 # Controls that are the KPI again (MODEL.md "Reliability labels"): the KPI of a weekly trial with

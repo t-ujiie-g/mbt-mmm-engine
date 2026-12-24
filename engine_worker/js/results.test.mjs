@@ -3,7 +3,7 @@
 //   node --test engine_worker/js/results.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readGolden } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS, FLAGS, INPUT_FLAGS, LEVELS, flagWord } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, writeInput } from "./host.mjs";
@@ -12,7 +12,7 @@ import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrd
 const { input: ERROR_INPUT } = ERRORS;
 
 // MODEL.md "Reliability labels": LOW_FLAGS of the reference.
-const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control"];
+const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control", "kpi_like_mediator", "negative_own"];
 const labelOf = (level, flags) => (level === "low" || flags.some((f) => LOW_FLAGS.includes(f)) ? "low" : flags.length > 0 ? "medium" : "high");
 
 test("the summary of the draws of results.json is results.json within 1e-10", () => {
@@ -60,6 +60,8 @@ test("the flags of the engine are MODEL.md's, in the order of their bits", () =>
     "trades_off",
     "kpi_like_control",
     "no_geo_variation",
+    "kpi_like_mediator",
+    "negative_own",
   ]);
   assert.deepEqual(INPUT_FLAGS, ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"]);
   assert.equal(flagWord(["no_search_volume", "reported_kpi"]), (1 << 4) | (1 << 15));
@@ -332,4 +334,38 @@ test("the response curves over periods match period_curves.json, and bad sets ar
   assert.equal(engine.mmm_period_curves(1), ERROR_INPUT);
   assert.equal(engine.mmm_period_curves(3), ERROR_INPUT);
   assert.equal(engine.mmm_period_curves(-1), ERROR_INPUT);
+});
+
+test("the models of a full funnel, linear channels included, are read as in funnel.json", () => {
+  let linear = 0;
+  for (const models of Object.values(readGolden("funnel.json"))) {
+    for (const { inputs, n_params, points, contributions, response_curves, multipliers } of models) {
+      const geo = inputs.geos.length > 1;
+      const channels = inputs.specs.map(({ variable = "media", effect = "roi", ...priors }, i) => ({
+        variable,
+        effect,
+        priors: { ...glue.defaultPriors(engine, variable), ...priors },
+        spend: inputs.spend[i],
+        media: inputs.media[i],
+        frequency: inputs.frequency[i],
+      }));
+      linear += channels.filter((c) => c.variable === "linear").length;
+      const weeks = inputs.kpi[0].length;
+      const model = {
+        kpi: geo ? inputs.kpi : inputs.kpi[0],
+        population: inputs.population,
+        controls: inputs.controls,
+        channels,
+        config: fixtureConfig(weeks, WEEKS_PER_YEAR),
+        kpiValue: inputs.kpi_value,
+      };
+      assert.equal(glue.build(engine, model), n_params, inputs.name);
+      const got = glue.summarise(engine, [{ draws: points[0].theta, divergent: 0 }], multipliers, weeks, channels.length);
+      contributions.forEach((series, i) => {
+        series.forEach((v, t) => assert.ok(within(got.contributions[i][t].mean, v, 1e-10), `${inputs.name} ${i} ${t}`));
+        response_curves[i].forEach((v, m) => assert.ok(within(got.channels[i].response_curve[m].mean, v, 1e-10), `${inputs.name} ${i} curve ${m}`));
+      });
+    }
+  }
+  assert.equal(linear, 4);
 });

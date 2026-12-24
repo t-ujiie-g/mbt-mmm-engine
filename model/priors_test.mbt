@@ -7,6 +7,7 @@ test "the prior constants are MODEL.md's" {
   assert_eq(@model.EC_MASS_MIN, 0.01)
   assert_eq((@model.ROI_MU, @model.ROI_SD), (0.2, 0.9))
   assert_eq((@model.SHARE_A, @model.SHARE_B), (1.0, 99.0))
+  assert_eq(@model.MEDIATOR_SHARE_B, 9.0)
   assert_eq((@model.ALPHA_A, @model.ALPHA_B), (1.0, 1.0))
   assert_eq((@model.EC_MU, @model.EC_SD), (0.8, 0.8))
   assert_eq(
@@ -31,6 +32,12 @@ test "Priors::default has the constants, with the ec of its variable" {
   let rf = @model.Priors::default(variable=ReachFrequency)
   assert_eq((rf.ec_mu, rf.ec_sd), (@model.RF_EC_MU, @model.RF_EC_SD))
   assert_eq((rf.roi_mu, rf.share_b), (media.roi_mu, media.share_b))
+  let linear = @model.Priors::default(variable=Linear)
+  assert_eq(
+    (linear.share_a, linear.share_b),
+    (@model.SHARE_A, @model.MEDIATOR_SHARE_B),
+  )
+  assert_eq((linear.roi_mu, linear.ec_mu), (media.roi_mu, media.ec_mu))
   let same = @model.Priors::default(variable=Media)
   assert_eq((same.ec_mu, same.ec_sd), (media.ec_mu, media.ec_sd))
 }
