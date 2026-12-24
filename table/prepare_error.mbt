@@ -22,6 +22,9 @@ pub(all) enum PrepareKind {
   BadSource
   TooLarge
   NotDaily
+  MissingMediator
+  ConstantMediator
+  BadMediator
   BlankGeo
   TooManyGeos
   KpiWithoutGeo
@@ -56,6 +59,9 @@ pub fn PrepareKind::name(self : PrepareKind) -> String {
     BadSource => "bad_source"
     TooLarge => "too_large"
     NotDaily => "not_daily"
+    MissingMediator => "missing_mediator"
+    ConstantMediator => "constant_mediator"
+    BadMediator => "bad_mediator"
     BlankGeo => "blank_geo"
     TooManyGeos => "too_many_geos"
     KpiWithoutGeo => "kpi_without_geo"

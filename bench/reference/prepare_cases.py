@@ -34,6 +34,10 @@ def control(name: str, mean: bool = False, search_volume: bool = False) -> dict:
     return {"source": name, "mean": mean, "search_volume": search_volume}
 
 
+def mediator(name: str, moved_by=None) -> dict:
+    return {"source": name, "moved_by": moved_by}
+
+
 def daily_to_weeks() -> dict:
     """Daily sources that start on a Wednesday: part weeks are dropped at both ends, dates missing
     inside a spend are zero, a week of impressions without spend is reported, a channel that never
@@ -189,6 +193,20 @@ def media_before_sales() -> dict:
     }
 
 
+def searches_and_visits() -> dict:
+    """media_before_sales() with two mediators: searches by week from six weeks before the sales, longer
+    than any medium, moved by the channels named, one of them left out; visits by day from three weeks
+    before, moved by every channel but the search for the brand."""
+    spec = media_before_sales()
+    monday = D(2026, 3, 2)
+    spec["sources"] += [
+        source("searches", "mediator", prep.WEEK, [monday + 7 * i for i in range(-6, 10)], [wave(i, 1500.0, 311, 701) for i in range(16)]),
+        source("visits", "mediator", prep.DAY, [monday + i for i in range(-23, 72)], [0.0 if i == 4 else wave(i, 90.0, 13, 37) for i in range(95)]),
+    ]
+    spec["channels"][1]["kind"] = "brand_search"
+    return {**spec, "mediators": [mediator("searches", ["video", "press", "tv"]), mediator("visits")]}
+
+
 TABLES = {
     "daily_to_weeks": daily_to_weeks,
     "weekly_sources": weekly_sources,
@@ -196,6 +214,7 @@ TABLES = {
     "joined": joined,
     "days": days,
     "media_before_sales": media_before_sales,
+    "searches_and_visits": searches_and_visits,
 }
 
 
@@ -269,6 +288,12 @@ def errors() -> dict:
         named(spec, "search_first")["values"][37] = 1.7e308
         named(spec, "search_second")["values"][2] = 1.7e308
 
+    def set_moved_by(names):
+        return lambda spec: spec["mediators"][0].__setitem__("moved_by", names)
+
+    def constant_searches(spec: dict) -> None:
+        named(spec, "searches")["values"][6:] = [1500.0] * 10
+
     def zero_spend(spec: dict) -> None:
         named(spec, "search_spend")["values"] = [0.0] * 75
         spec["channels"][1]["media"] = ["visits"]
@@ -309,6 +334,14 @@ def errors() -> dict:
         "two joined spends past the largest double": ("too_large", changed(joined, huge_joined)),
         "a reach without a frequency before the sales": ("reach_without_frequency", changed(media_before_sales, set_value("video_frequency", 0, 0.0))),
         "negative impressions before the sales": ("negative", changed(media_before_sales, set_value("tv_impressions", 0, -1.0))),
+        "a blank in the searches": ("missing_mediator", changed(searches_and_visits, set_value("searches", 8, None))),
+        "a day missing in the visits": ("missing_mediator", changed(searches_and_visits, drop_row("visits", 3))),
+        "negative searches": ("negative", changed(searches_and_visits, set_value("searches", 8, -1.0))),
+        "searches that never change beside the sales": ("constant_mediator", changed(searches_and_visits, constant_searches)),
+        "searches moved by no channel of the project": ("bad_mediator", changed(searches_and_visits, set_moved_by(["tv", "posters"]))),
+        "a mediator that is a control": ("bad_mediator", changed(searches_and_visits, set_field("searches", "role", "control"))),
+        "a mediator given twice": ("bad_mediator", changed(searches_and_visits, lambda spec: spec["mediators"].append(mediator("visits")))),
+        "a control that is a mediator": ("bad_source", changed(searches_and_visits, lambda spec: spec["controls"].append(control("visits")))),
     }
 
 
@@ -564,6 +597,26 @@ def media_before_regional_sales() -> dict:
     return spec
 
 
+def regional_searches() -> dict:
+    """The regions with searches of their own from two weeks before the sales, two weeks of them with
+    two rows a region, and national visits from five weeks before."""
+    spec = regions()
+    monday = D(2026, 3, 2)
+    weeks = [monday + 7 * i for i in range(-2, 10)]
+    searches = geo_source("searches", "mediator", prep.WEEK, weeks, REGIONS, lambda i, g: wave(2 * i + g, 400.0 * (g + 1), 61, 173))
+    second = geo_source("searches", "mediator", prep.WEEK, weeks[3:5], REGIONS[:2], lambda i, g: 25.0 + i + g)
+    for field in ("days", "values", "geos"):
+        searches[field] += second[field]
+    visits = source("visits", "mediator", prep.WEEK, [monday + 7 * i for i in range(-5, 10)], [wave(i, 6000.0, 411, 907) for i in range(15)])
+    spec["sources"] += [searches, visits]
+    return {**spec, "mediators": [mediator("searches"), mediator("visits", ["video", "tv"])]}
+
+
+def country_with_searches() -> dict:
+    """The same summed to the country."""
+    return {**regional_searches(), "country": True}
+
+
 def country_with_national_frequency() -> dict:
     """The reach of the regions summed to the country beside a frequency that is national already."""
     spec = country_with_reach()
@@ -619,6 +672,8 @@ GEO_TABLES = {
     "country_with_reach": country_with_reach,
     "national_spend": national_spend,
     "media_before_regional_sales": media_before_regional_sales,
+    "regional_searches": regional_searches,
+    "country_with_searches": country_with_searches,
     "country_with_national_frequency": country_with_national_frequency,
     "two_reaches_of_a_frequency": two_reaches_of_a_frequency,
     "populations_of_a_country": populations_of_a_country,
@@ -720,6 +775,14 @@ def geo_errors() -> dict:
         named(spec, "search_spend")["role"] = "media"
         spec["channels"][0].update(media=["search_spend"], spend=["video_spend"])
 
+    def constant_searches(spec: dict) -> None:
+        s = named(spec, "searches")
+        s["values"] = [500.0 + len(geo) if row < 36 else 0.0 for row, geo in enumerate(s["geos"])]
+
+    def huge_searches(spec: dict) -> None:
+        for row in (30, 31):
+            named(spec, "searches")["values"][row] = 1.7e308
+
     def huge_exposures(spec: dict) -> None:
         for name in ("video_reach", "video_frequency"):
             named(spec, name)["values"][0] = 1e200
@@ -772,6 +835,12 @@ def geo_errors() -> dict:
         "a price that is a sum and a mean": ("bad_source", changed(regions, price_twice)),
         "a geo short in a source": ("bad_source", changed(regions, lambda spec: named(spec, "price")["geos"].pop())),
         "two sources of one name": ("bad_source", changed(regions, twice_named)),
+        "searches that lack a region": ("missing_mediator", changed(regional_searches, keep_rows("searches", lambda day, geo: geo != "北"))),
+        "a region without searches in a week, to the country": ("missing_mediator", changed(country_with_searches, keep_rows("searches", lambda day, geo: geo != "北" or day != monday))),
+        "a blank in the searches of a region": ("missing_mediator", changed(regional_searches, set_cell("searches", "values", 7, None))),
+        "negative searches in a region": ("negative", changed(regional_searches, set_cell("searches", "values", 7, -1.0))),
+        "searches that never change in any region": ("constant_mediator", changed(regional_searches, constant_searches)),
+        "searches of two regions past the largest double": ("too_large", changed(regional_searches, huge_searches)),
         "seven weeks of every region": ("too_few_periods", changed(regions, keep_rows("sales", lambda day, geo: day < monday + 49))),
         "a model of days with weekly regions": ("not_daily", changed(regions, daily_model)),
     }

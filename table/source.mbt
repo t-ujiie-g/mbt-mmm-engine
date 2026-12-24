@@ -39,7 +39,8 @@ fn check_shape(source : Source) -> Unit raise PrepareError {
 ///|
 /// Refuses a source the table cannot use (`check_source` in `prepare_reference.py`): the shape
 /// `check_shape` checks, rows of overlapping periods, a negative spend, variable, reach or
-/// frequency, and for the KPI and a control a blank cell or a date missing inside the source.
+/// frequency, for the KPI and a control a blank cell or a date missing inside the source, and for a
+/// mediator all of these.
 fn check_source(source : Source) -> Unit raise PrepareError {
   check_shape(source)
   let (days, values) = sorted_rows(source)
@@ -52,37 +53,45 @@ fn check_source(source : Source) -> Unit raise PrepareError {
   if overlapping.length() > 0 {
     raise refuse(DuplicateDate, source=source.name, days=overlapping)
   }
-  match source.role {
-    Spend | Media | Reach | Frequency => {
-      let negative = []
-      for i, day in days {
-        if values[i] is Some(value) && value < 0.0 {
-          negative.push(day)
-        }
-      }
-      if negative.length() > 0 {
-        raise refuse(Negative, source=source.name, days=negative)
+  if !(source.role is (Kpi | Control)) {
+    let negative = []
+    for i, day in days {
+      if values[i] is Some(value) && value < 0.0 {
+        negative.push(day)
       }
     }
-    Kpi | Control => {
-      let missing = []
-      for i, day in days {
-        if values[i] is None {
-          missing.push(day)
-        }
-      }
-      for i in 1..<days.length() {
-        let end = period_end(days[i - 1], source.granularity)
-        if days[i] > end {
-          missing.push(end)
-        }
-      }
-      if missing.length() > 0 {
-        missing.sort()
-        let kind = if source.role == Kpi { MissingKpi } else { MissingControl }
-        raise refuse(kind, source=source.name, days=missing)
-      }
+    if negative.length() > 0 {
+      raise refuse(Negative, source=source.name, days=negative)
     }
+  }
+  guard source.role.missing() is Some(kind) else { return }
+  let missing = []
+  for i, day in days {
+    if values[i] is None {
+      missing.push(day)
+    }
+  }
+  for i in 1..<days.length() {
+    let end = period_end(days[i - 1], source.granularity)
+    if days[i] > end {
+      missing.push(end)
+    }
+  }
+  if missing.length() > 0 {
+    missing.sort()
+    raise refuse(kind, source=source.name, days=missing)
+  }
+}
+
+///|
+/// The refusal of a blank or a missing date in a source of the role, or `None` where it is zero
+/// activity (FORMATS.md "Data preparation", 7).
+fn Role::missing(self : Role) -> PrepareKind? {
+  match self {
+    Kpi => Some(MissingKpi)
+    Control => Some(MissingControl)
+    Mediator => Some(MissingMediator)
+    Spend | Media | Reach | Frequency => None
   }
 }
 

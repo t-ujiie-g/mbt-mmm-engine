@@ -12,6 +12,8 @@ from table_reference import MAX_REPORTED_ROWS, MAX_YEAR, MIN_YEAR, civil_from_da
 DAY, WEEK, MONTH = "day", "week", "month"
 # Fewer periods than this after preparation is an input error (MODEL.md "Input errors").
 MIN_PERIODS = 8
+# The refusal of a blank or a missing date, by the role of a source that may have neither.
+MISSING = {"kpi": "missing_kpi", "control": "missing_control", "mediator": "missing_mediator"}
 # A `split` column with more distinct values than this is refused as a split.
 MAX_SPLIT_CHANNELS = 50
 # A `split` column with more distinct values than this cannot be listed for grouping.
@@ -51,6 +53,9 @@ KINDS = (
     "bad_source",
     "too_large",
     "not_daily",
+    "missing_mediator",
+    "constant_mediator",
+    "bad_mediator",
 )
 # The refusals of a project with a geo column (FORMATS.md "Geography"), besides KINDS.
 GEO_KINDS = (
@@ -237,7 +242,7 @@ def check_shape(source: dict) -> None:
 
 def check_source(source: dict) -> None:
     """Refuses a source the table cannot use (FORMATS.md "Data preparation", 7): its shape, two rows
-    of one period or overlapping, a negative value, a blank or a missing date in `kpi` or `control`.
+    of one period or overlapping, a negative value, a blank or a missing date in a role of MISSING.
     The error names the first day of each blank row and of each gap."""
     check_shape(source)
     days, values = _sorted_rows(source)
@@ -245,15 +250,16 @@ def check_source(source: dict) -> None:
     overlapping = [after for before, after in zip(days, days[1:]) if after < period_end(before, granularity)]
     if overlapping:
         raise PrepareError("duplicate_date", source["name"], overlapping)
-    if role in ("spend", "media", "reach", "frequency"):
+    if role not in ("kpi", "control"):
         negative = [day for day, value in zip(days, values) if value is not None and value < 0.0]
         if negative:
             raise PrepareError("negative", source["name"], negative)
+    if role not in MISSING:
         return
     missing = [day for day, value in zip(days, values) if value is None]
     missing += [period_end(before, granularity) for before, after in zip(days, days[1:]) if after > period_end(before, granularity)]
     if missing:
-        raise PrepareError("missing_kpi" if role == "kpi" else "missing_control", source["name"], sorted(missing))
+        raise PrepareError(MISSING[role], source["name"], sorted(missing))
 
 
 def _aligned(source: dict, period: str) -> bool:
@@ -389,7 +395,7 @@ def _reach(reach: dict, frequency: dict, starts: list[int], period: str) -> tupl
 
 
 def _used_sources(spec: dict) -> tuple[dict, list[dict], list[list[dict]]]:
-    """The KPI, the sources the channels and controls name (the KPI first), and the groups that
+    """The KPI, the sources the channels, controls and mediators name (the KPI first), and the groups that
     bound the kept periods: each source on its own, but those joined for one channel and role
     together. Refuses what does not make a project."""
     sources = {source["name"]: source for source in spec["sources"]}
@@ -428,7 +434,22 @@ def _used_sources(spec: dict) -> tuple[dict, list[dict], list[list[dict]]]:
             raise PrepareError("bad_source", control["source"])
         used.append(find(control["source"]))
         covered.append([find(control["source"])])
+    channels = {channel["name"] for channel in spec["channels"]}
+    seen = set()
+    for mediator in _mediators(spec):
+        name = mediator["source"]
+        if find(name)["role"] != "mediator" or name in seen or not channels.issuperset(mediator["moved_by"] or []):
+            raise PrepareError("bad_mediator", name)
+        seen.add(name)
+        used.append(find(name))
+        covered.append([find(name)])
     return kpi, used, covered
+
+
+def _mediators(spec: dict) -> list[dict]:
+    """The mediators of a project (FORMATS.md "Mediators"): each its `source` and the names of the
+    channels that move it, `moved_by`, None when the user has not chosen."""
+    return spec.get("mediators", [])
 
 
 def _names(channel: dict, role: str) -> list[str]:
@@ -470,16 +491,15 @@ def _variable_series(spec: dict, channel: dict, starts: list[int], period: str) 
     return _joined(channel["name"], [sources[name] for name in channel["media"] or channel["spend"]], starts, period), None
 
 
-def _add_history(spec: dict, kept: list[tuple], starts: list[int], period: str) -> dict[str, int]:
-    """Gives each channel of the table its variable and frequency in the periods before the kept ones
-    that their sources cover (FORMATS.md "Data preparation", 11), and returns the first day used of
-    each source. `kept` has the channel as `spec` and as the table say it and its rows: geo, project."""
+def _add_history(spec: dict, kept: list[tuple], mediators: list[tuple], starts: list[int], period: str) -> dict[str, int]:
+    """Gives each channel and mediator of the table its values in the periods before the kept ones that
+    their sources cover (FORMATS.md "Data preparation", 11), and returns the first day used of each source.
+    Each of the lists has one as `spec` and as the table say it and its rows: geo, project."""
     sources = {source["name"]: source for source in spec["sources"]}
     used: dict[str, int] = {}
     before = []
-    for channel, _, _ in kept:
-        summed = channel["media"] or channel["spend"]
-        groups = [summed] if channel["reach"] is None else [[channel["reach"]], [channel["frequency"]]]
+    of_channels = [[c["media"] or c["spend"]] if c["reach"] is None else [[c["reach"]], [c["frequency"]]] for c, _, _ in kept]
+    for groups in of_channels + [[[mediator["source"]]] for mediator, _, _ in mediators]:
         first = max(_joined_coverage([sources[name] for name in names])[0] for names in groups)
         past = period_starts(first, starts[0], period)
         for name in [name for names in groups for name in names if past]:
@@ -491,7 +511,27 @@ def _add_history(spec: dict, kept: list[tuple], starts: list[int], period: str) 
         series = [_in_geo(geo, lambda one=one: _variable_series(one, channel, past, period)) for geo, one in rows]
         made["media_history"] = [value for media, _ in series for value in zeros + media]
         made["frequency_history"] = None if channel["reach"] is None else [value for _, frequency in series for value in zeros + frequency]
+    for (mediator, made, rows), past in zip(mediators, before[len(kept) :]):
+        zeros = [0.0] * (longest - len(past))
+        made["history"] = [value for geo, one in rows for value in zeros + _in_geo(geo, lambda: _mediator_series(one, mediator, past, period))]
     return used
+
+
+def _mediator_series(spec: dict, mediator: dict, starts: list[int], period: str) -> list[float]:
+    source = {source["name"]: source for source in spec["sources"]}[mediator["source"]]
+    return _finite(source["name"], starts, to_periods(source, starts, period))
+
+
+def _described_mediator(spec: dict, mediator: dict, rows: list[list[float]], kept: list[tuple]) -> dict:
+    """A mediator of the table from its series, one per geo or one of the country (FORMATS.md
+    "Mediators"): the channels that move it are those chosen, or all but DEMAND_KINDS, less those left out."""
+    if all(value == row[0] for row in rows for value in row):
+        raise PrepareError("constant_mediator", mediator["source"])
+    chosen = mediator["moved_by"]
+    if chosen is None:
+        chosen = [channel["name"] for channel in spec["channels"] if channel["kind"] not in DEMAND_KINDS]
+    moved_by = [channel["name"] for channel, _, _ in kept if channel["name"] in chosen]
+    return {"name": mediator["source"], "values": [value for row in rows for value in row], "moved_by": moved_by}
 
 
 def _described(spec: dict, channel: dict, starts: list[int], spend: list[float], media: list[float], frequency: list[float] | None) -> dict | None:
@@ -571,7 +611,8 @@ def prepare(spec: dict) -> dict:
     kpi_values = _finite(kpi["name"], starts, to_periods(kpi, starts, period))
     described = [_described(spec, channel, starts, *_channel_series(spec, channel, starts, period)) for channel in spec["channels"]]
     kept = [(channel, made, [(None, spec)]) for channel, made in zip(spec["channels"], described) if made is not None]
-    history = _add_history(spec, kept, starts, period)
+    mediators = [(m, _described_mediator(spec, m, [_mediator_series(spec, m, starts, period)], kept), [(None, spec)]) for m in _mediators(spec)]
+    history = _add_history(spec, kept, mediators, starts, period)
     controls = [{"name": control["source"], "values": _control_series(spec, control, starts, period)} for control in spec["controls"]]
     return {
         "period": period,
@@ -580,6 +621,7 @@ def prepare(spec: dict) -> dict:
         "kpi": kpi_values,
         "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
+        "mediators": [made for _, made, _ in mediators],
         "left_out": [channel["name"] for channel, made in zip(spec["channels"], described) if made is None],
         **_reports(spec, used, starts, period, history),
     }
@@ -698,7 +740,7 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
     of one geo and day are refused in a mean, a reach and a frequency."""
     role = source["role"]
     activity = role in ("spend", "media", "reach", "frequency")
-    summed = role in ("kpi", "spend", "media") or (role == "control" and not mean)
+    summed = role in ("kpi", "spend", "media", "mediator") or (role == "control" and not mean)
     rows: dict[int, list[tuple[str, float | None]]] = {}
     for day, geo, value in zip(source["days"], source["geos"], source["values"]):
         if geo in members:
@@ -712,7 +754,7 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
         gaps = [day for day in days if len({geo for geo, _ in rows[day]}) < len(members)]
         if gaps:
             absent = [geo for geo in members if any(geo not in [g for g, _ in rows[day]] for day in gaps)]
-            raise PrepareError("missing_kpi" if role == "kpi" else "missing_control", source["name"], gaps, absent)
+            raise PrepareError(MISSING[role], source["name"], gaps, absent)
     weight = dict(zip(members, people.of_file(members))) if mean and len(members) > 1 else None
     values: list[float | None] = []
     for day in days:
@@ -906,7 +948,7 @@ def _means(spec: dict, per_geo: set[str]) -> set[str]:
 
 def _project_geos(spec: dict, kpi: dict, used: list[dict], groups: _Groups, raw: dict, put_in: dict) -> list[str]:
     """The geos of the project, those of the KPI; empty for the country of a KPI without a geo
-    column. Refuses a source that names another geo and a control that lacks one."""
+    column. Refuses a source that names another geo, and a control or a mediator that lacks one."""
     if kpi["name"] not in raw:
         if not spec["country"]:
             raise PrepareError("kpi_without_geo", kpi["name"])
@@ -919,8 +961,8 @@ def _project_geos(spec: dict, kpi: dict, used: list[dict], groups: _Groups, raw:
         if unknown:
             raise PrepareError("unknown_geo", source["name"], geos=unknown)
         absent = _absent(geos, put_in[source["name"]])
-        if absent and source["role"] == "control":
-            raise PrepareError("missing_control", source["name"], geos=absent)
+        if absent and source["role"] in MISSING:
+            raise PrepareError(MISSING[source["role"]], source["name"], geos=absent)
     return geos
 
 
@@ -974,7 +1016,13 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
             spend = _allocated(channel["name"], spend[0], units)
         series = {"spend": flat(spend), "media": flat(media), "frequency": None if frequency[0] is None else flat(frequency)}
         kept.append((channel, {**described, **series}, projects))
-    history = _add_history(spec, kept, starts, period)
+    mediators = []
+    for mediator in _mediators(spec):
+        projects = list(zip(geos, specs)) if mediator["source"] in per_geo else [(None, spec)]
+        rows = [_in_geo(geo, lambda one=one: _mediator_series(one, mediator, starts, period)) for geo, one in projects]
+        national(mediator["source"], rows)
+        mediators.append((mediator, _described_mediator(spec, mediator, rows, kept), projects))
+    history = _add_history(spec, kept, mediators, starts, period)
     controls = []
     for control in spec["controls"]:
         if control["source"] in per_geo:
@@ -989,6 +1037,7 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         "kpi": flat(kpi),
         "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
+        "mediators": [made for _, made, _ in mediators],
         "left_out": left_out,
         **_reports(spec, used, starts, period, history),
     }

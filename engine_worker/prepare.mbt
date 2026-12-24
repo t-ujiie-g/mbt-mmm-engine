@@ -31,6 +31,14 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
     mean: r.flag(),
     search_volume: r.flag(),
   })
+  let mediators = Array::makei(r.count(5), _ => @table.MediatorSpec::{
+    source: r.string(),
+    moved_by: if r.flag() {
+      Some(read_strings(r))
+    } else {
+      None
+    },
+  })
   let intervals = Array::makei(r.count(8), _ => {
     let name = r.string()
     let ranges = Array::makei(r.count(8), _ => (r.i32(), r.i32()))
@@ -39,7 +47,15 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
   let kpi_outcome = r.flag()
   let daily = r.flag()
   guard r.ok() else { return None }
-  Some({ sources, channels, controls, intervals, kpi_outcome, daily, })
+  Some({
+    sources,
+    channels,
+    controls,
+    mediators,
+    intervals,
+    kpi_outcome,
+    daily,
+  })
 }
 
 ///|
@@ -92,6 +108,13 @@ fn write_prepared(w : @wasmio.Writer, p : @table.Prepared) -> Unit {
   for c in p.controls {
     w.string(c.name)
     w.f64s(c.values)
+  }
+  w.i32(p.mediators.length())
+  for m in p.mediators {
+    w.string(m.name)
+    w.f64s(m.values)
+    w.f64s(m.history)
+    write_strings(w, m.moved_by)
   }
   write_strings(w, p.left_out)
   w.i32(p.dropped_days.length())

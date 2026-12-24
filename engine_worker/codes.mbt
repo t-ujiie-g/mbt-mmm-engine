@@ -108,6 +108,7 @@ fn role_code(role : @table.Role) -> Int32 {
     Reach => 3
     Frequency => 4
     Control => 5
+    Mediator => 6
   }
 }
 
@@ -120,6 +121,7 @@ fn role_of(code : Int32) -> @table.Role? {
     3 => Some(Reach)
     4 => Some(Frequency)
     5 => Some(Control)
+    6 => Some(Mediator)
     _ => None
   }
 }

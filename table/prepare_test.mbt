@@ -30,6 +30,13 @@ priv struct ControlJson {
 
 ///|
 #derive(FromJson)
+priv struct MediatorJson {
+  source : String
+  moved_by : Json
+}
+
+///|
+#derive(FromJson)
 priv struct IntervalJson {
   name : String
   ranges : Array[Array[Int32]]
@@ -41,6 +48,7 @@ priv struct SpecJson {
   sources : Array[SourceJson]
   channels : Array[ChannelJson]
   controls : Array[ControlJson]
+  mediators : Array[MediatorJson]?
   intervals : Array[IntervalJson]
   kpi_outcome : Bool
   daily : Bool?
@@ -71,6 +79,15 @@ priv struct PreparedControlJson {
 
 ///|
 #derive(FromJson)
+priv struct PreparedMediatorJson {
+  name : String
+  values : Array[Double]
+  history : Array[Double]
+  moved_by : Array[String]
+}
+
+///|
+#derive(FromJson)
 priv struct PreparedJson {
   period : String
   periods_per_year : Double
@@ -78,6 +95,7 @@ priv struct PreparedJson {
   kpi : Array[Double]
   channels : Array[PreparedChannelJson]
   controls : Array[PreparedControlJson]
+  mediators : Array[PreparedMediatorJson]
   left_out : Array[String]
   dropped_days : Map[String, Int32]
   spread : Array[String]
@@ -188,6 +206,7 @@ fn role_of(name : String) -> @table.Role {
     "media" => Media
     "reach" => Reach
     "frequency" => Frequency
+    "mediator" => Mediator
     _ => Control
   }
 }
@@ -215,6 +234,16 @@ fn spec_of(json : SpecJson) -> @table.Spec {
       source: c.source,
       mean: c.mean,
       search_volume: c.search_volume,
+    }),
+    mediators: json.mediators
+    .unwrap_or([])
+    .map(m => {
+      source: m.source,
+      moved_by: if m.moved_by is Array(_) {
+        Some(strings(Some(m.moved_by)))
+      } else {
+        None
+      },
     }),
     intervals: json.intervals.map(i => {
       name: i.name,
@@ -309,12 +338,20 @@ fn check_table(
       msg=control.name,
     )
   }
+  assert_eq(got.mediators.length(), want.mediators.length())
+  for j, mediator in got.mediators {
+    let expected = want.mediators[j]
+    assert_eq(mediator.name, expected.name)
+    assert_eq(mediator.moved_by, expected.moved_by)
+    assert_true(close(mediator.values, expected.values), msg=expected.name)
+    assert_true(close(mediator.history, expected.history), msg=expected.name)
+  }
 }
 
 ///|
 test "prepare makes the tables of prepare.json" {
   let golden = prepare_cases()
-  assert_eq(golden.tables.length(), 6)
+  assert_eq(golden.tables.length(), 7)
   for name, case in golden.tables {
     check_table(name, @table.prepare(spec_of(case.spec)), case.table)
   }
@@ -323,7 +360,7 @@ test "prepare makes the tables of prepare.json" {
 ///|
 test "prepare refuses every case of prepare.json for its reason, naming the source and days" {
   let golden = prepare_cases()
-  assert_eq(golden.errors.length(), 35)
+  assert_eq(golden.errors.length(), 43)
   for name, case in golden.errors {
     let refused : @table.PrepareError? = try {
       let _ = @table.prepare(spec_of(case.spec))
@@ -471,6 +508,7 @@ fn weeks_spec(weeks : Int32, from : Int32, until : Int32) -> @table.Spec raise {
       },
     ],
     controls: [],
+    mediators: [],
     intervals: [],
     kpi_outcome: false,
     daily: false,

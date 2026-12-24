@@ -22,6 +22,7 @@ pub(all) enum Role {
   Reach
   Frequency
   Control
+  Mediator
 }
 
 ///|
@@ -59,6 +60,14 @@ pub(all) struct ControlSpec {
 }
 
 ///|
+/// A mediator: the name of its source and those of the channels that move it, `None` until the user
+/// chooses (FORMATS.md "Mediators").
+pub(all) struct MediatorSpec {
+  source : String
+  moved_by : Array[String]?
+}
+
+///|
 /// A period entered on a screen: a name and ranges of days, first and last included.
 pub(all) struct Interval {
   name : String
@@ -73,6 +82,7 @@ pub(all) struct Spec {
   sources : Array[Source]
   channels : Array[ChannelSpec]
   controls : Array[ControlSpec]
+  mediators : Array[MediatorSpec]
   intervals : Array[Interval]
   kpi_outcome : Bool
   daily : Bool
@@ -130,6 +140,16 @@ pub struct PreparedControl {
 }
 
 ///|
+/// A mediator of the prepared table with its values before the first kept period, as many as the
+/// channels have, and the names of the channels of the table that move it.
+pub struct PreparedMediator {
+  name : String
+  values : Array[Double]
+  history : Array[Double]
+  moved_by : Array[String]
+}
+
+///|
 /// The model's table (FORMATS.md "Data preparation"), with what is reported: the channels left
 /// out, each source's days outside the kept periods, the sources spread over days, and per
 /// channel and role the days two or more summed sources cover (only those above 0).
@@ -140,6 +160,7 @@ pub struct Prepared {
   kpi : Array[Double]
   channels : Array[PreparedChannel]
   controls : Array[PreparedControl]
+  mediators : Array[PreparedMediator]
   left_out : Array[String]
   dropped_days : Array[(String, Int32)]
   spread : Array[String]
