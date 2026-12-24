@@ -74,20 +74,123 @@ fn Curves::new(
 }
 
 ///|
-/// Adds the curve at multiplier `m` in each draw to `out`.
-fn Curves::add(self : Curves, m : Double, out : FixedArray[Double]) -> Unit {
-  for d, draw in self.draws {
-    out[d] += if self.straight {
-      self.beta[d] * m
-    } else {
-      let a = if self.adstocked.is_empty() {
-        draw.adstocked(self.channel)
-      } else {
-        self.adstocked[d]
-      }
-      self.beta[d] * draw.saturated(self.channel, a, m)
+/// Adds the curve of draw `d` at each of the `multipliers` to `out`.
+fn Curves::add(
+  self : Curves,
+  d : Int32,
+  multipliers : FixedArray[Double],
+  out : FixedArray[Double],
+) -> Unit {
+  let draw = self.draws[d]
+  let beta = self.beta[d]
+  if self.straight {
+    for k, m in multipliers {
+      out[k] += beta * m
     }
+    return
   }
+  let a = if self.adstocked.is_empty() {
+    draw.adstocked(self.channel)
+  } else {
+    self.adstocked[d]
+  }
+  for k, m in multipliers {
+    out[k] += beta * draw.saturated(self.channel, a, m)
+  }
+}
+
+///|
+/// How many steps of a channel are computed at once when its adstocked variable is not kept: it is
+/// then computed once for all of them. The steps the channel does not take are computed for nothing.
+const STEPS_AT_ONCE : Int32 = 32
+
+///|
+/// The curve of a channel along its steps, the sum of those of its paths: `multiplier(k)` after `k`
+/// steps, at most `limit` of them. `gains` holds what each step from `from` on adds, averaged over the
+/// draws, and `reached` the curve in each draw after the last of these.
+priv struct Climb {
+  curves : Array[Curves]
+  multiplier : (Int32) -> Double
+  limit : Int32
+  at_once : Int32
+  reached : FixedArray[Double]
+  mut from : Int32
+  mut gains : FixedArray[Double]
+}
+
+///|
+fn Climb::new(
+  curves : Array[Curves],
+  n : Int32,
+  limit : Int32,
+  multiplier : (Int32) -> Double,
+) -> Climb {
+  let kept = curves.all(curve => curve.straight || !curve.adstocked.is_empty())
+  let climb = {
+    curves,
+    multiplier,
+    limit,
+    at_once: if kept {
+      1
+    } else {
+      STEPS_AT_ONCE
+    },
+    reached: FixedArray::make(n, 0.0),
+    from: 0,
+    gains: [],
+  }
+  climb.each_draw([multiplier(0)], (d, curve) => climb.reached[d] = curve[0])
+  climb
+}
+
+///|
+/// Calls `f` with each draw and its curve at the `multipliers`, in an array used again for the next.
+fn Climb::each_draw(
+  self : Climb,
+  multipliers : FixedArray[Double],
+  f : (Int32, FixedArray[Double]) -> Unit,
+) -> Unit {
+  let curve = FixedArray::make(multipliers.length(), 0.0)
+  for d in 0..<self.reached.length() {
+    curve.fill(0.0)
+    for path in self.curves {
+      path.add(d, multipliers, curve)
+    }
+    f(d, curve)
+  }
+}
+
+///|
+/// Computes the next gains, from step `from` on, where `reached` stands: below the limit.
+fn Climb::go_on(self : Climb, from : Int32) -> Unit {
+  let left = self.limit - from
+  let count = if left < self.at_once { left } else { self.at_once }
+  self.from = from
+  self.gains = FixedArray::make(count, 0.0)
+  let multipliers = FixedArray::makei(count, k => {
+    (self.multiplier)(from + k + 1)
+  })
+  self.each_draw(multipliers, (d, curve) => {
+    let mut before = self.reached[d]
+    for k, value in curve {
+      self.gains[k] += value - before
+      before = value
+    }
+    self.reached[d] = before
+  })
+  let n = self.reached.length().to_double()
+  for k in 0..<count {
+    self.gains[k] /= n
+  }
+}
+
+///|
+/// What the step after `taken` adds, which has to be within the limit.
+fn Climb::gain(self : Climb, taken : Int32) -> Double {
+  if taken - self.from == self.gains.length() {
+    self.go_on(taken)
+  }
+  self.gains[taken - self.from]
 }
 
 ///|
@@ -162,57 +265,35 @@ pub fn reallocate(
   let step = (used - low_total) / steps.to_double()
   let taken = FixedArray::make(c, 0)
   let at = (i : Int32, k : Int32) => low[i] + k.to_double() * step
-  // Only the channels in `moving` have curves and are evaluated.
-  let curves = Array::makei(c, i => {
-    if spend[i] > 0.0 {
-      funnel.paths(i).map(path => Curves::new(funnel, path, read))
-    } else {
-      []
+  // Only the channels in `moving` have a climb.
+  let climbs = Array::makei(c, i => {
+    if !(spend[i] > 0.0) {
+      return None
     }
+    // The steps within the upper bound.
+    let mut limit = 0
+    while step > 0.0 && limit < steps && at(i, limit + 1) <= high[i] {
+      limit += 1
+    }
+    let curves = funnel.paths(i).map(path => Curves::new(funnel, path, read))
+    Some(Climb::new(curves, n, limit, k => at(i, k) / spend[i]))
   })
-  let curve_at = (i : Int32, k : Int32, out : FixedArray[Double]) => {
-    out.fill(0.0)
-    for curve in curves[i] {
-      curve.add(at(i, k) / spend[i], out)
-    }
-  }
-  // `current[i]` is channel i's curve at its steps taken, `ahead[i]` one step
-  // further: a step taken moves `ahead` into `current` without computing it again.
-  let current = Array::makei(c, _ => FixedArray::make(n, 0.0))
-  let ahead = Array::makei(c, _ => FixedArray::make(n, 0.0))
-  let gains = FixedArray::make(c, 0.0)
-  let gain = (i : Int32) => {
-    curve_at(i, taken[i] + 1, ahead[i])
-    let mut total = 0.0
-    for d in 0..<n {
-      total += ahead[i][d] - current[i][d]
-    }
-    gains[i] = total / n.to_double()
-  }
-  for i in moving {
-    curve_at(i, 0, current[i])
-    gain(i)
-  }
-  if step > 0.0 {
-    for _ in 0..<steps {
-      let mut best = -1
-      for i in moving {
-        if at(i, taken[i] + 1) > high[i] {
-          continue
-        }
-        if best < 0 || gains[i] > gains[best] {
+  for _ in 0..<steps {
+    let mut best = -1
+    let mut most = 0.0
+    for i, climb in climbs {
+      if climb is Some(climb) && taken[i] < climb.limit {
+        let gain = climb.gain(taken[i])
+        if best < 0 || gain > most {
           best = i
+          most = gain
         }
       }
-      if best < 0 {
-        break
-      }
-      taken[best] += 1
-      let done = current[best]
-      current[best] = ahead[best]
-      ahead[best] = done
-      gain(best)
     }
+    if best < 0 {
+      break
+    }
+    taken[best] += 1
   }
   let spend_after = FixedArray::makei(c, i => {
     if spend[i] > 0.0 {
@@ -224,12 +305,13 @@ pub fn reallocate(
   let before = Array::makei(c, i => {
     FixedArray::makei(n, d => read[d].channel_total(i))
   })
-  let after = Array::makei(c, i => {
-    if spend[i] > 0.0 {
-      current[i]
-    } else {
-      before[i]
-    }
+  let after = climbs.mapi((i, climb) => {
+    guard climb is Some(climb) else { return before[i] }
+    let values = FixedArray::make(n, 0.0)
+    climb.each_draw([(climb.multiplier)(taken[i])], (d, curve) => {
+      values[d] = curve[0]
+    })
+    values
   })
   let roi_after = Array::makei(c, i => {
     returns(after[i], kpi_value, spend_after[i])
