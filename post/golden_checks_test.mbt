@@ -414,7 +414,7 @@ fn GoldenPlan::seed(self : GoldenPlan) -> UInt64? {
 }
 
 ///|
-/// Checks what `geo_future_base_design` gave against the plan: the columns within
+/// Checks what `future_base_design` gave against the plan: the columns within
 /// 1e-12, the controls assumed equal.
 fn GoldenPlan::check_base(
   self : GoldenPlan,
@@ -487,7 +487,7 @@ fn check_planned_forecast(
 ) -> Unit raise {
   let plan : GoldenPlan = @json.from_json(golden)
   let { media, frequency, .. } : GoldenMediaPlan = @json.from_json(golden)
-  let design = @post.geo_future_base_design(
+  let design = @post.future_base_design(
     n_times,
     to_config(config),
     media.length(),

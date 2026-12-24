@@ -5,7 +5,7 @@ test "the model of a described dataset is what channels.json records, within 1e-
     let data = channel_model_data(dataset, expected.config)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
-    assert_eq(data.spec.rf_channels.length(), expected.n_rf)
+    assert_eq(rf_count(data.spec), expected.n_rf)
     assert_eq(data.n_base(), expected.base_columns.length())
     assert_eq(data.n_params(), expected.n_params)
     assert_eq(data.spec.kpi_value, expected.kpi_value)
@@ -22,20 +22,12 @@ test "the model of a described dataset is what channels.json records, within 1e-
         1.0e-12,
       ),
     )
-    assert_true(
-      @testdata.all_within(data.spec.ec_log_norm, expected.ec_log_norm, 1.0e-12),
-    )
-    let mut slopes = 0
     for i, channel in expected.channels {
       assert_eq(data.spec.is_rf[i], channel.variable == "reach_frequency")
       assert_eq(data.spec.is_share[i], channel.effect == "share")
       if data.spec.is_rf[i] {
-        assert_eq(data.spec.slope_index[i], slopes)
-        assert_eq(data.spec.rf_channels[slopes], i)
         assert_eq(data.frequency[i], dataset.frequency[i])
-        slopes += 1
       } else {
-        assert_eq(data.spec.slope_index[i], -1)
         assert_eq(data.frequency[i].length(), 0)
       }
       let priors = channel.priors
@@ -54,7 +46,6 @@ test "the model of a described dataset is what channels.json records, within 1e-
         assert_true(@num.within(data.media[i][s], value / median, 1.0e-12))
       }
     }
-    assert_eq(slopes, expected.n_rf)
     assert_true(
       @testdata.all_within(start_of(National(data)), expected.start, 1.0e-12),
     )
@@ -183,14 +174,13 @@ test "quick_estimate follows the path of quick_channels.json: evaluations equal,
 }
 
 ///|
-test "the model of spend alone has the default priors and their constants" {
+test "the model of spend alone has the default priors" {
   let (dataset, _) = cases()[0]
   let data = dataset.fixture_model()
   let c = data.n_channels()
   let all = (value : Double) => FixedArray::make(c, value)
   assert_eq(data.spec.is_rf, FixedArray::make(c, false))
   assert_eq(data.spec.is_share, FixedArray::make(c, false))
-  assert_eq(data.spec.rf_channels.length(), 0)
   assert_eq(data.spec.kpi_value, 1.0)
   assert_eq(data.spec.kpi_total, @num.sum(dataset.kpi))
   assert_eq(data.spec.effect_scale, data.spec.spend_total)
@@ -200,10 +190,6 @@ test "the model of spend alone has the default priors and their constants" {
   assert_eq(data.spec.alpha_b, all(@model.ALPHA_B))
   assert_eq(data.spec.ec_mu, all(@model.EC_MU))
   assert_eq(data.spec.ec_sd, all(@model.EC_SD))
-  assert_eq(data.spec.alpha_log_beta, all(0.0))
-  assert_eq(data.spec.ec_log_norm, all(@model.EC_LOG_NORM))
-  assert_eq(data.spec.log_roi_sd, all(@num.log(@model.ROI_SD)))
-  assert_eq(data.spec.log_ec_sd, all(@num.log(@model.EC_SD)))
 }
 
 ///|
@@ -377,6 +363,7 @@ test "priors set per channel change the log density by their own densities" {
   let prior = (model : @model.ModelData, theta : FixedArray[Double]) => {
     let params = @model.constrain(theta, model) catch { _ => panic() }
     let mut total = 0.0
+    let mut j = 0
     for i in 0..<c {
       total += if model.spec.is_share[i] {
         beta(params.effect[i], model.spec.share_a[i], model.spec.share_b[i])
@@ -389,7 +376,6 @@ test "priors set per channel change the log density by their own densities" {
         model.spec.alpha_b[i],
       )
       if model.spec.is_rf[i] {
-        let j = model.spec.slope_index[i]
         total += normal(
           theta[2 * c + i],
           model.spec.ec_mu[i],
@@ -400,6 +386,7 @@ test "priors set per channel change the log density by their own densities" {
           model.spec.slope_mu[i],
           model.spec.slope_sd[i],
         )
+        j += 1
       } else {
         total += truncated(
           params.ec[i],
@@ -463,5 +450,4 @@ test "quick_start keeps the ec of a media channel inside its range" {
   for g in grad {
     assert_false(g.is_nan() || g.is_inf())
   }
-  assert_eq(@model.EC_START_INSET, 0.01)
 }

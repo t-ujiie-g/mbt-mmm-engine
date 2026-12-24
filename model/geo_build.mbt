@@ -15,9 +15,9 @@ priv struct GeoInputs {
 }
 
 ///|
-/// Scales the inputs of a model of geos (MODEL.md "Geography", "Data" and
-/// "Scaling"); `base` holds the shared columns, `media` and `frequency` start
-/// `history` periods before the KPI, `per_capita` says which controls are.
+/// Scales the inputs of a model of geos (MODEL.md "Geography"); `base` holds the shared columns,
+/// `media` and `frequency` start `history` periods before the KPI, `per_capita` says which controls
+/// are. Raises `GeoError` and what `build_channel_model_data` does.
 pub fn build_geo_model(
   kpi : Array[FixedArray[Double]],
   population : FixedArray[Double],

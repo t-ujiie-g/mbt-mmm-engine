@@ -53,3 +53,15 @@ test "quick_estimate returns its start when the density is not finite" {
   assert_eq(found.evaluations, 1 + QUICK_MAX_HALVINGS)
   assert_eq(found.theta, quick_start(data.spec, data.n_params()))
 }
+
+///|
+test "the settings of the quick estimate are MODEL.md's" {
+  assert_eq(QUICK_MEMORY, 8)
+  assert_eq(QUICK_MAX_ITERATIONS, 2000)
+  assert_eq(QUICK_MAX_HALVINGS, 40)
+  assert_eq(QUICK_GRADIENT_TOLERANCE, 1.0e-6)
+  assert_eq(QUICK_IMPROVEMENT_TOLERANCE, 1.0e-12)
+  assert_eq(QUICK_ARMIJO, 1.0e-4)
+  assert_eq(QUICK_CURVATURE, 1.0e-10)
+  assert_eq(EC_START_INSET, 0.01)
+}

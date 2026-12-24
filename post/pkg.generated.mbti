@@ -31,7 +31,7 @@ pub fn fitted(Array[FixedArray[Double]], @model.Model) -> FixedArray[Double] rai
 
 pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], noise_seed? : UInt64, mediators? : Array[Mediator]) -> Forecast raise
 
-pub fn geo_future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
+pub fn future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
 pub fn held_out(Array[FixedArray[Double]], @model.Model, @model.Config, Array[@model.GeoSeries], Actual, Int32, per_capita? : Array[Bool], mediators? : Array[(Mediator, MediatorActual)]) -> FixedArray[Double] raise
 
@@ -125,7 +125,7 @@ pub struct EventEffect {
 }
 
 #derive(@debug.Debug)
-pub(all) struct FitMetrics {
+pub struct FitMetrics {
   r2 : Double
   mape : Double
   mape_excluded : Int32
@@ -244,7 +244,7 @@ pub struct SpanResults {
 }
 
 #derive(@debug.Debug)
-pub(all) struct Summary {
+pub struct Summary {
   mean : Double
   q05 : Double
   q50 : Double

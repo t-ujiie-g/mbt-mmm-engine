@@ -67,7 +67,7 @@ fn Built::future_base(
   horizon : Int32,
   planned : Array[FixedArray[Double]?],
 ) -> (Array[FixedArray[Double]], Array[Int32]) raise @post.PlanError {
-  @post.geo_future_base_design(
+  @post.future_base_design(
     self.kpi.length(),
     self.config,
     horizon,

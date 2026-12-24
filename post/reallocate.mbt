@@ -115,10 +115,9 @@ fn check_reallocation(
 }
 
 ///|
-/// The spend of each channel that gives the most KPI over the unconstrained `draws` for a `budget`
-/// (the present total by default, brought within the bounds), each within `lower` to `upper` times
-/// its present spend scaled to the budget, in `steps` equal steps (MODEL.md "Budget reallocation"),
-/// by the total effects with the `mediators` of a full funnel.
+/// The spend per channel that gives the most KPI for a `budget` (the present total by default), each
+/// within `lower` to `upper` times its present spend scaled to it, in `steps` steps (MODEL.md
+/// "Budget reallocation"). Raises `ReallocationError`, `ParamsError`, `FunnelError`.
 pub fn reallocate(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

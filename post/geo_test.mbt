@@ -195,13 +195,7 @@ test "the baseline of a plan of geos takes a national control's plan and refuses
   let national : @model.GeoSeries = Nationwide([0.0, 1.0, 2.0])
   let design = (horizon, planned) => {
     Ok(
-      @post.geo_future_base_design(
-        3,
-        config,
-        horizon,
-        [per_geo, national],
-        planned,
-      ),
+      @post.future_base_design(3, config, horizon, [per_geo, national], planned),
     ) catch {
       error => Err(error)
     }

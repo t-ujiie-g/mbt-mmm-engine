@@ -25,7 +25,6 @@ fn FunnelPoint::point(self : FunnelPoint) -> Point {
 priv struct FunnelModel {
   inputs : FunnelInputs
   n_params : Int32
-  n_ec : Int32
   start : Array[Double]
   points : Array[FunnelPoint]
 }
@@ -53,7 +52,7 @@ test "the models of a full funnel match funnel.json: value within 1e-10, gradien
     let want : FunnelModel = @json.from_json(case_.golden)
     let spec = model.spec()
     assert_eq(spec.n_channels(), want.inputs.specs.length())
-    assert_eq((model.n_params(), spec.n_ec), (want.n_params, want.n_ec))
+    assert_eq(model.n_params(), want.n_params)
     assert_true(@testdata.all_within(start_of(model), want.start, 1.0e-12))
     for i in 0..<spec.n_channels() {
       let is_linear = want.inputs.specs[i] is { "variable": "linear", .. }

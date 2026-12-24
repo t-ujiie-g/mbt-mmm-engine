@@ -80,9 +80,9 @@ pub fn check_windows(
 }
 
 ///|
-/// The multiplier and the uplift of each segment (first day, number of days) of a plan given as
-/// for `forecast` (MODEL.md "Evaluation of an event"): the predicted KPI of `forecast` with
-/// `noise_seed`, summed over the segment, against the `actual` KPI, one value per period.
+/// The multiplier and the uplift of each segment (first day, number of days) of a plan given as for
+/// `forecast`: the KPI it predicts with `noise_seed`, summed over the segment, against the `actual`
+/// one (MODEL.md "Evaluation of an event"). Raises as `forecast` does.
 pub fn event_effect(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,
@@ -171,6 +171,6 @@ fn event_multiplier(
       q95: @double.infinity,
     }
   } else {
-    { mean: nan, q05: nan, q50: nan, q95: nan, }
+    Summary::missing()
   }
 }

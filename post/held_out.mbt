@@ -78,7 +78,7 @@ fn Source::happened(
   guard actual.media.length() == c else {
     raise MediaPlan(channel=actual.media.length())
   }
-  let (shared, _) = future_base_design(self.n_times, config, horizon, [], [])
+  let (shared, _) = national_base_design(self.n_times, config, horizon, [], [])
   let later_controls = []
   for k, history in controls {
     guard self.later_control(
@@ -142,8 +142,8 @@ pub(all) struct MediatorActual {
 
 ///|
 /// The mean expected KPI of the country in the `horizon` periods after the data of `model`, given
-/// what happened in them (MODEL.md "Model comparison"). `config`, `controls` and `per_capita` are
-/// those the model was built with; `mediators` are predicted, each from its `MediatorActual`.
+/// what happened in them; `config`, `controls` and `per_capita` are the model's, and `mediators` are
+/// predicted (MODEL.md "Model comparison"). Raises `PlanError`, `ParamsError`, `FunnelError`.
 pub fn held_out(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

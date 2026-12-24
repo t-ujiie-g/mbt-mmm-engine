@@ -1,10 +1,9 @@
 // The model built from the dataset pushed, national or of geos (MODEL.md "Baseline", "Geography").
 
 ///|
-/// The model `mmm_build` made, national or of geos, with what the exports after it read of the
-/// dataset: the KPI and each channel's spend and variable in its periods, for a geo dataset those of
-/// the country (summed over the geos), the rows each channel was pushed with, the channels' flags
-/// from the inputs, and the controls as they were pushed and as the country's.
+/// The model `mmm_build` made, with what the exports after it read of the dataset. `kpi`, `spend`,
+/// `media` (in the periods of the KPI) and `country_controls` are the country's, `controls` as they
+/// were pushed; `media_rows` is the number of rows each channel was pushed with.
 priv struct Built {
   model : @model.Model
   config : @model.Config
@@ -157,7 +156,7 @@ pub fn build(
     config,
     kpi: country_kpi(),
     spend: inputs.spend.map(series => series.national()),
-    media: inputs.media.map(series => after_history(series.national())),
+    media: inputs.media.map(series => model.spec().in_periods(series.national())),
     media_rows: inputs.media.map(n_rows),
     input_flags: inputs.input_flags.copy(),
     controls: inputs.controls.copy(),
@@ -189,13 +188,6 @@ fn n_rows(series : @model.GeoSeries) -> Int32 {
     Nationwide(_) => 1
     PerGeo(rows) => rows.length()
   }
-}
-
-///|
-/// A pushed variable in the periods of the KPI.
-fn after_history(series : FixedArray[Double]) -> FixedArray[Double] {
-  let history = inputs.history
-  FixedArray::makei(series.length() - history, t => series[history + t])
 }
 
 ///|

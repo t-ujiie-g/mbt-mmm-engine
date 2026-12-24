@@ -20,7 +20,7 @@ pub const MAX_CELLS : Int32 = 10000000
 
 ///|
 /// The number of non-empty lines the delimiter is decided from.
-pub const DELIMITER_LINES : Int32 = 10
+const DELIMITER_LINES : Int32 = 10
 
 ///|
 /// The candidate delimiters, in the order that settles a tie.

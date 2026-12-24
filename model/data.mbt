@@ -133,9 +133,9 @@ pub fn build_model_data(
 }
 
 ///|
-/// Scales a model whose channels are described one by one (MODEL.md
-/// "Channels"): `media` is each one's variable, it and `frequency` from `history`
-/// periods before the KPI, `kpi_value` the value of a unit of a count KPI.
+/// Scales a model whose channels are described one by one (MODEL.md "Channels"): `media` is each
+/// one's variable, it and `frequency` from `history` periods before the KPI, `kpi_value` the value
+/// of a unit of a count KPI. Raises `DataError`, `ChannelError` and `ScaleError`.
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],

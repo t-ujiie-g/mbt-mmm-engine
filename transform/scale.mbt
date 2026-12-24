@@ -16,10 +16,9 @@ fn std(xs : FixedArray[Double], center : Double) -> Double {
 }
 
 ///|
-/// One channel's spend divided by the median of its non-zero values, and that
-/// median, over `rows` series of one length laid end to end; the first `history`
-/// values of each count in the median, but some spend must come after them. It
-/// aborts unless `rows` is from 1 to the number of values.
+/// One channel's spend divided by the median of its non-zero values, and that median, over `rows`
+/// series laid end to end (it aborts for a number that cannot be). The first `history` values of
+/// each count in the median; `NoSpend` when nothing comes after them.
 pub fn scale_media(
   spend : FixedArray[Double],
   history~ : Int32 = 0,

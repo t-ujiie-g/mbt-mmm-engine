@@ -2,7 +2,7 @@
 /// The baseline columns of the `horizon` periods after `n_times` (MODEL.md "Forecast"): the trend
 /// at its last knot, the seasonality and weekdays continued, the `planned` controls standardised
 /// like their history or 0 (their mean). Also returns the controls assumed at their mean.
-fn future_base_design(
+fn national_base_design(
   n_times : Int32,
   config : @model.Config,
   horizon : Int32,
@@ -56,10 +56,10 @@ fn future_base_design(
 }
 
 ///|
-/// `future_base_design` for the controls of a model of geos: a plan holds one series for the
-/// country, so it can plan a national control only, and one with a series per geo stays at its mean
-/// (MODEL.md "Results of a geo model"); a plan for it raises `ControlPlan`.
-pub fn geo_future_base_design(
+/// The baseline columns of the `horizon` periods after `n_times`, as `forecast` reads them, and the
+/// controls assumed at their mean (MODEL.md "Forecast"). Only a national control can be planned:
+/// a plan for one with a series per geo raises `ControlPlan`.
+pub fn future_base_design(
   n_times : Int32,
   config : @model.Config,
   horizon : Int32,
@@ -78,5 +78,5 @@ pub fn geo_future_base_design(
       }
     }
   }
-  future_base_design(n_times, config, horizon, histories, planned)
+  national_base_design(n_times, config, horizon, histories, planned)
 }

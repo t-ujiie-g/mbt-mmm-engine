@@ -25,8 +25,9 @@ async function tableOf(engine, bytes) {
 
 const plainFit = (fit) => ({ fitted: Array.from(fit.fitted), metrics: fit.metrics });
 
-// The plans on a run: a reallocation by default and with bounds, a forecast with and without
-// noise, a next move as before and with the first channel paused, the fit, and the holdout (its model sampled with the same settings).
+// The plans on a run: a reallocation by default and with bounds, a forecast with and without noise,
+// a next move as before and with the first channel paused, the fit, and the holdout (its model
+// sampled with the same settings).
 async function plansOf(engine, model, run, settings) {
   const C = model.channels.length;
   const H = 4;

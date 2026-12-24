@@ -63,8 +63,8 @@ fn forget_dataset() -> Unit {
 
 ///|
 /// Takes the input, `n_geos` rows of `T` f64s, as the KPI of each geo and starts a new dataset,
-/// beside the mediators kept; 1 geo is a national model. Returns `T`, or `ERROR_INPUT` for an input that is not such rows or
-/// more than `MAX_GEOS` geos.
+/// beside the mediators kept; 1 geo is a national model. Returns `T`, or `ERROR_INPUT` for an input
+/// that is not such rows or more than `MAX_GEOS` geos.
 #export_name("mmm_set_kpi")
 pub fn set_kpi(n_geos : Int32) -> Int32 {
   forget_dataset()

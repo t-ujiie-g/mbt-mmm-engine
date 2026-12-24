@@ -7,7 +7,7 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
     assert_eq(data.n_geos(), expected.n_geos)
     assert_eq(data.n_times(), expected.n_times)
     assert_eq(data.n_channels(), expected.n_channels)
-    assert_eq(spec.rf_channels.length(), expected.n_rf)
+    assert_eq(rf_count(spec), expected.n_rf)
     assert_eq(data.shared.length(), expected.n_shared)
     assert_eq(data.shared.length(), expected.base_columns.length())
     assert_eq(data.controls.length(), expected.n_controls)
@@ -30,9 +30,6 @@ test "the geo model of a geo dataset is what geo.json records, within 1e-12" {
     )
     assert_true(
       @testdata.all_within(spec.effect_scale, expected.effect_scale, 1.0e-12),
-    )
-    assert_true(
-      @testdata.all_within(spec.ec_log_norm, expected.ec_log_norm, 1.0e-12),
     )
     assert_true(@testdata.all_within(spec.coef_sd, expected.coef_sd, 1.0e-12))
     for k, national in expected.control_national {
@@ -193,7 +190,7 @@ test "the quick estimate of a geo model starts where quick_geo.json does, the hi
       assert_true((start[i] - value).abs() <= 1.0e-15)
     }
     let first_sigma = 3 * data.n_channels() +
-      data.spec.rf_channels.length() +
+      rf_count(data.spec) +
       data.n_base()
     for i in first_sigma..<start.length() {
       assert_eq(start[i], 0.0)

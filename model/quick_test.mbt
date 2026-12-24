@@ -98,9 +98,7 @@ test "quick_estimate reports the log density of the point it returns" {
   )
   assert_eq(found.logp, logp)
   assert_true(found.evaluations > found.iterations)
-  assert_true(
-    found.iterations > 0 && found.iterations <= @model.QUICK_MAX_ITERATIONS,
-  )
+  assert_true(found.iterations > 0 && found.iterations <= 2000)
   for g in grad {
     assert_true(g.abs() <= 1.0e-2)
   }
@@ -113,17 +111,6 @@ test "quick_estimate follows the path of quick.json: evaluations equal, logp wit
     assert_eq(expected.path.length(), 20)
     assert_follows_path(National(data), expected.path)
   }
-}
-
-///|
-test "the settings of the quick estimate are MODEL.md's" {
-  assert_eq(@model.QUICK_MEMORY, 8)
-  assert_eq(@model.QUICK_MAX_ITERATIONS, 2000)
-  assert_eq(@model.QUICK_MAX_HALVINGS, 40)
-  assert_eq(@model.QUICK_GRADIENT_TOLERANCE, 1.0e-6)
-  assert_eq(@model.QUICK_IMPROVEMENT_TOLERANCE, 1.0e-12)
-  assert_eq(@model.QUICK_ARMIJO, 1.0e-4)
-  assert_eq(@model.QUICK_CURVATURE, 1.0e-10)
 }
 
 ///|
@@ -169,6 +156,6 @@ test "quick_estimate stops at a gradient within its tolerance, at the mode of th
     grad,
   )
   for g in grad {
-    assert_true(g.abs() <= @model.QUICK_GRADIENT_TOLERANCE)
+    assert_true(g.abs() <= 1.0e-6)
   }
 }

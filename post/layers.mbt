@@ -1,8 +1,7 @@
 ///|
-/// The ROI of the channels `members` taken together, per draw `sum total[c] v / sum S[c]` over the
-/// members with spend, both sums from the first member, summarised; not a number when no member
-/// has spend (MODEL.md "Layers"). The totals are those through the `mediators` too.
-/// A member that is not a channel aborts.
+/// The ROI of the channels `members` taken together, over those with spend and through the
+/// `mediators` too, summarised; not a number when none has spend (MODEL.md "Layers"). Raises as
+/// `results` does; a member that is not a channel aborts.
 pub fn pooled_roi(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
