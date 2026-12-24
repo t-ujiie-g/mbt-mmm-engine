@@ -79,7 +79,7 @@ pub fn summarise() -> Int32 {
   put(out, results.baseline_share)
   out.push(b.model.spec().history.to_double())
   for i, total in totals {
-    pooled_labels.push(total.0)
+    pooled_labels.push(total.level)
     let ratio = if mediators.is_empty() {
       outcome.channels[i].posterior.interval_ratio
     } else {
@@ -98,15 +98,15 @@ pub fn summarise() -> Int32 {
 /// and the ratio of its interval.
 fn put_label(
   out : Array[Double],
-  label : (@reliability.Level, Array[@reliability.Flag]),
+  label : Label,
   outcome : RunLabels,
   i : Int32,
   interval_ratio : Double,
 ) -> Unit {
   let channel = outcome.data.channels[i]
   let posterior = outcome.channels[i].posterior
-  out.push(level_code(label.0))
-  out.push(flag_word(label.1, flag_bit))
+  out.push(level_code(label.level))
+  out.push(flag_word(label.flags, flag_bit))
   out.push(posterior.contraction)
   out.push(interval_ratio)
   out.push(posterior.rhat)
@@ -129,15 +129,14 @@ fn put_funnel(
 ) -> Unit {
   let outcome = labels.outcome
   for i, channel in results.channels {
-    let direct = outcome.channels[i]
-    let of_parts = [Some((direct.level, direct.flags)), ..labels.paths[i]]
+    let of_parts = [Some(outcome.channels[i].label), ..labels.paths[i]]
     for part, label in of_parts {
       let its = channel.parts[part]
       put(out, its.contribution)
       put(out, its.roi)
       put(out, its.share)
       match label {
-        Some((level, flags)) => {
+        Some({ level, flags, }) => {
           out.push(level_code(level))
           out.push(flag_word(flags, flag_bit))
         }
@@ -149,8 +148,7 @@ fn put_funnel(
     mediator.own.each(s => put(out, s))
     put(out, mediator.total)
     let its = outcome.channels[c + j]
-    let label = (its.level, its.flags)
-    put_label(out, label, outcome, c + j, its.posterior.interval_ratio)
+    put_label(out, its.label, outcome, c + j, its.posterior.interval_ratio)
   }
 }
 

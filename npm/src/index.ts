@@ -4,7 +4,7 @@ import { WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
-import { drawsOf, labelsOf, plain, planMessage } from "./model.ts";
+import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
 import { RunProgress } from "./progress.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
@@ -36,12 +36,8 @@ import type {
   ReallocationOptions,
   Results,
   RoiPrior,
-  PartResults,
-  Parts,
   Span,
-  SpanPart,
   SpanResults,
-  Summary,
   PeriodCurve,
   PeriodTrial,
   RoiPriorReading,
@@ -76,15 +72,6 @@ export interface EngineOptions {
   /** The engine wasm itself, compiled or as bytes, for a page that may not fetch it. */
   wasm?: WebAssembly.Module | BufferSource;
 }
-
-/** What the worker finds of spans: `SpanResults` without the labels of the run. */
-type SpansFound = {
-  kpi: number;
-  spend: number[];
-  baseline: Summary;
-  own: Summary[];
-  channels: (Omit<SpanPart, "label"> & { parts: Parts<Omit<SpanPart, "label">> | null })[];
-}[];
 
 /** A run of the sampler: its progress as an async iterator (any number at once), its run as a promise, and a way to stop it. */
 export interface Sampling extends AsyncIterable<Progress> {
@@ -218,7 +205,7 @@ export class Engine {
     const result = (async (): Promise<Run> => {
       try {
         // The chains of part 0, the outcome model, then of each mediator's.
-        const sampled: Chain[][] = [0, ...names].map(() => []);
+        const sampled = Array.from({ length: 1 + names.length }, (): Chain[] => []);
         const { seed, warmup, draws, targetAccept } = settings;
         const chainsOfWorker = async (w: WorkerClient, k: number) => {
           for (const [part, chains] of sampled.entries()) {
@@ -346,22 +333,12 @@ export class Engine {
    * span"), each channel with its label in the run.
    */
   async spans(model: AnyModel, run: RunDraws & Pick<Run, "results">, spans: Span[]): Promise<SpanResults[]> {
-    const found: SpansFound = await this.#worker().call("spans", {
+    const found: SpanFound[] = await this.#worker().call("spans", {
       model: plain(model),
       ...drawsOf(run),
       spans: spans.map((s) => [s.first, s.periods]),
     });
-    const { channels, mediators } = run.results;
-    const labelled = (parts: Parts<Omit<SpanPart, "label">> | null, of: Parts<PartResults> | null) =>
-      parts && of && { direct: { ...parts.direct, label: of.direct.label }, mediators: of.mediators.map((part, j) => part && { ...parts.mediators[j]!, label: part.label }) };
-    return found.map(({ kpi, spend, baseline, own, channels: found }, k) => ({
-      span: spans[k],
-      kpi,
-      spend,
-      baseline,
-      mediators: own.map((summary, j) => ({ own: summary, label: mediators[j].reliability.label })),
-      channels: found.map((c, i) => ({ ...c, label: channels[i].reliability.label, parts: labelled(c.parts, channels[i].parts) })),
-    }));
+    return found.map((f, k) => labelledSpan(spans[k], f, run.results));
   }
 
   /**

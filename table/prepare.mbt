@@ -17,18 +17,18 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     starts,
     to_periods(kpi, starts, period, false),
   )
+  let projects = [Project::{ geo: None, spec, }]
   let kept = []
   let left_out = []
   for channel in spec.channels {
     let series = channel_series(spec, channel, starts, period)
     match describe_channel(spec, channel, starts, series) {
-      Some(prepared) =>
-        kept.push({ channel, prepared, projects: [(None, spec)], })
+      Some(prepared) => kept.push({ channel, prepared, projects, })
       None => left_out.push(channel.name)
     }
   }
   let mediators = spec.mediators.map(mediator => {
-    KeptMediator::new(mediator, [(None, spec)], kept, starts, period)
+    KeptMediator::new(mediator, projects, kept, starts, period)
   })
   let (channels, mediators, history) = with_history(
     spec, kept, mediators, starts, period,
@@ -107,7 +107,12 @@ fn used_sources(
 ) -> (Array[Source], Array[Array[Source]]) raise PrepareError {
   let used = [kpi]
   let covered = [[kpi]]
+  let channels : Array[String] = []
   for channel in spec.channels {
+    if channels.contains(channel.name) {
+      raise refuse(BadChannel, source=channel.name)
+    }
+    channels.push(channel.name)
     for sources in channel_sources(spec.sources, channel) {
       if sources.length() > 0 {
         used.push_iter(sources.iter())

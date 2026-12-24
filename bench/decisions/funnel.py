@@ -20,6 +20,7 @@ import funnel_reference as funnel  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic_funnel  # noqa: E402
 from funnel_trials import KINDS, funnel_trial  # noqa: E402
+from results import saved  # noqa: E402
 
 # The `b` of the Beta(1, b) of a mediator's share.
 SHARE_B = (99.0, 19.0, 9.0, 3.0)
@@ -126,13 +127,11 @@ def alone(dataset: dict) -> dict:
     }
 
 
-def run_trial(kind: str, seed: int, cache: Path) -> None:
-    file = cache / f"{kind}_{seed}.json"
-    if file.exists():
-        return
+def run_trial(kind: str, seed: int) -> dict:
+    """What the trial is and every answer to it."""
     dataset = funnel_trial(kind, seed)
     its_mediators = fit_mediators(dataset)
-    out = {
+    return {
         "name": dataset["name"],
         "kind": kind,
         "seed": seed,
@@ -141,10 +140,6 @@ def run_trial(kind: str, seed: int, cache: Path) -> None:
         "alone": alone(dataset),
         "funnel": {f"{b:g}": answer(dataset, b, its_mediators) for b in SHARE_B},
     }
-    partial = file.with_suffix(".tmp")
-    partial.write_text(json.dumps(out))
-    partial.rename(file)
-    print(dataset["name"], flush=True)
 
 
 def main() -> None:
@@ -158,7 +153,7 @@ def main() -> None:
     subprocess.run(["npm", "run", "build"], cwd=ROOT / "npm", check=True, stdout=subprocess.DEVNULL)
     work = [(k, s) for s in range(args.first_seed, args.first_seed + args.seeds) for k in args.kinds]
     with ThreadPoolExecutor(THREADS) as pool:
-        list(pool.map(lambda trial: run_trial(*trial, args.cache), work))
+        list(pool.map(lambda trial: saved(args.cache / f"{trial[0]}_{trial[1]}.json", lambda: run_trial(*trial)), work))
 
 
 if __name__ == "__main__":

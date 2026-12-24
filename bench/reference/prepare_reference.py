@@ -411,7 +411,11 @@ def _used_sources(spec: dict) -> tuple[dict, list[dict], list[list[dict]]]:
     kpi = kpis[0]
     used = [kpi]
     covered = [[kpi]]
+    channels: set[str] = set()
     for channel in spec["channels"]:
+        if channel["name"] in channels:
+            raise PrepareError("bad_channel", channel["name"])
+        channels.add(channel["name"])
         has_reach = channel["reach"] is not None
         if has_reach != (channel["frequency"] is not None) or (has_reach and channel["media"]):
             raise PrepareError("bad_channel", channel["name"])
@@ -434,7 +438,6 @@ def _used_sources(spec: dict) -> tuple[dict, list[dict], list[list[dict]]]:
             raise PrepareError("bad_source", control["source"])
         used.append(find(control["source"]))
         covered.append([find(control["source"])])
-    channels = {channel["name"] for channel in spec["channels"]}
     seen = set()
     for mediator in _mediators(spec):
         name = mediator["source"]

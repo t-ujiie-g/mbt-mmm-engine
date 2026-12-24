@@ -82,8 +82,7 @@ pub fn prepare_geo(
   let starts = common_starts(geos, specs, period)
   let (table, national_only) = geo_table(
     spec.spec,
-    geos,
-    specs,
+    geos.mapi((g, geo) => { geo: Some(geo), spec: specs[g], }),
     files,
     used,
     starts,

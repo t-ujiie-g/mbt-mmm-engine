@@ -3,20 +3,28 @@
 
 ///|
 /// The table of a geo model on the kept periods (`_geo_table` in `prepare_reference.py`): the series
-/// of `specs`, the project of each geo, one geo after the other, and the national ones once; and the
+/// of `geos`, the project of each geo, one geo after the other, and the national ones once; and the
 /// positions of the channels without a series per geo.
 fn geo_table(
   spec : Spec,
-  geos : Array[String],
-  specs : Array[Spec],
+  geos : Array[Project],
   files : Array[GeoSource],
   used : Array[Source],
   starts : Array[Int32],
   period : Granularity,
 ) -> (Prepared, Array[Int32]) raise PrepareError {
-  let kpi = specs.mapi((g, one) => {
-    let source = the_kpi(one.sources)
-    in_geo(geos[g], () => {
+  let country = [Project::{ geo: None, spec, }]
+  let projects_of = (names : Array[String]) => {
+    let per_geo = names.iter().any(name => find_file(files, name) is Some(_))
+    if per_geo {
+      geos
+    } else {
+      country
+    }
+  }
+  let kpi = geos.map(project => {
+    project.read(spec => {
+      let source = the_kpi(spec.sources)
       finite(source.name, starts, to_periods(source, starts, period, false))
     })
   })
@@ -26,24 +34,15 @@ fn geo_table(
   let national_only = []
   let left_out = []
   for channel in spec.channels {
-    let per_geo = [..channel.spend, ..variable_names(channel)]
-      .iter()
-      .any(name => find_file(files, name) is Some(_))
-    let rows = if per_geo {
-      specs.mapi((g, one) => {
-        in_geo(geos[g], () => channel_series(one, channel, starts, period))
-      })
-    } else {
-      [channel_series(spec, channel, starts, period)]
-    }
+    let projects = projects_of([..channel.spend, ..variable_names(channel)])
+    let rows = projects.map(project => {
+      project.read(spec => channel_series(spec, channel, starts, period))
+    })
     let shared_spend = has_shared_spend(channel, files)
     match geo_channel(spec, channel, starts, rows, shared_spend~) {
       Some(prepared) => {
-        let projects = if per_geo {
-          specs.mapi((g, one) => (Some(geos[g]), one))
-        } else {
+        if projects[0].geo is None {
           national_only.push(kept.length())
-          [(None, spec)]
         }
         kept.push({ channel, prepared, projects, })
       }
@@ -51,27 +50,17 @@ fn geo_table(
     }
   }
   let mediators = spec.mediators.map(mediator => {
-    let projects = if find_file(files, mediator.source) is Some(_) {
-      specs.mapi((g, one) => (Some(geos[g]), one))
-    } else {
-      [(None, spec)]
-    }
+    let projects = projects_of([mediator.source])
     KeptMediator::new(mediator, projects, kept, starts, period)
   })
   let (channels, mediators, history) = with_history(
     spec, kept, mediators, starts, period,
   )
   let controls : Array[PreparedControl] = spec.controls.map(control => {
-    let values = if find_file(files, control.source) is Some(_) {
-      specs
-      .mapi((g, one) => {
-        in_geo(geos[g], () => control_series(one, control, starts, period))
-      })
-      .flatten()
-    } else {
-      control_series(spec, control, starts, period)
-    }
-    { name: control.source, values, }
+    let rows = projects_of([control.source]).map(project => {
+      project.read(spec => control_series(spec, control, starts, period))
+    })
+    { name: control.source, values: rows.flatten(), }
   })
   controls.push_iter(interval_controls(spec, starts, period).iter())
   let kpi = kpi.flatten()

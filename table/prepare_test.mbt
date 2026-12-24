@@ -360,7 +360,7 @@ test "prepare makes the tables of prepare.json" {
 ///|
 test "prepare refuses every case of prepare.json for its reason, naming the source and days" {
   let golden = prepare_cases()
-  assert_eq(golden.errors.length(), 43)
+  assert_eq(golden.errors.length(), 44)
   for name, case in golden.errors {
     let refused : @table.PrepareError? = try {
       let _ = @table.prepare(spec_of(case.spec))

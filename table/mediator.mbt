@@ -1,11 +1,10 @@
 // The mediators of a full funnel (FORMATS.md "Mediators"), prepared as the KPI is.
 
 ///|
-/// A mediator as prepared on the kept periods, and the projects its rows are read from, one per geo
-/// with its name or one of no geo.
+/// A mediator as prepared on the kept periods, and the projects its rows are read from.
 priv struct KeptMediator {
   prepared : PreparedMediator
-  projects : Array[(String?, Spec)]
+  projects : Array[Project]
 }
 
 ///|
@@ -34,7 +33,7 @@ fn mediator_source(
 /// chose, or that do not harvest demand. Refused when it is the same in every period of each geo.
 fn KeptMediator::new(
   mediator : MediatorSpec,
-  projects : Array[(String?, Spec)],
+  projects : Array[Project],
   kept : Array[KeptChannel],
   starts : Array[Int32],
   period : Granularity,
@@ -66,14 +65,9 @@ fn KeptMediator::rows(
 ) -> Array[Array[Double]] raise PrepareError {
   let name = self.prepared.name
   self.projects.map(project => {
-    let (geo, spec) = project
-    let read = () => {
+    project.read(spec => {
       let source = find(spec.sources, name)
       finite(name, starts, to_periods(source, starts, period, false))
-    }
-    match geo {
-      Some(geo) => in_geo(geo, read)
-      None => read()
-    }
+    })
   })
 }

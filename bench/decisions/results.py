@@ -38,6 +38,17 @@ def without_non_finite(value):
     return value
 
 
+def saved(file: Path, make) -> dict:
+    """What `file` holds, made and written whole first when it is not there."""
+    if not file.exists():
+        made = json.dumps(make())
+        written = file.with_suffix(".tmp")
+        written.write_text(made)
+        written.rename(file)
+        print(file.stem, flush=True)
+    return json.loads(file.read_text())
+
+
 def write_result(name: str, body: dict) -> None:
     """Writes the head and `body`, whose own values win, as when the head was taken at the start."""
     out = without_non_finite({**head(), **body})
