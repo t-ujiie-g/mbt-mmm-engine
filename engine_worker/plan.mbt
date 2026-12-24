@@ -4,17 +4,17 @@
 ///|
 /// The number of f64s of a plan of `horizon` periods, in 64 bits so that a
 /// large `horizon` does not wrap.
-fn plan_length(b : Built, horizon : Int32) -> Int64 {
-  let k = b.controls.length().to_int64()
-  (k + 2L * b.media.length().to_int64()) * horizon.to_int64() + k
+fn Analysis::plan_length(self : Analysis, horizon : Int32) -> Int64 {
+  let k = self.b.controls.length().to_int64()
+  (k + 2L * self.n_channels.to_int64()) * horizon.to_int64() + k
 }
 
 ///|
 /// Whether the engine can hold a plan of `horizon` periods: its baseline columns and, per pooled draw,
-/// the KPI of each channel, of the baseline, expected and predicted.
-fn plan_fits(b : Built, horizon : Int32) -> Bool {
-  let n_draws = pooled.length().to_int64() * pooled[0].length().to_int64()
-  let spec = b.model.spec()
+/// the KPI of each channel and mediator, of the baseline, expected and predicted.
+fn Analysis::plan_fits(self : Analysis, horizon : Int32) -> Bool {
+  let n_draws = self.draws.length().to_int64()
+  let spec = self.b.model.spec()
   let per_period = spec.n_base().to_int64() +
     n_draws * (spec.n_channels() + 3).to_int64()
   horizon.to_int64() <= MAX_WORKING_VALUES / per_period
@@ -23,8 +23,8 @@ fn plan_fits(b : Built, horizon : Int32) -> Bool {
 ///|
 /// The plan of `horizon` periods in `values` (FORMATS.md "Engine exports", `mmm_forecast`), or None
 /// when it does not have that layout or is too long to hold.
-fn plan_input(
-  b : Built,
+fn Analysis::plan_input(
+  self : Analysis,
   horizon : Int32,
   values : FixedArray[Double],
 ) -> (
@@ -32,12 +32,12 @@ fn plan_input(
   Array[FixedArray[Double]],
   Array[FixedArray[Double]],
 )? {
-  guard plan_fits(b, horizon) &&
-    values.length().to_int64() == plan_length(b, horizon) else {
+  guard self.plan_fits(horizon) &&
+    values.length().to_int64() == self.plan_length(horizon) else {
     return None
   }
-  let k = b.controls.length()
-  let c = b.media.length()
+  let k = self.b.controls.length()
+  let c = self.n_channels
   let series = (start : Int32) => {
     FixedArray::makei(horizon, h => values[start + h])
   }
@@ -87,13 +87,11 @@ pub fn forecast(
   noise_high : Int32,
   noise_low : Int32,
 ) -> Int32 {
-  guard built.val is Some(b) &&
-    pooled.length() > 0 &&
-    horizon >= 1 &&
-    with_noise is (0 | 1) else {
+  guard analysis() is Some(a) && horizon >= 1 && with_noise is (0 | 1) else {
     return ERROR_INPUT
   }
-  guard plan_input(b, horizon, @wasmio.input_f64s())
+  let { b, draws, mediators, .. } = a
+  guard a.plan_input(horizon, @wasmio.input_f64s())
     is Some((planned, media, frequency)) else {
     return ERROR_INPUT
   }
@@ -106,12 +104,13 @@ pub fn forecast(
   let found = try {
     let (base, assumed) = b.future_base(horizon, planned)
     let found = @post.forecast(
-      pooled_draws(),
+      draws,
       b.model,
       base,
       media,
       frequency~,
       noise_seed?,
+      mediators~,
     )
     (found, assumed)
   } catch {
@@ -138,6 +137,10 @@ pub fn forecast(
         put(out, missing)
       }
   }
+  for series in found.own {
+    series.each(s => put(out, s))
+  }
+  found.own_totals.each(s => put(out, s))
   written(FixedArray::from_array(out))
 }
 
@@ -147,20 +150,18 @@ pub fn forecast(
 /// for one of geos). Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_next_move")
 pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 {
-  guard built.val is Some(b) &&
-    b.national() is Some(data) &&
-    pooled.length() > 0 &&
-    horizon >= 1 else {
+  guard analysis() is Some(a) && a.b.national() is Some(data) && horizon >= 1 else {
     return ERROR_INPUT
   }
-  guard plan_input(b, horizon, @wasmio.input_f64s())
+  let { b, draws, mediators, .. } = a
+  guard a.plan_input(horizon, @wasmio.input_f64s())
     is Some((planned, media, frequency)) else {
     return ERROR_INPUT
   }
   let seed = seed_of(seed_high, seed_low)
   let found = try {
     let (base, _) = b.future_base(horizon, planned)
-    @post.next_move(pooled_draws(), data, base, media, frequency~, seed~)
+    @post.next_move(draws, data, base, media, frequency~, seed~, mediators~)
   } catch {
     error => return plan_error_code(error)
   }
@@ -170,6 +171,7 @@ pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 
     data.n_times(),
     horizon,
     b.config.period,
+    full_funnel=!mediators.is_empty(),
   )
   let out = []
   push_all(out, found.ratio)
@@ -177,5 +179,8 @@ pub fn next_move(horizon : Int32, seed_high : Int32, seed_low : Int32) -> Int32 
   out.push(found.draws.to_double())
   out.push(flag_word(flags, next_move_bit))
   out.push(level_code(@reliability.next_move_label(High, flags)))
+  if !mediators.is_empty() {
+    push_all(out, found.direct_ratio)
+  }
   written(FixedArray::from_array(out))
 }

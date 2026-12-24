@@ -40,27 +40,22 @@ pub fn pool_chain(divergent : Int32) -> Int32 {
 }
 
 ///|
-/// The draws of every pooled chain, one after another.
-fn pooled_draws() -> Array[FixedArray[Double]] {
-  let all = []
-  for chain in pooled {
-    all.append(chain)
-  }
-  all
-}
-
-///|
 /// Summarises the pooled draws with the response curves at the multipliers of
 /// the input, and labels each channel, in the layout of FORMATS.md "Engine
 /// exports". Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_summarise")
 pub fn summarise() -> Int32 {
-  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
+  guard analysis() is Some(a) else { return ERROR_INPUT }
+  let { b, draws, mediators, n_channels: c, .. } = a
   let multipliers = @wasmio.input_f64s()
-  let all_draws = pooled_draws()
-  let results = @post.results(all_draws, b.model, multipliers) catch {
+  let found = try {
+    let results = @post.results(draws, b.model, multipliers, mediators~)
+    (results, a.labels(results))
+  } catch {
     _ => return ERROR_INPUT
   }
+  let (results, labels) = found
+  let { outcome, totals, .. } = labels
   let out : Array[Double] = []
   results.baseline.each(s => put(out, s))
   for series in results.contributions {
@@ -73,65 +68,95 @@ pub fn summarise() -> Int32 {
     put(out, channel.marginal_roi)
     channel.response_curve.each(s => put(out, s))
   }
-  let spec = b.model.spec()
-  let c = spec.n_channels()
-  let controls = b.country_controls
-  let country = @reliability.data_flags(
-    b.media,
-    spec.n_base(),
-    b.kpi,
-    b.config.period,
-  )
-  let inputs_flags = match b.model {
-    National(_) => country
-    Geo(data) => @reliability.geo_data_flags(country, data)
-  }
-  let kpi_like = @reliability.kpi_like_controls(b.kpi, controls)
-  let run_flags = [
-    ..@reliability.run_flags(pooled_divergent.val, all_draws.length()),
-    ..@reliability.baseline_flags(results.baseline_share.q50),
-    ..@reliability.control_flags(b.kpi, controls),
-  ]
   pooled_labels.clear()
-  out.push(level_code(inputs_flags.data_level))
-  out.push(inputs_flags.points_per_effect)
-  out.push(pooled_divergent.val.to_double())
-  out.push(all_draws.length().to_double())
-  out.push(flag_word(run_flags, flag_bit))
-  out.push(kpi_like.length().to_double())
-  kpi_like.each(k => out.push(k.to_double()))
+  out.push(level_code(outcome.data.data_level))
+  out.push(outcome.data.points_per_effect)
+  out.push(a.run.divergent.to_double())
+  out.push(draws.length().to_double())
+  out.push(flag_word(outcome.flags, flag_bit))
+  out.push(outcome.kpi_like.length().to_double())
+  outcome.kpi_like.each(k => out.push(k.to_double()))
   put(out, results.baseline_share)
-  out.push(spec.history.to_double())
-  for i in 0..<c {
-    let chains = pooled.map(chain => {
-      FixedArray::makei(chain.length(), d => chain[d][i])
-    })
-    let posterior = @reliability.posterior_flags(chains, spec, i)
-    let channel = inputs_flags.channels[i]
-    let effect = @reliability.effect_flags(results.channels[i].share.q50)
-    let flags = [
-      ..inputs.input_flags[i],
-      ..channel.flags,
-      ..posterior.flags,
-      ..effect,
-      ..run_flags,
-    ]
-    let label = @reliability.label(channel.data_level, flags)
-    pooled_labels.push(label)
-    out.push(level_code(label))
-    out.push(flag_word(flags, flag_bit))
-    out.push(posterior.contraction)
-    out.push(posterior.interval_ratio)
-    out.push(posterior.rhat)
-    out.push(posterior.ess_bulk)
-    out.push(channel.active_periods.to_double())
-    out.push(channel.variation)
-    out.push(channel.max_correlation)
-    out.push(channel.max_correlation_with.to_double())
-    out.push(channel.points_per_effect)
+  out.push(b.model.spec().history.to_double())
+  for i, total in totals {
+    pooled_labels.push(total.0)
+    let ratio = if mediators.is_empty() {
+      outcome.channels[i].posterior.interval_ratio
+    } else {
+      interval_ratio(results.channels[i].contribution)
+    }
+    put_label(out, total, outcome, i, ratio)
+  }
+  if !mediators.is_empty() {
+    put_funnel(out, results, labels, c)
   }
   written(FixedArray::from_array(out))
 }
+
+///|
+/// Appends the `label` and flags of channel `i` of the outcome model, with what they were read from
+/// and the ratio of its interval.
+fn put_label(
+  out : Array[Double],
+  label : (@reliability.Level, Array[@reliability.Flag]),
+  outcome : RunLabels,
+  i : Int32,
+  interval_ratio : Double,
+) -> Unit {
+  let channel = outcome.data.channels[i]
+  let posterior = outcome.channels[i].posterior
+  out.push(level_code(label.0))
+  out.push(flag_word(label.1, flag_bit))
+  out.push(posterior.contraction)
+  out.push(interval_ratio)
+  out.push(posterior.rhat)
+  out.push(posterior.ess_bulk)
+  out.push(channel.active_periods.to_double())
+  out.push(channel.variation)
+  out.push(channel.max_correlation)
+  out.push(channel.max_correlation_with.to_double())
+  out.push(channel.points_per_effect)
+}
+
+///|
+/// Appends what a full funnel adds to a summary (FORMATS.md "Engine exports"): the parts of each of
+/// the `c` channels, then the line of each mediator.
+fn put_funnel(
+  out : Array[Double],
+  results : @post.Results,
+  labels : FunnelLabels,
+  c : Int32,
+) -> Unit {
+  let outcome = labels.outcome
+  for i, channel in results.channels {
+    let direct = outcome.channels[i]
+    let of_parts = [Some((direct.level, direct.flags)), ..labels.paths[i]]
+    for part, label in of_parts {
+      let its = channel.parts[part]
+      put(out, its.contribution)
+      put(out, its.roi)
+      put(out, its.share)
+      match label {
+        Some((level, flags)) => {
+          out.push(level_code(level))
+          out.push(flag_word(flags, flag_bit))
+        }
+        None => out.append([NO_PATH, 0.0])
+      }
+    }
+  }
+  for j, mediator in results.mediators {
+    mediator.own.each(s => put(out, s))
+    put(out, mediator.total)
+    let its = outcome.channels[c + j]
+    let label = (its.level, its.flags)
+    put_label(out, label, outcome, c + j, its.posterior.interval_ratio)
+  }
+}
+
+///|
+/// The level written for a part through a mediator the channel does not move.
+const NO_PATH : Double = -1.0
 
 ///|
 /// The layers of the pooled chains after `mmm_summarise` (MODEL.md "Layers"):
@@ -139,13 +164,11 @@ pub fn summarise() -> Int32 {
 /// of FORMATS.md "Engine exports"; returns their number, or `ERROR_INPUT`.
 #export_name("mmm_layers")
 pub fn layers() -> Int32 {
-  guard built.val is Some(b) &&
-    pooled.length() > 0 &&
-    pooled_labels.length() == b.media.length() else {
+  guard analysis() is Some({ b, draws, mediators, n_channels: c, .. }) &&
+    pooled_labels.length() == c else {
     return ERROR_INPUT
   }
   let values = @wasmio.input_f64s()
-  let c = b.media.length()
   guard values.length() == c else { return ERROR_INPUT }
   let group_of = FixedArray::make(c, -1)
   let mut groups = 0
@@ -159,24 +182,23 @@ pub fn layers() -> Int32 {
       groups = group_of[i] + 1
     }
   }
-  let all_draws = pooled_draws()
   let out : Array[Double] = []
   for g in 0..<groups {
     let members = Array::makei(c, i => i).filter(i => group_of[i] == g)
-    let pooled_roi = @post.pooled_roi(all_draws, b.model, members) catch {
+    let pooled_roi = @post.pooled_roi(draws, b.model, members, mediators~) catch {
       _ => return ERROR_INPUT
     }
     put(out, pooled_roi)
   }
   let everyone = Array::makei(c, i => i)
-  let all_roi = @post.pooled_roi(all_draws, b.model, everyone) catch {
+  let all_roi = @post.pooled_roi(draws, b.model, everyone, mediators~) catch {
     _ => return ERROR_INPUT
   }
   put(out, all_roi)
   let paid = everyone.filter(i => b.model.spec().spend_total[i] > 0.0)
   out.push(level_code(@reliability.lowest(paid.map(i => pooled_labels[i]))))
   let effect = Array::makei(c, i => {
-    FixedArray::makei(all_draws.length(), d => all_draws[d][i])
+    FixedArray::makei(draws.length(), d => draws[d][i])
   })
   for t in @reliability.trade_offs(effect, group_of) {
     out.push(t.correlation)

@@ -3,13 +3,16 @@
 ///|
 /// The model `mmm_build` made, national or of geos, with what the exports after it read of the
 /// dataset: the KPI and each channel's spend and variable in its periods, for a geo dataset those of
-/// the country (summed over the geos), and the controls as they were pushed and as the country's.
+/// the country (summed over the geos), the rows each channel was pushed with, the channels' flags
+/// from the inputs, and the controls as they were pushed and as the country's.
 priv struct Built {
   model : @model.Model
   config : @model.Config
   kpi : FixedArray[Double]
   spend : Array[FixedArray[Double]]
   media : Array[FixedArray[Double]]
+  media_rows : Array[Int32]
+  input_flags : Array[Array[@reliability.Flag]]
   controls : Array[@model.GeoSeries]
   per_capita : Array[Bool]
   country_controls : Array[FixedArray[Double]]
@@ -155,6 +158,8 @@ pub fn build(
     kpi: country_kpi(),
     spend: inputs.spend.map(series => series.national()),
     media: inputs.media.map(series => after_history(series.national())),
+    media_rows: inputs.media.map(n_rows),
+    input_flags: inputs.input_flags.copy(),
     controls: inputs.controls.copy(),
     per_capita: inputs.per_capita.copy(),
     country_controls: inputs.controls.mapi((k, series) => {
@@ -174,6 +179,15 @@ fn country_kpi() -> FixedArray[Double] {
   match inputs.kpi {
     [only] => only
     rows => @model.GeoSeries::PerGeo(rows).national()
+  }
+}
+
+///|
+/// The rows of a series: one per geo, or the one of a national series.
+fn n_rows(series : @model.GeoSeries) -> Int32 {
+  match series {
+    Nationwide(_) => 1
+    PerGeo(rows) => rows.length()
   }
 }
 

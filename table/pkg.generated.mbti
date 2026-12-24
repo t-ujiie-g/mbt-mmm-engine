@@ -193,6 +193,11 @@ pub(all) struct Interval {
   ranges : Array[(Int32, Int32)]
 }
 
+pub(all) struct MediatorSpec {
+  source : String
+  moved_by : Array[String]?
+}
+
 #derive(Eq, @debug.Debug)
 pub struct NumberColumn {
   values : Array[Double?]
@@ -226,6 +231,9 @@ pub(all) enum PrepareKind {
   BadSource
   TooLarge
   NotDaily
+  MissingMediator
+  ConstantMediator
+  BadMediator
   BlankGeo
   TooManyGeos
   KpiWithoutGeo
@@ -244,6 +252,7 @@ pub struct Prepared {
   kpi : Array[Double]
   channels : Array[PreparedChannel]
   controls : Array[PreparedControl]
+  mediators : Array[PreparedMediator]
   left_out : Array[String]
   dropped_days : Array[(String, Int32)]
   spread : Array[String]
@@ -279,6 +288,13 @@ pub struct PreparedGeo {
   table : Prepared
 }
 
+pub struct PreparedMediator {
+  name : String
+  values : Array[Double]
+  history : Array[Double]
+  moved_by : Array[String]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Role {
   Kpi
@@ -287,6 +303,7 @@ pub(all) enum Role {
   Reach
   Frequency
   Control
+  Mediator
 }
 
 pub(all) struct Source {
@@ -301,6 +318,7 @@ pub(all) struct Spec {
   sources : Array[Source]
   channels : Array[ChannelSpec]
   controls : Array[ControlSpec]
+  mediators : Array[MediatorSpec]
   intervals : Array[Interval]
   kpi_outcome : Bool
   daily : Bool

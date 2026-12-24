@@ -7,10 +7,10 @@
 /// `ERROR_INPUT`.
 #export_name("mmm_fit")
 pub fn fit() -> Int32 {
-  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
+  guard sampled() is Some(run) else { return ERROR_INPUT }
   let found = try {
-    let fitted = @post.fitted(pooled_draws(), b.model)
-    (fitted, @post.fit_metrics(b.kpi, fitted))
+    let fitted = @post.fitted(run.draws(), run.built.model)
+    (fitted, @post.fit_metrics(run.built.kpi, fitted))
   } catch {
     _ => return ERROR_INPUT
   }
@@ -54,51 +54,84 @@ pub fn holdout_length(n_times : Int32) -> Int32 {
 }
 
 ///|
+/// The number of f64s of what happened in `horizon` periods to `c` channels of a model and its
+/// controls, in 64 bits so that a large `horizon` does not wrap.
+fn Built::happened_length(self : Built, c : Int32, horizon : Int32) -> Int64 {
+  let mut rows = 0
+  for series in self.controls {
+    rows += n_rows(series)
+  }
+  for n in self.media_rows[:c] {
+    rows += 2 * n
+  }
+  rows.to_int64() * horizon.to_int64()
+}
+
+///|
+/// What happened to the controls and the first `c` channels of a model, in `values` from `at`: each
+/// control, then each channel's variable and frequency, a row per series the model has of it.
+fn Built::happened(
+  self : Built,
+  values : FixedArray[Double],
+  at : Int32,
+  c : Int32,
+  horizon : Int32,
+) -> @post.Actual {
+  let mut at = at
+  let next = (rows : Int32) => {
+    let series = series_at(values, at, horizon, rows)
+    at += horizon * rows
+    series
+  }
+  let controls = self.controls.map(series => next(n_rows(series)))
+  let media = []
+  let frequency = []
+  for rows in self.media_rows[:c] {
+    media.push(next(rows))
+    frequency.push(next(rows))
+  }
+  { controls, media, frequency, }
+}
+
+///|
 /// The mean expected KPI of the pooled draws in the `horizon` periods after the data, from what
-/// happened in them (MODEL.md "Model comparison"): each control, then each channel's variable and
-/// frequency, a row per series the model has of it. Returns `horizon`, or a negative `ERROR_*`.
+/// happened in them (MODEL.md "Model comparison"): that of the outcome model (`Built::happened`),
+/// then of the model of each mediator kept. Returns `horizon`, or a negative `ERROR_*`.
 #export_name("mmm_held_out")
 pub fn held_out(horizon : Int32) -> Int32 {
-  guard built.val is Some(b) && pooled.length() > 0 && horizon >= 1 else {
+  guard analysis() is Some({ b, draws, mediators, n_channels: c, .. }) &&
+    horizon >= 1 else {
     return ERROR_INPUT
   }
   let values = @wasmio.input_f64s()
-  let c = b.media.length()
-  let n_rows = (series : @model.GeoSeries) => {
-    match series {
-      Nationwide(_) => 1
-      PerGeo(rows) => rows.length()
-    }
-  }
-  let rows = b.controls.map(n_rows)
-  for media in inputs.media {
-    let of_channel = n_rows(media)
-    rows.append([of_channel, of_channel])
-  }
-  let total = rows.fold(init=0, (sum, n) => sum + n)
-  guard values.length().to_int64() == total.to_int64() * horizon.to_int64() else {
-    return ERROR_INPUT
-  }
+  let models = [(b, c), ..kept.map(m => (m.run.built, m.moved_by.length()))]
+  let lengths = models.map(m => m.0.happened_length(m.1, horizon))
+  let total = lengths.fold(init=0L, (sum, n) => sum + n)
+  guard values.length().to_int64() == total else { return ERROR_INPUT }
   let mut at = 0
-  let series = rows.map(n => {
-    let found = series_at(values, at, horizon, n)
-    at += horizon * n
-    found
+  let actual = models.mapi((k, m) => {
+    let happened = m.0.happened(values, at, m.1, horizon)
+    at += lengths[k].to_int()
+    happened
   })
-  let k = b.controls.length()
-  let actual : @post.Actual = {
-    controls: Array::makei(k, j => series[j]),
-    media: Array::makei(c, i => series[k + 2 * i]),
-    frequency: Array::makei(c, i => series[k + 2 * i + 1]),
-  }
+  let of_mediators = mediators.mapi((j, mediator) => {
+    let its = kept[j].run.built
+    let of_model : @post.MediatorActual = {
+      controls: its.controls,
+      per_capita: its.per_capita,
+      actual: actual[1 + j],
+    }
+    (mediator, of_model)
+  })
   let found = @post.held_out(
-    pooled_draws(),
+    draws,
     b.model,
     b.config,
     b.controls,
-    actual,
+    actual[0],
     horizon,
     per_capita=b.per_capita,
+    mediators=of_mediators,
   ) catch {
     error => return plan_error_code(error)
   }

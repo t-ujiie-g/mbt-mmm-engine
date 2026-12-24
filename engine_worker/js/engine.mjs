@@ -106,8 +106,14 @@ const MEAN = 2;
 
 // Builds `model` (npm's `Model` or `GeoModel` with plain arrays; FORMATS.md "Engine exports",
 // `mmm_build`), what it leaves out taking MODEL.md "Defaults"; a model of geos is one whose KPI is
-// per geo. Returns the number of parameters.
+// per geo. Forgets every model before it. Returns the number of parameters.
 export function build(e, model) {
+  e.mmm_reset();
+  return buildBeside(e, model);
+}
+
+// Builds `model` as `build`, beside the mediators kept.
+function buildBeside(e, model) {
   const perGeo = isPerGeo(model.kpi);
   const G = perGeo ? model.kpi.length : 1;
   const T = rowsOf(model.kpi)[0].length;
@@ -235,9 +241,49 @@ export function pool(e, chains) {
   }
 }
 
+// Builds `model` and pools its `chains` for the exports after a run, with those of each of
+// `mediators` (MODEL.md "Full funnel"): { model, chains, movedBy }, `movedBy` the channel of `model`
+// that each of its channels is. The mediators are the last channels of `model`, in order.
+export function poolRun(e, model, chains, mediators = []) {
+  e.mmm_reset();
+  for (const m of mediators) {
+    buildBeside(e, m.model);
+    pool(e, m.chains);
+    writeInput(e, m.movedBy);
+    check(e, e.mmm_keep_mediator());
+  }
+  buildBeside(e, model);
+  pool(e, chains);
+}
+
+const labelOf = (r) => ({
+  label: LEVELS[r.one()],
+  flags: flagsOf(FLAGS, r.one()),
+  contraction: r.one(),
+  interval_ratio: r.one(),
+  rhat: r.one(),
+  ess_bulk: r.one(),
+  active_periods: r.one(),
+  variation: r.one(),
+  max_correlation: r.one(),
+  max_correlation_with: r.one(),
+  points_per_effect: r.one(),
+});
+
+// A part of a channel's effect with its label; null through a mediator it does not move.
+function partOf(r) {
+  const part = { contribution: r.summary(), roi: r.summary(), share: r.summary() };
+  const [level, flags] = r.take(2);
+  return level < 0 ? null : { ...part, label: LEVELS[level], flags: flagsOf(FLAGS, flags) };
+}
+
+// The parts of an effect as `read` takes each: the direct one, then through each of `J` mediators.
+const partsOf = (J, read) => ({ direct: read(), mediators: Array.from({ length: J }, read) });
+
 // Pools the draws of every chain and summarises them with the response curves at `multipliers`
-// (MODEL.md "Results", "Reliability labels"); those of the country for a geo model.
-export function summarise(e, chains, multipliers, T, C) {
+// (MODEL.md "Results", "Reliability labels"); those of the country for a geo model. `C` channels of
+// advertising and `J` mediators kept; without any the channels have no parts (null).
+export function summarise(e, chains, multipliers, T, C, J = 0) {
   pool(e, chains);
   writeInput(e, multipliers);
   const r = cursor(f64s(e, e.mmm_summarise()));
@@ -261,23 +307,11 @@ export function summarise(e, chains, multipliers, T, C) {
   };
   const baselineShare = r.summary();
   run.media_history = r.one();
-  channels.forEach((channel) => {
-    channel.reliability = {
-      label: LEVELS[r.one()],
-      flags: flagsOf(FLAGS, r.one()),
-      contraction: r.one(),
-      interval_ratio: r.one(),
-      rhat: r.one(),
-      ess_bulk: r.one(),
-      active_periods: r.one(),
-      variation: r.one(),
-      max_correlation: r.one(),
-      max_correlation_with: r.one(),
-      points_per_effect: r.one(),
-    };
-  });
+  channels.forEach((channel) => (channel.reliability = labelOf(r)));
+  channels.forEach((channel) => (channel.parts = J > 0 ? partsOf(J, () => partOf(r)) : null));
+  const mediators = Array.from({ length: J }, () => ({ own: r.summaries(T), own_total: r.summary(), reliability: labelOf(r) }));
   if (!r.end()) throw new Error("engine: the summary is longer than its layout");
-  return { multipliers: [...multipliers], baseline, contributions, baseline_share: baselineShare, channels, run };
+  return { multipliers: [...multipliers], baseline, contributions, baseline_share: baselineShare, channels, mediators, run };
 }
 
 // The layers of the pooled chains after `summarise` (MODEL.md "Layers"): `groupOf` gives each of
@@ -363,9 +397,9 @@ function planValues(K, C, { horizon, controls, media, frequency }) {
 }
 
 // The KPI over the periods of a plan (npm's `Plan`) after the data, from the pooled draws of a
-// model of `K` controls and `C` channels (MODEL.md "Forecast"). A geo model's plan is the country's;
-// it cannot plan a control with a series per geo (null, its mean).
-export function forecast(e, K, C, { horizon, controls, media, frequency = null, noiseSeed = null }) {
+// model of `K` controls, `C` channels and `J` mediators (MODEL.md "Forecast"). A geo model's plan is the
+// country's; it cannot plan a control with a series per geo (null, its mean).
+export function forecast(e, K, C, { horizon, controls, media, frequency = null, noiseSeed = null }, J = 0) {
   const H = horizon;
   writePlan(e, K, C, { horizon, controls, media, frequency });
   const [high, low] = noiseSeed === null ? [0, 0] : seedHalves(noiseSeed);
@@ -381,6 +415,8 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
     expected_total: r.summary(),
     predicted: r.summaries(H),
     predicted_total: r.summary(),
+    own: Array.from({ length: J }, () => r.summaries(H)),
+    own_totals: r.summaries(J),
   };
   if (!r.end()) throw new Error("engine: the forecast is longer than its layout");
   // Without a seed the engine writes NaN in their place.
@@ -393,16 +429,18 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
 
 // How much the interval of each channel's effect would narrow if the periods of a plan (as
 // `forecast` takes it, with the `seed` of the KPIs simulated) were observed (MODEL.md "Next move").
-// Not of a geo model, which the engine refuses.
-export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }) {
+// Not of a geo model, which the engine refuses. With `J` mediators also that of the direct parts.
+export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }, J = 0) {
   writePlan(e, K, C, { horizon, controls, media, frequency });
   const [high, low] = seedHalves(seed);
   const r = cursor(f64s(e, e.mmm_next_move(horizon, high, low)));
   const ratio = Array.from(r.take(C));
   const [effective_draws, draws, bits, cap] = r.take(4);
+  const direct_ratio = J > 0 ? Array.from(r.take(C)) : null;
   if (!r.end()) throw new Error("engine: the next move is longer than its layout");
   return {
     ratio,
+    direct_ratio,
     effective_draws,
     draws,
     flags: flagsOf(NEXT_MOVE_FLAGS, bits),
@@ -449,17 +487,20 @@ export function eventLabel(e, nTimes, periodsPerYear, checks, kpiLike = false) {
   return { label: LEVELS[label], flags: flagsOf(EVENT_FLAGS, bits), off };
 }
 
-// What the pooled draws of a model of `C` channels say about `spans` ([first, periods]) of its data
-// (MODEL.md "Results over a span").
-export function spans(e, C, spans) {
+// What the pooled draws of a model of `C` channels and `J` mediators say about `spans` ([first,
+// periods]) of its data (MODEL.md "Results over a span").
+export function spans(e, C, spans, J = 0) {
   writeInput(e, spans.flat());
   const r = cursor(f64s(e, e.mmm_spans()));
   const found = spans.map(() => {
     const [first, periods, kpi] = r.take(3);
     const spend = Array.from(r.take(C));
     const baseline = r.summary();
-    const channels = Array.from({ length: C }, () => ({ contribution: r.summary(), activity: r.summary(), roi: r.summary(), share: r.summary() }));
-    return { first, periods, kpi, spend, baseline, channels };
+    const did = () => ({ contribution: r.summary(), activity: r.summary(), roi: r.summary(), share: r.summary() });
+    const channels = Array.from({ length: C }, did);
+    const own = r.summaries(J);
+    channels.forEach((channel) => (channel.parts = J > 0 ? partsOf(J, did) : null));
+    return { first, periods, kpi, spend, baseline, own, channels };
   });
   if (!r.end()) throw new Error("engine: the spans are longer than their layout");
   return found;
@@ -524,17 +565,23 @@ export function fitMetrics(e, actual, fitted) {
 }
 
 // The mean expected KPI of the pooled draws over the periods after the data, from `actual`, a model
-// of those periods with the controls and channels of the model built (MODEL.md "Model comparison").
-export function heldOut(e, actual) {
+// of those periods with the controls and channels of the model built, without its mediators, and
+// `mediators`, such a model for each of theirs (MODEL.md "Model comparison").
+export function heldOut(e, actual, mediators = []) {
+  writeInput(e, [actual, ...mediators].flatMap(happened));
+  return f64s(e, e.mmm_held_out(rowsOf(actual.kpi)[0].length));
+}
+
+// What happened to the controls and channels of `actual`, a model, as `mmm_held_out` reads it.
+function happened(actual) {
   const perGeo = isPerGeo(actual.kpi);
   const G = perGeo ? actual.kpi.length : 1;
   const H = perGeo ? actual.kpi[0].length : actual.kpi.length;
   const values = (series) => joined(checkedRows(series, G, H));
-  writeInput(e, [
+  return [
     ...actual.controls.flatMap(values),
     ...actual.channels.flatMap((c) => [...values(c.media), ...(c.frequency ? values(c.frequency) : rowsOf(c.media).flatMap(() => new Array(H).fill(0)))]),
-  ]);
-  return f64s(e, e.mmm_held_out(H));
+  ];
 }
 
 // The number of last periods of `nTimes` held out to compare models.
