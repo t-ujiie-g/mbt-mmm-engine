@@ -1,0 +1,175 @@
+# mbt-mmm
+
+[![npm](https://img.shields.io/npm/v/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
+[![license](https://img.shields.io/npm/l/mbt-mmm)](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/LICENSE)
+[![mooncakes](https://img.shields.io/badge/mooncakes-t--ujiie--g%2Fmbtmmm__engine-8a2be2)](https://mooncakes.io/docs/t-ujiie-g/mbtmmm_engine)
+
+Marketing mix modelling (MMM) on the user's own machine, in the browser or in Node: what advertising did for sales, from CSV files, without the data being sent anywhere.
+
+- One Bayesian model after Google's [Meridian](https://github.com/google/meridian): adstock, saturation, seasonality, reach and frequency, ROI priors. National, or one series per region (a geo-level hierarchy), or a full funnel (advertising to a count in between, such as branded searches or visits, to sales).
+- A NUTS sampler in WebAssembly, one worker per chain. The page's thread computes nothing.
+- Every number comes with an interval and a **reliability label** (`high`, `medium`, `low`) with its reasons.
+- On a run: response curves, budget reallocation, forecasts, results by month, the next experiment to try, the evaluation of an event.
+- No UI, no dependencies, no network request but for the package's own files, nothing stored.
+
+```sh
+npm install mbt-mmm
+```
+
+## From a CSV to the ROI of each channel
+
+A file with a date column and one column per series, by day, week or month. Each numeric column becomes a source with a role.
+
+```ts
+import { Engine, modelOf, type ChannelSpec, type Role, type SampleOptions, type Source } from "mbt-mmm";
+
+async function sourcesOf(engine: Engine, csv: Uint8Array, roles: Record<string, Role>): Promise<Source[]> {
+  const { header } = await engine.readCsv(csv);
+  const { days, granularity } = await engine.readDates(header.indexOf("date"));
+  if (granularity === null) throw new Error("the date column has cells that are not dates");
+  const sources: Source[] = [];
+  for (const [name, role] of Object.entries(roles)) {
+    const { values } = await engine.readNumbers(header.indexOf(name));
+    sources.push({ name, role, granularity, days, values });
+  }
+  return sources;
+}
+
+const channel = (name: string): ChannelSpec => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false });
+
+export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgress = (share: number) => {}) {
+  const engine = await Engine.start();
+  try {
+    const table = await engine.prepare({
+      sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend", video: "spend", promo: "control" }),
+      channels: ["search", "social", "video"].map(channel),
+      controls: [{ source: "promo", mean: false, search_volume: false }],
+      intervals: [],
+      kpi_outcome: false,
+    });
+    const sampling = engine.sample(modelOf(table), sampler);
+    for await (const { done, total } of sampling) onProgress(Math.min(...done) / total);
+    const { results } = await sampling.result;
+    return results.channels.map(({ name, roi, reliability }) => ({
+      name,
+      roi: roi.q50,
+      interval: [roi.q05, roi.q95],
+      label: reliability.label,
+      flags: reliability.flags,
+    }));
+  } finally {
+    engine.close();
+  }
+}
+```
+
+In a page, `await measure(new Uint8Array(await file.arrayBuffer()), { seed: 1 })`. In Node, 22 or later, the same function runs in worker threads; the process ends once `engine.close()` has stopped them:
+
+```js
+import { readFile } from "node:fs/promises";
+import { measure } from "./measure.ts";
+
+console.log(await measure(await readFile("weekly.csv"), { seed: 1 }));
+```
+
+The defaults are 4 chains of 1,000 warm-up transitions and 2,000 draws. The same data, settings, seed and version give the same draws. `sampling.cancel()` or an `AbortSignal` stops a run, and `engine.quickResults(model)` answers at once, without intervals or labels.
+
+**Show the label next to the number.** The engine answers however little data there is, and says in the label how far to trust the answer.
+
+## One series per region
+
+Files with a region column give a model with an effect per region, summed to the country in the results. A file without one (a national campaign) can stand beside them.
+
+```ts
+export async function measureRegions(sales: Uint8Array, television: Uint8Array, people: Uint8Array, sampler: SampleOptions) {
+  const engine = await Engine.start();
+  try {
+    const regional = await sourcesOf(engine, sales, { kpi: "kpi", search: "spend", social: "spend" });
+    const geos = await engine.readGeos(1); // the column of the regions in the file read last
+    const national = await sourcesOf(engine, television, { tv: "spend" });
+    await engine.readCsv(people);
+    const { names, index } = await engine.readGeos(0);
+    const { values } = await engine.readNumbers(1);
+    const { table } = await engine.prepareGeo({
+      sources: [...regional.map((source) => ({ ...source, geos })), ...national],
+      channels: ["search", "social", "tv"].map(channel),
+      controls: [],
+      intervals: [],
+      kpi_outcome: false,
+      population: { geos: index.map((i) => names[i]), values },
+    });
+    const { results } = await engine.sample(modelOf(table), sampler).result;
+    return results.channels.map(({ name, roi, reliability }) => ({ name, roi: roi.q50, label: reliability.label }));
+  } finally {
+    engine.close();
+  }
+}
+```
+
+## A full funnel
+
+A mediator is a count that advertising moves on its way to sales. Each channel's effect is then its total, split into the direct part and the part through each mediator, each with a label.
+
+```ts
+export async function measureFunnel(csv: Uint8Array, sampler: SampleOptions) {
+  const engine = await Engine.start();
+  try {
+    const table = await engine.prepare({
+      sources: await sourcesOf(engine, csv, { kpi: "kpi", tv: "spend", social: "spend", searches: "mediator" }),
+      channels: ["tv", "social"].map(channel),
+      controls: [],
+      mediators: [{ source: "searches", moved_by: ["tv"] }],
+      intervals: [],
+      kpi_outcome: false,
+    });
+    const { results } = await engine.sample(modelOf(table), sampler).result;
+    return results.channels.map(({ name, contribution, parts, reliability }) => ({
+      name,
+      total: contribution.q50,
+      label: reliability.label,
+      direct: parts!.direct.contribution.q50,
+      directLabel: parts!.direct.label,
+      // Null for a channel that does not move the mediator.
+      throughSearches: parts!.mediators[0]?.contribution.q50 ?? null,
+      throughSearchesLabel: parts!.mediators[0]?.label ?? null,
+    }));
+  } finally {
+    engine.close();
+  }
+}
+```
+
+## The rest of the API
+
+The declarations document every call and field, and an editor shows them.
+
+| On a model and its run | |
+| --- | --- |
+| `reallocate` | the split of a budget that gives the most sales |
+| `forecast` | sales over the coming periods of a plan |
+| `spans`, `periodCurves`, `periodTrial` | results, curves and trials over any periods |
+| `fit`, `holdout`, `holdoutFit` | how well the model fits and predicts |
+| `nextMoves` | how much a planned change of spend would narrow each interval (national models) |
+| `evaluateEvent` | what a campaign or an event brought, on daily data (national models) |
+| `mediaModel`, `groupModel`, `layered` | answers by group of channels and by channel |
+
+Before a run: `split` and `splitGeos` for long files (one row per campaign), `defaultPriors` and `roiPriorFromRange` for priors, `recurringPeaks` and `controlCorrelations` for what to check in the data. `toCsv` writes a table that a spreadsheet can open safely.
+
+A file or table that cannot be used rejects with an `EngineError`, whose `code` and `detail` say why.
+
+## Bundlers and browsers
+
+- The package loads `worker.js` and `engine.wasm` from beside itself. Vite 8 needs no configuration. For the dev server of Vite 7, set `optimizeDeps: { exclude: ["mbt-mmm"] }`. Elsewhere, serve the two files (`mbt-mmm/worker.js`, `mbt-mmm/engine.wasm`) and pass their addresses to `Engine.start({ workerUrl, wasmUrl })`.
+- WebAssembly GC is required: Chrome and Edge 119, Firefox 120, Safari 18.2, Node 22, or later.
+- Under a content security policy: `script-src 'wasm-unsafe-eval'` and `worker-src 'self'`. With the engine given as bytes (`Engine.start({ wasm })`) the package works under `connect-src 'none'`.
+- The declarations name types of the browser: TypeScript needs `"DOM"` in `lib`, in a Node project too.
+
+## Documentation
+
+- [The model](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/MODEL.md): its formulas, priors, labels and how it differs from Meridian.
+- [The formats](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/FORMATS.md): files, roles, how a table is prepared and why one is refused.
+- [Changes](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/CHANGELOG.md).
+
+Until 1.0, a change that breaks code raises the minor version.
+
+Licensed under the Apache License 2.0; ported code keeps its licenses (NOTICE).

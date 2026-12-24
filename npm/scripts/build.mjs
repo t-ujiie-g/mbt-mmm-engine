@@ -14,6 +14,8 @@ const DIST = path.join(PKG, "dist");
 execFileSync("moon", ["build", "engine_worker", "--target", "wasm-gc", "--release"], { cwd: ROOT, stdio: "inherit" });
 await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST);
+// npm packs the license and the notices of the package's own folder.
+for (const file of ["LICENSE", "NOTICE"]) await copyFile(path.join(ROOT, file), path.join(PKG, file));
 await copyFile(path.join(ROOT, "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm"), path.join(DIST, "engine.wasm"));
 // The platform of Node in place of the browser's.
 const onNode = {

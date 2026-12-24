@@ -14,6 +14,9 @@ on:
       - "**/*.mbti"
       - "bench/golden/**"
       - "npm/src/limits.ts"
+      - "README.md"
+      - ".moonignore"
+      - "bench/checks/mooncake.mjs"
       - ".github/workflows/moon.yml"
 
 # A newer push to the pull request stops the run of the one before.
@@ -55,3 +58,5 @@ jobs:
         run: moon fmt --check
       - name: Public interfaces (.mbti) are up to date
         run: moon info && git diff --exit-code -- '*.mbti'
+      - name: The packaged module and the example of README.md (bench/checks/mooncake.mjs)
+        run: node bench/checks/mooncake.mjs

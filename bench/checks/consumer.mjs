@@ -1,14 +1,16 @@
-// The npm package packed and installed in an empty project: typed, then run in Node and in Chromium
-// from Vite's dev server and build, with the same results; exits with 1 when a check fails (CI).
+// The npm package packed and installed in an empty project: the examples of its README typed, then run in
+// Node and from Vite's dev server and build in Chromium, all alike; exits with 1 when a check fails (CI).
 //   node bench/checks/consumer.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { build, createServer, preview } from "vite";
+import { examples } from "../lib/readme.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
+import { csv as funnelCsv } from "./chromium_funnel.mjs";
 
 const SETTINGS = { seed: 20261224, chains: 2, warmup: 40, draws: 20, multipliers: [0, 1] };
 // A run is far shorter than this: a process that has not ended by then was kept alive by a worker.
@@ -20,27 +22,46 @@ const write = (file, text) => writeFileSync(join(project, file), text);
 
 function install() {
   buildPackage();
-  const [{ filename, files, size }] = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", project], join(root, "npm")));
+  const [{ filename, files, size }] = JSON.parse(run("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", project], join(root, "npm")));
   write("package.json", JSON.stringify({ name: "consumer", private: true, type: "module" }));
   run("npm", ["install", "--offline", "--no-audit", "--no-fund", `./${filename}`]);
-  cpSync(join(root, "bench/checks/consumer_steps.ts"), join(project, "steps.ts"));
-  cpSync(join(root, "bench/fixtures/synthetic/weekly_3ch.csv"), join(project, "public/weekly_3ch.csv"));
+  assert.ok(["README.md", "LICENSE", "NOTICE"].every((name) => files.some((f) => f.path === name)));
+  mkdirSync(join(project, "public"));
+  const dataset = (from, to) => cpSync(join(root, "bench/fixtures/synthetic", from), join(project, to));
+  dataset("weekly_3ch.csv", "weekly.csv");
+  dataset("weekly_3ch.csv", "public/weekly.csv");
+  dataset("geo_small.csv", "public/sales.csv");
+  dataset("geo_small_national.csv", "public/television.csv");
+  dataset("geo_small_population.csv", "public/people.csv");
+  write("public/funnel.csv", funnelCsv());
+  write("measure.ts", examples("npm/README.md", "ts").join("\n"));
   console.log(`packed: ${files.length} files, ${Math.round(size / 1024)} KB`);
 }
 
-// JSON has no NaN or Infinity: they are compared by name.
-const RESULT = `JSON.stringify(await steps(bytes, ${JSON.stringify(SETTINGS)}), (_, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v))`;
+const IMPORT = 'import { measure, measureFunnel, measureRegions } from "./measure.ts";';
+// The three examples on their files, which `read` gives, with the progress of the first.
+const RESULT = `const sampler = ${JSON.stringify(SETTINGS)};
+const progress = [];
+const found = JSON.stringify({
+  national: await measure(await read("weekly.csv"), sampler, (share) => progress.push(share)),
+  regions: await measureRegions(await read("sales.csv"), await read("television.csv"), await read("people.csv"), sampler),
+  funnel: await measureFunnel(await read("funnel.csv"), sampler),
+  done: progress.at(-1),
+});`;
 
 function typed() {
   for (const [module, moduleResolution] of [["ESNext", "Bundler"], ["NodeNext", "NodeNext"]]) {
-    write("tsconfig.json", JSON.stringify({ compilerOptions: { module, moduleResolution, target: "ES2022", lib: ["ES2022", "DOM"], types: [], strict: true, noEmit: true }, files: ["steps.ts"] }));
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { module, moduleResolution, target: "ES2022", lib: ["ES2022", "DOM"], types: [], strict: true, noEmit: true }, files: ["measure.ts"] }));
     run(join(root, "npm/node_modules/.bin/tsc"), ["-p", "tsconfig.json"]);
   }
   console.log("typed, for a bundler and for Node");
 }
 
 function inNode() {
-  write("main.mjs", `import { readFile } from "node:fs/promises";\nimport { steps } from "./steps.ts";\nconst bytes = await readFile("public/weekly_3ch.csv");\nprocess.stdout.write(${RESULT});\n`);
+  const [example] = examples("npm/README.md", "js");
+  write("example.mjs", example);
+  assert.match(run("node", ["example.mjs"]), /name: 'search',\n    roi: \d/);
+  write("main.mjs", `import { readFile } from "node:fs/promises";\n${IMPORT}\nconst read = (name) => readFile("public/" + name);\n${RESULT}\nprocess.stdout.write(found);\n`);
   const results = run("node", ["main.mjs"]);
   write("stopped.mjs", STOPPED);
   assert.deepEqual(JSON.parse(run("node", ["stopped.mjs"])), ["CancelledError", "CancelledError", "ENOENT"]);
@@ -73,7 +94,7 @@ async function inPage(browser, url) {
 
 async function inVite(expected) {
   write("index.html", '<!doctype html><meta charset="utf-8"><title>running</title><body></body><script type="module" src="/main.js"></script>');
-  write("main.js", `import { steps } from "./steps.ts";\nconst bytes = new Uint8Array(await (await fetch("/weekly_3ch.csv")).arrayBuffer());\ntry {\n  document.body.textContent = ${RESULT};\n} catch (error) {\n  document.body.textContent = String(error);\n}\ndocument.title = "done";\n`);
+  write("main.js", `${IMPORT}\nconst read = async (name) => new Uint8Array(await (await fetch("/" + name)).arrayBuffer());\ntry {\n${RESULT}\n  document.body.textContent = found;\n} catch (error) {\n  document.body.textContent = String(error);\n}\ndocument.title = "done";\n`);
   const config = { root: project, configFile: false, logLevel: "warn" };
   const browser = await chromium.launch();
   try {
@@ -98,10 +119,11 @@ try {
   install();
   typed();
   const expected = inNode();
-  const { done, results } = JSON.parse(expected);
-  assert.deepEqual(done, [[60, 60], 60]);
-  assert.equal(results.channels.length, 3);
-  console.log("Node: from the file to the results; the process ends by itself, after a cancelled run too");
+  const { national, regions, funnel, done } = JSON.parse(expected);
+  assert.deepEqual([national, regions, funnel].map((channels) => channels.length), [3, 3, 2]);
+  assert.deepEqual([done, funnel[1].throughSearches], [1, null]);
+  assert.ok([...national, ...regions, ...funnel].every((c) => Number.isFinite(c.roi ?? c.total) && c.label));
+  console.log("Node: the examples from their files to the results; the process ends by itself, after a cancelled run too");
   await inVite(expected);
 } finally {
   rmSync(project, { recursive: true, force: true });

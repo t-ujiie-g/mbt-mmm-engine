@@ -28,7 +28,20 @@ node bench/checks/consumer.mjs             # the package as a user installs it, 
 
 `chromium.mjs` runs `weekly_3ch.csv`, a daily event trial, the three files of `geo_small` and a file with two mediators (the inputs of `funnel_weekly`) through the package's API in a page, from the files' bytes to the results. The results must equal, bit for bit, the same steps through the engine's exports in Node; the page is served under a content security policy, and the only requests are GETs of its own files. It runs in Chromium unless `BROWSER` is `firefox` or `webkit`.
 
-`consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs one script there (`consumer_steps.ts`, from the bytes of `weekly_3ch.csv` to the results): under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
+`consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs the examples of `npm/README.md` there as they stand, from the bytes of synthetic files to the results: under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
+
+## Publishing
+
+```sh
+node bench/checks/mooncake.mjs             # the MoonBit module as a user has it
+node bench/checks/consumer.mjs             # the npm package as a user has it
+moon publish --dry-run                     # needs `moon login`
+(cd npm && npm publish --dry-run)          # builds first (`prepack`)
+```
+
+`mooncake.mjs` packages the module (`moon package`), checks that it holds the eight packages that compute and nothing of the repository's own (`.moonignore`), and runs the example of `README.md` from an empty project on every backend; the ROI must be within 0.1 of the 2 its data were made with, under the label `high`.
+
+The module and the npm package share one version: `moon.mod`, `npm/package.json` and `npm/src/version.ts` (tests compare them), with an entry in `CHANGELOG.md`. The owner of the accounts publishes; a version once published cannot be replaced.
 
 ## The Python reference
 

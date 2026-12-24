@@ -30,7 +30,8 @@ const snake = (variant: string) => variant.replace(/(?<!^)([A-Z])/g, "_$1").toLo
 // The members of a union of string literals in types.ts, in order.
 const union = (name: string) => [...(source("npm/src/types.ts").match(new RegExp(`export type ${name} =([^;]+);`))?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
 
-test("the engine version is the version of moon.mod", () => {
+test("the engine version is the version of moon.mod and of the package", () => {
+  assert.equal(JSON.parse(source("npm/package.json")).version, ENGINE_VERSION);
   assert.equal(source("moon.mod").match(/^version = "([^"]+)"$/m)?.[1], ENGINE_VERSION);
 });
 

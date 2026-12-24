@@ -1,9 +1,29 @@
 {
   "name": "mbt-mmm",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Marketing mix modelling in the browser and in Node, without UI: data preparation, sampling and results in workers, nothing sent anywhere",
+  "keywords": [
+    "marketing-mix-modeling",
+    "mmm",
+    "media-mix",
+    "bayesian",
+    "mcmc",
+    "nuts",
+    "roi",
+    "advertising",
+    "moonbit",
+    "webassembly"
+  ],
+  "homepage": "https://github.com/t-ujiie-g/mbt-mmm-engine/tree/main/npm#readme",
+  "bugs": {
+    "url": "https://github.com/t-ujiie-g/mbt-mmm-engine/issues"
+  },
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/t-ujiie-g/mbt-mmm-engine.git",
+    "directory": "npm"
+  },
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -17,15 +37,20 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=22"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

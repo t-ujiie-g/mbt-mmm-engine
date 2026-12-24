@@ -11,6 +11,8 @@ target/
 node_modules/
 dist/
 *.tgz
+npm/LICENSE
+npm/NOTICE
 
 # Python (bench/reference)
 __pycache__/
