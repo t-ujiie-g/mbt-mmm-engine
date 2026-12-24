@@ -1,12 +1,15 @@
 // The npm package in Chromium at the size of the time target: weekly_10ch.csv from its bytes to a
-// run and the plans on it; and the sizes of what npm/dist ships.
+// run and the plans on it, the same of the 10 geos of geo_skewed; and the sizes of what npm/dist ships.
+// Dev machine only, alone.
 //   node bench/timing/npm.mjs
+//   node bench/timing/npm.mjs --warmup W --draws D   (checks the script; writes nothing)
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { cpus } from "node:os";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
+import { option } from "../lib/args.mjs";
 import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import { machine, writeResult } from "../lib/results.mjs";
@@ -14,7 +17,12 @@ import { SEED } from "../lib/trials.mjs";
 
 buildPackage();
 const dist = join(root, "npm/dist");
-const csv = readFileSync(join(root, "bench/fixtures/synthetic/weekly_10ch.csv"));
+const dataset = (name) => Array.from(readFileSync(join(root, "bench/fixtures/synthetic", `${name}.csv`)));
+const geoFiles = { local: dataset("geo_skewed"), national: dataset("geo_skewed_national"), population: dataset("geo_skewed_population") };
+const warmup = option("--warmup", null);
+const draws = option("--draws", null);
+const checking = warmup !== null || draws !== null;
+const settings = checking ? { seed: SEED, warmup: warmup ?? 1000, draws: draws ?? 2000 } : { seed: SEED };
 
 // The files of `dir` that ship (no declarations, no maps), each raw and gzip (level 9).
 function sizes(dir) {
@@ -57,15 +65,19 @@ try {
   });
   await page.goto(origin + "/");
   await page.waitForFunction(() => typeof window.run === "function");
-  const run = await page.evaluate(([bytes, seed]) => window.run(bytes, seed), [Array.from(csv), SEED]);
+  const run = await page.evaluate(([bytes, s]) => window.run(bytes, s), [dataset("weekly_10ch"), settings]);
   console.log("run", JSON.stringify(run));
+  const geo = await page.evaluate(([files, s]) => window.runGeo(files, s), [geoFiles, settings]);
+  console.log("geo", JSON.stringify(geo));
+  console.log("npm/dist", JSON.stringify(sizes(dist)));
 
-  writeResult("npm_timing", {
+  if (!checking) writeResult("npm_timing", {
     machine: `${machine()}, ${cpus().length} cores`,
     browser: `${browser.browserType().name()} ${browser.version()} (headless shell)`,
     dataset: "weekly_10ch (156 weeks, 10 channels, 1 control)",
     sampler: "the engine's defaults: 4 chains of 1,000 + 2,000 transitions, a worker per chain, seed 1",
     run,
+    geo: { dataset: "geo_skewed (10 geos, 104 weeks, 4 channels, 2 controls)", run: geo },
     sizes: { "npm/dist": sizes(dist) },
   });
 } finally {
