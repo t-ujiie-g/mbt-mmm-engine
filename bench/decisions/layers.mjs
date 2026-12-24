@@ -42,7 +42,7 @@ function runTrial(e, trial) {
     if (layer === "media") mediaDraws = logRoi;
     if (layer === "group") groupDraws = logRoi;
     layers[layer] = {
-      run: { data_level: results.run.data_level, flags: results.run.flags, divergent: results.run.divergent },
+      run: { data_level: results.run.dataLevel, flags: results.run.flags, divergent: results.run.divergent },
       channels: results.channels.map((c, i) => {
         const { q05, q50, q95 } = c.roi;
         return {
@@ -51,7 +51,7 @@ function runTrial(e, trial) {
           roi: { q05, q50, q95 },
           label: c.reliability.label,
           flags: c.reliability.flags,
-          max_correlation: c.reliability.max_correlation,
+          max_correlation: c.reliability.maxCorrelation,
           ...judged(truth[layer][i], c.roi),
         };
       }),

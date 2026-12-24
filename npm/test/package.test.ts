@@ -58,13 +58,13 @@ test("each list of names of the glue is the engine's in the order of its codes, 
   assert.deepEqual([[NATIONAL_ONLY], [codes.NATIONAL_ONLY]], [union("GeoInputFlag"), union("GeoInputFlag")]);
   assert.ok(![...codes.FLAGS, ...codes.INPUT_FLAGS].includes(NATIONAL_ONLY));
   // The glue codes a variable and an effect by their place in these lists.
-  assert.deepEqual([[...VARIABLES], union("Variable")], [["media", "reach_frequency"], ["media", "reach_frequency"]]);
-  assert.deepEqual([[...EFFECTS], union("Effect")], [["roi", "share"], ["roi", "share"]]);
+  assert.deepEqual([[...VARIABLES], codes.VARIABLES.slice(0, 2)], [union("Variable"), union("Variable")]);
+  assert.deepEqual([[...EFFECTS], codes.EFFECTS], [union("Effect"), union("Effect")]);
 });
 
 test("the fields of the priors are the engine's, in the order it reads them", () => {
   const read = source("model/priors.mbt").match(/fn Priors::to_array\([^)]*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-  assert.deepEqual([...codes.PRIOR_KEYS], [...read.matchAll(/self\.(\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...codes.PRIOR_KEYS].map(snake), [...read.matchAll(/self\.(\w+)/g)].map((m) => m[1]));
   assert.deepEqual([...codes.PRIOR_KEYS], keysOf("Priors"));
 });
 
@@ -72,6 +72,13 @@ test("the error codes of the glue are the engine's", () => {
   const constants = [...source("engine_worker/io.mbt").matchAll(/^pub const ERROR_(\w+) : Int32 = (-\d+)$/gm)];
   assert.ok(constants.length > 0);
   assert.deepEqual(codes.ERRORS, Object.fromEntries(constants.map((m) => [m[1].toLowerCase(), Number(m[2])])));
+  assert.deepEqual(Object.keys(codes.ERRORS), union("EngineErrorCode"));
+});
+
+test("the kinds of a refused file and of a table that cannot be made are the engine's", () => {
+  const kinds = (file: string, fn: string) => [...(source(file).match(new RegExp(`pub fn ${fn}\\([\\s\\S]*?\\n\\}`))?.[0] ?? "").matchAll(/=> "(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(kinds("table/csv.mbt", "CsvError::kind"), union("CsvErrorKind"));
+  assert.deepEqual(kinds("table/prepare_error.mbt", "PrepareKind::name"), union("PrepareErrorKind"));
 });
 
 test("the kinds of a channel that give it a flag are the engine's", () => {

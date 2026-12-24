@@ -35,14 +35,14 @@ window.runGeo = async (files, settings) => {
     ],
     channels: ["search", "social", "tv"].map(channel),
     controls: [
-      { source: "temperature", mean: true, search_volume: false },
-      { source: "holiday", mean: false, search_volume: false },
+      { source: "temperature", mean: true, searchVolume: false },
+      { source: "holiday", mean: false, searchVolume: false },
     ],
     intervals: [],
-    kpi_outcome: false,
+    kpiOutcome: false,
     population: await populationOf(engine, files.population),
   };
-  const { table, ignored_population, absent_geos } = await engine.prepareGeo(spec);
+  const { table, ignoredPopulation, absentGeos } = await engine.prepareGeo(spec);
   const model = modelOf(table);
   const quick = await engine.quickResults(model);
   const run = await engine.sample(model, settings).result;
@@ -81,7 +81,7 @@ window.runGeo = async (files, settings) => {
     table: lateTable,
     mode: Array.from(await engine.quick(lateModel)),
     runs: await Promise.all(
-      [lateModel, (await engine.holdout(lateModel)).model, groupModel(lateModel, grouping)].map(async (m) => (await engine.sample(m, settings).result).results.run.media_history),
+      [lateModel, (await engine.holdout(lateModel)).model, groupModel(lateModel, grouping)].map(async (m) => (await engine.sample(m, settings).result).results.run.mediaHistory),
     ),
     perCapitaCountry: await refusal(engine.quick({ ...lateModel, controlsPerCapita: [true, true] })),
   };
@@ -93,8 +93,8 @@ window.runGeo = async (files, settings) => {
 
   const out = {
     table,
-    ignored_population,
-    absent_geos,
+    ignoredPopulation,
+    absentGeos,
     quick: { mode: Array.from(quick.mode), channels: quick.channels },
     chains: run.chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
     results: run.results,
@@ -107,7 +107,7 @@ window.runGeo = async (files, settings) => {
     holdout: { length: holdout.length, rows: holdout.model.kpi.map((row) => row.length) },
     layers: layered(media.results, groups.results, grouping),
     areas: { geos: areas.table.geos, population: areas.table.population, kpi: areas.table.kpi },
-    allocated: { absent_geos: allocated.absent_geos, channel: allocated.table.channels[0] },
+    allocated: { absentGeos: allocated.absentGeos, channel: allocated.table.channels[0] },
     country: { geo: [isGeoTable(country), isGeoModel(modelOf(country))], kpi: country.kpi, quick: (await engine.quickResults(modelOf(country))).channels.map((c) => c.name) },
     late,
     split,

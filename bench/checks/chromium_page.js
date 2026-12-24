@@ -9,7 +9,7 @@ function specOf(header, days, columns) {
   return {
     sources: roles.map((role, i) => ({ name: header[i + 1], role, granularity: "week", days, values: columns[i] })),
     channels: header.slice(2, 5).map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
-    controls: [{ source: header[5], mean: false, search_volume: false }],
+    controls: [{ source: header[5], mean: false, searchVolume: false }],
     intervals: [],
   };
 }
@@ -70,11 +70,11 @@ window.runAll = async (bytes, settings) => {
     steps: await engine.priorSteps(),
     range: await engine.roiPriorFromRange(0.5, 3),
     estimate: await engine.roiPriorFromEstimate(1.8, 0.6),
-    reading: await engine.roiPriorReading({ roi_mu: 0.2, roi_sd: 0.9 }, 1.5),
+    reading: await engine.roiPriorReading({ roiMu: 0.2, roiSd: 0.9 }, 1.5),
     paid: await engine.paidTotalPrior(kpiTotal, spendTotals),
-    peaks: await engine.recurringPeaks(table.kpi, table.periods_per_year),
-    calendar: await engine.calendarShares([table.kpi, ...table.channels.map((c) => c.media)], table.periods_per_year),
-    refused: [await engine.roiPriorFromRange(3, 0.5), await engine.roiPriorFromEstimate(1, 0), await engine.roiPriorReading({ roi_mu: 0, roi_sd: 0 }), await engine.paidTotalPrior(kpiTotal, [])],
+    peaks: await engine.recurringPeaks(table.kpi, table.periodsPerYear),
+    calendar: await engine.calendarShares([table.kpi, ...table.channels.map((c) => c.media)], table.periodsPerYear),
+    refused: [await engine.roiPriorFromRange(3, 0.5), await engine.roiPriorFromEstimate(1, 0), await engine.roiPriorReading({ roiMu: 0, roiSd: 0 }), await engine.paidTotalPrior(kpiTotal, [])],
   };
   const spans = await engine.spans(model, run, monthSpans(table));
   // The response curves over every period and over the busiest months of the first year together.
@@ -177,7 +177,7 @@ window.refusals = async (bytes) => {
 window.evaluateEvent = async (trial, settings) => {
   const engine = await Engine.start();
   const days = trial.days;
-  const range = (d) => [days[d.start], days[d.start + d.length - 1]];
+  const range = (d) => ({ first: days[d.start], last: days[d.start + d.length - 1] });
   const prepare = (intervals) =>
     engine.prepare({
       sources: [
@@ -187,7 +187,7 @@ window.evaluateEvent = async (trial, settings) => {
       channels: [{ name: "ads", spend: ["ads"], media: [], reach: null, frequency: null, kind: "other", outcome: false }],
       controls: [],
       intervals,
-      kpi_outcome: false,
+      kpiOutcome: false,
       daily: true,
     });
   const table = await prepare(trial.declared.map((d, i) => ({ name: `declared ${i}`, ranges: [range(d)] })));
@@ -215,7 +215,7 @@ window.evaluateEvent = async (trial, settings) => {
   const found = await engine.evaluateEvent(model, { first: trial.event.start, days: trial.event.length }, {
     seed: settings.seed,
     after: 7,
-    declared: trial.declared.map((d) => [d.start, d.length]),
+    declared: trial.declared.map((d) => ({ first: d.start, days: d.length })),
     sampler: settings.sampler,
     checkSampler: settings.sampler,
   });
@@ -232,7 +232,7 @@ window.evaluateEvent = async (trial, settings) => {
   const apart = trial.kpi.map((_, t) => 100 + 10 * Math.sin(7.7 * t * t));
   const moved = await engine.evaluateEvent({ ...model, controls: [...model.controls, apart, follows] }, { first: trial.event.start, days: trial.event.length }, {
     seed: settings.seed,
-    declared: trial.declared.map((d) => [d.start, d.length]),
+    declared: trial.declared.map((d) => ({ first: d.start, days: d.length })),
     columns: [model.controls.length, model.controls.length + 1],
     sampler: settings.sampler,
     checkSampler: { chains: 1, warmup: 20, draws: 20 },
@@ -259,7 +259,7 @@ window.evaluateEvent = async (trial, settings) => {
       controls: [...model.controls, trial.kpi, series((t) => (t === first ? 1 : 0))],
     },
     { first, days: 1 },
-    { seed: settings.seed, after: 1, own: model.controls.length + 1, declared: trial.declared.map((d) => [d.start, d.length]), sampler: settings.sampler, checkSampler: settings.sampler },
+    { seed: settings.seed, after: 1, own: model.controls.length + 1, declared: trial.declared.map((d) => ({ first: d.start, days: d.length })), sampler: settings.sampler, checkSampler: settings.sampler },
   );
   Worker.prototype.postMessage = post;
   engine.close();

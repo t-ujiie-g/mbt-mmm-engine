@@ -6,7 +6,7 @@ import { WEEKS_PER_YEAR, loadDataset, readGolden } from "../../bench/lib/harness
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, writeInput } from "./host.mjs";
-import { C, FIXTURE, T, benchEngine, closeSummary, dataset, engine, geoSmall, nationalSeries, within, withHistory } from "./testing.mjs";
+import { C, FIXTURE, T, benchEngine, closeSummary, dataset, engine, geoSmall, nationalSeries, snake, within, withHistory } from "./testing.mjs";
 
 const { input: ERROR_INPUT, data: ERROR_DATA } = ERRORS;
 
@@ -50,16 +50,16 @@ test("the results of a geo model over the draws of geo_results.json are geo_resu
   const want = golden.results;
   found.baseline.forEach((s, t) => same(s, want.baseline, (v) => v[t], `baseline ${t}`));
   found.contributions.forEach((series, i) => series.forEach((s, t) => same(s, want.contributions, (v) => v[t][i], `contribution ${i} ${t}`)));
-  same(found.baseline_share, want.baseline_share, (v) => v, "baseline share");
+  same(found.baselineShare, want.baseline_share, (v) => v, "baseline share");
   found.channels.forEach((c, i) => {
-    for (const key of ["contribution", "roi", "share", "marginal_roi"]) same(c[key], want[key], (v) => v[i], `${key} ${i}`);
-    c.response_curve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k], `curve ${i} ${k}`));
+    for (const key of ["contribution", "roi", "share", "marginalRoi"]) same(c[key], want[snake(key)], (v) => v[i], `${key} ${i}`);
+    c.responseCurve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k], `curve ${i} ${k}`));
   });
 
   const layers = glue.layers(engine, [0, 1, 0], C);
   golden.pooled_roi.forEach(({ members, roi }) => same(members.length === C ? layers.all.roi : layers.groups[0], roi, (v) => v, `pooled ${members}`));
 
-  glue.spans(engine, C, golden.spans.map((s) => [s.first, s.periods])).forEach((got, j) => {
+  glue.spans(engine, C, golden.spans).forEach((got, j) => {
     const span = golden.spans[j];
     assert.ok(within(got.kpi, span.kpi, 1e-12) && got.spend.every((v, i) => within(v, span.spend[i], 1e-12)));
     same(got.baseline, span.baseline, (v) => v, `span ${j}`);
@@ -87,8 +87,8 @@ test("the results of a geo model over the draws of geo_results.json are geo_resu
     const got = glue.reallocate(engine, C, { budget: want.budget_asked, lower: want.lower, upper: want.upper });
     assert.deepEqual(got.channels.map((c) => c.steps), want.steps_taken);
     got.channels.forEach((c, i) => {
-      assert.ok(within(c.spend_after, want.spend_after[i], 1e-12));
-      for (const key of ["contribution_before", "contribution_after", "roi_after"]) same(c[key], want[key], (v) => v[i], `${want.name} ${key} ${i}`);
+      assert.ok(within(c.spendAfter, want.spend_after[i], 1e-12));
+      for (const key of ["contributionBefore", "contributionAfter", "roiAfter"]) same(c[key], want[snake(key)], (v) => v[i], `${want.name} ${key} ${i}`);
     });
     same(got.uplift, want.uplift, (v) => v, `${want.name} uplift`);
   }
@@ -109,13 +109,13 @@ test("a plan of a geo model is the country's: the forecasts of geo_results.json,
     got.baseline.forEach((s, h) => same(s, "baseline", (v) => v[h]));
     got.contributions.forEach((series, i) => series.forEach((s, h) => same(s, "contributions", (v) => v[h][i])));
     got.expected.forEach((s, h) => same(s, "expected", (v) => v[h]));
-    got.channel_totals.forEach((s, i) => same(s, "channel_totals", (v) => v[i]));
+    got.channelTotals.forEach((s, i) => same(s, "channel_totals", (v) => v[i]));
     same(got.uplift, "uplift", (v) => v);
-    same(got.expected_total, "expected_total", (v) => v);
+    same(got.expectedTotal, "expected_total", (v) => v);
     if (want.noise_seed === null) assert.equal(got.predicted, null);
     else {
       got.predicted.forEach((s, h) => same(s, "predicted", (v) => v[h]));
-      same(got.predicted_total, "predicted_total", (v) => v);
+      same(got.predictedTotal, "predicted_total", (v) => v);
     }
   }
   const plan = planOf(golden.forecast[0]);
@@ -124,7 +124,7 @@ test("a plan of a geo model is the country's: the forecasts of geo_results.json,
   assert.throws(() => glue.forecast(engine, K, C, { ...plan, controls: [new Array(H).fill(15), null] }), { code: "plan" });
   // The next move and the evaluation of an event are of a national model.
   assert.throws(() => glue.nextMove(engine, K, C, { ...plan, seed: 1 }), { code: "input" });
-  assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [[0, H]], seed: 1 }), { code: "input" });
+  assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [{ first: 0, days: H }], seed: 1 }), { code: "input" });
 });
 
 test("the held-out periods of geo_results.json from what each geo had in them, within 1e-10", () => {
@@ -157,7 +157,7 @@ test("a control of a geo model that is a mean is averaged by population where th
   const found = (options) => {
     const n = glue.build(engine, { ...model, controls: [own], ...options });
     const chains = [{ draws: new Float64Array(4 * n), divergent: 0 }];
-    return glue.summarise(engine, chains, [1], country.length, model.channels.length).run.kpi_like_controls;
+    return glue.summarise(engine, chains, [1], country.length, model.channels.length).run.kpiLikeControls;
   };
   assert.deepEqual(found({ controlsMean: [true] }), [0]);
   assert.deepEqual(found({}), []);
@@ -181,7 +181,7 @@ test("a geo model runs from its series to its summary, whose reliability reads t
   }
   found.channels.forEach((c, i) => {
     const total = found.contributions[i].reduce((v, s) => v + s.mean, 0);
-    assert.ok(within(c.contribution.mean, total, 1e-12) && within(c.response_curve[0].mean, total, 1e-12));
+    assert.ok(within(c.contribution.mean, total, 1e-12) && within(c.responseCurve[0].mean, total, 1e-12));
     // The ROI is the draws' first coordinates, exp(log_roi).
     const rois = chains.flatMap(({ draws }) => Array.from({ length: settings.draws }, (_, k) => Math.exp(draws[k * n + i])));
     assert.ok(within(c.roi.mean, rois.reduce((a, b) => a + b) / rois.length, 1e-12));
@@ -189,16 +189,16 @@ test("a geo model runs from its series to its summary, whose reliability reads t
 
   // The points of each channel, those of the country for the national one, and the run's the most.
   const golden = readGolden("geo_results.json").geo_small.data_flags;
-  found.channels.forEach((c, i) => assert.ok(within(c.reliability.points_per_effect, golden.channels[i].points_per_effect, 1e-9)));
-  const columns = model.config.n_knots + 2 * model.config.fourier_order + d.controls.length;
-  assert.equal(found.channels[2].reliability.points_per_effect, T / (C + columns));
-  assert.equal(found.run.points_per_effect, Math.max(...found.channels.map((c) => c.reliability.points_per_effect)));
-  assert.equal(found.run.data_level, golden.data_level);
+  found.channels.forEach((c, i) => assert.ok(within(c.reliability.pointsPerEffect, golden.channels[i].points_per_effect, 1e-9)));
+  const columns = model.config.nKnots + 2 * model.config.fourierOrder + d.controls.length;
+  assert.equal(found.channels[2].reliability.pointsPerEffect, T / (C + columns));
+  assert.equal(found.run.pointsPerEffect, Math.max(...found.channels.map((c) => c.reliability.pointsPerEffect)));
+  assert.equal(found.run.dataLevel, golden.data_level);
   assert.deepEqual(found.channels.map((c) => c.reliability.flags.includes("no_geo_variation")), [false, false, true]);
   assert.equal(found.run.draws, 2 * settings.draws);
   const kpi = nationalSeries(d.kpi);
   const kpiLike = glue.controlCorrelations(engine, kpi, d.controls.map(nationalSeries)).flatMap((c, k) => (c.kpiLike ? [k] : []));
-  assert.deepEqual(found.run.kpi_like_controls, kpiLike);
+  assert.deepEqual(found.run.kpiLikeControls, kpiLike);
   // The rules of the inputs, read by a national model of the country's series.
   const country = { ...flagged, kpi, controls: d.controls.map(nationalSeries) };
   country.channels = flagged.channels.map((c) => ({ ...c, spend: nationalSeries(c.spend), media: nationalSeries(c.media), frequency: null }));
@@ -207,7 +207,7 @@ test("a geo model runs from its series to its summary, whose reliability reads t
   const fromInputs = ["few_active_periods", "low_variation", "collinear", "no_search_volume", "seasonal_overlap", "season_unchecked"];
   found.channels.forEach(({ reliability: got }, i) => {
     const want = national.channels[i].reliability;
-    for (const key of ["active_periods", "variation", "max_correlation", "max_correlation_with"]) assert.equal(got[key], want[key], `${key} ${i}`);
+    for (const key of ["activePeriods", "variation", "maxCorrelation", "maxCorrelationWith"]) assert.equal(got[key], want[key], `${key} ${i}`);
     const kept = (flags) => flags.filter((f) => fromInputs.includes(f));
     assert.deepEqual(kept(got.flags), kept(want.flags));
     // Twelve draws have not converged, which makes any label low.
@@ -232,7 +232,7 @@ test("the exports after a run refuse a geo model's inputs of the wrong length, a
   writeInput(engine, new Array(C + 1).fill(-1));
   assert.equal(engine.mmm_layers(), ERROR_INPUT);
   // A span and a set count the periods of a geo, not the values of every geo.
-  assert.throws(() => glue.spans(engine, C, [[T, 1]]), { code: "plan" });
+  assert.throws(() => glue.spans(engine, C, [{ first: T, periods: 1 }]), { code: "plan" });
   assert.throws(() => glue.periodCurves(engine, [T], [1]), { code: "plan" });
   assert.throws(() => glue.periodTrial(engine, [0], new Array(C + 1).fill(1)), { code: "input" });
   writeInput(engine, new Array(2 * C - 1).fill(1));
@@ -256,7 +256,7 @@ test("a geo dataset's inputs are checked against its geos and periods, and its d
   const priors = call(engine, "mmm_default_priors", [], 0);
   const c = FIXTURE;
   const buildPushed = () =>
-    engine.mmm_build(c.n_knots, c.fourier_order, c.period, c.max_lag, c.season_sd, c.season_power, c.group_rho, -1, 1);
+    engine.mmm_build(c.nKnots, c.fourierOrder, c.period, c.maxLag, c.seasonSd, c.seasonPower, c.groupRho, -1, 1);
   // More than MAX_GEOS, none, or rows that do not divide the input are refused, and no KPI at all.
   writeInput(engine, kpi);
   assert.equal(engine.mmm_set_kpi(51), ERROR_INPUT);

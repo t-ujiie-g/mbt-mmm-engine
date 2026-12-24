@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groupModel, layered, mediaModel, nextMoveLabel, type Grouping } from "../src/layers.ts";
-import type { ChannelResults, Level, Model, Results, RunLayers, Summary } from "../src/types.ts";
+import type { ChannelResults, Level, Model, ModelMediator, Results, RunLayers, Summary } from "../src/types.ts";
 
 const s = (q50: number): Summary => ({ mean: q50, q05: q50 / 2, q50, q95: q50 * 2 });
 
@@ -24,9 +24,10 @@ function channel(name: string, label: Level, roi: number): ChannelResults {
     contribution: s(1),
     roi: s(roi),
     share: s(0.1),
-    marginal_roi: s(roi / 2),
-    response_curve: [s(1)],
-    reliability: { label, flags: [], contraction: 0.5, interval_ratio: 2, rhat: 1, ess_bulk: 1000, active_periods: 3, variation: 0.5, max_correlation: 0.1, max_correlation_with: 0, points_per_effect: 20 },
+    marginalRoi: s(roi / 2),
+    responseCurve: [s(1)],
+    reliability: { label, flags: [], contraction: 0.5, intervalRatio: 2, rhat: 1, essBulk: 1000, activePeriods: 3, variation: 0.5, maxCorrelation: 0.1, maxCorrelationWith: 0, pointsPerEffect: 20 },
+    parts: null,
   };
 }
 
@@ -35,9 +36,10 @@ function run(channels: ChannelResults[], layers: RunLayers): Results {
     multipliers: [1],
     baseline: [s(1), s(1), s(1)],
     contributions: channels.map(() => [s(1), s(1), s(1)]),
-    baseline_share: s(0.7),
+    baselineShare: s(0.7),
     channels,
-    run: { data_level: "high", points_per_effect: 20, divergent: 0, draws: 100, flags: [], kpi_like_controls: [] },
+    run: { dataLevel: "high", pointsPerEffect: 20, divergent: 0, draws: 100, flags: [], kpiLikeControls: [], mediaHistory: 0 },
+    mediators: [],
     layers,
   };
 }
@@ -46,16 +48,16 @@ const MEDIA = run([channel("a1", "high", 3), channel("a2", "high", 1), channel("
   groups: [s(2), s(2)],
   all: { roi: s(2), label: "medium" },
   channels: [
-    { correlation: -0.8, partner: 1, trades_off: true },
-    { correlation: -0.8, partner: 0, trades_off: true },
-    { correlation: NaN, partner: -1, trades_off: false },
-    { correlation: NaN, partner: -1, trades_off: false },
+    { correlation: -0.8, partner: 1, tradesOff: true },
+    { correlation: -0.8, partner: 0, tradesOff: true },
+    { correlation: NaN, partner: -1, tradesOff: false },
+    { correlation: NaN, partner: -1, tradesOff: false },
   ],
 });
 const GROUPS = run([channel("search", "medium", 2.1), channel("video", "high", 1.9), channel("pr", "low", NaN)], {
   groups: [],
   all: { roi: s(2), label: "medium" },
-  channels: [0, 1, 2].map(() => ({ correlation: NaN, partner: -1, trades_off: false })),
+  channels: [0, 1, 2].map(() => ({ correlation: NaN, partner: -1, tradesOff: false })),
 });
 
 test("the model of the media gives each channel its group, and none to a channel in no group", () => {
@@ -89,7 +91,7 @@ test("the media before the KPI of a group is that of its media whose variable is
 });
 
 test("a mediator of the model of the groups is moved by the groups that have spend on media that move it", () => {
-  const mediator = { name: "searches", series: [5, 6, 7], history: [4], movedBy: [3, 1, 0] };
+  const mediator: ModelMediator = { name: "searches", series: [5, 6, 7], history: [4], movedBy: [3, 1, 0] };
   const { mediators, channels } = groupModel({ ...MODEL, mediators: [mediator, { ...mediator, name: "visits", movedBy: [1, 2] }] }, GROUPING);
   const [searches, visits] = mediators!;
   assert.deepEqual([searches.name, searches.series, searches.history, searches.movedBy], ["searches", [5, 6, 7], [4], [0, 2]]);

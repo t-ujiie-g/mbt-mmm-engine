@@ -33,7 +33,7 @@ function layout(dataset) {
   const C = dataset.channels.length;
   const R = dataset.channels.filter((c) => c.variable === "reach_frequency").length;
   const Kc = dataset.controls.length;
-  const { n_knots: knots, fourier_order: order } = fixtureConfig(dataset.kpi[0].length, WEEKS_PER_YEAR);
+  const { nKnots: knots, fourierOrder: order } = fixtureConfig(dataset.kpi[0].length, WEEKS_PER_YEAR);
   const sizes = { log_roi: C, logit_alpha: C, ec: C, log_slope: R, knot: knots, season: 2 * order, control: Kc, log_sigma: 1, log_eta: C, z: G * C, tau: G - 1, log_xi: Kc, dev: G * Kc };
   const at = {};
   let n = 0;

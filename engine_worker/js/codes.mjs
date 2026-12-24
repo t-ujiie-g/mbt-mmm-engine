@@ -37,10 +37,12 @@ export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
 export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
 // The variables of a channel (MODEL.md "Channels"), by the number an export takes.
 export const VARIABLES = ["media", "reach_frequency", "linear"];
+// What a channel's prior is put on (MODEL.md "Channels"), by the number an export takes.
+export const EFFECTS = ["roi", "share"];
 export const ROLES = ["kpi", "spend", "media", "reach", "frequency", "control", "mediator"];
 export const GRANULARITIES = ["day", "week", "month"];
 // The order of the fields of a channel's priors (MODEL.md "Priors").
-export const PRIOR_KEYS = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
+export const PRIOR_KEYS = ["roiMu", "roiSd", "shareA", "shareB", "alphaA", "alphaB", "ecMu", "ecSd", "slopeMu", "slopeSd"];
 
 // The error codes, by the names a caller sees (engine_worker/io.mbt).
 export const ERRORS = {

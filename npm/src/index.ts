@@ -1,7 +1,7 @@
 // mbt-mmm: marketing mix modelling in the browser, without UI. Everything numerical runs in
 // workers, one engine wasm each; nothing is sent anywhere (docs/dev/ARCHITECTURE.md).
-import { WorkerClient } from "./client.ts";
-import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
+import { CancelledError, WorkerClient } from "./client.ts";
+import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
@@ -12,6 +12,9 @@ import type {
   AnyModel,
   Chain,
   CsvFile,
+  DayRange,
+  Delimiter,
+  Encoding,
   DateColumn,
   EventEvaluation,
   EventOptions,
@@ -53,8 +56,8 @@ import type {
 
 export * from "./types.ts";
 export { toCsv } from "./csv.ts";
-export { CancelledError, EngineError } from "./client.ts";
-export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
+export { CancelledError, EngineError, WorkerError } from "./client.ts";
+export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 
 export { EFFECTS, FLAGGED_KINDS, GRANULARITIES, VARIABLES } from "./names.ts";
 export { modelOf, monthSpans } from "./model.ts";
@@ -80,6 +83,8 @@ export interface Sampling extends AsyncIterable<Progress> {
   cancel(): void;
 }
 
+const CLOSED = "the engine was closed";
+
 /**
  * The engine: one worker for files, tables and summaries, and one per chain while a run lasts.
  * Every call returns a promise; nothing computes on the page's thread.
@@ -88,6 +93,8 @@ export class Engine {
   #module: WebAssembly.Module;
   #workerUrl: URL;
   #main: WorkerClient | null = null;
+  #runs = new Set<() => void>();
+  #closed = false;
 
   private constructor(module: WebAssembly.Module, workerUrl: URL) {
     this.#module = module;
@@ -103,9 +110,10 @@ export class Engine {
     return new Engine(await compileEngine(wasmUrl), workerUrl);
   }
 
-  #worker(): WorkerClient {
+  #call<T>(op: string, args: object, transfer: Transferable[] = []): Promise<T> {
+    if (this.#closed) return Promise.reject(new CancelledError(CLOSED));
     if (this.#main === null || this.#main.stopped) this.#main = new WorkerClient(this.#workerUrl, this.#module);
-    return this.#main;
+    return this.#main.call(op, args, transfer);
   }
 
   /**
@@ -113,20 +121,21 @@ export class Engine {
    * with `delimiter` or the one detected. The worker keeps its rows for `readNumbers`,
    * `readDates` and `split`, until the next file. The bytes are copied, not taken.
    */
-  readCsv(bytes: Uint8Array, options: { encoding?: Encoding; delimiter?: "," | "\t" | ";"; preview?: number } = {}): Promise<CsvFile> {
+  readCsv(bytes: Uint8Array, options: { encoding?: Encoding; delimiter?: Delimiter; preview?: number } = {}): Promise<CsvFile> {
     // Refused before the copy: the page does not hold a second copy of a file too large to read.
     if (bytes.length > MAX_FILE_BYTES) return Promise.reject(new FileTooLargeError(bytes.length));
-    return this.#worker().call("readCsv", { bytes: bytes.slice(), ...options });
+    const copy = new Uint8Array(bytes);
+    return this.#call("readCsv", { ...options, bytes: copy }, [copy.buffer]);
   }
 
   /** Column `column` of the file read last as numbers, with its bad cells. */
   readNumbers(column: number): Promise<NumberColumn> {
-    return this.#worker().call("readNumbers", { column });
+    return this.#call("readNumbers", { column });
   }
 
   /** Column `column` of the file read last as dates, with its bad cells and its granularity. */
   readDates(column: number): Promise<DateColumn> {
-    return this.#worker().call("readDates", { column });
+    return this.#call("readDates", { column });
   }
 
   /**
@@ -135,27 +144,27 @@ export class Engine {
    * campaigns make one channel; a value it does not name is a channel of its own.
    */
   split(column: number, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<Split> {
-    return this.#worker().call("split", { column, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
+    return this.#call("split", { column, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
   }
 
   /** The distinct values of column `column`, in the order they first appear, each with the total of `values` over its rows: what a screen lists to group them. */
   splitValues(column: number, values: ArrayLike<number>): Promise<SplitValues> {
-    return this.#worker().call("splitValues", { column, values: Array.from(values) });
+    return this.#call("splitValues", { column, values: Array.from(values) });
   }
 
   /** Forgets the file read last. */
-  dropCsv(): Promise<null> {
-    return this.#worker().call("dropCsv", {});
+  dropCsv(): Promise<void> {
+    return this.#call("dropCsv", {});
   }
 
   /** The model's table from the sources of a project (FORMATS.md "Data preparation"). */
   prepare(spec: Spec): Promise<PreparedTable> {
-    return this.#worker().call("prepare", { spec });
+    return this.#call("prepare", { spec });
   }
 
   /** The geos of column `column` of the file read last, and the geo of each of its data rows. */
   readGeos(column: number): Promise<GeoColumn> {
-    return this.#worker().call("readGeos", { column });
+    return this.#call("readGeos", { column });
   }
 
   /**
@@ -163,7 +172,7 @@ export class Engine {
    * Each of `series` goes into a source of `prepareGeo` as it is.
    */
   splitGeos(column: number, geoColumn: number, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<GeoSplit> {
-    return this.#worker().call("splitGeos", { column, geoColumn, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
+    return this.#call("splitGeos", { column, geoColumn, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
   }
 
   /**
@@ -171,12 +180,12 @@ export class Engine {
    * national one for `country` or a KPI of one geo. `modelOf` makes the model of either.
    */
   prepareGeo(spec: GeoSpec): Promise<GeoPreparation> {
-    return this.#worker().call("prepareGeo", { spec: { ...spec, population: spec.population ?? { geos: [], values: [] }, groups: spec.groups ?? [] } });
+    return this.#call("prepareGeo", { spec: { ...spec, population: spec.population ?? { geos: [], values: [] }, groups: spec.groups ?? [] } });
   }
 
   /** The quick estimate, the mode of the model (MODEL.md "Quick estimate"), unconstrained. */
   quick(model: AnyModel): Promise<Float64Array> {
-    return this.#worker().call("quick", { model: plain(model) });
+    return this.#call("quick", { model: plain(model) });
   }
 
   /**
@@ -184,13 +193,13 @@ export class Engine {
    * answer in milliseconds, without interval or reliability label, which a run replaces.
    */
   quickResults(model: AnyModel): Promise<QuickResults> {
-    return this.#worker().call("quickResults", { model: plain(model) });
+    return this.#call("quickResults", { model: plain(model) });
   }
 
   /**
    * Samples the model, then those of its mediators, one worker per chain, and summarises the chains.
-   * Iterate it for progress; `result` gives the run, and rejects with `CancelledError` once `cancel()`
-   * or `signal` has stopped every chain.
+   * Iterate it for progress; `result` gives the run, and rejects with `CancelledError` once `cancel()`,
+   * `signal` or `close()` has stopped it. Throws `RangeError` for a setting it cannot use.
    */
   sample(model: AnyModel, options: SampleOptions): Sampling {
     const settings = samplerSettings(options);
@@ -200,7 +209,15 @@ export class Engine {
     const total = settings.warmup + settings.draws;
     const progress = new RunProgress(settings.chains, total * (1 + names.length));
     const workers = Array.from({ length: settings.chains }, () => new WorkerClient(this.#workerUrl, this.#module));
-    const cancel = () => workers.forEach((w) => w.stop("the run was cancelled"));
+    let cancelled: CancelledError | null = null;
+    const stop = (why: string) => {
+      cancelled ??= new CancelledError(why);
+      for (const w of workers) w.stop(cancelled);
+    };
+    const cancel = () => stop("the run was cancelled");
+    const close = () => stop(CLOSED);
+    this.#runs.add(close);
+    if (this.#closed) close();
     if (options.signal?.aborted) cancel();
     options.signal?.addEventListener("abort", cancel, { once: true });
     const result = (async (): Promise<Run> => {
@@ -216,43 +233,49 @@ export class Engine {
           }
         };
         await Promise.all(workers.map(chainsOfWorker));
-        workers.forEach((w) => w.stop("finished"));
+        // Freed before the summary, which another worker makes.
+        const finished = new CancelledError("the run has finished");
+        workers.forEach((w) => w.stop(finished));
         const [chains, ...others] = sampled;
         const run = { chains, mediators: others.map((of) => ({ chains: of })) };
-        const summary = await this.#worker().call<{ results: Results; mediators: Results[] }>("summarise", { model: plainModel, ...drawsOf(run), multipliers });
+        const summary = await this.#call<{ results: Results; mediators: Results[] }>("summarise", { model: plainModel, ...drawsOf(run), multipliers });
+        if (cancelled !== null) throw cancelled;
         return { chains, results: summary.results, mediators: names.map((name, j) => ({ name, chains: others[j], results: summary.mediators[j] })) };
       } finally {
         cancel();
+        this.#runs.delete(close);
         options.signal?.removeEventListener("abort", cancel);
         progress.finish();
       }
     })();
+    // A run cancelled by a caller who no longer waits for its result is not an unhandled rejection.
+    result.catch(() => {});
     return { result, cancel, [Symbol.asyncIterator]: () => progress[Symbol.asyncIterator]() };
   }
 
   /** The default priors of a channel whose variable is `variable` (MODEL.md "Priors"). */
   defaultPriors(variable: Variable): Promise<Priors> {
-    return this.#worker().call("defaultPriors", { variable });
+    return this.#call("defaultPriors", { variable });
   }
 
   /** The steps a screen offers for the carryover and the saturation of a media channel. */
   priorSteps(): Promise<PriorSteps> {
-    return this.#worker().call("priorSteps", {});
+    return this.#call("priorSteps", {});
   }
 
   /** The ROI prior whose middle 90% is `low` to `high`; null unless 0 < low < high. */
   roiPriorFromRange(low: number, high: number): Promise<RoiPrior | null> {
-    return this.#worker().call("roiPriorFromRange", { low, high });
+    return this.#call("roiPriorFromRange", { low, high });
   }
 
   /** The ROI prior of an experiment's estimate and its standard error; null unless both are positive. */
   roiPriorFromEstimate(estimate: number, standardError: number): Promise<RoiPrior | null> {
-    return this.#worker().call("roiPriorFromEstimate", { estimate, standardError });
+    return this.#call("roiPriorFromEstimate", { estimate, standardError });
   }
 
   /** What a screen says of an ROI prior: its middle 90% and the probability of an ROI above `value`; null for a prior that is not one. */
   roiPriorReading(prior: RoiPrior, value = 1): Promise<RoiPriorReading | null> {
-    return this.#worker().call("roiPriorReading", { prior: { roi_mu: prior.roi_mu, roi_sd: prior.roi_sd }, value });
+    return this.#call("roiPriorReading", { prior: { roiMu: prior.roiMu, roiSd: prior.roiSd }, value });
   }
 
   /**
@@ -261,7 +284,7 @@ export class Engine {
    * channels; null unless every total is positive.
    */
   paidTotalPrior(kpiTotal: number, spendTotals: number[]): Promise<RoiPrior | null> {
-    return this.#worker().call("paidTotalPrior", { kpiTotal, spendTotals });
+    return this.#call("paidTotalPrior", { kpiTotal, spendTotals });
   }
 
   /**
@@ -270,7 +293,7 @@ export class Engine {
    * two years of data.
    */
   recurringPeaks(kpi: number[], periodsPerYear: number): Promise<PeakRun[]> {
-    return this.#worker().call("recurringPeaks", { kpi: Array.from(kpi), periodsPerYear });
+    return this.#call("recurringPeaks", { kpi: Array.from(kpi), periodsPerYear });
   }
 
   /**
@@ -278,7 +301,7 @@ export class Engine {
    * control is mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`).
    */
   controlCorrelations(kpi: ArrayLike<number>, controls: ArrayLike<number>[]): Promise<{ correlation: number; kpiLike: boolean }[]> {
-    return this.#worker().call("controlCorrelations", { kpi: Array.from(kpi), controls: controls.map((c) => Array.from(c)) });
+    return this.#call("controlCorrelations", { kpi: Array.from(kpi), controls: controls.map((c) => Array.from(c)) });
   }
 
   /**
@@ -286,12 +309,12 @@ export class Engine {
    * labels", `calendar_share`); NaN below two years of data or for a constant series.
    */
   calendarShares(series: number[][], periodsPerYear: number): Promise<number[]> {
-    return this.#worker().call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear });
+    return this.#call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear });
   }
 
   /** How far a reallocation lets each channel move from its present spend (a fraction of it), and its steps, by default. */
   defaultReallocation(): Promise<{ range: number; steps: number }> {
-    return this.#worker().call("defaultReallocation", {});
+    return this.#call("defaultReallocation", {});
   }
 
   /**
@@ -299,13 +322,13 @@ export class Engine {
    * `model` (MODEL.md "Budget reallocation").
    */
   reallocate(model: AnyModel, run: RunDraws, options: ReallocationOptions = {}): Promise<Reallocation> {
-    return this.#worker().call("reallocate", { model: plain(model), ...drawsOf(run), options });
+    return this.#call("reallocate", { model: plain(model), ...drawsOf(run), options });
   }
 
   /** The KPI expected over the periods of `plan`, after the data (MODEL.md "Forecast"). */
   forecast(model: AnyModel, run: RunDraws, plan: Plan): Promise<Forecast> {
     const message = { ...planMessage(plan), noiseSeed: plan.noiseSeed ?? null };
-    return this.#worker().call("forecast", { model: plain(model), ...drawsOf(run), plan: message });
+    return this.#call("forecast", { model: plain(model), ...drawsOf(run), plan: message });
   }
 
   /**
@@ -316,7 +339,7 @@ export class Engine {
   nextMoves(model: Model, run: RunDraws, plans: NextMovePlan[]): Promise<NextMove[]> {
     if (isGeoModel(model)) return Promise.reject(new GeoModelError("nextMoves", "it is not offered for one"));
     const messages = plans.map((plan) => ({ ...planMessage(plan), seed: plan.seed }));
-    return this.#worker().call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
+    return this.#call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
   }
 
   /**
@@ -324,8 +347,8 @@ export class Engine {
    * windows (MODEL.md "Evaluation of an event"). Each fit is a full run, so this takes a few times as long as one.
    * Rejects with `GeoModelError` for a geo model: sum its files to the country (`GeoSpec.country`, `daily`).
    */
-  evaluateEvent(model: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
-    const engine = { call: <T>(op: string, args: object) => this.#worker().call<T>(op, args), sample: (m: Model, o: SampleOptions) => this.sample(m, o).result };
+  evaluateEvent(model: Model, event: DayRange, options: EventOptions): Promise<EventEvaluation> {
+    const engine = { call: <T>(op: string, args: object) => this.#call<T>(op, args), sample: (m: Model, o: SampleOptions) => this.sample(m, o).result };
     return evaluateEvent(engine, model, event, options);
   }
 
@@ -334,10 +357,10 @@ export class Engine {
    * span"), each channel with its label in the run.
    */
   async spans(model: AnyModel, run: RunDraws & Pick<Run, "results">, spans: Span[]): Promise<SpanResults[]> {
-    const found: SpanFound[] = await this.#worker().call("spans", {
+    const found: SpanFound[] = await this.#call("spans", {
       model: plain(model),
       ...drawsOf(run),
-      spans: spans.map((s) => [s.first, s.periods]),
+      spans: spans.map((s) => ({ first: s.first, periods: s.periods })),
     });
     return found.map((f, k) => labelledSpan(spans[k], f, run.results));
   }
@@ -348,7 +371,7 @@ export class Engine {
    * sets changed at once are one call with both, never two curves added.
    */
   async periodCurves(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
-    const found: Omit<PeriodCurve, "label">[] = await this.#worker().call("periodCurves", {
+    const found: Omit<PeriodCurve, "label">[] = await this.#call("periodCurves", {
       model: plain(model),
       ...drawsOf(run),
       periods: [...periods],
@@ -364,7 +387,7 @@ export class Engine {
    * over periods", "Trying amounts").
    */
   async periodTrial(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
-    const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#worker().call("periodTrial", {
+    const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#call("periodTrial", {
       model: plain(model),
       ...drawsOf(run),
       periods: [...periods],
@@ -376,7 +399,7 @@ export class Engine {
 
   /** How well `run` fits the data of `model` (MODEL.md "Model comparison"). */
   fit(model: AnyModel, run: RunDraws): Promise<Fit> {
-    return this.#worker().call("fit", { model: plain(model), ...drawsOf(run) });
+    return this.#call("fit", { model: plain(model), ...drawsOf(run) });
   }
 
   /**
@@ -385,7 +408,7 @@ export class Engine {
    * the sample alone.
    */
   holdout<M extends AnyModel>(model: M): Promise<Holdout<M> | null> {
-    return this.#worker().call("holdout", { model: plain(model) });
+    return this.#call("holdout", { model: plain(model) });
   }
 
   /**
@@ -394,13 +417,14 @@ export class Engine {
    */
   holdoutFit<M extends AnyModel>(model: M, holdout: Holdout<M>, run: RunDraws): Promise<Fit> {
     const message = { length: holdout.length, model: plain(holdout.model) };
-    return this.#worker().call("holdoutFit", { model: plain(model), holdout: message, ...drawsOf(run) });
+    return this.#call("holdoutFit", { model: plain(model), holdout: message, ...drawsOf(run) });
   }
 
-  /** Stops every worker of this engine. */
+  /** Stops every worker of this engine and its runs: calls that wait and calls made after it reject with `CancelledError`. */
   close(): void {
-    this.#main?.stop("the engine was closed");
-    this.#main = null;
+    this.#closed = true;
+    this.#runs.forEach((close) => close());
+    this.#main?.stop(new CancelledError(CLOSED));
   }
 }
 

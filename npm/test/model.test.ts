@@ -11,16 +11,16 @@ const table = (period: "day" | "week", first: number): PreparedTable => {
   const starts = Array.from({ length: 10 }, (_, i) => first + step * i);
   return {
     period,
-    periods_per_year: period === "day" ? 365.25 : 365.25 / 7,
+    periodsPerYear: period === "day" ? 365.25 : 365.25 / 7,
     starts,
     kpi: starts.map((_, i) => 100 + i),
-    channels: [{ name: "tv", variable: "media", effect: "roi", spend: starts.map(() => 5), media: starts.map(() => 5), frequency: null, flags: [], delivery_without_spend: [], spend_without_delivery: [] }],
+    channels: [{ name: "tv", variable: "media", effect: "roi", spend: starts.map(() => 5), media: starts.map(() => 5), frequency: null, flags: [], deliveryWithoutSpend: [], spendWithoutDelivery: [] }],
     controls: [],
     mediators: [],
-    left_out: [],
-    dropped_days: [],
+    leftOut: [],
+    droppedDays: [],
     spread: [],
-    overlap_days: [],
+    overlapDays: [],
   } as unknown as PreparedTable;
 };
 

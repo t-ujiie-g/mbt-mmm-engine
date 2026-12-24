@@ -54,14 +54,14 @@ function inNode() {
     const table = tables.prepare(e, {
       sources: roles.map((role, i) => ({ name: file.header[i + 1], role, granularity: "week", days: dates.days, values: columns[i] })),
       channels: file.header.slice(2, 5).map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
-      controls: [{ source: file.header[5], mean: false, search_volume: false }],
+      controls: [{ source: file.header[5], mean: false, searchVolume: false }],
       intervals: [],
     });
     const model = {
       kpi: table.kpi,
       controls: table.controls.map((c) => c.values),
       channels: table.channels.map((c) => ({ ...c })),
-      periodsPerYear: table.periods_per_year,
+      periodsPerYear: table.periodsPerYear,
     };
     const sum = (values) => values.reduce((a, b) => a + b, 0);
     const priors = {
@@ -69,10 +69,10 @@ function inNode() {
       steps: engine.priorSteps(e),
       range: engine.roiPriorFromRange(e, 0.5, 3),
       estimate: engine.roiPriorFromEstimate(e, 1.8, 0.6),
-      reading: engine.roiPriorReading(e, { roi_mu: 0.2, roi_sd: 0.9 }, 1.5),
+      reading: engine.roiPriorReading(e, { roiMu: 0.2, roiSd: 0.9 }, 1.5),
       paid: engine.paidTotalPrior(e, sum(table.kpi), table.channels.map((c) => sum(c.spend))),
-      peaks: engine.recurringPeaks(e, table.kpi, table.periods_per_year),
-      calendar: [table.kpi, ...table.channels.map((c) => c.media)].map((s) => engine.calendarShare(e, s, table.periods_per_year)),
+      peaks: engine.recurringPeaks(e, table.kpi, table.periodsPerYear),
+      calendar: [table.kpi, ...table.channels.map((c) => c.media)].map((s) => engine.calendarShare(e, s, table.periodsPerYear)),
       refused: [null, null, null, null],
     };
     engine.build(e, model);
@@ -113,7 +113,7 @@ function inNode() {
     const n = T - length;
     const head = (series) => series.slice(0, n);
     const tail = (series) => series.slice(n);
-    const config = engine.defaultConfig(e, T, model.periodsPerYear);
+    const config = engine.configOf(e, model, T);
     const early = { ...model, config, kpi: head(model.kpi), controls: model.controls.map(head), channels: model.channels.map((c) => ({ ...c, spend: head(c.spend), media: head(c.media) })) };
     const earlyChains = [];
     for (let chain = 0; chain < SETTINGS.chains; chain++) {

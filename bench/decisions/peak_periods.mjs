@@ -17,7 +17,7 @@ function runTrial(e, trial) {
     const model = modelOf(e, trial);
     const results = fullRun(e, series === null ? model : { ...model, controls: [series] });
     controls[v] = {
-      data_level: results.run.data_level,
+      data_level: results.run.dataLevel,
       channels: results.channels.map((c, i) => ({
         label: c.reliability.label,
         flags: c.reliability.flags,

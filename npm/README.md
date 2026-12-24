@@ -43,9 +43,9 @@ export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgres
     const table = await engine.prepare({
       sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend", video: "spend", promo: "control" }),
       channels: ["search", "social", "video"].map(channel),
-      controls: [{ source: "promo", mean: false, search_volume: false }],
+      controls: [{ source: "promo", mean: false, searchVolume: false }],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
     });
     const sampling = engine.sample(modelOf(table), sampler);
     for await (const { done, total } of sampling) onProgress(Math.min(...done) / total);
@@ -95,7 +95,7 @@ export async function measureRegions(sales: Uint8Array, television: Uint8Array, 
       channels: ["search", "social", "tv"].map(channel),
       controls: [],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
       population: { geos: index.map((i) => names[i]), values },
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
@@ -118,9 +118,9 @@ export async function measureFunnel(csv: Uint8Array, sampler: SampleOptions) {
       sources: await sourcesOf(engine, csv, { kpi: "kpi", tv: "spend", social: "spend", searches: "mediator" }),
       channels: ["tv", "social"].map(channel),
       controls: [],
-      mediators: [{ source: "searches", moved_by: ["tv"] }],
+      mediators: [{ source: "searches", movedBy: ["tv"] }],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
     return results.channels.map(({ name, contribution, parts, reliability }) => ({

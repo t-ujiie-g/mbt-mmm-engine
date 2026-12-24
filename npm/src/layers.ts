@@ -151,7 +151,7 @@ export function layered(media: Results, groups: Results, grouping: Grouping): La
   const mediaLayers = media.layers;
   // The run of the media may be of another grouping than `grouping`.
   if (mediaLayers.groups.length !== G) throw new RangeError("layers: the run of the media has the layers of another grouping");
-  const trading = new Set(grouping.groupOf.filter((g, i) => g >= 0 && mediaLayers.channels[i].trades_off));
+  const trading = new Set(grouping.groupOf.filter((g, i) => g >= 0 && mediaLayers.channels[i].tradesOff));
   return {
     all: groups.layers.all,
     groups: grouping.names.map((name, g) => ({
@@ -171,8 +171,8 @@ export function layered(media: Results, groups: Results, grouping: Grouping): La
         roi: c.roi,
         label: g < 0 ? own : lower(own, groups.channels[g].reliability.label),
         ownLabel: own,
-        flags: t.trades_off ? [...c.reliability.flags, "trades_off"] : [...c.reliability.flags],
-        partner: t.trades_off ? t.partner : -1,
+        flags: t.tradesOff ? [...c.reliability.flags, "trades_off"] : [...c.reliability.flags],
+        partner: t.tradesOff ? t.partner : -1,
         correlation: t.correlation,
       };
     }),

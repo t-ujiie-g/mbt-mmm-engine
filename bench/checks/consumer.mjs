@@ -64,7 +64,7 @@ function inNode() {
   write("main.mjs", `import { readFile } from "node:fs/promises";\n${IMPORT}\nconst read = (name) => readFile("public/" + name);\n${RESULT}\nprocess.stdout.write(found);\n`);
   const results = run("node", ["main.mjs"]);
   write("stopped.mjs", STOPPED);
-  assert.deepEqual(JSON.parse(run("node", ["stopped.mjs"])), ["CancelledError", "CancelledError", "ENOENT"]);
+  assert.deepEqual(JSON.parse(run("node", ["stopped.mjs"])), ["CancelledError", "WorkerError", "ENOENT"]);
   return results;
 }
 

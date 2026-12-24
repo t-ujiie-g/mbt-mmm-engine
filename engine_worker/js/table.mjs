@@ -10,15 +10,15 @@ export const CSV_PREVIEW_ROWS = 20;
 // Reads `bytes` (UTF-8) as CSV and keeps it; returns its shape, header and first `preview` rows.
 export function readCsv(e, utf8, delimiter = null, preview = CSV_PREVIEW_ROWS) {
   writeBytes(e, utf8);
-  const [d, rows, columns, skipped_lines, padded_rows, trimmed_rows] = f64s(e, e.mmm_read_csv(delimiter === null ? 0 : delimiter.codePointAt(0)));
+  const [d, rows, columns, skippedLines, paddedRows, trimmedRows] = f64s(e, e.mmm_read_csv(delimiter === null ? 0 : delimiter.codePointAt(0)));
   const u = new Unpacker(bytes(e, e.mmm_csv_rows(0, preview + 1)));
   const shown = u.list((row) => row.list((cell) => cell.string()));
-  return { delimiter: String.fromCodePoint(d), rows, columns, skipped_lines, padded_rows, trimmed_rows, header: shown[0], preview: shown.slice(1) };
+  return { delimiter: String.fromCodePoint(d), rows, columns, skippedLines, paddedRows, trimmedRows, header: shown[0], preview: shown.slice(1) };
 }
 
 function badCells(r) {
-  const bad_count = r.one();
-  return { bad_count, bad_rows: Array.from(r.take(r.one())) };
+  const badCount = r.one();
+  return { badCount, badRows: Array.from(r.take(r.one())) };
 }
 
 // Column `column` of the kept file as numbers: NaN for a blank or a bad cell.
@@ -108,19 +108,19 @@ function putSpec(p, spec) {
     p.string(c.kind).flag(c.outcome);
   }
   p.i32(spec.controls.length);
-  for (const c of spec.controls) p.string(c.source).flag(c.mean).flag(c.search_volume);
+  for (const c of spec.controls) p.string(c.source).flag(c.mean).flag(c.searchVolume);
   const mediators = spec.mediators ?? [];
   p.i32(mediators.length);
   for (const m of mediators) {
-    p.string(m.source).flag(m.moved_by != null);
-    if (m.moved_by != null) p.strings(m.moved_by);
+    p.string(m.source).flag(m.movedBy != null);
+    if (m.movedBy != null) p.strings(m.movedBy);
   }
   p.i32(spec.intervals.length);
   for (const i of spec.intervals) {
     p.string(i.name).i32(i.ranges.length);
-    i.ranges.forEach(([first, last]) => p.i32(first).i32(last));
+    i.ranges.forEach(({ first, last }) => p.i32(first).i32(last));
   }
-  p.flag(spec.kpi_outcome === true);
+  p.flag(spec.kpiOutcome === true);
   p.flag(spec.daily === true);
 }
 
@@ -153,7 +153,7 @@ function checkEnd(u) {
 function takePrepared(u) {
   return {
     period: GRANULARITIES[u.u8()],
-    periods_per_year: u.f64(),
+    periodsPerYear: u.f64(),
     starts: u.i32s(),
     kpi: u.f64s(),
     channels: u.list((c) => ({
@@ -162,22 +162,22 @@ function takePrepared(u) {
       effect: c.u8() === 1 ? "share" : "roi",
       spend: c.f64s(),
       media: c.f64s(),
-      media_history: c.f64s(),
-      ...(c.flag() ? { frequency: c.f64s(), frequency_history: c.f64s() } : { frequency: null, frequency_history: null }),
+      mediaHistory: c.f64s(),
+      ...(c.flag() ? { frequency: c.f64s(), frequencyHistory: c.f64s() } : { frequency: null, frequencyHistory: null }),
       flags: c.list((f) => {
         const flag = INPUT_FLAGS[f.u8()];
         if (flag === undefined) throw new Error("engine: an unknown flag in the prepared table");
         return flag;
       }),
-      delivery_without_spend: c.i32s(),
-      spend_without_delivery: c.i32s(),
+      deliveryWithoutSpend: c.i32s(),
+      spendWithoutDelivery: c.i32s(),
     })),
     controls: u.list((c) => ({ name: c.string(), values: c.f64s() })),
-    mediators: u.list((m) => ({ name: m.string(), values: m.f64s(), history: m.f64s(), moved_by: m.strings() })),
-    left_out: u.strings(),
-    dropped_days: u.list((d) => ({ source: d.string(), days: d.i32() })),
+    mediators: u.list((m) => ({ name: m.string(), values: m.f64s(), history: m.f64s(), movedBy: m.strings() })),
+    leftOut: u.strings(),
+    droppedDays: u.list((d) => ({ source: d.string(), days: d.i32() })),
     spread: u.strings(),
-    overlap_days: u.list((o) => ({ channel: o.string(), role: ROLES[o.u8()], days: o.i32() })),
+    overlapDays: u.list((o) => ({ channel: o.string(), role: ROLES[o.u8()], days: o.i32() })),
   };
 }
 
@@ -188,9 +188,9 @@ function unpackPreparedGeo(bytesOf) {
   const head = {
     geos: u.strings(),
     population: u.f64s(),
-    ignored_population: u.strings(),
-    ignored_population_count: u.i32(),
-    absent_geos: u.list((a) => ({ source: a.string(), geos: a.strings() })),
+    ignoredPopulation: u.strings(),
+    ignoredPopulationCount: u.i32(),
+    absentGeos: u.list((a) => ({ source: a.string(), geos: a.strings() })),
   };
   const nationalOnly = u.i32s();
   const table = takePrepared(u);
@@ -212,9 +212,9 @@ function unpackPreparedGeo(bytesOf) {
           ...c,
           spend: rows(c.spend, national),
           media: rows(c.media, national),
-          media_history: rows(c.media_history, national),
+          mediaHistory: rows(c.mediaHistory, national),
           frequency: rows(c.frequency, national),
-          frequency_history: rows(c.frequency_history, national),
+          frequencyHistory: rows(c.frequencyHistory, national),
           flags: national ? [...c.flags, NATIONAL_ONLY] : c.flags,
         };
       }),

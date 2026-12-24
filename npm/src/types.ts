@@ -5,25 +5,35 @@
 /** The granularity of a column or of the model's periods. */
 export type Granularity = "day" | "week" | "month";
 
+/** The encodings a file is read in. */
+export type Encoding = "utf-8" | "utf-16le" | "utf-16be" | "shift_jis";
+
+/** What separates the cells of a file. */
+export type Delimiter = "," | "\t" | ";";
+
 /** A file read as CSV; the worker keeps its rows for the column reads that follow. */
 export interface CsvFile {
-  encoding: string;
-  delimiter: string;
+  encoding: Encoding;
+  delimiter: Delimiter;
   /** Rows with the header. */
   rows: number;
   columns: number;
-  skipped_lines: number;
-  padded_rows: number;
-  trimmed_rows: number;
+  /** Empty lines, which are no rows. */
+  skippedLines: number;
+  /** Rows with fewer cells than the header, filled with blanks. */
+  paddedRows: number;
+  /** Rows with empty cells beyond the header, dropped. */
+  trimmedRows: number;
   header: string[];
   /** The first data rows, as text. */
   preview: string[][];
 }
 
-/** Rows of the header are 0, of the first data row 1. */
+/** The cells of a column that could not be read. */
 export interface BadCells {
-  bad_count: number;
-  bad_rows: number[];
+  badCount: number;
+  /** The rows of the first of them: 0 the header, 1 the first data row. */
+  badRows: number[];
 }
 
 export interface NumberColumn extends BadCells {
@@ -32,6 +42,7 @@ export interface NumberColumn extends BadCells {
 }
 
 export interface DateColumn extends BadCells {
+  /** Per data row, whether its cell is a day or a month. */
   kinds: ("day" | "month")[];
   /** Days since 1970-01-01. */
   days: number[];
@@ -43,6 +54,7 @@ export interface DateColumn extends BadCells {
 export interface Split {
   names: string[];
   days: number[];
+  /** Per name, its value on each of `days`. */
   series: number[][];
 }
 
@@ -50,6 +62,74 @@ export interface Split {
 export interface SplitValues {
   names: string[];
   totals: number[];
+}
+
+/** Why a file was refused (FORMATS.md "Input files"). */
+export type CsvErrorKind =
+  | "too_large"
+  | "too_many_rows"
+  | "too_many_columns"
+  | "field_too_long"
+  | "unclosed_quote"
+  | "after_quote"
+  | "extra_cells"
+  | "too_many_cells"
+  | "no_rows"
+  | "unsupported_delimiter";
+
+/** Why no table could be made (FORMATS.md "Data preparation", "Geography"). */
+export type PrepareErrorKind =
+  | "mixed_dates"
+  | "duplicate_date"
+  | "bad_interval"
+  | "blank_split_value"
+  | "too_many_split_values"
+  | "no_kpi"
+  | "unknown_source"
+  | "bad_channel"
+  | "missing_kpi"
+  | "missing_control"
+  | "negative"
+  | "reach_without_frequency"
+  | "reach_finer_than_period"
+  | "reach_off_period"
+  | "too_few_periods"
+  | "spend_all_zero"
+  | "bad_source"
+  | "too_large"
+  | "not_daily"
+  | "missing_mediator"
+  | "constant_mediator"
+  | "bad_mediator"
+  | "blank_geo"
+  | "too_many_geos"
+  | "kpi_without_geo"
+  | "unknown_geo"
+  | "mixed_geo_channel"
+  | "bad_population"
+  | "missing_population"
+  | "geo_periods_differ";
+
+/** What the engine refused (`EngineError.code`; FORMATS.md "Engine exports"): `csv` and `prepare` come with a detail. */
+export type EngineErrorCode = "input" | "data" | "channel" | "scale" | "knots" | "output" | "plan" | "csv" | "prepare" | "national_per_capita";
+
+/** Why a file was refused, and where. */
+export interface CsvErrorDetail {
+  kind: CsvErrorKind;
+  /** The line the row concerned starts on, from 1; -1 when it is about the whole file. */
+  line: number;
+}
+
+/** Why no table could be made, and of what. */
+export interface PrepareErrorDetail {
+  kind: PrepareErrorKind;
+  /** The source, channel or declared period concerned; empty when it is about none. */
+  source: string;
+  /** The number of days concerned, and the first of them. */
+  count: number;
+  days: number[];
+  /** The first of the geos concerned, when the refusal names some. */
+  geos?: string[];
 }
 
 /** What a source is in the model (FORMATS.md "Column roles"). */
@@ -60,6 +140,7 @@ export interface Source {
   name: string;
   role: Role;
   granularity: Granularity;
+  /** The day of each row (`DateColumn.days`). */
   days: ArrayLike<number>;
   /** NaN or null for a blank. */
   values: ArrayLike<number | null>;
@@ -78,10 +159,13 @@ export interface ChannelSpec {
   spend: string[];
   /** The names of its media sources, summed when there are several; empty with a reach. */
   media: string[];
+  /** The source of its reach, for a channel measured by reach and frequency; null for any other. */
   reach: string | null;
+  /** The source of its frequency, null without a reach. */
   frequency: string | null;
   /** One of `FLAGGED_KINDS`, which can give the channel a flag, or any other text, which gives none. */
   kind: FlaggedKind | (string & {});
+  /** Its media is an outcome the channel reports (visits, conversions a platform counts): gives `reported_outcome`. */
   outcome: boolean;
 }
 
@@ -89,20 +173,27 @@ export interface ChannelSpec {
 export interface ControlSpec {
   source: string;
   mean: boolean;
-  search_volume: boolean;
+  /** It is the volume of search queries, without which a channel of the kind `search` takes `no_search_volume`. */
+  searchVolume: boolean;
 }
 
 /** A source used as a mediator, a count between the advertising and the KPI (FORMATS.md "Mediators"). */
 export interface MediatorSpec {
   source: string;
   /** The channels that move it; null for every channel but those of brand search and retargeting. */
-  moved_by: string[] | null;
+  movedBy: string[] | null;
 }
 
-/** A declared period: its name and its ranges of days, each first and last day. */
+/** A run of days of a table of days: its first day, counted from 0, and its number of days. */
+export interface DayRange {
+  first: number;
+  days: number;
+}
+
+/** A declared period: its name and its ranges, each from its first to its last day, both in days since 1970-01-01. */
 export interface Interval {
   name: string;
-  ranges: [number, number][];
+  ranges: { first: number; last: number }[];
 }
 
 /** The sources of a project and what they are (FORMATS.md "Data preparation"). */
@@ -114,7 +205,7 @@ export interface Spec {
   mediators?: MediatorSpec[];
   intervals: Interval[];
   /** The KPI is a count the channels report (the platforms' conversions added up): every channel takes `reported_kpi`. */
-  kpi_outcome: boolean;
+  kpiOutcome: boolean;
   /** A model of days, for the evaluation of an event: every source must be daily (`not_daily` otherwise). Weeks or months when left out. */
   daily?: boolean;
 }
@@ -129,44 +220,52 @@ export interface PreparedChannel {
   name: string;
   variable: Variable;
   effect: Effect;
+  /** All 0 for a channel without spend. */
   spend: number[];
+  /** The variable: its media, or its reach. */
   media: number[];
   /** The variable in the periods just before the first of the table, as far as the channel's files reach; empty without any. */
-  media_history: number[];
+  mediaHistory: number[];
   frequency: number[] | null;
-  /** The frequency in the periods of `media_history`; null for a channel without one. */
-  frequency_history: number[] | null;
+  /** The frequency in the periods of `mediaHistory`; null for a channel without one. */
+  frequencyHistory: number[] | null;
   flags: InputFlag[];
-  delivery_without_spend: number[];
-  spend_without_delivery: number[];
+  /** The periods with a variable above 0 and no spend, from 0. */
+  deliveryWithoutSpend: number[];
+  /** The reverse: spend and no variable. */
+  spendWithoutDelivery: number[];
 }
 
 /** A mediator of the prepared table, one value a period, with the names of the table's channels that move it. */
 export interface PreparedMediator {
   name: string;
   values: number[];
-  /** Its values in the periods just before the first of the table, as `media_history`. */
+  /** Its values in the periods just before the first of the table, as `mediaHistory`. */
   history: number[];
-  moved_by: string[];
+  movedBy: string[];
 }
 
 /** The model's table: one row per period. */
 export interface PreparedTable {
   period: Granularity;
-  periods_per_year: number;
+  periodsPerYear: number;
+  /** The first day of each period, in days since 1970-01-01. */
   starts: number[];
   kpi: number[];
   channels: PreparedChannel[];
   controls: { name: string; values: number[] }[];
   mediators: PreparedMediator[];
-  left_out: string[];
-  dropped_days: { source: string; days: number }[];
+  /** The channels left out, whose variable is 0 in every period. */
+  leftOut: string[];
+  /** Per source, its days outside the periods of the table; only those above 0. */
+  droppedDays: { source: string; days: number }[];
+  /** The sources whose rows were spread evenly over their days to make the periods. */
   spread: string[];
   /** Per channel and role, the days two or more of the sources summed cover; only those above 0. */
-  overlap_days: { channel: string; role: "spend" | "media"; days: number }[];
+  overlapDays: { channel: string; role: "spend" | "media"; days: number }[];
 }
 
-/** A period of the year in which the KPI rises every year: its first bin (`t mod floor(periods_per_year)`) and its number of bins; a run across the turn of the year counts on through bin 0. */
+/** A period of the year in which the KPI rises every year: its first bin (`t mod floor(periodsPerYear)`) and its number of bins; a run across the turn of the year counts on through bin 0. */
 export interface PeakRun {
   first: number;
   length: number;
@@ -174,16 +273,21 @@ export interface PeakRun {
 
 /** A channel's priors, in the model's parameters (MODEL.md "Priors"). */
 export interface Priors {
-  roi_mu: number;
-  roi_sd: number;
-  share_a: number;
-  share_b: number;
-  alpha_a: number;
-  alpha_b: number;
-  ec_mu: number;
-  ec_sd: number;
-  slope_mu: number;
-  slope_sd: number;
+  /** The ROI, LogNormal(`roiMu`, `roiSd`): of a channel of effect `roi`. */
+  roiMu: number;
+  roiSd: number;
+  /** The share of the KPI, Beta(`shareA`, `shareB`): of a channel of effect `share`. */
+  shareA: number;
+  shareB: number;
+  /** The carryover, Beta(`alphaA`, `alphaB`). */
+  alphaA: number;
+  alphaB: number;
+  /** The half-saturation point: for `media` Normal(`ecMu`, `ecSd`) truncated, for `reach_frequency` its excess over 0.1, LogNormal. */
+  ecMu: number;
+  ecSd: number;
+  /** The slope of the saturation, LogNormal(`slopeMu`, `slopeSd`): of a channel of `reach_frequency`. */
+  slopeMu: number;
+  slopeSd: number;
 }
 
 /** A channel at the quick estimate: one point, without interval or label (MODEL.md "Quick estimate"). */
@@ -201,10 +305,10 @@ export interface QuickResults {
   channels: QuickChannel[];
 }
 
-/** An ROI prior, LogNormal(`roi_mu`, `roi_sd`) (MODEL.md "Priors as they are asked"). */
+/** An ROI prior, LogNormal(`roiMu`, `roiSd`) (MODEL.md "Priors as they are asked"). */
 export interface RoiPrior {
-  roi_mu: number;
-  roi_sd: number;
+  roiMu: number;
+  roiSd: number;
 }
 
 /** What a screen says of an ROI prior: its middle 90%, `low` to `high`, and the probability of an ROI above a value. */
@@ -214,16 +318,16 @@ export interface RoiPriorReading {
   above: number;
 }
 
-/** The prior of the carryover `alpha`, Beta(`alpha_a`, `alpha_b`). */
+/** The prior of the carryover `alpha`, Beta(`alphaA`, `alphaB`). */
 export interface CarryoverPrior {
-  alpha_a: number;
-  alpha_b: number;
+  alphaA: number;
+  alphaB: number;
 }
 
-/** The prior of the half-saturation point `ec` of a media channel, Normal(`ec_mu`, `ec_sd`) truncated. */
+/** The prior of the half-saturation point `ec` of a media channel, Normal(`ecMu`, `ecSd`) truncated. */
 export interface SaturationPrior {
-  ec_mu: number;
-  ec_sd: number;
+  ecMu: number;
+  ecSd: number;
 }
 
 /**
@@ -235,19 +339,23 @@ export interface PriorSteps {
   saturation: { default: SaturationPrior; early: SaturationPrior; late: SaturationPrior };
 }
 
-/**
- * The baseline (MODEL.md "Baseline", "Defaults"); an optional key left out takes its default.
- * `first_weekday` is Monday 0 to Sunday 6, or -1 for no weekday columns.
- */
+/** The baseline and the carryover (MODEL.md "Baseline", "Defaults"); an optional field left out takes its default. */
 export interface Config {
-  n_knots: number;
-  fourier_order: number;
+  /** The knots of the trend. */
+  nKnots: number;
+  /** The pairs of a sine and a cosine of the seasonality, 0 for none. */
+  fourierOrder: number;
+  /** The periods of a year. */
   period: number;
-  max_lag: number;
-  season_sd?: number;
-  season_power?: number;
-  group_rho?: number;
-  first_weekday?: number;
+  /** The most periods an activity carries over. */
+  maxLag: number;
+  /** The prior of the seasonal pair of order `k` is Normal(0, `seasonSd` / k^`seasonPower`). */
+  seasonSd?: number;
+  seasonPower?: number;
+  /** The prior correlation of the ROIs of a group's channels. */
+  groupRho?: number;
+  /** The day of the week of the first period, Monday 0 to Sunday 6; -1 for no weekday columns. */
+  firstWeekday?: number;
 }
 
 /** A channel of a model. */
@@ -256,7 +364,9 @@ export interface ModelChannel {
   variable: Variable;
   effect: Effect;
   spend: ArrayLike<number>;
+  /** The variable: its media, or its reach. */
   media: ArrayLike<number>;
+  /** Null for a channel without reach and frequency. */
   frequency: ArrayLike<number> | null;
   /** The variable in the periods just before the KPI's, oldest first (MODEL.md "Media before the KPI"); none when left out. */
   mediaHistory?: ArrayLike<number>;
@@ -266,7 +376,7 @@ export interface ModelChannel {
   priors?: Priors;
   /** The channel's flags from the inputs (its prepared table's), which its label takes; none when left out. */
   flags?: InputFlag[];
-  /** The group the channel belongs to, a whole number from 0, for the layers of its run (MODEL.md "Layers") and the prior of its group (`Config.group_rho`); none when left out. */
+  /** The group the channel belongs to, a whole number from 0, for the layers of its run (MODEL.md "Layers") and the prior of its group (`Config.groupRho`); none when left out. */
   group?: number;
 }
 
@@ -303,7 +413,7 @@ export interface Model {
   /**
    * The day of the week of the first period of a model of days, Monday 0 to Sunday 6 (`modelOf` sets
    * it for a table of days): the weekday columns of its baseline when the config does not say
-   * (`Config.first_weekday`; MODEL.md "Baseline").
+   * (`Config.firstWeekday`; MODEL.md "Baseline").
    */
   firstWeekday?: number;
 }
@@ -347,20 +457,26 @@ export type Flag =
 /** The flags set when the data is prepared (MODEL.md "Reliability labels"). */
 export type InputFlag = "reported_outcome" | "no_search_volume" | "demand_harvesting" | "reported_kpi";
 
-/** A channel's label and why (MODEL.md "Reliability labels"). */
+/** A channel's label, why, and the measures behind the flags (MODEL.md "Reliability labels"). */
 export interface Reliability {
   label: Level;
   flags: Flag[];
+  /** How much of its prior's variance the data took away, near 1 when they decided its effect. */
   contraction: number;
-  interval_ratio: number;
+  /** The 95% point of its effect over the 5% point. */
+  intervalRatio: number;
+  /** The rhat and the bulk effective sample size of its effect (MODEL.md "Diagnostics"). */
   rhat: number;
-  ess_bulk: number;
-  active_periods: number;
+  essBulk: number;
+  /** The periods in which its variable is above 0. */
+  activePeriods: number;
+  /** The coefficient of variation of its variable. */
   variation: number;
-  max_correlation: number;
-  max_correlation_with: number;
-  /** Of a geo model, more for a channel that varies apart between the geos; `run` has the largest. */
-  points_per_effect: number;
+  /** The largest absolute correlation of its variable with another channel's, and that channel's index, -1 for none. */
+  maxCorrelation: number;
+  maxCorrelationWith: number;
+  /** The periods per parameter of the effects and the baseline. Of a geo model, more for a channel that varies apart between the geos; `run` has the largest. */
+  pointsPerEffect: number;
 }
 
 /** Something of each part of a channel's effect: the direct part, and that through each mediator, null through one it does not move. */
@@ -383,18 +499,23 @@ export interface PartResults {
 export interface MediatorResults {
   name: string;
   own: Summary[];
-  own_total: Summary;
+  ownTotal: Summary;
   reliability: Reliability;
 }
 
 /** A channel's results, never without its label. With mediators they are of its total effect. */
 export interface ChannelResults {
   name: string;
+  /** What it brought over the periods, in the units of the KPI. */
   contribution: Summary;
+  /** The value of its contribution over its spend; NaN without spend. */
   roi: Summary;
+  /** Its contribution over the KPI. */
   share: Summary;
-  marginal_roi: Summary;
-  response_curve: Summary[];
+  /** The return of the last unit of its spend; NaN without spend. */
+  marginalRoi: Summary;
+  /** Its contribution at each of `Results.multipliers` of its spend. */
+  responseCurve: Summary[];
   /** With mediators its label and flags are the total's, and what is read from the draws of one coordinate the direct part's. */
   reliability: Reliability;
   /** Null for a model without mediators. */
@@ -408,20 +529,22 @@ export interface Results {
   /** Channel by channel, period by period. */
   contributions: Summary[][];
   /** The share of the fitted KPI the baseline gives (MODEL.md "Results"), with what the mediators bring by themselves. */
-  baseline_share: Summary;
+  baselineShare: Summary;
   channels: ChannelResults[];
   /** Empty for a model without mediators. */
   mediators: MediatorResults[];
   run: {
-    data_level: Level;
-    points_per_effect: number;
+    /** The level the amount of data allows any channel. */
+    dataLevel: Level;
+    pointsPerEffect: number;
+    /** The divergent transitions, of `draws` draws of every chain together. */
     divergent: number;
     draws: number;
     flags: Flag[];
     /** The controls of the model, by index, that are mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`). */
-    kpi_like_controls: number[];
+    kpiLikeControls: number[];
     /** The periods of media before the KPI the model used, 0 for none (MODEL.md "Media before the KPI"). */
-    media_history: number;
+    mediaHistory: number;
   };
   /** The layers of the run (MODEL.md "Layers"). */
   layers: RunLayers;
@@ -433,7 +556,7 @@ export interface TradeOff {
   correlation: number;
   /** That channel, -1 when none. */
   partner: number;
-  trades_off: boolean;
+  tradesOff: boolean;
 }
 
 /** The layers of one run: the pooled ROI of each group of its channels and of all of them, and the trade-offs. */
@@ -469,6 +592,7 @@ export interface Progress {
 export interface Chain {
   draws: Float64Array;
   divergent: number;
+  /** The step size the warm-up settled on. */
   step: number;
 }
 
@@ -501,19 +625,21 @@ export interface ReallocationOptions {
   /** Per channel, the least and the most it may spend, as multiples of its present spend scaled to the budget (Meridian's bounds); both or neither. */
   lower?: number[];
   upper?: number[];
+  /** The steps the budget is given out in. */
   steps?: number;
 }
 
 /** A channel's spend before and after a reallocation, and what each gives. */
 export interface ChannelReallocation {
   name: string;
-  spend_before: number;
-  spend_after: number;
+  spendBefore: number;
+  spendAfter: number;
+  /** The steps of the budget it was given. */
   steps: number;
-  contribution_before: Summary;
-  contribution_after: Summary;
+  contributionBefore: Summary;
+  contributionAfter: Summary;
   /** NaN for a channel without spend. */
-  roi_after: Summary;
+  roiAfter: Summary;
 }
 
 /** A budget reallocation's result (MODEL.md "Budget reallocation"). */
@@ -521,8 +647,9 @@ export interface Reallocation {
   /** The budget used. */
   budget: number;
   channels: ChannelReallocation[];
-  total_before: Summary;
-  total_after: Summary;
+  totalBefore: Summary;
+  totalAfter: Summary;
+  /** The total after minus the total before, draw by draw. */
   uplift: Summary;
 }
 
@@ -680,8 +807,8 @@ export interface EventOptions {
   seed: number;
   /** Days after the event to read as well (a dip when sales were brought forward); none by default. */
   after?: number;
-  /** The periods the user declared, as [first day, number of days] in the table: check windows keep clear of them. */
-  declared?: [number, number][];
+  /** The periods the user declared, in the days of the table: check windows keep clear of them. */
+  declared?: DayRange[];
   /**
    * The control of the model that is the event's own declared period, by its place in
    * `model.controls`: it is 0 on the event's days of the baseline, which is then that of the days
@@ -708,16 +835,18 @@ export interface Forecast {
   baseline: Summary[];
   /** Channel by channel, period by period. */
   contributions: Summary[][];
+  /** The expected KPI: the baseline and every contribution. */
   expected: Summary[];
-  channel_totals: Summary[];
+  /** Per channel its contribution over the plan, and `uplift` that of all of them. */
+  channelTotals: Summary[];
   uplift: Summary;
-  expected_total: Summary;
-  /** Null without a noise seed. */
+  expectedTotal: Summary;
+  /** The KPI with the noise of a single period added; null without a noise seed. */
   predicted: Summary[] | null;
-  predicted_total: Summary | null;
+  predictedTotal: Summary | null;
   /** What each mediator brings without the advertising, period by period, and over the plan; empty without mediators. */
   own: Summary[][];
-  own_totals: Summary[];
+  ownTotals: Summary[];
 }
 
 /** The periods after the data whose observation a next move weighs (MODEL.md "Next move"). */
@@ -734,9 +863,9 @@ export interface NextMove {
   /** Per channel the width of the interval after over before, on the log scale; NaN when it had no width. */
   ratio: number[];
   /** The same of the direct part of each effect; null for a model without mediators. */
-  direct_ratio: number[] | null;
+  directRatio: number[] | null;
   /** The median effective number of draws over the KPIs simulated, out of `draws`. */
-  effective_draws: number;
+  effectiveDraws: number;
   draws: number;
   flags: NextMoveFlag[];
   /** The highest label the flags allow: a channel's prediction takes the lower of its label and this (`nextMoveLabel`). */
@@ -745,10 +874,13 @@ export interface NextMove {
 
 /** How well a fitted series follows the KPI, as fractions (MODEL.md "Model comparison"). */
 export interface FitMetrics {
+  /** NaN for a constant KPI. */
   r2: number;
+  /** The mean absolute error relative to the KPI of each period. */
   mape: number;
   /** The periods MAPE leaves out, where the KPI is 0. */
-  mape_excluded: number;
+  mapeExcluded: number;
+  /** The absolute errors together over the KPI together. */
   wmape: number;
 }
 
@@ -814,12 +946,12 @@ export type GeoSeries = ArrayLike<number> | ArrayLike<number>[];
 export type GeoInputFlag = InputFlag | "national_only";
 
 /** A channel of a prepared geo table: every series a row per geo, or all of them national. */
-export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "media" | "media_history" | "frequency" | "frequency_history" | "flags"> {
+export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "media" | "mediaHistory" | "frequency" | "frequencyHistory" | "flags"> {
   spend: number[] | number[][];
   media: number[] | number[][];
-  media_history: number[] | number[][];
+  mediaHistory: number[] | number[][];
   frequency: number[] | number[][] | null;
-  frequency_history: number[] | number[][] | null;
+  frequencyHistory: number[] | number[][] | null;
   flags: GeoInputFlag[];
 }
 
@@ -846,10 +978,10 @@ export interface GeoPreparation {
   /** The table of a geo model, or a national one for the country or a KPI of one geo (`isGeoTable` tells). */
   table: PreparedTable | PreparedGeoTable;
   /** The rows of the population table whose geo the project does not have: the first 20, and the number of all. */
-  ignored_population: string[];
-  ignored_population_count: number;
+  ignoredPopulation: string[];
+  ignoredPopulationCount: number;
   /** Per source of a channel, the geos of the project (after `groups`) its file has no row of: they count as zero. Only sources that lack some. */
-  absent_geos: { source: string; geos: string[] }[];
+  absentGeos: { source: string; geos: string[] }[];
 }
 
 /** A channel of a geo model: every series a row per geo, or all of them national. */

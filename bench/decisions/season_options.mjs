@@ -18,9 +18,9 @@ function baselines(e, T, perYear) {
   const P = Math.floor(perYear);
   return {
     default: d,
-    fourier_4: { ...d, fourier_order: Math.min(4, Math.floor(P / 2)) },
-    fourier_6: { ...d, fourier_order: Math.min(6, Math.floor(P / 2)) },
-    knots_2: { ...d, n_knots: Math.max(2, Math.round((2 * T) / P) + 1) },
+    fourier_4: { ...d, fourierOrder: Math.min(4, Math.floor(P / 2)) },
+    fourier_6: { ...d, fourierOrder: Math.min(6, Math.floor(P / 2)) },
+    knots_2: { ...d, nKnots: Math.max(2, Math.round((2 * T) / P) + 1) },
   };
 }
 

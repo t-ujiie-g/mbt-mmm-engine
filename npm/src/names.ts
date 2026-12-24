@@ -16,7 +16,7 @@ export const GRANULARITIES = codes.GRANULARITIES as readonly Granularity[];
 export const VARIABLES: readonly Variable[] = ["media", "reach_frequency"];
 
 /** What a channel's prior is put on: its ROI or its share of the KPI (MODEL.md "Channels"). */
-export const EFFECTS: readonly Effect[] = ["roi", "share"];
+export const EFFECTS = codes.EFFECTS as readonly Effect[];
 
 /** The kinds of a channel that can give it a flag (`ChannelSpec.kind`; FORMATS.md "Channels"). */
 export const FLAGGED_KINDS: readonly FlaggedKind[] = ["search", "brand_search", "retargeting"];

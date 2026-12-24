@@ -66,7 +66,7 @@ function inNode(e, d, spans) {
   const head = (series) => (isRows(series) ? series.map((row) => row.slice(0, T - h)) : series.slice(0, T - h));
   const early = {
     ...model,
-    config: engine.defaultConfig(e, T, model.periodsPerYear),
+    config: engine.configOf(e, model, T),
     kpi: head(d.kpi),
     controls: d.controls.map(head),
     channels: model.channels.map((c) => ({ ...c, spend: head(c.spend), media: head(c.media) })),
@@ -86,12 +86,12 @@ export async function checkGeo(page, e) {
   const got = await page.evaluate(([f, settings]) => window.runGeo(f, settings), [files, SETTINGS]);
   const d = readGeoDataset("geo_small", readGolden("geo.json").geo_small);
   const { table } = got;
-  assert.deepEqual([table.geos, table.population, got.ignored_population, got.absent_geos], [d.geos, d.population, [], []]);
-  assert.deepEqual([table.period, table.periods_per_year, got.T], ["week", WEEKS_PER_YEAR, d.kpi[0].length]);
+  assert.deepEqual([table.geos, table.population, got.ignoredPopulation, got.absentGeos], [d.geos, d.population, [], []]);
+  assert.deepEqual([table.period, table.periodsPerYear, got.T], ["week", WEEKS_PER_YEAR, d.kpi[0].length]);
   assert.deepEqual([table.kpi, table.channels.map((c) => c.media), table.controls.map((c) => c.values)], [d.kpi, d.media, d.controls]);
   assert.deepEqual(table.controls.map((c) => c.mean), [true, false]);
 
-  const want = inNode(e, d, got.spans.map((s) => [s.first, s.periods]));
+  const want = inNode(e, d, got.spans);
   for (const key of Object.keys(want)) assert.deepEqual(got[key], want[key], key);
 
   // A channel without a series per geo says so in the table, and in no label.
@@ -107,14 +107,14 @@ export async function checkGeo(page, e) {
   sumRows(d.kpi).forEach((v, t) => assert.ok(close(got.country.kpi[t], v)));
   assert.deepEqual([got.country.geo, got.country.quick], [[false, false], NAMES]);
   // A national spend beside media per geo: the spend of every period, and the geo without a row named.
-  const { absent_geos, channel } = got.allocated;
-  assert.deepEqual([absent_geos, channel.flags], [[{ source: "impressions", geos: ["geo_05"] }], []]);
+  const { absentGeos, channel } = got.allocated;
+  assert.deepEqual([absentGeos, channel.flags], [[{ source: "impressions", geos: ["geo_05"] }], []]);
   assert.deepEqual(channel.media, d.media[1].map((row, g) => (g === 4 ? row.map(() => 0) : row)));
   sumRows(channel.spend).forEach((v, t) => assert.ok(close(v, d.spend[2][t])));
   // The media before the KPI: from the table into the model, its holdout and its groups.
   const { late } = got;
   const weeks = (series, first, last) => (isRows(series) ? series.map((row) => row.slice(first, last)) : series.slice(first, last));
-  assert.deepEqual(late.table.channels.map((c) => c.media_history), d.media.map((m) => weeks(m, 0, 10)));
+  assert.deepEqual(late.table.channels.map((c) => c.mediaHistory), d.media.map((m) => weeks(m, 0, 10)));
   assert.deepEqual(late.table.channels.map((c) => c.media), d.media.map((m) => weeks(m, 10)));
   const channels = NAMES.map((_, i) => ({ variable: "media", effect: "roi", spend: weeks(d.spend[i], 10), media: weeks(d.media[i], 10), frequency: null, mediaHistory: weeks(d.media[i], 0, 10) }));
   engine.build(e, { kpi: weeks(d.kpi, 10), population: d.population, controls: d.controls.map((c) => weeks(c, 10)), controlsPerCapita: [true, false], channels, periodsPerYear: WEEKS_PER_YEAR });

@@ -23,7 +23,7 @@ function runTrial(e, trial) {
   const model = modelOf(e, trial);
   const results = fullRun(e, model);
   const { spans } = trial;
-  const found = glue.spans(e, model.channels.length, spans.map((s) => [s.first, s.days]));
+  const found = glue.spans(e, model.channels.length, spans.map((s) => ({ first: s.first, periods: s.days })));
   const rows = [];
   spans.forEach((s, j) => {
     trial.span_truth[j].channels.forEach((truth, i) => {

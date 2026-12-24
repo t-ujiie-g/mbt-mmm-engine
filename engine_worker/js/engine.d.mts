@@ -3,7 +3,7 @@
 
 type Exports = WebAssembly.Exports;
 type Series = ArrayLike<number>;
-type Pair = [number, number];
+type Days = { first: number; days: number };
 
 export interface Summary {
   mean: number;
@@ -25,27 +25,27 @@ export interface PlanValues {
 }
 
 export interface Config {
-  n_knots: number;
-  fourier_order: number;
+  nKnots: number;
+  fourierOrder: number;
   period: number;
-  max_lag: number;
-  season_sd?: number;
-  season_power?: number;
-  group_rho?: number;
-  first_weekday?: number;
+  maxLag: number;
+  seasonSd?: number;
+  seasonPower?: number;
+  groupRho?: number;
+  firstWeekday?: number;
 }
 
 export interface PriorValues {
-  roi_mu: number;
-  roi_sd: number;
-  share_a: number;
-  share_b: number;
-  alpha_a: number;
-  alpha_b: number;
-  ec_mu: number;
-  ec_sd: number;
-  slope_mu: number;
-  slope_sd: number;
+  roiMu: number;
+  roiSd: number;
+  shareA: number;
+  shareB: number;
+  alphaA: number;
+  alphaB: number;
+  ecMu: number;
+  ecSd: number;
+  slopeMu: number;
+  slopeSd: number;
 }
 
 // A series of a model: one of `T` values for the country, or a row of them per geo.
@@ -84,8 +84,9 @@ export function priorSteps(e: Exports): unknown;
 export function roiPriorFromRange(e: Exports, low: number, high: number): unknown;
 export function roiPriorFromEstimate(e: Exports, estimate: number, standardError: number): unknown;
 export function paidTotalPrior(e: Exports, kpiTotal: number, spendTotals: number[]): unknown;
-export function roiPriorReading(e: Exports, prior: { roi_mu: number; roi_sd: number }, value?: number): unknown;
+export function roiPriorReading(e: Exports, prior: { roiMu: number; roiSd: number }, value?: number): unknown;
 export function defaultConfig(e: Exports, nTimes: number, periodsPerYear: number): Config;
+export function configOf(e: Exports, model: ModelValues, T: number): Config;
 export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number): unknown;
 export function controlCorrelations(e: Exports, kpi: number[], controls: number[][]): unknown;
 export function calendarShare(e: Exports, series: Series, periodsPerYear: number): number;
@@ -120,11 +121,11 @@ export function reallocate(
 export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }, J?: number): { expected: Summary[] };
 // `nextMove` and `eventEffect` take a national model only.
 export function nextMove(e: Exports, K: number, C: number, plan: PlanValues & { seed: number }, J?: number): unknown;
-export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Pair[]; seed: number }): unknown;
+export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Days[]; seed: number }): unknown;
 export function eventPace(e: Exports, series: Series, start: number): number;
-export function checkWindows(e: Exports, start: number, length: number, declared: Pair[], periodsPerYear: number): number[];
-export function eventLabel(e: Exports, nTimes: number, periodsPerYear: number, checks: Pair[], kpiLike?: boolean): unknown;
-export function spans(e: Exports, C: number, spans: Pair[], J?: number): unknown;
+export function checkWindows(e: Exports, start: number, length: number, declared: Days[], periodsPerYear: number): number[];
+export function eventLabel(e: Exports, nTimes: number, periodsPerYear: number, checks: Pick<Summary, "q05" | "q95">[], kpiLike?: boolean): unknown;
+export function spans(e: Exports, C: number, spans: { first: number; periods: number }[], J?: number): unknown;
 export function periodCurves(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function periodTrial(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function fit(e: Exports, T: number): { fitted: Float64Array; metrics: unknown };

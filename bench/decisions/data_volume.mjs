@@ -13,9 +13,9 @@ const RANK = { low: 0, medium: 1, high: 2 };
 // The ways of counting K, from a run's baseline config. `shrunk` counts the pair of order k as
 // its prior scale relative to the first pair's, k^-season_power ("Priors": Normal(0, s0 / k^p)).
 const COUNTS = {
-  current: (c) => c.n_knots + 2 * c.fourier_order,
-  shrunk: (c) => c.n_knots + 2 * Array.from({ length: c.fourier_order }, (_, k) => (k + 1) ** -c.season_power).reduce((a, b) => a + b, 0),
-  no_season: (c) => c.n_knots,
+  current: (c) => c.nKnots + 2 * c.fourierOrder,
+  shrunk: (c) => c.nKnots + 2 * Array.from({ length: c.fourierOrder }, (_, k) => (k + 1) ** -c.seasonPower).reduce((a, b) => a + b, 0),
+  no_season: (c) => c.nKnots,
   no_rule: () => null,
 };
 
@@ -25,8 +25,8 @@ function run(e, model) {
   return {
     periods: model.kpi.length,
     config,
-    data_level: results.run.data_level,
-    points_per_effect: results.run.points_per_effect,
+    data_level: results.run.dataLevel,
+    points_per_effect: results.run.pointsPerEffect,
     channels: results.channels.map((c) => ({ roi: { q05: c.roi.q05, q50: c.roi.q50, q95: c.roi.q95 }, label: c.reliability.label, flags: c.reliability.flags })),
     all: { q05: results.layers.all.roi.q05, q50: results.layers.all.roi.q50, q95: results.layers.all.roi.q95 },
   };

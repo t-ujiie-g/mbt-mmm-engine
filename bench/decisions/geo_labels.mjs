@@ -63,10 +63,10 @@ function runTrial(e, trial) {
   const C = trial.channels.length;
   const national = modelOf(e, { ...trial, kpi: trial.national_kpi, spend: trial.national_spend });
   const config = glue.defaultConfig(e, trial.weeks, trial.periods_per_year);
-  const columns = config.n_knots + 2 * config.fourier_order;
+  const columns = config.nKnots + 2 * config.fourierOrder;
   const kpiTotal = sum(trial.national_kpi);
   const spendTotals = trial.national_spend.map(sum);
-  const roiSd = Array(C).fill(glue.defaultPriors(e, "media").roi_sd);
+  const roiSd = Array(C).fill(glue.defaultPriors(e, "media").roiSd);
 
   const done = sample(e, national, sampler);
   const results = summarised(e, national, done.chains);

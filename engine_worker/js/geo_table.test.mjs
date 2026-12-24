@@ -10,7 +10,7 @@ import { ERRORS } from "./codes.mjs";
 import { build, quick } from "./engine.mjs";
 import { readOutput, writeBytes, writeInput } from "./host.mjs";
 import { packGeoSpec, packSpec, prepareGeo, readGeos, splitGeos } from "./table.mjs";
-import { assertTable, csvRows, engine, quoted, readCsv, splitInput } from "./testing.mjs";
+import { assertTable, csvRows, engine, quoted, readCsv, specOf, splitInput } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 const geoGolden = readGolden("prepare_geo.json");
@@ -22,7 +22,7 @@ function geoColumn(cells) {
   return { names, index: cells.map((cell) => at.get(cell)) };
 }
 
-const geoSpec = (spec) => ({ ...spec, sources: spec.sources.map((s) => ({ ...s, geos: s.geos ? geoColumn(s.geos) : null })) });
+const geoSpec = (spec) => ({ ...specOf(spec), sources: spec.sources.map((s) => ({ ...s, geos: s.geos ? geoColumn(s.geos) : null })) });
 
 // A series of a geo table in layout order, whatever its rows.
 const flat = (series) => series?.flat() ?? null;
@@ -30,7 +30,7 @@ const flat = (series) => series?.flat() ?? null;
 test("the tables of prepare_geo.json are made as there, series within 1e-12", () => {
   for (const [name, { spec, table: want }] of Object.entries(geoGolden.tables)) {
     const { table, ...head } = prepareGeo(engine, geoSpec(spec));
-    assert.deepEqual(head, { geos: want.geos, population: want.population, ignored_population: want.ignored_population, ignored_population_count: want.ignored_population_count, absent_geos: want.absent_geos }, name);
+    assert.deepEqual(head, { geos: want.geos, population: want.population, ignoredPopulation: want.ignored_population, ignoredPopulationCount: want.ignored_population_count, absentGeos: want.absent_geos }, name);
     const G = want.geos.length;
     if (G > 0) {
       const T = table.starts.length;
@@ -40,7 +40,7 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       // A national channel is one series, any other a row per geo.
       for (const c of table.channels) assert.equal(c.spend.length, c.flags.includes("national_only") ? T : G, c.name);
       // So is its media before the KPI, as long in every geo and for every channel.
-      const before = (c) => (c.flags.includes("national_only") ? [c.media_history] : c.media_history).map((row) => row.length);
+      const before = (c) => (c.flags.includes("national_only") ? [c.mediaHistory] : c.mediaHistory).map((row) => row.length);
       assert.ok(new Set(table.channels.flatMap(before)).size <= 1, name);
       assert.deepEqual(table.channels.flatMap((c, i) => (c.flags.includes("national_only") ? [i] : [])), want.national_only);
     }
@@ -48,9 +48,9 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       ...c,
       spend: flat(c.spend),
       media: flat(c.media),
-      media_history: flat(c.media_history),
+      mediaHistory: flat(c.mediaHistory),
       frequency: flat(c.frequency),
-      frequency_history: flat(c.frequency_history),
+      frequencyHistory: flat(c.frequencyHistory),
       flags: c.flags.filter((f) => f !== "national_only"),
     }));
     const controls = table.controls.map((c) => ({ ...c, values: flat(c.values) }));
@@ -172,12 +172,12 @@ test("the files of geo_small through the entry alone: read, prepared and modelle
     ...sourcesOf("_national", { tv: "spend", holiday: "control" }),
   ];
   const people = file("_population");
-  const { geos, population, ignored_population, table } = prepareGeo(engine, {
+  const { geos, population, ignoredPopulation, table } = prepareGeo(engine, {
     sources,
     channels: ["search", "social", "tv"].map(channel),
     controls: [
-      { source: "temperature", mean: true, search_volume: false },
-      { source: "holiday", mean: false, search_volume: false },
+      { source: "temperature", mean: true, searchVolume: false },
+      { source: "holiday", mean: false, searchVolume: false },
     ],
     intervals: [],
     population: { geos: people.geos.names, values: people.numbers("population") },
@@ -186,7 +186,7 @@ test("the files of geo_small through the entry alone: read, prepared and modelle
   });
   const description = readGolden("geo.json").geo_small;
   const d = readGeoDataset("geo_small", description);
-  assert.deepEqual([geos, population, ignored_population], [d.geos, d.population, []]);
+  assert.deepEqual([geos, population, ignoredPopulation], [d.geos, d.population, []]);
   assert.deepEqual(table.kpi, d.kpi);
   assert.deepEqual(table.channels.map((c) => c.spend), d.spend);
   assert.deepEqual(table.channels.map((c) => c.media), d.media);
@@ -200,7 +200,7 @@ test("the files of geo_small through the entry alone: read, prepared and modelle
     population,
     controls: table.controls.map((c) => c.values),
     channels: channels.map((c, i) => ({ ...c, priors: d.channels[i].priors })),
-    periodsPerYear: table.periods_per_year,
+    periodsPerYear: table.periodsPerYear,
     config: fixtureConfig(T, WEEKS_PER_YEAR),
     kpiValue: d.kpi_value,
   });

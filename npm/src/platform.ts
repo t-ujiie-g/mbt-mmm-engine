@@ -8,7 +8,7 @@ export type EngineWorker = Pick<Worker, "onmessage" | "onerror" | "onmessageerro
 export const defaultWorkerUrl = () => new URL("./worker.js", import.meta.url);
 
 /** What a relative URL given to `Engine.start` is relative to. */
-export const baseUrl = (): string => document.baseURI;
+export const baseUrl = (): string => globalThis.document?.baseURI ?? location.href;
 
 export const startWorker = (url: URL): EngineWorker => new Worker(url, { type: "module" });
 

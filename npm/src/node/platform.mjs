@@ -11,7 +11,8 @@ export const baseUrl = () => pathToFileURL(`${process.cwd()}/`).href;
 export const compileEngine = async (url) => WebAssembly.compile(await readFile(url));
 
 export function startWorker(url) {
-  const thread = new Worker(url);
+  // The flags of the program's own process (a loader, `--input-type`) are not the worker's.
+  const thread = new Worker(url, { execArgv: [] });
   const worker = {
     onmessage: null,
     onerror: null,
