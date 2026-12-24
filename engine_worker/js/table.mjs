@@ -109,6 +109,12 @@ function putSpec(p, spec) {
   }
   p.i32(spec.controls.length);
   for (const c of spec.controls) p.string(c.source).flag(c.mean).flag(c.search_volume);
+  const mediators = spec.mediators ?? [];
+  p.i32(mediators.length);
+  for (const m of mediators) {
+    p.string(m.source).flag(m.moved_by != null);
+    if (m.moved_by != null) p.strings(m.moved_by);
+  }
   p.i32(spec.intervals.length);
   for (const i of spec.intervals) {
     p.string(i.name).i32(i.ranges.length);
@@ -167,6 +173,7 @@ function takePrepared(u) {
       spend_without_delivery: c.i32s(),
     })),
     controls: u.list((c) => ({ name: c.string(), values: c.f64s() })),
+    mediators: u.list((m) => ({ name: m.string(), values: m.f64s(), history: m.f64s(), moved_by: m.strings() })),
     left_out: u.strings(),
     dropped_days: u.list((d) => ({ source: d.string(), days: d.i32() })),
     spread: u.strings(),
@@ -212,6 +219,10 @@ function unpackPreparedGeo(bytesOf) {
         };
       }),
       controls: table.controls.map((c) => ({ ...c, values: rows(c.values, c.values.length === table.starts.length) })),
+      mediators: table.mediators.map((m) => {
+        const national = m.values.length === table.starts.length;
+        return { ...m, values: rows(m.values, national), history: rows(m.history, national) };
+      }),
     },
   };
 }

@@ -295,22 +295,24 @@ test("a packed spec that is cut short, too long or of an unknown role is refused
 });
 
 test("a spec of the smallest items there can be is read whole, and refused by the preparation, not as input", () => {
-  // `sources` sources, `channels` channels, `controls` controls and `intervals` intervals, each
+  // `sources` sources, `channels` channels, `controls` controls, `mediators` mediators and `intervals` intervals, each
   // of empty strings, no values and false flags, then the KPI's flag and the flag of a model of
   // days: the fewest bytes each can take.
-  const spec = (sources, channels, controls, intervals) => {
+  const spec = (sources, channels, controls, mediators, intervals) => {
     const p = new Packer().i32(sources);
     for (let i = 0; i < sources; i++) p.string("").u8(0).u8(0).i32s([]).f64s([]);
     p.i32(channels);
     for (let i = 0; i < channels; i++) p.string("").i32(0).i32(0).flag(false).flag(false).string("").flag(false);
     p.i32(controls);
     for (let i = 0; i < controls; i++) p.string("").flag(false).flag(false);
+    p.i32(mediators);
+    for (let i = 0; i < mediators; i++) p.string("").flag(false);
     p.i32(intervals);
     for (let i = 0; i < intervals; i++) p.string("").i32(0);
     return p.flag(false).flag(false).bytes();
   };
   // Enough of each that a count bound one byte larger per item would refuse them.
-  for (const counts of [[13, 0, 0, 0], [0, 14, 0, 0], [0, 0, 5, 0], [0, 0, 0, 1]]) {
+  for (const counts of [[13, 0, 0, 0, 0], [0, 14, 0, 0, 0], [0, 0, 5, 0, 0], [0, 0, 0, 5, 0], [0, 0, 0, 0, 1]]) {
     writeBytes(engine, spec(...counts));
     assert.equal(engine.mmm_prepare(), ERROR_PREPARE, String(counts));
   }

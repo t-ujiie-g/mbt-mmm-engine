@@ -52,6 +52,7 @@ export interface PriorValues {
 export type GeoSeries = Series | Series[];
 
 export interface ChannelValues {
+  name?: string;
   variable: string;
   effect: string;
   spend: GeoSeries;
@@ -99,13 +100,15 @@ export function chain(
   step?: number,
 ): ChainDraws & { step: number };
 export function pool(e: Exports, chains: ChainDraws[]): void;
+export function poolRun(e: Exports, model: ModelValues, chains: ChainDraws[], mediators?: { model: ModelValues; chains: ChainDraws[]; movedBy: number[] }[]): void;
 export function summarise(
   e: Exports,
   chains: ChainDraws[],
   multipliers: number[],
   T: number,
   C: number,
-): { channels: { name?: string; contribution: Summary; roi: Summary; share: Summary }[]; layers?: unknown };
+  J?: number,
+): { channels: { name?: string; contribution: Summary; roi: Summary; share: Summary }[]; mediators: { name?: string }[]; layers?: unknown };
 export function layers(e: Exports, groupOf: number[], C: number): unknown;
 export function defaultReallocation(e: Exports): { range: number; steps: number };
 export function reallocate(
@@ -114,17 +117,18 @@ export function reallocate(
   options?: { budget?: number | null; lower?: number[] | null; upper?: number[] | null; steps?: number | null },
 ): { channels: { name?: string }[] };
 // The plan of a geo model is the country's: one series per channel, a control per geo at null.
-export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }): { expected: Summary[] };
+export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }, J?: number): { expected: Summary[] };
 // `nextMove` and `eventEffect` take a national model only.
-export function nextMove(e: Exports, K: number, C: number, plan: PlanValues & { seed: number }): unknown;
+export function nextMove(e: Exports, K: number, C: number, plan: PlanValues & { seed: number }, J?: number): unknown;
 export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Pair[]; seed: number }): unknown;
 export function eventPace(e: Exports, series: Series, start: number): number;
 export function checkWindows(e: Exports, start: number, length: number, declared: Pair[], periodsPerYear: number): number[];
 export function eventLabel(e: Exports, nTimes: number, periodsPerYear: number, checks: Pair[], kpiLike?: boolean): unknown;
-export function spans(e: Exports, C: number, spans: Pair[]): unknown;
+export function spans(e: Exports, C: number, spans: Pair[], J?: number): unknown;
 export function periodCurves(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function periodTrial(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function fit(e: Exports, T: number): { fitted: Float64Array; metrics: unknown };
 export function fitMetrics(e: Exports, actual: Series, fitted: Series): unknown;
-export function heldOut(e: Exports, actual: Pick<ModelValues, "kpi" | "controls" | "channels">): Float64Array<ArrayBuffer>;
+type Happened = Pick<ModelValues, "kpi" | "controls" | "channels">;
+export function heldOut(e: Exports, actual: Happened, mediators?: Happened[]): Float64Array<ArrayBuffer>;
 export function holdoutLength(e: Exports, nTimes: number): number;

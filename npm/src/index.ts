@@ -4,7 +4,7 @@ import { WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
-import { chainsOf, labelsOf, plain, planMessage } from "./model.ts";
+import { drawsOf, labelsOf, plain, planMessage } from "./model.ts";
 import { RunProgress } from "./progress.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
@@ -36,12 +36,17 @@ import type {
   ReallocationOptions,
   Results,
   RoiPrior,
+  PartResults,
+  Parts,
   Span,
+  SpanPart,
   SpanResults,
+  Summary,
   PeriodCurve,
   PeriodTrial,
   RoiPriorReading,
   Run,
+  RunDraws,
   SampleOptions,
   Spec,
   Split,
@@ -71,6 +76,15 @@ export interface EngineOptions {
   /** The engine wasm itself, compiled or as bytes, for a page that may not fetch it. */
   wasm?: WebAssembly.Module | BufferSource;
 }
+
+/** What the worker finds of spans: `SpanResults` without the labels of the run. */
+type SpansFound = {
+  kpi: number;
+  spend: number[];
+  baseline: Summary;
+  own: Summary[];
+  channels: (Omit<SpanPart, "label"> & { parts: Parts<Omit<SpanPart, "label">> | null })[];
+}[];
 
 /** A run of the sampler: its progress as an async iterator (any number at once), its run as a promise, and a way to stop it. */
 export interface Sampling extends AsyncIterable<Progress> {
@@ -186,33 +200,39 @@ export class Engine {
   }
 
   /**
-   * Samples the model, one worker per chain, and summarises the chains. Iterate it for progress;
-   * `result` gives the run; `cancel()` or `signal` stops every chain at once, and `result` rejects
-   * with `CancelledError`.
+   * Samples the model, then those of its mediators, one worker per chain, and summarises the chains.
+   * Iterate it for progress; `result` gives the run, and rejects with `CancelledError` once `cancel()`
+   * or `signal` has stopped every chain.
    */
   sample(model: AnyModel, options: SampleOptions): Sampling {
     const settings = samplerSettings(options);
     const multipliers = settings.multipliers;
-    const message = plain(model);
+    const plainModel = plain(model);
+    const names = (model.mediators ?? []).map((m) => m.name);
     const total = settings.warmup + settings.draws;
-    const progress = new RunProgress(settings.chains, total);
+    const progress = new RunProgress(settings.chains, total * (1 + names.length));
     const workers = Array.from({ length: settings.chains }, () => new WorkerClient(this.#workerUrl, this.#module));
     const cancel = () => workers.forEach((w) => w.stop("the run was cancelled"));
     if (options.signal?.aborted) cancel();
     options.signal?.addEventListener("abort", cancel, { once: true });
     const result = (async (): Promise<Run> => {
       try {
-        const chains = await Promise.all(
-          workers.map((w, chain) =>
-            w.call<Chain>("chain", { model: message, settings: { seed: settings.seed, chain, warmup: settings.warmup, draws: settings.draws, targetAccept: settings.targetAccept } }, [], (done) =>
-              progress.update(chain, done),
-            ),
-          ),
-        );
+        // The chains of part 0, the outcome model, then of each mediator's.
+        const sampled: Chain[][] = [0, ...names].map(() => []);
+        const { seed, warmup, draws, targetAccept } = settings;
+        const chainsOfWorker = async (w: WorkerClient, k: number) => {
+          for (const [part, chains] of sampled.entries()) {
+            const stream = part * settings.chains + k;
+            const message = { model: plainModel, part, settings: { seed, chain: stream, warmup, draws, targetAccept } };
+            chains[k] = await w.call<Chain>("chain", message, [], (done) => progress.update(k, part * total + done));
+          }
+        };
+        await Promise.all(workers.map(chainsOfWorker));
         workers.forEach((w) => w.stop("finished"));
-        const copies = chains.map((c) => ({ draws: c.draws.slice(), divergent: c.divergent }));
-        const results = await this.#worker().call<Results>("summarise", { model: message, chains: copies, multipliers }, copies.map((c) => c.draws.buffer));
-        return { chains, results };
+        const [chains, ...others] = sampled;
+        const run = { chains, mediators: others.map((of) => ({ chains: of })) };
+        const summary = await this.#worker().call<{ results: Results; mediators: Results[] }>("summarise", { model: plainModel, ...drawsOf(run), multipliers });
+        return { chains, results: summary.results, mediators: names.map((name, j) => ({ name, chains: others[j], results: summary.mediators[j] })) };
       } finally {
         cancel();
         options.signal?.removeEventListener("abort", cancel);
@@ -290,14 +310,14 @@ export class Engine {
    * The spend of each channel that gives the most KPI for a budget, over the draws of `run` of
    * `model` (MODEL.md "Budget reallocation").
    */
-  reallocate(model: AnyModel, run: Pick<Run, "chains">, options: ReallocationOptions = {}): Promise<Reallocation> {
-    return this.#worker().call("reallocate", { model: plain(model), chains: chainsOf(run), options });
+  reallocate(model: AnyModel, run: RunDraws, options: ReallocationOptions = {}): Promise<Reallocation> {
+    return this.#worker().call("reallocate", { model: plain(model), ...drawsOf(run), options });
   }
 
   /** The KPI expected over the periods of `plan`, after the data (MODEL.md "Forecast"). */
-  forecast(model: AnyModel, run: Pick<Run, "chains">, plan: Plan): Promise<Forecast> {
+  forecast(model: AnyModel, run: RunDraws, plan: Plan): Promise<Forecast> {
     const message = { ...planMessage(plan), noiseSeed: plan.noiseSeed ?? null };
-    return this.#worker().call("forecast", { model: plain(model), chains: chainsOf(run), plan: message });
+    return this.#worker().call("forecast", { model: plain(model), ...drawsOf(run), plan: message });
   }
 
   /**
@@ -305,10 +325,10 @@ export class Engine {
    * plan's periods were observed (MODEL.md "Next move"). Label a channel's prediction `nextMoveLabel`.
    * Rejects with `GeoModelError` for a geo model, whose next move is not offered.
    */
-  nextMoves(model: Model, run: Pick<Run, "chains">, plans: NextMovePlan[]): Promise<NextMove[]> {
+  nextMoves(model: Model, run: RunDraws, plans: NextMovePlan[]): Promise<NextMove[]> {
     if (isGeoModel(model)) return Promise.reject(new GeoModelError("nextMoves", "it is not offered for one"));
     const messages = plans.map((plan) => ({ ...planMessage(plan), seed: plan.seed }));
-    return this.#worker().call("nextMoves", { model: plain(model), chains: chainsOf(run), plans: messages });
+    return this.#worker().call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
   }
 
   /**
@@ -325,14 +345,23 @@ export class Engine {
    * What `run` says about each of `spans` of the periods of `model` (MODEL.md "Results over a
    * span"), each channel with its label in the run.
    */
-  async spans(model: AnyModel, run: Pick<Run, "chains" | "results">, spans: Span[]): Promise<SpanResults[]> {
-    const found: { kpi: number; spend: number[]; baseline: SpanResults["baseline"]; channels: Omit<SpanResults["channels"][number], "label">[] }[] = await this.#worker().call("spans", {
+  async spans(model: AnyModel, run: RunDraws & Pick<Run, "results">, spans: Span[]): Promise<SpanResults[]> {
+    const found: SpansFound = await this.#worker().call("spans", {
       model: plain(model),
-      chains: chainsOf(run),
+      ...drawsOf(run),
       spans: spans.map((s) => [s.first, s.periods]),
     });
-    const labels = labelsOf(run);
-    return found.map((f, j) => ({ span: spans[j], kpi: f.kpi, spend: f.spend, baseline: f.baseline, channels: f.channels.map((c, i) => ({ ...c, label: labels[i] })) }));
+    const { channels, mediators } = run.results;
+    const labelled = (parts: Parts<Omit<SpanPart, "label">> | null, of: Parts<PartResults> | null) =>
+      parts && of && { direct: { ...parts.direct, label: of.direct.label }, mediators: of.mediators.map((part, j) => part && { ...parts.mediators[j]!, label: part.label }) };
+    return found.map(({ kpi, spend, baseline, own, channels: found }, k) => ({
+      span: spans[k],
+      kpi,
+      spend,
+      baseline,
+      mediators: own.map((summary, j) => ({ own: summary, label: mediators[j].reliability.label })),
+      channels: found.map((c, i) => ({ ...c, label: channels[i].reliability.label, parts: labelled(c.parts, channels[i].parts) })),
+    }));
   }
 
   /**
@@ -340,10 +369,10 @@ export class Engine {
    * each of `multipliers`, with its label in `run` (MODEL.md "Response curves over periods"). Two
    * sets changed at once are one call with both, never two curves added.
    */
-  async periodCurves(model: AnyModel, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
+  async periodCurves(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
     const found: Omit<PeriodCurve, "label">[] = await this.#worker().call("periodCurves", {
       model: plain(model),
-      chains: chainsOf(run),
+      ...drawsOf(run),
       periods: [...periods],
       multipliers: [...multipliers],
     });
@@ -356,10 +385,10 @@ export class Engine {
    * amount over the present one), with each channel's label in `run` (MODEL.md "Response curves
    * over periods", "Trying amounts").
    */
-  async periodTrial(model: AnyModel, run: Pick<Run, "chains" | "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
+  async periodTrial(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
     const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#worker().call("periodTrial", {
       model: plain(model),
-      chains: chainsOf(run),
+      ...drawsOf(run),
       periods: [...periods],
       multipliers: [...multipliers],
     });
@@ -368,8 +397,8 @@ export class Engine {
   }
 
   /** How well `run` fits the data of `model` (MODEL.md "Model comparison"). */
-  fit(model: AnyModel, run: Pick<Run, "chains">): Promise<Fit> {
-    return this.#worker().call("fit", { model: plain(model), chains: chainsOf(run) });
+  fit(model: AnyModel, run: RunDraws): Promise<Fit> {
+    return this.#worker().call("fit", { model: plain(model), ...drawsOf(run) });
   }
 
   /**
@@ -385,9 +414,9 @@ export class Engine {
    * How well `run`, a run of `holdout.model`, predicts the periods `model` holds out, from their
    * actual media, frequency and controls.
    */
-  holdoutFit<M extends AnyModel>(model: M, holdout: Holdout<M>, run: Pick<Run, "chains">): Promise<Fit> {
+  holdoutFit<M extends AnyModel>(model: M, holdout: Holdout<M>, run: RunDraws): Promise<Fit> {
     const message = { length: holdout.length, model: plain(holdout.model) };
-    return this.#worker().call("holdoutFit", { model: plain(model), holdout: message, chains: chainsOf(run) });
+    return this.#worker().call("holdoutFit", { model: plain(model), holdout: message, ...drawsOf(run) });
   }
 
   /** Stops every worker of this engine. */

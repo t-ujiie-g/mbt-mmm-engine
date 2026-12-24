@@ -36,9 +36,16 @@ let inputs : Inputs = {
 }
 
 ///|
-/// Forgets the dataset, its model and every run on it.
+/// Forgets the dataset, its model, every run on it and the mediators kept.
 #export_name("mmm_reset")
 pub fn reset() -> Unit {
+  forget_dataset()
+  kept.clear()
+}
+
+///|
+/// Forgets the dataset, its model and every run on it, but not the mediators kept.
+fn forget_dataset() -> Unit {
   inputs.kpi.clear()
   inputs.population = []
   inputs.controls.clear()
@@ -55,12 +62,12 @@ pub fn reset() -> Unit {
 }
 
 ///|
-/// Takes the input, `n_geos` rows of `T` f64s, as the KPI of each geo and starts a new dataset; 1
-/// geo is a national model. Returns `T`, or `ERROR_INPUT` for an input that is not such rows or
+/// Takes the input, `n_geos` rows of `T` f64s, as the KPI of each geo and starts a new dataset,
+/// beside the mediators kept; 1 geo is a national model. Returns `T`, or `ERROR_INPUT` for an input that is not such rows or
 /// more than `MAX_GEOS` geos.
 #export_name("mmm_set_kpi")
 pub fn set_kpi(n_geos : Int32) -> Int32 {
-  reset()
+  forget_dataset()
   let values = @wasmio.input_f64s()
   guard n_geos >= 1 &&
     n_geos <= @model.MAX_GEOS &&

@@ -50,7 +50,17 @@ fn geo_table(
       None => left_out.push(channel.name)
     }
   }
-  let (channels, history) = with_history(spec, kept, starts, period)
+  let mediators = spec.mediators.map(mediator => {
+    let projects = if find_file(files, mediator.source) is Some(_) {
+      specs.mapi((g, one) => (Some(geos[g]), one))
+    } else {
+      [(None, spec)]
+    }
+    KeptMediator::new(mediator, projects, kept, starts, period)
+  })
+  let (channels, mediators, history) = with_history(
+    spec, kept, mediators, starts, period,
+  )
   let controls : Array[PreparedControl] = spec.controls.map(control => {
     let values = if find_file(files, control.source) is Some(_) {
       specs
@@ -74,6 +84,7 @@ fn geo_table(
     kpi~,
     channels~,
     controls~,
+    mediators~,
     left_out~,
   )
   (table, national_only)

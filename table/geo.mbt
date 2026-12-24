@@ -184,8 +184,8 @@ fn mean_controls(
 
 ///|
 /// The geos of the project, those of the KPI in order of appearance, or none for the country of a
-/// KPI without a `geo` column. A source that names another geo is refused, and so is a control that
-/// lacks one; an activity that lacks one is 0 there.
+/// KPI without a `geo` column. A source that names another geo is refused, and so is a control or a
+/// mediator that lacks one; an activity that lacks one is 0 there.
 fn project_geos(
   kpi : Source,
   used : Array[Source],
@@ -211,8 +211,8 @@ fn project_geos(
       raise refuse(UnknownGeo, source=source.name, geos=unknown)
     }
     let absent = file.absent(geos)
-    if absent.length() > 0 && source.role is Control {
-      raise refuse(MissingControl, source=source.name, geos=absent)
+    if absent.length() > 0 && source.role.missing() is Some(kind) {
+      raise refuse(kind, source=source.name, geos=absent)
     }
   }
   geos

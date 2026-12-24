@@ -27,7 +27,12 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
       None => left_out.push(channel.name)
     }
   }
-  let (channels, history) = with_history(spec, kept, starts, period)
+  let mediators = spec.mediators.map(mediator => {
+    KeptMediator::new(mediator, [(None, spec)], kept, starts, period)
+  })
+  let (channels, mediators, history) = with_history(
+    spec, kept, mediators, starts, period,
+  )
   let controls = prepare_controls(spec, starts, period)
   assembled(
     spec,
@@ -38,6 +43,7 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     kpi=kpi_values,
     channels~,
     controls~,
+    mediators~,
     left_out~,
   )
 }
@@ -54,6 +60,7 @@ fn assembled(
   kpi~ : Array[Double],
   channels~ : Array[PreparedChannel],
   controls~ : Array[PreparedControl],
+  mediators~ : Array[PreparedMediator],
   left_out~ : Array[String],
 ) -> Prepared raise PrepareError {
   {
@@ -63,6 +70,7 @@ fn assembled(
     kpi,
     channels,
     controls,
+    mediators,
     left_out,
     dropped_days: dropped_days(used, starts, period, history),
     spread: spread(used, period),
@@ -91,7 +99,7 @@ fn the_kpi(sources : Array[Source]) -> Source raise PrepareError {
 }
 
 ///|
-/// The sources the channels and controls name, the KPI first, and the groups that bound the
+/// The sources the channels, controls and mediators name, the KPI first, and the groups that bound the
 /// kept periods: each source on its own, but the sources summed for one channel and role together.
 fn used_sources(
   spec : Spec,
@@ -112,6 +120,11 @@ fn used_sources(
     if source.role != Control {
       raise refuse(BadSource, source=control.source)
     }
+    used.push(source)
+    covered.push([source])
+  }
+  for mediator in spec.mediators {
+    let source = mediator_source(spec, mediator)
     used.push(source)
     covered.push([source])
   }

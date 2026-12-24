@@ -11,6 +11,7 @@ import { buildPackage, root } from "../lib/repo.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
+import { checkFunnel } from "./chromium_funnel.mjs";
 import { checkGeo } from "./chromium_geo.mjs";
 
 buildPackage();
@@ -23,6 +24,7 @@ const FILES = {
   "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>loading</title><script type="module" src="/page.js"></script>'],
   "/page.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_page.js"))],
   "/geo.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_geo_page.js"))],
+  "/funnel.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_funnel_page.js"))],
   "/dist/index.js": ["text/javascript", readFileSync(join(dist, "index.js"))],
   "/dist/worker.js": ["text/javascript", readFileSync(join(dist, "worker.js"))],
   "/dist/engine.wasm": ["application/wasm", readFileSync(join(dist, "engine.wasm"))],
@@ -236,6 +238,9 @@ try {
 
   await checkGeo(page, await instantiate(readFileSync(join(dist, "engine.wasm"))));
   console.log("the files of geo_small to the results of the country: identical to Node");
+
+  await checkFunnel(page, await instantiate(readFileSync(join(dist, "engine.wasm"))));
+  console.log("a file with two mediators to the results of the full funnel: identical to Node");
 
   // A model of days: a daily event trial prepared, and its event evaluated with its check windows.
   const trial = JSON.parse(readFileSync(join(root, "bench/fixtures/synthetic/event_base_large_0.json"), "utf8"));

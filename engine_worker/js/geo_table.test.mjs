@@ -54,7 +54,8 @@ test("the tables of prepare_geo.json are made as there, series within 1e-12", ()
       flags: c.flags.filter((f) => f !== "national_only"),
     }));
     const controls = table.controls.map((c) => ({ ...c, values: flat(c.values) }));
-    assertTable(name, { ...table, kpi: flat(table.kpi), channels, controls }, want.table);
+    const mediators = table.mediators.map((m) => ({ ...m, values: flat(m.values), history: flat(m.history) }));
+    assertTable(name, { ...table, kpi: flat(table.kpi), channels, controls, mediators }, want.table);
   }
 });
 

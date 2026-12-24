@@ -184,6 +184,10 @@ export function assertTable(name, got, want) {
   });
   assert.deepEqual(got.controls.map((c) => c.name), want.controls.map((c) => c.name));
   got.controls.forEach((ctl, j) => assert.ok(closeSeries(ctl.values, want.controls[j].values), `${name} ${ctl.name}`));
+  assert.deepEqual(got.mediators.map((m) => [m.name, m.moved_by]), want.mediators.map((m) => [m.name, m.moved_by]), name);
+  got.mediators.forEach((m, j) => {
+    for (const key of ["values", "history"]) assert.ok(closeSeries(m[key], want.mediators[j][key]), `${name} ${m.name} ${key}`);
+  });
   assert.deepEqual(got.left_out, want.left_out);
   assert.deepEqual(Object.fromEntries(got.dropped_days.map((d) => [d.source, d.days])), want.dropped_days);
   assert.deepEqual(got.spread, want.spread);

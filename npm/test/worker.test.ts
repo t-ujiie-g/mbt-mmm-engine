@@ -29,7 +29,7 @@ test("each operation refuses arguments of another shape before they reach the en
   const config = { n_knots: 1, fourier_order: 0, period: 52, max_lag: 1 };
   const model = { kpi, controls: [], channels: [{ name: "a", variable: "media", effect: "roi", spend, media: spend, frequency: null }], periodsPerYear: 52, config };
   const { mode } = (await call("quickResults", { model })).value;
-  const run = { model, chains: [{ draws: Float64Array.from([...mode, ...mode]), divergent: 0 }] };
+  const run = { model, chains: [{ draws: Float64Array.from([...mode, ...mode]), divergent: 0 }], mediators: [] };
   const plan = { horizon: 1, controls: [], media: [[1]], frequency: null, actual: [9], segments: [[0, 1]], seed: 1 };
   const curve = { ...run, periods: [0, 1], multipliers: [1] };
   const window = { start: 500, length: 7, declared: [[0, 3]], periodsPerYear: 365.25 };

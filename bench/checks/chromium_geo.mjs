@@ -53,7 +53,7 @@ function inNode(e, d, spans) {
     quick: { mode, channels: atMode.channels.map((c, i) => ({ name: NAMES[i], contribution: c.contribution.mean, roi: c.roi.mean, share: c.share.mean })) },
     chains: chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
     results,
-    spans: engine.spans(e, C, spans).map((s) => ({ ...s, channels: s.channels.map((c, i) => ({ ...c, label: labels[i] })) })),
+    spans: engine.spans(e, C, spans).map(({ own, ...s }) => ({ ...s, mediators: own, channels: s.channels.map((c, i) => ({ ...c, label: labels[i] })) })),
     curves: engine.periodCurves(e, periods, [0, 1, 2]).map((c) => ({ ...c, label: labels[c.channel] })),
     trial: { ...trial, channels: trial.channels.map((c) => ({ ...c, label: labels[c.channel] })) },
     reallocation: { ...reallocation, channels: named(reallocation.channels) },

@@ -8,18 +8,22 @@ priv struct KeptChannel {
 }
 
 ///|
-/// The channels with their media before the kept periods (FORMATS.md "Data preparation", 11) and
-/// the first day used of each source it is read from (`_add_history` in `prepare_reference.py`).
-/// Each has as many periods of it as the longest, zeros in front.
+/// The channels and mediators with their values before the kept periods (FORMATS.md "Data
+/// preparation", 11) and the first day used of each source these are read from (`_add_history` in
+/// `prepare_reference.py`). Each has as many periods of them as the longest, zeros in front.
 fn with_history(
   spec : Spec,
   kept : Array[KeptChannel],
+  mediators : Array[KeptMediator],
   starts : Array[Int32],
   period : Granularity,
-) -> (Array[PreparedChannel], Array[(String, Int32)]) raise PrepareError {
+) -> (Array[PreparedChannel], Array[PreparedMediator], Array[(String, Int32)]) raise PrepareError {
   let used : Array[(String, Int32)] = []
-  let before = kept.map(one => {
-    let groups = variable_sources(spec, one.channel)
+  let sources = [
+    ..kept.map(one => variable_sources(spec, one.channel)),
+    ..mediators.map(one => [[find(spec.sources, one.prepared.name)]]),
+  ]
+  let before = sources.map(groups => {
     let mut first = joined_coverage(groups[0]).0
     for group in groups {
       let from = joined_coverage(group).0
@@ -42,11 +46,9 @@ fn with_history(
       most
     }
   })
+  let zeros = (past : Array[Int32]) => Array::make(longest - past.length(), 0.0)
   let channels = kept.mapi((c, one) => {
     let past = before[c]
-    let padded = (values : Array[Double]) => {
-      [..Array::make(longest - past.length(), 0.0), ..values]
-    }
     let media = []
     let frequency = []
     for project in one.projects {
@@ -56,9 +58,9 @@ fn with_history(
         Some(geo) => in_geo(geo, read)
         None => read()
       }
-      media.push_iter(padded(x).iter())
+      media.append([..zeros(past), ..x])
       if f is Some(f) {
-        frequency.push_iter(padded(f).iter())
+        frequency.append([..zeros(past), ..f])
       }
     }
     {
@@ -71,7 +73,15 @@ fn with_history(
       },
     }
   })
-  (channels, used)
+  let mediators = mediators.mapi((j, one) => {
+    let past = before[kept.length() + j]
+    let history = one
+      .rows(past, period)
+      .map(row => [..zeros(past), ..row])
+      .flatten()
+    { ..one.prepared, history, }
+  })
+  (channels, mediators, used)
 }
 
 ///|

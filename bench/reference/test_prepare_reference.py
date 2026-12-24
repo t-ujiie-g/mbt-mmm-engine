@@ -353,6 +353,21 @@ class Tables(unittest.TestCase):
             value, grad = model.logp_and_grad(model.quick_start(data), data)
             self.assertTrue(np.isfinite(value) and np.all(np.isfinite(grad)), name)
 
+    def test_mediators_are_prepared_as_the_sales_with_their_history(self):
+        spec = prepare_cases.searches_and_visits()
+        table = prep.prepare(spec)
+        searches, visits = table["mediators"]
+        weeks, by_day = [next(s["values"] for s in spec["sources"] if s["name"] == name) for name in ("searches", "visits")]
+        self.assertEqual((searches["history"], searches["values"]), (weeks[:6], weeks[6:]))
+        # Its file starts on a Saturday: the first whole week is the third before the sales.
+        self.assertEqual(visits["history"], [0.0] * 3 + [sum(by_day[2 + 7 * i : 9 + 7 * i]) for i in range(3)])
+        self.assertEqual({len(c["media_history"]) for c in table["channels"]}, {6})
+        # The channel left out is off the list; the default is every channel but the search for the brand.
+        self.assertEqual((searches["moved_by"], visits["moved_by"]), (["tv", "video"], ["tv", "video", "posts"]))
+        without = prep.prepare({**spec, "mediators": []})
+        self.assertEqual(without["mediators"], [])
+        self.assertEqual([c["media_history"][-4:] for c in table["channels"]], [c["media_history"][-4:] for c in without["channels"]])
+
     def test_every_refusal_has_its_kind(self):
         cases = prepare_cases.errors()
         for name, (kind, spec) in cases.items():
@@ -696,6 +711,18 @@ class Geography(unittest.TestCase):
             source["geos"] = ["東京"] * len(source["days"])
         made = prep.prepare_geo(spec)
         self.assertEqual((made["geos"], made["table"]), ([], prep.prepare(prepare_cases.weekly_sources())))
+
+    def test_a_mediator_has_a_series_per_geo_or_one_of_the_country(self):
+        table = prep.prepare_geo(prepare_cases.regional_searches())["table"]
+        country = prep.prepare_geo(prepare_cases.country_with_searches())["table"]
+        searches, visits = table["mediators"]
+        t, h = len(table["starts"]), len(visits["history"])
+        self.assertEqual((len(searches["values"]), len(searches["history"]), len(visits["values"])), (3 * t, 3 * h, t))
+        self.assertEqual(visits, country["mediators"][1])
+        for key, n in (("values", t), ("history", h)):
+            summed = np.array(searches[key]).reshape(3, n).sum(axis=0)
+            np.testing.assert_allclose(country["mediators"][0][key], summed, rtol=1e-14)
+        self.assertEqual(searches["moved_by"], ["search", "video"])
 
     def test_every_refusal_has_its_kind(self):
         cases = prepare_cases.geo_errors()

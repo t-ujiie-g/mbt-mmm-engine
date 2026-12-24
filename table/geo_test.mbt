@@ -148,7 +148,7 @@ fn geo_refusal(spec : @table.GeoSpec, max_geos : Int32) -> @table.PrepareError? 
 ///|
 test "prepare_geo makes the tables of prepare_geo.json" {
   let golden = geo_cases()
-  assert_eq(golden.tables.length(), 14)
+  assert_eq(golden.tables.length(), 16)
   for name, case in golden.tables {
     let got = @table.prepare_geo(
       geo_spec_of(case.spec),
@@ -170,7 +170,7 @@ test "prepare_geo makes the tables of prepare_geo.json" {
 ///|
 test "prepare_geo refuses every case of prepare_geo.json, naming the source, days and geos" {
   let golden = geo_cases()
-  assert_eq(golden.errors.length(), 47)
+  assert_eq(golden.errors.length(), 53)
   for name, case in golden.errors {
     guard geo_refusal(geo_spec_of(case.spec), golden.max_geos) is Some(error) else {
       fail("\{name} was not refused")
@@ -337,6 +337,7 @@ test "an error names the first MAX_REPORTED_ROWS geos" {
         },
       ],
       controls: [],
+      mediators: [],
       intervals: [],
       kpi_outcome: false,
       daily: false,

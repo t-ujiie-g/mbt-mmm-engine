@@ -75,7 +75,7 @@ fn GeoSource::join(
   }
   let days = by_day.map(rows => source.days[rows[0]])
   let values = by_day.map(rows => self.day_value(rows, weights))
-  if !is_activity(source.role) {
+  if source.role.missing() is Some(_) {
     return { ..source, days, values, }
   }
   // As in a split, a date of the file at which these geos have no row is a blank one.
@@ -85,12 +85,6 @@ fn GeoSource::join(
     filled[every_day.binary_search(day).unwrap_or(0)] = values[i]
   }
   { ..source, days: every_day, values: filled, }
-}
-
-///|
-/// Whether a blank or missing row of the role is zero activity (FORMATS.md "Data preparation", 7).
-fn is_activity(role : Role) -> Bool {
-  role is (Spend | Media | Reach | Frequency)
 }
 
 ///|
@@ -134,7 +128,7 @@ fn GeoSource::rows_by_day(
 
 ///|
 /// Refuses days that cannot be joined: two rows of one geo and day where rows are not summed (a
-/// mean, a reach, a frequency), and for the KPI and a control a day some of the geos have no row.
+/// mean, a reach, a frequency), and where that is not zero activity a day some of the geos lack.
 fn GeoSource::check_days(
   self : GeoSource,
   by_day : Array[Array[Int32]],
@@ -170,8 +164,7 @@ fn GeoSource::check_days(
   if (mean || source.role is (Reach | Frequency)) && repeated.length() > 0 {
     raise refuse(DuplicateDate, source=source.name, days=repeated)
   }
-  if !is_activity(source.role) && gaps.length() > 0 {
-    let kind = if source.role is Kpi { MissingKpi } else { MissingControl }
+  if source.role.missing() is Some(kind) && gaps.length() > 0 {
     let without = members.filter(geo => absent[geo]).map(geo => geos[geo])
     raise refuse(kind, source=source.name, days=gaps, geos=without)
   }
@@ -179,8 +172,8 @@ fn GeoSource::check_days(
 
 ///|
 /// The value of the rows of one day: their sum, or with `weights` (one per geo of the file) their
-/// weighted mean. Blank rows add nothing to an activity; in the KPI or a control one blank row
-/// makes the day blank.
+/// weighted mean. Blank rows add nothing to an activity; in another role one blank row makes the
+/// day blank.
 fn GeoSource::day_value(
   self : GeoSource,
   rows : Array[Int32],
@@ -191,7 +184,7 @@ fn GeoSource::day_value(
   let mut weight = 0.0
   for row in rows {
     guard self.source.values[row] is Some(value) else {
-      if is_activity(self.source.role) {
+      if self.source.role.missing() is None {
         continue
       }
       return None

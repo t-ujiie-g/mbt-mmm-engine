@@ -6,9 +6,10 @@
 /// default bounds. Returns the number of f64s, or a negative `ERROR_*`.
 #export_name("mmm_reallocate")
 pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
-  guard built.val is Some(b) && pooled.length() > 0 else { return ERROR_INPUT }
+  guard analysis() is Some({ b, draws, mediators, n_channels: c, .. }) else {
+    return ERROR_INPUT
+  }
   let bounds = @wasmio.input_f64s()
-  let c = b.media.length()
   guard bounds.length() == 0 || bounds.length() == 2 * c else {
     return ERROR_INPUT
   }
@@ -21,12 +22,13 @@ pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
     )
   }
   let found = @post.reallocate(
-    pooled_draws(),
+    draws,
     b.model,
     budget?=if budget.is_nan() { None } else { Some(budget) },
     lower?,
     upper?,
     steps~,
+    mediators~,
   ) catch {
     error => return plan_error_code(error)
   }

@@ -33,7 +33,7 @@ The user gives each column of each file one role; the tool proposes them from th
 | `frequency` | the average number of times each of them was reached |
 | `split` | a column whose values name channels (媒体, キャンペーン): the `spend` and `media` columns of the file are summed per value, one channel each |
 | `control` | something that moves the KPI and is not media (price, promotion, holiday flag, the volume of search queries). It is summed or averaged into periods, chosen with the role, and can be marked as **the volume of search queries** |
-| `mediator` | something counted between the advertising and the KPI, such as searches for the brand ("Mediators"; specified, not implemented yet) |
+| `mediator` | something counted between the advertising and the KPI, such as searches for the brand ("Mediators") |
 | `ignore` | everything else, the default for unrecognised columns |
 
 **A control that is the KPI again.** Once the table is prepared, a `control` column whose series is mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`: correlation with the KPI at least `KPI_LIKE_CORRELATION`, read by `controlCorrelations`) is set to `ignore`, with a mark that keeps its correlation and says why; the user can put it back, which the mark records, and it is then left as it is. A file of sales often holds units sold or orders beside them, and as a control such a column takes the advertising's effect into itself. The diagnosis before any run names a control that is still KPI-like, and every label of a run with it is low.
@@ -102,11 +102,11 @@ The input of a geo model (MODEL.md "Geography"). It is in the reference (`prepar
 
 ## Mediators
 
-The input of a full funnel (MODEL.md "Full funnel"). Specified 2026-12-23, **not in the preparation, its reference or the engine yet**; the exports and the worker messages are written here with the step that adds them.
+The input of a full funnel (MODEL.md "Full funnel"), decided 2026-12-23. It is in the reference (`prepare`, `prepare_geo`), in the engine's `table` and in the package: `Spec.mediators` to `PreparedTable.mediators`, from which `modelOf` makes `Model.mediators`. A project without a mediator is prepared as before.
 
-- **The `mediator` role**: a count between the advertising and the KPI, such as searches for the brand's name, visits or registrations. A project may have several; two columns of the role are two mediators. It is a sum. The same column cannot also be a `control` or a channel's: as a control it would hide what the advertising did through it.
-- **Prepared as the KPI is**: a blank or a missing date is refused (`missing_mediator`), a coarser row is spread over its days ("Data preparation" 4), and its dates count for the periods kept (3). A negative value is refused (`negative`). A mediator that is the same in every kept period is refused (`constant_mediator`): nothing can be learnt of what moves it.
-- **History**: its values before the kept periods are used as a channel's are (11).
+- **The `mediator` role**: a count between the advertising and the KPI, such as searches for the brand's name, visits or registrations. A project may have several; two columns of the role are two mediators. It is a sum. The same column cannot also be a `control` or a channel's: as a control it would hide what the advertising did through it. A mediator that names a column of another role, or a column given twice, is refused (`bad_mediator`).
+- **Prepared as the KPI is**: a blank or a missing date is refused (`missing_mediator`), a coarser row is spread over its days ("Data preparation" 4), and its dates count for the periods kept (3). A negative value is refused (`negative`). A mediator that is the same in every kept period, in each geo when it has a series per geo, is refused (`constant_mediator`): nothing can be learnt of what moves it.
+- **History**: its values before the kept periods are used as a channel's are (11), and count for the number of periods every history has.
 - **Which channels move it**: per mediator a list of channels, given by the user. Until they choose, every channel but those of `DEMAND_KINDS`. A channel left out of the model (8) is taken off the lists; a name that is no channel is refused (`bad_mediator`).
 - **Geos**: a mediator with a `geo` column has the geos of the KPI, and one without a row is refused as in the KPI. Without a `geo` column it is national and accepted: its model is the national one, on the table of the country ("To the country"), whose populations are needed for a mean-control of several geos. Geos put together are summed.
 
@@ -120,7 +120,7 @@ The package writes tables of an application as CSV with `toCsv`: comma-separated
 
 ## Engine exports
 
-What `engine_worker` exports to the worker glue (`engine_worker/js/host.mjs`). The wasm imports nothing and exports its memory as `memory`. Every number crosses as an f64 in linear memory: the host asks `mmm_input(bytes)` for room and writes the input there, little-endian; an export that writes reads it from `mmm_output()` and returns how many f64s it wrote. Input is at most 256 MiB and output at most 512 MiB (`wasmio`); the glue refuses to pack more input with a `RangeError` that says so. One instance holds one dataset, its model and one chain. A model of geos is sampled by the same chain exports; the exports after a run (from `mmm_pool_chain` on) take it too and write the results of the country (MODEL.md "Results of a geo model"), with `T` the periods and `C` the channels: a plan, a span or a set of periods is the country's, and the labels are read by the rules of a geo model (MODEL.md "Reliability labels of a geo model"). `mmm_next_move` and `mmm_event_effect` take a national model only and answer `ERROR_INPUT` for a geo model.
+What `engine_worker` exports to the worker glue (`engine_worker/js/host.mjs`). The wasm imports nothing and exports its memory as `memory`. Every number crosses as an f64 in linear memory: the host asks `mmm_input(bytes)` for room and writes the input there, little-endian; an export that writes reads it from `mmm_output()` and returns how many f64s it wrote. Input is at most 256 MiB and output at most 512 MiB (`wasmio`); the glue refuses to pack more input with a `RangeError` that says so. One instance holds one dataset, its model and one chain, and for a full funnel the runs of the mediators' models kept beside them (`mmm_keep_mediator`). A model of geos is sampled by the same chain exports; the exports after a run (from `mmm_pool_chain` on) take it too and write the results of the country (MODEL.md "Results of a geo model"), with `T` the periods and `C` the channels: a plan, a span or a set of periods is the country's, and the labels are read by the rules of a geo model (MODEL.md "Reliability labels of a geo model"). `mmm_next_move` and `mmm_event_effect` take a national model only and answer `ERROR_INPUT` for a geo model; `mmm_event_effect` does so when mediators are kept too.
 
 Numbers alone cross as f64s. What holds text (the rows of a file, the sources and the prepared table, the detail of an error) crosses **packed**: little-endian, a `u8`, an `i32` or an `f64` as such, a flag as a `u8` 0 or 1, a string as its UTF-8 byte length (`i32`) then its bytes, an optional string as a flag then the string when the flag is 1, a list as its length (`i32`) then its items. Such an export returns the number of bytes. The engine checks every length against the bytes that follow before it makes anything of that size, and refuses input that is cut short, runs past its end or is not UTF-8 (`ERROR_INPUT`). A blank value in a list of `f64` is NaN.
 
@@ -162,8 +162,8 @@ A negative return is an error code. After `ERROR_CSV` and `ERROR_PREPARE`, `mmm_
 | `mmm_roi_prior_from_estimate(estimate, standard_error)` | | 2: `roi_mu`, `roi_sd` of the LogNormal with that mean and standard deviation |
 | `mmm_roi_prior_reading(roi_mu, roi_sd, value)` | | 3: the low and high ends of the prior's middle 90%, and its probability of an ROI above `value` |
 | `mmm_paid_total_prior(kpi_total)` | the spend totals of the channels with spend | 2: `roi_mu`, `roi_sd` of their common ROI prior for a count KPI without a value per unit (MODEL.md "Channels") |
-| `mmm_reset()` | | forgets the dataset, its model and every run |
-| `mmm_set_kpi(n_geos)` | the KPI of each geo, `n_geos` rows of `T` geo by geo; 1 for a national model | `T`; starts a new dataset, national or of geos (MODEL.md "Geography"). `ERROR_INPUT` for no value, fewer than 1 geo, more than `MAX_GEOS` or an input that is not `n_geos` rows |
+| `mmm_reset()` | | forgets the dataset, its model, every run and the mediators kept |
+| `mmm_set_kpi(n_geos)` | the KPI of each geo, `n_geos` rows of `T` geo by geo; 1 for a national model | `T`; starts a new dataset, national or of geos (MODEL.md "Geography"), beside the mediators kept. `ERROR_INPUT` for no value, fewer than 1 geo, more than `MAX_GEOS` or an input that is not `n_geos` rows |
 | `mmm_set_population()` | the population of each geo, `G` | `G`; `ERROR_INPUT` for a national dataset |
 | `mmm_push_control(national, kind)` | a control, `T` read by every geo when `national` is 1, as it always is in a national dataset, else `G` rows of `T` | the number of controls; `kind` 0 is an amount, 2 a mean, which the labels average over the geos by population where they sum an amount (MODEL.md "Reliability labels of a geo model"); 1 divides it by the population of its geo before it is standardised (MODEL.md "Geography", "Scaling"), which `mmm_build` refuses for a national control (`ERROR_NATIONAL_PER_CAPITA`) |
 | `mmm_push_channel(variable, share, flags, national, history)` | 10 priors, then the spend, `T`, and the variable and the frequency, `history + T` each (zeros where a channel has none); each series one row when `national` is 1, as it always is in a national dataset, else `G` rows | the number of channels; `variable` is 0 for `media`, 1 for `reach_frequency` and 2 for `linear` (MODEL.md "The variable `linear`"); `history` is the number of periods of media before the KPI (MODEL.md "Media before the KPI"), the same for every channel of a dataset (`ERROR_INPUT` otherwise); `flags` is the flag word (below) of the channel's flags from the inputs, which its label then takes |
@@ -175,6 +175,7 @@ A negative return is an error code. After `ERROR_CSV` and `ERROR_PREPARE`, `mmm_
 | `mmm_chain_divergent()`, `mmm_chain_step()` | | the divergent transitions after the warm-up; the step size |
 | `mmm_chain_draws()` | | `draws * P`: the finished chain's draws, draw by draw |
 | `mmm_pool_chain(divergent)` | one chain's draws as `mmm_chain_draws` wrote them | the number of chains pooled; every chain must have as many draws |
+| `mmm_keep_mediator()` | per channel of the model built last, the channel of the outcome model it is, a whole number from 0 | the number of mediators kept: keeps that model and its pooled chains as the next mediator, then forgets the dataset. `ERROR_INPUT` without pooled chains, or for another number of values ("A full funnel" below) |
 | `mmm_summarise()` | the multipliers of the response curves, `M` | the summary below; the calendar shares of its labels are taken over the model's seasonality period (`config.period`) |
 | `mmm_layers()` | each channel's group, a whole number from -1 (none) below `C`; after `mmm_summarise`, before another chain is pooled | the layers below |
 | `mmm_reallocate(budget, steps)` | nothing for the default bounds, or each channel's lower bound then each channel's upper bound, as multiples of its present spend scaled to the budget | the budget (`budget` NaN keeps the present total); the spend of each channel before, then after, then the steps it took; summaries of each channel's contribution before, then after, then of its ROI after; summaries of the total before, the total after and the uplift |
@@ -197,12 +198,13 @@ A negative return is an error code. After `ERROR_CSV` and `ERROR_PREPARE`, `mmm_
 The sources of `mmm_prepare`, packed (FORMATS "Data preparation" and "Channels" say what each is):
 
 ```
-list of sources:   string name, u8 role (0 kpi, 1 spend, 2 media, 3 reach, 4 frequency, 5 control),
+list of sources:   string name, u8 role (0 kpi, 1 spend, 2 media, 3 reach, 4 frequency, 5 control, 6 mediator),
                    u8 granularity (0 day, 1 week, 2 month), list of i32 days, list of f64 values
 list of channels:  string name, list of strings spend, list of strings media,
                    optional string reach, frequency (the sources),
                    string kind, flag outcome
 list of controls:  string source, flag mean, flag search_volume
+list of mediators: string source, flag, then when it is 1: list of strings, the channels that move it
 list of intervals: string name, list of (i32 first day, i32 last day)
 flag kpi_outcome
 flag daily
@@ -218,6 +220,7 @@ list of channels:  string name, u8 variable (0 media, 1 reach_frequency), u8 eff
                    list of u8 flags (0 reported_outcome, 1 no_search_volume, 2 demand_harvesting, 3 reported_kpi),
                    list of i32 delivery_without_spend, list of i32 spend_without_delivery
 list of controls:  string name, list of f64 values
+list of mediators: string name, list of f64 values, list of f64 history, list of strings the channels that move it
 list of strings left_out, list of (string source, i32 days) dropped_days, list of strings spread,
 list of (string channel, u8 role (1 spend, 2 media), i32 days) overlap_days
 ```
@@ -245,7 +248,7 @@ Names stay on the page once the table is made: the model's exports take the seri
 
 Comparing models on the periods held out takes two instances or two models in turn: the model of the first `T - mmm_holdout_length(T)` periods, with the configuration of the whole, is sampled and given what happened in the last periods (`mmm_held_out`); `mmm_fit_metrics` compares the mean expected KPI it returns with the actual KPI.
 
-The summary of the pooled chains. A summary is 4 f64s: mean, 5%, 50% and 95% points (MODEL.md "Results"). A level is 0 high, 1 medium, 2 low; a flag word has bit `k` set for the `k`-th flag of MODEL.md "Reliability labels" in the order `few_active_periods`, `low_variation`, `collinear`, `reported_outcome`, `no_search_volume`, `prior_dominated`, `wide_interval`, `moderate_interval`, `not_converged`, `divergent_transitions`, `many_divergent_transitions`, `seasonal_overlap`, `season_unchecked`, `small_effect`, `demand_harvesting`, `reported_kpi`, `negative_baseline`, `trades_off` (MODEL.md "Layers"; the summary never sets it), `kpi_like_control`, `no_geo_variation`, `kpi_like_mediator`, `negative_own` (MODEL.md "Reliability labels of a full funnel"; the summary never sets these two).
+The summary of the pooled chains. A summary is 4 f64s: mean, 5%, 50% and 95% points (MODEL.md "Results"). A level is 0 high, 1 medium, 2 low; a flag word has bit `k` set for the `k`-th flag of MODEL.md "Reliability labels" in the order `few_active_periods`, `low_variation`, `collinear`, `reported_outcome`, `no_search_volume`, `prior_dominated`, `wide_interval`, `moderate_interval`, `not_converged`, `divergent_transitions`, `many_divergent_transitions`, `seasonal_overlap`, `season_unchecked`, `small_effect`, `demand_harvesting`, `reported_kpi`, `negative_baseline`, `trades_off` (MODEL.md "Layers"; the summary never sets it), `kpi_like_control`, `no_geo_variation`, `kpi_like_mediator`, `negative_own` (these two only with mediators, MODEL.md "Reliability labels of a full funnel").
 
 1. The baseline, `T` summaries.
 2. The contributions, `C` channels of `T` summaries.
@@ -258,6 +261,16 @@ The layers of the pooled chains (MODEL.md "Layers"), `G` the largest group plus 
 1. The pooled ROI of each group from 0 to `G - 1`, a summary each (not a number for a group without a channel with spend).
 2. The pooled ROI of every channel, a summary, then the lowest label of the channels with spend (low when there is none).
 3. Per channel, 3 f64s: the lowest correlation of its effect draws with another channel of its group (not a number when none), that channel (-1 when none), and 1 when they trade off, else 0.
+
+**A full funnel** (MODEL.md "Full funnel") is read by the same exports. For each mediator in turn its model is built, its chains pooled and `mmm_keep_mediator` called; then the outcome model is built, whose last `J` channels are the mediators in that order (`linear`, `share`), and its chains pooled. In every layout above `C` is then the number of channels of advertising, without the mediators, in the inputs (plans, bounds, groups, amounts) as in the outputs, and what is given for a channel is of its total effect. The outputs grow at their end, and `mmm_held_out` reads more:
+
+- `mmm_summarise`: the baseline share counts what the mediators bring by themselves. In 5, the label, the flag word and the interval ratio are the total's and the rest the direct part's; a largest correlation with channel `C + j` is with mediator `j`. Then
+  6. per channel, for the direct part and then for each mediator: summaries of the contribution, the ROI and the share, then the part's label and flag word; for a mediator the channel does not move the label is -1 and the rest has no meaning;
+  7. per mediator: `T` summaries of what it brings by itself, the summary of their sum, then 11 f64s as in 5.
+- `mmm_spans`: per span, after its channels, `J` summaries of what each mediator brings by itself, then per channel and part (as in 6) the summaries of the contribution, of the contribution of its activity, of the ROI and of the share.
+- `mmm_forecast`: `J` x `H` summaries of what each mediator brings by itself, then `J` of the sums.
+- `mmm_next_move`: the `C` ratios of the direct parts.
+- `mmm_held_out(horizon)`: after the controls and channels of the outcome model (without the mediators), the controls and channels of each mediator's model, with a row per geo where that model has one.
 
 ## Worker messages
 
@@ -274,10 +287,10 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 | `readGeos` | `column` | the distinct geos of the column in the order they appear, and the index of each data row's (`mmm_read_geos`) |
 | `splitGeos` | `column`, `geoColumn`, `days`, `values`, `groups` (as `split`) | names, and per name its rows, one per day and geo: days, geos (as `readGeos` gives them), values (`mmm_split_geos`) |
 | `prepareGeo` | `spec`: that of `prepare`, each source with its `geos` (as `readGeos` gives them, or null), with `population` (`geos`, `values`, one per row of its file), `groups` (pairs of a geo and the geo it is put in) and `country?` | `table`: the prepared table with `geos` and `population` and a row per geo in each series that is not national, or a national one as `prepare` gives it; `ignored_population`, `ignored_population_count` and `absent_geos` ("Geography") |
-| `quick` | `model` | the quick estimate |
+| `quick` | `model` | the quick estimate, of the outcome model with mediators |
 | `quickResults` | `model` | the quick estimate, and each channel's contribution, ROI and share at it |
-| `chain` | `model`, `settings` (`seed`, `chain`, `warmup`, `draws`, `targetAccept`) | the chain's draws, divergent transitions and step size; `samplerSettings` takes at most 1,000,000 (`MAX_TRANSITIONS`) warm-up transitions and as many draws |
-| `summarise` | `model`, `chains` (draws and divergent transitions), `multipliers` | the results with every channel's reliability |
+| `chain` | `model`, `part?` (0 the outcome model, `1 + j` the model of mediator `j`), `settings` (`seed`, `chain`, `warmup`, `draws`, `targetAccept`) | the chain's draws, divergent transitions and step size; `samplerSettings` takes at most 1,000,000 (`MAX_TRANSITIONS`) warm-up transitions and as many draws |
+| `summarise` | `model`, `chains` (draws and divergent transitions), `multipliers` | `results`, with every channel's reliability, and `mediators`, the results of each mediator's model on its own |
 | `defaultReallocation` | | the default range and steps of a reallocation |
 | `defaultPriors` | `variable` | a channel's default priors |
 | `priorSteps` | | the steps offered for the carryover and the saturation (MODEL.md "Priors as they are asked") |
@@ -305,6 +318,8 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 A `model` may give each channel its media before the KPI (`mediaHistory`, and `frequencyHistory` for reach and frequency); `modelOf` takes them from the prepared table, and the glue fills a shorter one with zeros in front. The model of a holdout keeps them, and so do the models of the layers (MODEL.md "Layers"). The results say how many of those periods the model used (`run.media_history`).
 
 A `model` is national or of geos. A geo model (`GeoModel`) has a KPI with a row per geo, which is what tells it apart, `population` (one number per geo), and each control and channel as one national series or a row per geo; `controlsPerCapita` says which controls are divided by the population (one per control, none by default; `national_per_capita` for a national one) and `controlsMean` which are means (`modelOf` takes it from the prepared table; one that is both is refused); it has no names of geos. A row of another length, or a population missing, is refused with an error. Every message that takes a model takes either, but `nextMoves` and `eventEffect`, which the engine refuses for a geo model (`input`): `Engine.nextMoves` and `Engine.evaluateEvent` reject with `GeoModelError` before anything is sent, and an event is evaluated on the files summed to the country (`country`). What comes back is the country's, in the shapes of a national model, and so is the `plan` of a forecast, whose control is null when it has a row per geo (MODEL.md "Results of a geo model").
+
+A `model` may have `mediators` ("Mediators"; MODEL.md "Full funnel"), each its series, its history and the channels that move it. The page sends that one model; the worker makes the `J + 1` models of it (`npm/src/funnel.ts`). A run has the chains of every model: worker `k` samples chain `k` of the outcome model, then one of each mediator's, with the streams of MODEL.md "Two stages". Every message with `chains` also has `mediators`, the chains of each mediator's model (empty without any), refused with a `TypeError` when they are not as many as the model's mediators. `evaluateEvent` leaves the mediators out of the model it is given.
 
 The plans take the draws of a run with its model and pool them in the worker each time: a run an application read back from its storage needs nothing else.
 

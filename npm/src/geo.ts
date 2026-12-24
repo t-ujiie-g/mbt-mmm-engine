@@ -39,6 +39,13 @@ const addRows = (rows: ArrayLike<number>[]): number[] => Array.from(rows[0], (_,
 /** The series of the country: `series` summed over its geos in each period, or a national series as it is. */
 export const nationalSeries = (series: GeoSeries): number[] => (isPerGeo(series) ? addRows(series) : Array.from(series));
 
+/** The average of `series` over its geos by `population` in each period, or a national series as it is. */
+export function averageSeries(series: GeoSeries, population: number[]): number[] {
+  if (!isPerGeo(series)) return Array.from(series);
+  const people = population.reduce((a, b) => a + b, 0);
+  return addRows(series.map((row, g) => Array.from(row, (x) => x * population[g]))).map((x) => x / people);
+}
+
 /**
  * The frequency of the country from the reach and the frequency of a channel: the exposures of
  * every geo over their reach, 0 in a period without reach; a national frequency as it is.

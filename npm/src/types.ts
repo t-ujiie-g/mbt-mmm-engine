@@ -53,7 +53,7 @@ export interface SplitValues {
 }
 
 /** What a source is in the model (FORMATS.md "Column roles"). */
-export type Role = "kpi" | "spend" | "media" | "reach" | "frequency" | "control";
+export type Role = "kpi" | "spend" | "media" | "reach" | "frequency" | "control" | "mediator";
 
 /** One numeric column with the dates of its rows, and its role. */
 export interface Source {
@@ -92,6 +92,13 @@ export interface ControlSpec {
   search_volume: boolean;
 }
 
+/** A source used as a mediator, a count between the advertising and the KPI (FORMATS.md "Mediators"). */
+export interface MediatorSpec {
+  source: string;
+  /** The channels that move it; null for every channel but those of brand search and retargeting. */
+  moved_by: string[] | null;
+}
+
 /** A declared period: its name and its ranges of days, each first and last day. */
 export interface Interval {
   name: string;
@@ -103,6 +110,8 @@ export interface Spec {
   sources: Source[];
   channels: ChannelSpec[];
   controls: ControlSpec[];
+  /** Counts between the advertising and the KPI, for a full funnel; none when left out. */
+  mediators?: MediatorSpec[];
   intervals: Interval[];
   /** The KPI is a count the channels report (the platforms' conversions added up): every channel takes `reported_kpi`. */
   kpi_outcome: boolean;
@@ -132,6 +141,15 @@ export interface PreparedChannel {
   spend_without_delivery: number[];
 }
 
+/** A mediator of the prepared table, one value a period, with the names of the table's channels that move it. */
+export interface PreparedMediator {
+  name: string;
+  values: number[];
+  /** Its values in the periods just before the first of the table, as `media_history`. */
+  history: number[];
+  moved_by: string[];
+}
+
 /** The model's table: one row per period. */
 export interface PreparedTable {
   period: Granularity;
@@ -140,6 +158,7 @@ export interface PreparedTable {
   kpi: number[];
   channels: PreparedChannel[];
   controls: { name: string; values: number[] }[];
+  mediators: PreparedMediator[];
   left_out: string[];
   dropped_days: { source: string; days: number }[];
   spread: string[];
@@ -251,11 +270,31 @@ export interface ModelChannel {
   group?: number;
 }
 
+/** A mediator of a model (MODEL.md "Full funnel"). */
+export interface ModelMediator {
+  name: string;
+  /** Its value in each period of the KPI. */
+  series: ArrayLike<number>;
+  /** Its values in the periods just before the KPI's, oldest first; none when left out. */
+  history?: ArrayLike<number>;
+  /** The channels that move it, by their places in the model's. */
+  movedBy: number[];
+  /**
+   * Its model's channels in place of those of `movedBy`, one for each: `groupModel` sets them, since
+   * only a part of a group may move it.
+   */
+  movers?: ModelChannel[];
+  /** The priors of its line in the outcome model; those of MODEL.md when left out. */
+  priors?: Priors;
+}
+
 /** What a model is built from. */
 export interface Model {
   kpi: ArrayLike<number>;
   controls: ArrayLike<number>[];
   channels: ModelChannel[];
+  /** What advertising moves on its way to the KPI: each adds a model of its own to the run (MODEL.md "Full funnel"). None when left out. */
+  mediators?: ModelMediator[];
   periodsPerYear: number;
   /** The defaults of MODEL.md when left out. */
   config?: Config;
@@ -324,7 +363,31 @@ export interface Reliability {
   points_per_effect: number;
 }
 
-/** A channel's results, never without its label. */
+/** Something of each part of a channel's effect: the direct part, and that through each mediator, null through one it does not move. */
+export interface Parts<T> {
+  direct: T;
+  mediators: (T | null)[];
+}
+
+/** A part of a channel's effect with its label (MODEL.md "Reliability labels of a full funnel"). */
+export interface PartResults {
+  contribution: Summary;
+  roi: Summary;
+  share: Summary;
+  label: Level;
+  /** Through a mediator, those of the channel in the mediator's model and those of the mediator. */
+  flags: Flag[];
+}
+
+/** What a mediator brings to the KPI without the advertising (MODEL.md "Results of a full funnel"), with its label. */
+export interface MediatorResults {
+  name: string;
+  own: Summary[];
+  own_total: Summary;
+  reliability: Reliability;
+}
+
+/** A channel's results, never without its label. With mediators they are of its total effect. */
 export interface ChannelResults {
   name: string;
   contribution: Summary;
@@ -332,7 +395,10 @@ export interface ChannelResults {
   share: Summary;
   marginal_roi: Summary;
   response_curve: Summary[];
+  /** With mediators its label and flags are the total's, and what is read from the draws of one coordinate the direct part's. */
   reliability: Reliability;
+  /** Null for a model without mediators. */
+  parts: Parts<PartResults> | null;
 }
 
 /** The summary of a run (MODEL.md "Results"). */
@@ -341,9 +407,11 @@ export interface Results {
   baseline: Summary[];
   /** Channel by channel, period by period. */
   contributions: Summary[][];
-  /** The share of the fitted KPI the baseline gives (MODEL.md "Results"). */
+  /** The share of the fitted KPI the baseline gives (MODEL.md "Results"), with what the mediators bring by themselves. */
   baseline_share: Summary;
   channels: ChannelResults[];
+  /** Empty for a model without mediators. */
+  mediators: MediatorResults[];
   run: {
     data_level: Level;
     points_per_effect: number;
@@ -392,7 +460,7 @@ export interface SampleOptions {
 
 /** How far the chains have got. */
 export interface Progress {
-  /** Transitions made by each chain, warm-up included. */
+  /** Transitions made by each chain, warm-up included; with mediators those of every model together. */
   done: number[];
   total: number;
 }
@@ -404,10 +472,26 @@ export interface Chain {
   step: number;
 }
 
+/** The run of a mediator's own model: what moves it, in its own units. */
+export interface MediatorRun {
+  name: string;
+  chains: Chain[];
+  /** The channels are those of `ModelMediator.movedBy`; the layers have no groups. */
+  results: Results;
+}
+
 /** A run of the sampler: its chains and their summary. */
 export interface Run {
   chains: Chain[];
   results: Results;
+  /** The runs of the mediators' models, in the order of the model's; empty without any. */
+  mediators: MediatorRun[];
+}
+
+/** The draws of a run: what the calls after it read. `mediators` only for a model with some. */
+export interface RunDraws {
+  chains: Chain[];
+  mediators?: Pick<MediatorRun, "chains">[];
 }
 
 /** A budget reallocation (MODEL.md "Budget reallocation"); the defaults are MODEL.md's. */
@@ -471,6 +555,8 @@ export interface SpanResults {
   /** Per channel, its spend in the span. */
   spend: number[];
   baseline: Summary;
+  /** What each mediator brings in the span without the advertising, with its label in the run; empty without mediators. */
+  mediators: { own: Summary; label: Level }[];
   channels: {
     /** What falls in the span, the carryover of earlier spend included. */
     contribution: Summary;
@@ -482,7 +568,18 @@ export interface SpanResults {
     share: Summary;
     /** The channel's label in the run: a span never says more than the whole (MODEL.md "Reliability labels"). */
     label: Level;
+    /** The same of each part of its effect; null for a model without mediators. */
+    parts: Parts<SpanPart> | null;
   }[];
+}
+
+/** What a part of a channel's effect did in a span, with the part's label in the run (`SpanResults`). */
+export interface SpanPart {
+  contribution: Summary;
+  activity: Summary;
+  roi: Summary;
+  share: Summary;
+  label: Level;
 }
 
 /** A channel's response curve over a set of periods (MODEL.md "Response curves over periods"). */
@@ -618,6 +715,9 @@ export interface Forecast {
   /** Null without a noise seed. */
   predicted: Summary[] | null;
   predicted_total: Summary | null;
+  /** What each mediator brings without the advertising, period by period, and over the plan; empty without mediators. */
+  own: Summary[][];
+  own_totals: Summary[];
 }
 
 /** The periods after the data whose observation a next move weighs (MODEL.md "Next move"). */
@@ -633,6 +733,8 @@ export type NextMoveFlag = "few_effective_draws" | "form_changes";
 export interface NextMove {
   /** Per channel the width of the interval after over before, on the log scale; NaN when it had no width. */
   ratio: number[];
+  /** The same of the direct part of each effect; null for a model without mediators. */
+  direct_ratio: number[] | null;
   /** The median effective number of draws over the KPIs simulated, out of `draws`. */
   effective_draws: number;
   draws: number;
@@ -721,8 +823,14 @@ export interface PreparedGeoChannel extends Omit<PreparedChannel, "spend" | "med
   flags: GeoInputFlag[];
 }
 
+/** A mediator of a prepared geo table: a row per geo, or national. */
+export interface PreparedGeoMediator extends Omit<PreparedMediator, "values" | "history"> {
+  values: number[] | number[][];
+  history: number[] | number[][];
+}
+
 /** The table of a geo model; what it reports is of the country. */
-export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels" | "controls"> {
+export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels" | "controls" | "mediators"> {
   /** The geos, in the order of the rows of every series. */
   geos: string[];
   population: number[];
@@ -730,6 +838,7 @@ export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels"
   channels: PreparedGeoChannel[];
   /** `mean` as the project's control has it; a declared period is not. */
   controls: { name: string; values: number[] | number[][]; mean: boolean }[];
+  mediators: PreparedGeoMediator[];
 }
 
 /** What `Engine.prepareGeo` makes. */
@@ -753,8 +862,15 @@ export interface GeoModelChannel extends Omit<ModelChannel, "spend" | "media" | 
   flags?: GeoInputFlag[];
 }
 
+/** A mediator of a geo model: a row per geo, or one series of the country, whose own model is then national. */
+export interface GeoModelMediator extends Omit<ModelMediator, "series" | "history" | "movers"> {
+  series: GeoSeries;
+  history?: GeoSeries;
+  movers?: GeoModelChannel[];
+}
+
 /** What a model of two or more geos is built from. Its results are the country's. */
-export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels"> {
+export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels" | "mediators"> {
   /** A row per geo. */
   kpi: ArrayLike<number>[];
   /** The population of each geo, in the order of the rows. */
@@ -771,6 +887,7 @@ export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels"> {
    */
   controlsMean?: boolean[];
   channels: GeoModelChannel[];
+  mediators?: GeoModelMediator[];
 }
 
 /** A national model or a model of geos (`isGeoModel` tells). */

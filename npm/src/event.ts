@@ -2,7 +2,7 @@
 // the event and on those before each check window, each read on the days that follow it.
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { LIMITS } from "./limits.ts";
-import { chainsOf, plain, planMessage, sliceModel } from "./model.ts";
+import { drawsOf, plain, planMessage, sliceModel } from "./model.ts";
 import { EVENT_CHECK_SAMPLER, isWhole } from "./settings.ts";
 import type { EventEvaluation, EventOptions, EventSegment, Model, Run, SampleOptions, Summary } from "./types.ts";
 
@@ -59,7 +59,7 @@ function readWindow(engine: EventEngine, model: Model, window: Window, controls:
   const actual = Array.from(model.kpi).slice(window.start, window.start + window.horizon);
   return engine.call("eventEffect", {
     model: plain(window.before),
-    chains: chainsOf(window.run),
+    ...drawsOf(window.run),
     plan: { ...planMessage({ ...window.plan, controls }), actual, segments, seed },
   });
 }
@@ -106,8 +106,11 @@ function checkEvent(model: Model, event: { first: number; days: number }, after:
   }
 }
 
-/** What the event of `event.days` days from day `event.first` of a model of days brought (`Engine.evaluateEvent`). */
-export async function evaluateEvent(engine: EventEngine, model: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
+/**
+ * What the event of `event.days` days from day `event.first` of a model of days brought
+ * (`Engine.evaluateEvent`). It reads no mediators (MODEL.md "Results of a full funnel").
+ */
+export async function evaluateEvent(engine: EventEngine, { mediators: _, ...model }: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
   const after = options.after ?? 0;
   const own = options.own ?? null;
   const columns = options.columns ?? [];
