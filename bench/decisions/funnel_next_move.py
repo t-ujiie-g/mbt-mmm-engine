@@ -13,12 +13,12 @@ from pathlib import Path
 
 import numpy as np
 
-from funnel import ROOT, THIN, THREADS, fit_mediators, joined  # it puts bench/reference on the path
+from funnel import ROOT, THIN, THREADS, fit_mediators, fit_outcome, joined  # it puts bench/reference on the path
 from funnel_trials import funnel_trial
 
 import funnel_reference as funnel
 import post_reference as post
-import synthetic_funnel
+import reliability_reference as reliability
 from next_move import log_width
 from next_move_methods import plans
 from results import write_result
@@ -28,13 +28,14 @@ TRIAL_KINDS = ("usual", "strong", "mostly_indirect", "linked", "short")
 KEYS = ("ratio", "direct_ratio")
 # The plans plans() makes for four channels.
 PLANS = 9
-ESS_BOUNDS = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6)
+ESS_BOUNDS = (0.005, 0.01, 0.015, 0.02, 0.03, 0.04)
 
 
 def run_of(dataset: dict, share_b: float) -> tuple[funnel.Funnel, np.ndarray, list[np.ndarray]]:
     """Every model of the dataset fitted: the models, the outcome model's draws and the mediators'."""
     its = fit_mediators(dataset)
-    models, outcome = joined(dataset, share_b, its)
+    models, inputs = joined(dataset, share_b)
+    outcome = fit_outcome(dataset, inputs)
     return models, np.array(outcome["draws"]), [np.array(m["draws"]) for m in its]
 
 
@@ -74,10 +75,7 @@ def run_plan(work: tuple[str, int, int], cache: Path, share_b: float) -> dict:
         dataset = funnel_trial(kind, seed)
         t = len(dataset["kpi"])
         draws, *its = (np.array(x) for x in fit_before((kind, seed), cache, share_b)["draws"])
-        inputs = synthetic_funnel.funnel_inputs(dataset)
-        for spec in inputs[0]["specs"][len(dataset["channels"]) :]:
-            spec["share_b"] = share_b
-        models = synthetic_funnel.joined_models(dataset, inputs)
+        models, _ = joined(dataset, share_b)
         name, plan = plans(np.column_stack(dataset["spend"]), WEEKS_PER_YEAR)[index]
         appended = funnel_trial(kind, seed, plan, noise_seed=1000 * seed + index)
         controls = list(dataset["controls"].values())
@@ -87,6 +85,7 @@ def run_plan(work: tuple[str, int, int], cache: Path, share_b: float) -> dict:
         return {
             "name": dataset["name"],
             "kind": kind,
+            "seed": seed,
             "plan": name,
             "ess_share": got["effective_draws"] / got["draws"],
             "predicted": {key: got[key].tolist() for key in KEYS},
@@ -115,9 +114,12 @@ def gaps(rows: list[dict], key: str) -> dict:
 def report(rows: list[dict]) -> dict:
     edges = (0.0, *ESS_BOUNDS, 1.0)
     between = lambda lo, hi: [p for p in rows if lo <= p["ess_share"] < hi]  # noqa: E731
+    bound, seeds = reliability.FUNNEL_NEXT_MOVE_ESS_SHARE, sorted({p["seed"] for p in rows})
+    of_seed = lambda s, lo, hi: [p for p in between(lo, hi) if p["seed"] == s]  # noqa: E731
     return {
         key: {
             "all": gaps(rows, key),
+            "at_the_bound": {f"seed {s}": {"below": gaps(of_seed(s, 0.0, bound), key), "from it": gaps(of_seed(s, bound, 1.0), key)} for s in seeds},
             "by_ess_share": {f"{lo:g} to {hi:g}": gaps(between(lo, hi), key) for lo, hi in zip(edges, edges[1:])},
             "by_kind": {k: gaps([p for p in rows if p["kind"] == k], key) for k in dict.fromkeys(p["kind"] for p in rows)},
         }

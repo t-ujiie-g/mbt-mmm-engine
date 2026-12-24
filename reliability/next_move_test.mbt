@@ -63,6 +63,12 @@ test "the flags of a next move at their bounds" {
     FormChanges,
   ])
   assert_eq(@reliability.next_move_flags(2000.0, 2000, 38, 13, 52.18), [])
+  assert_eq(@reliability.FUNNEL_NEXT_MOVE_ESS_SHARE, 0.01)
+  let of_funnel = ess => {
+    @reliability.next_move_flags(ess, 2000, 156, 13, 52.18, full_funnel=true)
+  }
+  assert_eq(of_funnel(20.0), [])
+  assert_eq(of_funnel(19.9), [FewEffectiveDraws])
   assert_eq(@reliability.next_move_label(High, [FewEffectiveDraws]), Medium)
   assert_eq(
     @reliability.next_move_label(Medium, [FewEffectiveDraws, FormChanges]),

@@ -46,12 +46,17 @@ def fit(inputs: dict, flags: list[list[str]]) -> dict:
     return json.loads(out.stdout)
 
 
-def joined(dataset: dict, share_b: float, its_mediators: list[dict]) -> tuple[funnel.Funnel, dict]:
-    """The models of the dataset put together, and the fit of the outcome model."""
+def joined(dataset: dict, share_b: float) -> tuple[funnel.Funnel, dict]:
+    """The models of the dataset put together, and the inputs of the outcome model."""
     inputs = synthetic_funnel.funnel_inputs(dataset)
     for spec in inputs[0]["specs"][len(dataset["channels"]) :]:
         spec["share_b"] = share_b
-    return synthetic_funnel.joined_models(dataset, inputs), fit(inputs[0], [*dataset["flags"], *([] for _ in dataset["mediators"])])
+    return synthetic_funnel.joined_models(dataset, inputs), inputs[0]
+
+
+def fit_outcome(dataset: dict, inputs: dict) -> dict:
+    """The fit of the outcome model."""
+    return fit(inputs, [*dataset["flags"], *([] for _ in dataset["mediators"])])
 
 
 def fit_mediators(dataset: dict) -> list[dict]:
@@ -76,7 +81,8 @@ def answer(dataset: dict, share_b: float, its_mediators: list[dict]) -> dict:
     """What a full funnel says under one prior of the mediators: each channel's total and parts and
     each mediator's own part, all in units of sales, with the truth and the labels of the parts."""
     names, mediators, truth = dataset["channels"], dataset["mediators"], dataset["true"]
-    models, outcome = joined(dataset, share_b, its_mediators)
+    models, inputs = joined(dataset, share_b)
+    outcome = fit_outcome(dataset, inputs)
     draws = zip(np.array(outcome["draws"]), *(np.array(m["draws"]) for m in its_mediators))
     parts = [funnel.decompose(theta, list(at), models) for theta, *at in draws]
     sums = np.array([p.sums(0, models.outcome.n_times) for p in parts])

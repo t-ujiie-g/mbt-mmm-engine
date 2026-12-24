@@ -113,6 +113,8 @@ class NextMove(unittest.TestCase):
         self.assertEqual(reliability.next_move_flags(799.9, 2000, 156, 13, 52.18), ["few_effective_draws"])
         self.assertEqual(reliability.next_move_flags(2000.0, 2000, 39, 13, 52.18), ["form_changes"])
         self.assertEqual(reliability.next_move_flags(2000.0, 2000, 38, 13, 52.18), [])
+        self.assertEqual(reliability.next_move_flags(20.0, 2000, 156, 13, 52.18, full_funnel=True), [])
+        self.assertEqual(reliability.next_move_flags(19.9, 2000, 156, 13, 52.18, full_funnel=True), ["few_effective_draws"])
         self.assertEqual(reliability.next_move_label("high", ["few_effective_draws"]), "medium")
         self.assertEqual(reliability.next_move_label("medium", ["few_effective_draws", "form_changes"]), "low")
         self.assertEqual(reliability.next_move_label("low", []), "low")

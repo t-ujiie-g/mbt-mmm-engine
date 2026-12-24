@@ -15,6 +15,8 @@ pub const EVENT_CHECK_WIDTH : Double = 1.25
 
 pub const EVENT_USUAL_CHANGE : Double = 0.05
 
+pub const FUNNEL_NEXT_MOVE_ESS_SHARE : Double = 0.01
+
 pub const INTERVAL_LOW : Double = 6.0
 
 pub const INTERVAL_MEDIUM : Double = 3.0
@@ -79,7 +81,7 @@ pub fn lowest(Array[Level]) -> Level
 
 pub fn mediator_flags(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Flag]
 
-pub fn next_move_flags(Double, Int32, Int32, Int32, Double) -> Array[NextMoveFlag]
+pub fn next_move_flags(Double, Int32, Int32, Int32, Double, full_funnel? : Bool) -> Array[NextMoveFlag]
 
 pub fn next_move_label(Level, Array[NextMoveFlag]) -> Level
 

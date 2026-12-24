@@ -26,10 +26,9 @@ MEDIATORS = {
     "searches": {"level": 8000.0, "noise": 500.0, "effect": 0.15, "alpha": 0.4, "moved_by": {"tv": (0.15, 0.5, 1.0), "video": (0.12, 0.3, 0.8)}},
     "visits": {"level": 20000.0, "noise": 1000.0, "effect": 0.08, "alpha": 0.2, "moved_by": {"tv": (0.08, 0.4, 1.0), "social": (0.12, 0.3, 1.0)}},
 }
-# What each type changes: the factor of the mediators' effect (`effect`) and of the direct one
-# (`direct`), whether the model is given the demand behind the spend and the mediators, the share of
-# the visits the searches bring, the factor of what the channels make of the mediators, whether the
-# visits follow the sales instead of bringing them, the weeks.
+# What each type changes: factors of the mediators' effect, of the direct one and of what the channels
+# make of the mediators (`moved`); whether the model is given the demand; the share of the visits the
+# searches bring (`linked`); whether the visits follow the sales instead of bringing them; the weeks.
 _BASE = {"effect": 1.0, "direct": 1.0, "demand_known": True, "linked": 0.0, "moved": 1.0, "follows_sales": False, "weeks": 156}
 KINDS = {
     "usual": dict(_BASE),

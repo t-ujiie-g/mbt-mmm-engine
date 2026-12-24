@@ -162,13 +162,17 @@ def event_label(
 
 # The share of the draws below which the effective draws of a next move lower its label.
 NEXT_MOVE_ESS_SHARE = 0.4
+# The same for a full funnel (MODEL.md "Next move of a full funnel").
+FUNNEL_NEXT_MOVE_ESS_SHARE = 0.01
 
 
-def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float) -> list[str]:
+def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float, full_funnel: bool = False) -> list[str]:
     """The flags of a next move (MODEL.md "Reliability labels"): `few_effective_draws` below
-    NEXT_MOVE_ESS_SHARE of the draws, `form_changes` when data under one year reaches it."""
+    NEXT_MOVE_ESS_SHARE of the draws, or FUNNEL_NEXT_MOVE_ESS_SHARE for a `full_funnel`;
+    `form_changes` when data under one year reaches it."""
+    least = FUNNEL_NEXT_MOVE_ESS_SHARE if full_funnel else NEXT_MOVE_ESS_SHARE
     flags = []
-    if not effective_draws >= NEXT_MOVE_ESS_SHARE * draws:
+    if not effective_draws >= least * draws:
         flags.append("few_effective_draws")
     whole = int(math.floor(periods_per_year))
     if n_times < whole <= n_times + horizon:
