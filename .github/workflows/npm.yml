@@ -18,6 +18,7 @@ on:
       - "bench/package*.json"
       - "bench/checks/chromium*"
       - "bench/checks/consumer*"
+      - "bench/checks/size*"
       - "bench/golden/**"
       - ".github/workflows/npm.yml"
 
@@ -58,5 +59,7 @@ jobs:
         run: npm run typecheck && npm test
       - name: weekly_3ch.csv to the results in Chromium (bench/checks/chromium.mjs)
         run: node bench/checks/chromium.mjs
+      - name: The size of what a page loads (bench/checks/size.mjs)
+        run: node bench/checks/size.mjs
       - name: The packed package in Node and in Vite (bench/checks/consumer.mjs)
         run: node bench/checks/consumer.mjs
