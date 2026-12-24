@@ -19,13 +19,16 @@ The entry tests build the wasm-gc release and call its exports through the glue 
 ## npm
 
 ```sh
-(cd npm && npm ci && npm run build)        # dist/: index.js, worker.js, engine.wasm, the declarations
+(cd npm && npm ci && npm run build)        # dist/: index.js, worker.js, the same for Node, engine.wasm, the declarations
 (cd npm && npm run typecheck && npm test)  # types; unit tests in Node (test/*.test.ts)
 (cd bench && npm ci) && node bench/checks/chromium.mjs   # the package in a browser
+node bench/checks/consumer.mjs             # the package as a user installs it, in Node and in Vite
 (cd npm && npm audit) && (cd bench && npm audit)
 ```
 
 `chromium.mjs` runs `weekly_3ch.csv`, a daily event trial, the three files of `geo_small` and a file with two mediators (the inputs of `funnel_weekly`) through the package's API in a page, from the files' bytes to the results. The results must equal, bit for bit, the same steps through the engine's exports in Node; the page is served under a content security policy, and the only requests are GETs of its own files. It runs in Chromium unless `BROWSER` is `firefox` or `webkit`.
+
+`consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs one script there (`consumer_steps.ts`, from the bytes of `weekly_3ch.csv` to the results): under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
 
 ## The Python reference
 

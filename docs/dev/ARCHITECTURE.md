@@ -42,7 +42,7 @@ mbt-map's `tableops` computes with style expressions and imports `geom` and `sty
 
 ## npm package
 
-`npm/` is the package `mbt-mmm`, not yet published (VISION §7): no UI, ESM with its types. `npm run build` writes `dist/`: `index.js` (the API), `worker.js` (the worker, bundled with the engine glue) and `engine.wasm`.
+`npm/` is the package `mbt-mmm`, not yet published (VISION §7): no UI, ESM with its types. `npm run build` writes `dist/`: `index.js` (the API) and `worker.js` (the worker, bundled with the engine glue), the same two for Node (`node.js`, `node-worker.js`), and `engine.wasm`. The condition `node` of `exports` gives Node its files; the declarations are shared.
 
 - `src/index.ts`: the exports and `Engine`: `start`, `close`; files and tables `readCsv`, `readNumbers`, `readDates`, `split`, `splitValues`, `dropCsv`, `prepare`, and for files with a geo column `readGeos`, `splitGeos`, `prepareGeo`; before a run `quick`, `quickResults`, `defaultPriors`, `priorSteps`, `roiPriorFromRange`, `roiPriorFromEstimate`, `roiPriorReading`, `paidTotalPrior`, `recurringPeaks`, `calendarShares`, `controlCorrelations`, `defaultReallocation`; `sample`; on a run `reallocate`, `forecast`, `nextMoves`, `spans`, `periodCurves`, `periodTrial`, `fit`, `holdout` and `holdoutFit`; on a model of days `evaluateEvent`. Every call that takes a model takes a national one or one of geos, but `nextMoves` and `evaluateEvent`.
 - `src/model.ts`: `modelOf` (a prepared table to a model with the defaults), `monthSpans` (the months of a table as spans), `sliceModel` (a model cut to periods), and models, plans and draws as messages take them; one code for a national model and one of geos. `src/days.ts`: day numbers as dates, months and days of the week.
@@ -51,6 +51,7 @@ mbt-map's `tableops` computes with style expressions and imports `geom` and `sty
 - `src/event.ts`: the evaluation of an event (MODEL.md "Evaluation of an event"): the fits of the event and of its check windows through the engine's workers, and `movedWithEvent`.
 - `src/client.ts`: one worker and its calls; `EngineError`, `CancelledError`.
 - `src/worker.ts`: the worker's message loop ("Worker messages").
+- `src/platform.ts`: all that is a browser's own (its `Worker`, `fetch`, the page's URL). The Node build takes `src/node/platform.mjs` in its place, with worker threads and files, and `src/node/worker.mjs` runs `worker.ts` in a thread. They are JavaScript so that the package needs no types of Node.
 - `src/settings.ts`: the sampler's defaults, the sampler of an event's check windows (`EVENT_CHECK_SAMPLER`), the most chains (`MAX_CHAINS`) and the most multipliers of a curve over periods (`MAX_MULTIPLIERS`). `src/limits.ts`: a copy of the engine's limits (`mmm_limits`) for messages. `src/version.ts`: the engine version, for an application to keep with a run.
 - `src/names.ts`: the lists of names the package exports (levels, granularities, variables, effects, the kinds of a channel that give it a flag); `test/package.test.ts` checks them, the lists and error codes of the glue (`codes.mjs`) and the unions of `src/types.ts` against the engine's.
 - `src/progress.ts`: `RunProgress`, the progress of a run given to every iterator of a `Sampling`.

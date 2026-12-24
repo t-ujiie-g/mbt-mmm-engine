@@ -31,7 +31,7 @@ node --test engine_worker/js/*.test.mjs   # the wasm-gc entry
 
 - First use: `scripts/setup.sh` (`--python` also builds `.venv` for the reference).
 - The goldens, what each compares and its pass condition: `docs/dev/COMMANDS.md`. Regenerate with `python3 bench/reference/make_fixtures.py` in the pinned `.venv`; never edit one by hand, nor the `testdata/*_golden.mbt` and `*_fixture.mbt` it writes.
-- `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/checks/chromium.mjs` runs it in Chromium (COMMANDS.md "npm").
+- `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/checks/chromium.mjs` runs it in Chromium, `consumer.mjs` beside it as a user installs it (COMMANDS.md "npm").
 - Numbers in PROGRESS.md come from `bench/results/*.json` (VISION §2: never claim "fast" without a reproducible script).
 
 ## 2. Workflow

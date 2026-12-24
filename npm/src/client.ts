@@ -1,5 +1,7 @@
 // One worker and the calls to it (docs/dev/FORMATS.md "Worker messages").
 
+import { startWorker, type EngineWorker } from "./platform.ts";
+
 /** What the engine refused, with the name of its error code and, for a file or a table, why. */
 export class EngineError extends Error {
   readonly code: string | null;
@@ -28,14 +30,14 @@ interface Pending {
 
 /** One worker and the calls waiting for its answers. */
 export class WorkerClient {
-  #worker: Worker;
+  #worker: EngineWorker;
   #pending = new Map<number, Pending>();
   #next = 0;
   #stopped = false;
 
   /** A worker of `url` that loads the engine `module`. */
   constructor(url: URL, module: WebAssembly.Module) {
-    this.#worker = new Worker(url, { type: "module" });
+    this.#worker = startWorker(url);
     this.#worker.onmessage = (event: MessageEvent) => {
       const m = event.data;
       const call = typeof m?.id === "number" ? this.#pending.get(m.id) : undefined;
