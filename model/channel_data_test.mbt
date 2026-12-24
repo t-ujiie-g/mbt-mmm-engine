@@ -129,6 +129,7 @@ test "paid_total_prior wants a KPI total and spend totals above 0" {
   let nan = @double.not_a_number
   assert_true(@model.paid_total_prior(10.0, [1.0, 2.0]) is Some(_))
   assert_true(@model.paid_total_prior(0.0, [1.0]) is None)
+  assert_true(@model.paid_total_prior(1.0, [1.0e200]) is None)
   assert_true(@model.paid_total_prior(-1.0, [1.0]) is None)
   assert_true(@model.paid_total_prior(nan, [1.0]) is None)
   assert_true(@model.paid_total_prior(10.0, []) is None)
@@ -182,7 +183,7 @@ test "both builders refuse a series of the wrong length, a number that is not fi
     simple_refusal([1.0, inf], good, base) is Some(@model.NotFinite(Kpi)),
   )
   assert_true(
-    simple_refusal([1.7e308, 1.7e308], good, base)
+    simple_refusal([1.7e308, 1.6e308], good, base)
     is Some(@model.NotFinite(Kpi)),
   )
   assert_true(

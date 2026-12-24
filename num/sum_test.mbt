@@ -26,3 +26,12 @@ test "mean divides the sum by the count" {
   assert_eq(@num.mean([1.0e-16, 1.0e-16, 1.0]), (2.0e-16 + 1.0) / 3.0)
   assert_true(@num.mean([]).is_nan())
 }
+
+///|
+test "is_constant compares the values, where the mean of 19.99 repeated is not 19.99" {
+  let price = FixedArray::make(104, 19.99)
+  assert_true(@num.mean(price) != 19.99)
+  assert_true(@num.is_constant(price))
+  assert_true(@num.is_constant([]))
+  assert_true(!@num.is_constant([1.0, 1.0, 2.0]))
+}

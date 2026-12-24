@@ -18,7 +18,8 @@ fn std(xs : FixedArray[Double], center : Double) -> Double {
 ///|
 /// One channel's spend divided by the median of its non-zero values, and that
 /// median, over `rows` series of one length laid end to end; the first `history`
-/// values of each count in the median, but some spend must come after them.
+/// values of each count in the median, but some spend must come after them. It
+/// aborts unless `rows` is from 1 to the number of values.
 pub fn scale_media(
   spend : FixedArray[Double],
   history~ : Int32 = 0,
@@ -48,7 +49,7 @@ pub fn scale_kpi(
 ) -> (FixedArray[Double], Double, Double) raise ScaleError {
   let center = @num.mean(kpi)
   let spread = std(kpi, center)
-  if spread == 0.0 {
+  if @num.is_constant(kpi) || spread == 0.0 {
     raise ConstantKpi
   }
   (kpi.map(y => (y - center) / spread), center, spread)
@@ -70,9 +71,9 @@ pub fn standardize_like(
 ) -> FixedArray[Double] {
   let center = @num.mean(history)
   let spread = std(history, center)
-  if spread > 0.0 {
-    values.map(x => (x - center) / spread)
-  } else {
+  if @num.is_constant(history) || spread == 0.0 {
     FixedArray::make(values.length(), 0.0)
+  } else {
+    values.map(x => (x - center) / spread)
   }
 }

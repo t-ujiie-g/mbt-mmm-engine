@@ -62,7 +62,7 @@ fn Source::later_control(
 
 ///|
 /// The periods of `actual`, which has the first `c` channels, for a model whose data ends before
-/// them, with the `controls` of its data; `n_times` periods in, the shared columns of the baseline continue as in a plan.
+/// them, with the `controls` of its data. The shared columns of the baseline continue as in a plan.
 fn Source::happened(
   self : Source,
   config : @model.Config,
@@ -94,6 +94,10 @@ fn Source::happened(
       National(_) => shared.push(rows[0])
       Geo(_) => later_controls.push(rows)
     }
+  }
+  let n_base = shared.length() + later_controls.length()
+  guard n_base == self.spec.n_base() else {
+    raise BaseColumns(expected=self.spec.n_base(), got=n_base)
   }
   let scaled = []
   let frequency = []

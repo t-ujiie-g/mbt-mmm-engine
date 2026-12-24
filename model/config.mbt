@@ -36,8 +36,8 @@ pub const GROUP_RHO : Double = 0.5
 
 ///|
 /// The settings chosen from the length of the data alone, by the rules of
-/// MODEL.md "Defaults". `periods_per_year` must be at least 1 (the entry
-/// refuses less).
+/// MODEL.md "Defaults". `periods_per_year` must be at least 1: it
+/// aborts on less.
 pub fn default_config(n_times : Int32, periods_per_year : Double) -> Config {
   let whole = periods_per_year.to_int()
   let half = whole / 2

@@ -200,7 +200,7 @@ pub fn Priors::to_array(self : Priors) -> FixedArray[Double] {
 
 ///|
 /// The priors written by `to_array`, from the first `PRIORS_PER_CHANNEL` of
-/// `values`.
+/// `values`. It aborts on fewer.
 pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
   {
     roi_mu: values[0],
@@ -337,7 +337,8 @@ pub fn roi_prior_above(
 ///|
 /// `(roi_mu, roi_sd)` of the common ROI prior of the channels with spend, given
 /// their totals, for a count KPI without a value per unit (MODEL.md "Channels").
-/// `None` unless the KPI total and every spend total are positive and finite.
+/// `None` unless the KPI total and every spend total are positive and finite,
+/// and the prior is.
 pub fn paid_total_prior(
   kpi_total : Double,
   spend_total : FixedArray[Double],
@@ -353,5 +354,10 @@ pub fn paid_total_prior(
   let mean = PAID_SHARE_MEAN * kpi_total / @num.sum(spend_total)
   let sd = PAID_SHARE_SD * kpi_total / @num.dot(spend_total, spend_total).sqrt()
   let sigma = @num.log(sd * sd / (mean * mean) + 1.0).sqrt()
-  Some((@num.log(mean) - 0.5 * sigma * sigma, sigma))
+  let mu = @num.log(mean) - 0.5 * sigma * sigma
+  if mu.is_finite() && sigma.is_finite() {
+    Some((mu, sigma))
+  } else {
+    None
+  }
 }

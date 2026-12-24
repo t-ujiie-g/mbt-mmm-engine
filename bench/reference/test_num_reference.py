@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import unittest
 
 import numpy as np
@@ -77,6 +78,15 @@ class Random(unittest.TestCase):
         self.assertAlmostEqual((draws**4).mean(), 3.0, delta=0.347)
         pairs = np.corrcoef(draws[:-1:2], draws[1::2])[0, 1]
         self.assertAlmostEqual(pairs, 0.0, delta=0.05)
+
+    def test_is_constant_compares_the_values(self):
+        self.assertTrue(num.is_constant(np.full(104, 19.99)))
+        self.assertTrue(num.is_constant([]))
+        self.assertFalse(num.is_constant([1.0, 1.0, 2.0]))
+
+    def test_trigamma_is_not_a_number_below_0(self):
+        for x in (0.0, -1.5, -math.inf, math.nan):
+            self.assertTrue(math.isnan(num.trigamma(x)))
 
     def test_normal_uses_two_outputs_for_two_values(self):
         a, b = num.Rng(5), num.Rng(5)

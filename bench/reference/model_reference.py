@@ -357,6 +357,8 @@ def paid_total_prior(kpi_total: float, spend_total: np.ndarray) -> tuple[float, 
         raise ValueError("the prior of the paid total needs a KPI total and spend totals above 0")
     mean = PAID_SHARE_MEAN * kpi_total / float(spend_total.sum())
     sd = PAID_SHARE_SD * kpi_total / math.sqrt(float(np.sum(spend_total**2)))
+    if not (mean * mean > 0.0 and math.isfinite(sd * sd / (mean * mean))):
+        raise ValueError("the totals are too large for a prior")
     sigma = math.sqrt(math.log(sd * sd / (mean * mean) + 1.0))
     return math.log(mean) - 0.5 * sigma * sigma, sigma
 

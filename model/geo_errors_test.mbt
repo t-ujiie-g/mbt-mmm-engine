@@ -348,7 +348,9 @@ fn first_geos(inputs : GeoInputs, n : Int32) -> GeoInputs {
 
 ///|
 test "finite series whose sum or spread overflows are refused with one geo as with several" {
-  let huge = (row : FixedArray[Double]) => row.map(_ => 1.0e308)
+  let huge = (row : FixedArray[Double]) => {
+    row.mapi((t, _) => if t % 2 == 0 { 1.0e308 } else { 1.5e308 })
+  }
   let huge_at = (list : Array[@model.GeoSeries], at : Int32) => {
     list.mapi((i, series) => {
       if i == at {

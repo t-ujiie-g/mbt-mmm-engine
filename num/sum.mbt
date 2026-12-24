@@ -21,6 +21,13 @@ pub fn dot(xs : FixedArray[Double], ys : FixedArray[Double]) -> Double {
 }
 
 ///|
+/// Whether every value is the first one. The mean of 19.99 repeated is not
+/// always 19.99, so a spread around the mean does not tell.
+pub fn is_constant(xs : FixedArray[Double]) -> Bool {
+  xs.iter().all(x => x == xs[0])
+}
+
+///|
 /// The mean of `xs`: their `sum` divided by their number. NaN when `xs` is empty.
 pub fn mean(xs : FixedArray[Double]) -> Double {
   sum(xs) / xs.length().to_double()

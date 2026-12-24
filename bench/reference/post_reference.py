@@ -11,8 +11,8 @@ import numpy as np
 import geo_post_reference as geo_post
 from geo_reference import GeoData, constrain
 from model_reference import ModelData
-from num_reference import Rng, sum_from_first
-from transform_reference import adstock, first_weekday, frequency_hill, hill, weekday_design
+from num_reference import Rng, is_constant, sum_from_first
+from transform_reference import adstock, first_weekday, frequency_hill, hill, standardize_like, weekday_design
 
 
 def channel_shape(
@@ -525,9 +525,7 @@ def future_base_design(
         future = np.asarray(future, dtype=np.float64)
         if future.shape != (horizon,) or not np.all(np.isfinite(future)):
             raise ValueError(f"the plan of control {j} is not {horizon} finite numbers")
-        std = float(history.std())
-        column = (future - history.mean()) / std if std > 0.0 else np.zeros(horizon)
-        cols.append(column[:, None])
+        cols.append(standardize_like(future, history)[:, None])
     return np.column_stack(cols), assumed
 
 
@@ -862,7 +860,7 @@ def fit_metrics(actual: np.ndarray, fitted: np.ndarray) -> dict:
     errors = [abs(a - b) / abs(a) for a, b in zip(y, f) if a != 0.0]
     absolute = sum_from_first([abs(a) for a in y])
     return {
-        "r2": 1.0 - residual / spread if spread > 0.0 else math.nan,
+        "r2": 1.0 - residual / spread if spread > 0.0 and not is_constant(y) else math.nan,
         "mape": sum_from_first(errors) / len(errors) if errors else math.nan,
         "mape_excluded": n - len(errors),
         "wmape": sum_from_first([abs(a - b) for a, b in zip(y, f)]) / absolute if absolute > 0.0 else math.nan,

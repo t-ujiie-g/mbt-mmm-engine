@@ -27,6 +27,10 @@ test "scale_kpi centres on the mean and divides by the population sd" {
 test "scale_kpi refuses a constant KPI" {
   let constant = Ok(@transform.scale_kpi([3.0, 3.0, 3.0])) catch { e => Err(e) }
   assert_true(constant is Err(ConstantKpi))
+  let price = Ok(@transform.scale_kpi(FixedArray::make(104, 19.99))) catch {
+    e => Err(e)
+  }
+  assert_true(price is Err(ConstantKpi))
 }
 
 ///|
@@ -66,6 +70,9 @@ test "scale_media counts the history in the median, but not as spend of the peri
 test "standardize centres and scales, and turns a constant column into zeros" {
   assert_eq(@transform.standardize([2.0, 6.0]), [-1.0, 1.0])
   assert_eq(@transform.standardize([4.0, 4.0, 4.0]), [0.0, 0.0, 0.0])
+  let price = FixedArray::make(104, 19.99)
+  assert_eq(@transform.standardize(price), FixedArray::make(104, 0.0))
+  assert_eq(@transform.standardize_like([17.99], price), [0.0])
 }
 
 ///|

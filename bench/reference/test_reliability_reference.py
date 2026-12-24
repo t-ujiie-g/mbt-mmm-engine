@@ -332,6 +332,14 @@ class Layers(unittest.TestCase):
         self.assertEqual(out[3]["partner"], -1)
         self.assertFalse(out[3]["trades_off"])
 
+    def test_a_series_of_one_decimal_neither_correlates_nor_repeats(self):
+        price, moving = np.full(104, 19.99), np.arange(104.0) ** 2
+        self.assertTrue(math.isnan(reliability.calendar_share(price, 52.0)))
+        self.assertTrue(math.isnan(reliability.correlation(price, moving)))
+        self.assertTrue(math.isnan(reliability.control_correlations(moving, [price])[0]))
+        channels = reliability.data_flags(np.column_stack([price, moving]), 3, moving, 52.0)["channels"]
+        self.assertEqual([c["max_correlation_with"] for c in channels], [-1, -1])
+
     def test_lower_label(self):
         self.assertEqual(reliability.lower_label("high", "medium"), "medium")
         self.assertEqual(reliability.lower_label("low", "high"), "low")

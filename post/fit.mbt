@@ -79,7 +79,7 @@ pub fn fit_metrics(
     absolute += y.abs()
   }
   {
-    r2: if spread > 0.0 {
+    r2: if spread > 0.0 && !@num.is_constant(actual) {
       1.0 - residual / spread
     } else {
       @double.not_a_number

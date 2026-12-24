@@ -109,9 +109,10 @@ pub fn log_beta(a : Double, b : Double) -> Double {
 }
 
 ///|
-/// The derivative of the digamma function, for `x > 0`, by the recurrence and
-/// series of MODEL.md "Reliability labels" (`prior_variance`).
+/// The derivative of the digamma function by the recurrence and series of
+/// MODEL.md "Reliability labels" (`prior_variance`); NaN unless `x > 0`.
 pub fn trigamma(x : Double) -> Double {
+  guard x > 0.0 else { return @double.not_a_number }
   let mut x = x
   let mut total = 0.0
   while x < TRIGAMMA_SHIFT {

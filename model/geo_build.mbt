@@ -313,10 +313,10 @@ fn several_geos(
   for i, values in media {
     let (scaled, median) = if national[i] {
       let one = values.map(x => x / total_population)
-      @transform.scale_media(one, history=used)
+      scale_channel(i, one, history=used)
     } else {
       let rows = divided_by_population(values, population)
-      @transform.scale_media(rows, history=used, rows=n_geos)
+      scale_channel(i, rows, history=used, rows=n_geos)
     }
     scaled_media.push(scaled)
     media_median[i] = median

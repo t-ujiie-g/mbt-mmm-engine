@@ -14,6 +14,8 @@ pub fn dot(FixedArray[Double], FixedArray[Double]) -> Double
 
 pub fn exp(Double) -> Double
 
+pub fn is_constant(FixedArray[Double]) -> Bool
+
 pub fn log(Double) -> Double
 
 pub fn log10(Double) -> Double

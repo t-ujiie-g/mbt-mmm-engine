@@ -69,6 +69,19 @@ test "held-out periods that do not fit the model are refused" {
   }
   assert_true(refused(actual, draws, 6) is None)
   assert_true(refused(actual, [], 6) is Some(@post.NoDraws))
+  let fewer_knots = Ok(
+    @post.held_out(
+      draws,
+      model,
+      { ..config, n_knots: config.n_knots - 1, },
+      train.controls,
+      actual,
+      6,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  assert_true(fewer_knots is Err(@post.BaseColumns(..)))
   assert_true(refused(actual, draws, -1) is Some(@post.Horizon(horizon=-1)))
   assert_true(refused(actual, draws, 5) is Some(@post.ControlPlan(control=0)))
   let one = [actual.controls[0]]

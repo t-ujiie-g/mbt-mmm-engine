@@ -8,6 +8,7 @@ pub suberror PlanError {
   MediaPlan(channel~ : Int32)
   FrequencyPlan(channel~ : Int32)
   BaseColumns(expected~ : Int32, got~ : Int32)
+  SeriesLength(expected~ : Int32, got~ : Int32)
   NoDraws
   Replications(replications~ : Int32)
   ActualKpi

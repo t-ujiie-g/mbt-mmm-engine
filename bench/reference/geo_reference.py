@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import model_reference as model
-from transform_reference import scale_kpi, standardize
+from transform_reference import finite_media, scale_kpi, standardize
 
 # At most this many geos (FORMATS.md "Geography"; provisional).
 MAX_GEOS = 50
@@ -174,6 +174,7 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
         if frequency[c] is not None:
             f = frequency[c]
             freq[:, c] = np.tile(f, n_geos) if f.ndim == 1 else f.reshape(-1)
+    finite_media(scaled)
     xc = np.empty((n_geos * t, len(controls)))
     for k, x in enumerate(controls):
         x = np.asarray(x, dtype=np.float64)
