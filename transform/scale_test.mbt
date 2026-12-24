@@ -43,6 +43,15 @@ test "scale_media divides by the median of the non-zero values" {
 }
 
 ///|
+test "scale_media takes a channel whose only spend is in the first period" {
+  assert_eq(@transform.scale_media([2.0, 0.0]), ([1.0, 0.0], 2.0))
+  assert_eq(
+    @transform.scale_media([0.0, 3.0, 0.0], history=1),
+    ([0.0, 1.0, 0.0], 3.0),
+  )
+}
+
+///|
 test "scale_media refuses a channel without spend" {
   let empty = Ok(@transform.scale_media([0.0, 0.0])) catch { e => Err(e) }
   assert_true(empty is Err(NoSpend))

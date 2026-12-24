@@ -18,6 +18,7 @@ test "detect_delimiter" {
 
 ///|
 test "detect_delimiter reads only the first DELIMITER_LINES non-empty lines" {
+  assert_eq(DELIMITER_LINES, 10)
   let lines = Array::make(DELIMITER_LINES, "a;b").join("\n\n")
   assert_eq(detect_delimiter("\{lines}\n1;2;3\n"), ';')
   let fewer = Array::make(DELIMITER_LINES - 1, "a;b").join("\n")
