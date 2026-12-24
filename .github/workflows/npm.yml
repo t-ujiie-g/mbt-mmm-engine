@@ -1,6 +1,6 @@
 name: npm
 
-# The npm package: unit tests, types, and a run in Chromium, when it or the engine it carries changes.
+# The npm package: unit tests, types, and runs in Chromium and in Node, when it or the engine it carries changes.
 on:
   pull_request:
     paths:
@@ -17,6 +17,7 @@ on:
       - "!testdata/**"
       - "bench/package*.json"
       - "bench/checks/chromium*"
+      - "bench/checks/consumer*"
       - "bench/golden/**"
       - ".github/workflows/npm.yml"
       - "!npm/**/*.md"
@@ -58,3 +59,5 @@ jobs:
         run: npm run typecheck && npm test
       - name: weekly_3ch.csv to the results in Chromium (bench/checks/chromium.mjs)
         run: node bench/checks/chromium.mjs
+      - name: The packed package in Node and in Vite (bench/checks/consumer.mjs)
+        run: node bench/checks/consumer.mjs

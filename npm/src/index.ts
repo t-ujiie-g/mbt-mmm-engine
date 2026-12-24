@@ -5,6 +5,7 @@ import { FileTooLargeError, MAX_FILE_BYTES, type Encoding } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
+import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
@@ -66,7 +67,7 @@ export { ENGINE_VERSION } from "./version.ts";
 
 /** Where `Engine.start` finds the worker and the engine wasm. */
 export interface EngineOptions {
-  /** Where the worker script and the engine wasm are served; by default next to this module. */
+  /** Where the worker script and the engine wasm are served (in Node, their files); by default next to this module. */
   workerUrl?: string | URL;
   wasmUrl?: string | URL;
   /** The engine wasm itself, compiled or as bytes, for a page that may not fetch it. */
@@ -95,11 +96,11 @@ export class Engine {
 
   /** Compiles the engine wasm once; its workers share it. */
   static async start(options: EngineOptions = {}): Promise<Engine> {
-    const workerUrl = new URL(options.workerUrl ?? new URL("./worker.js", import.meta.url), document.baseURI);
+    const workerUrl = new URL(options.workerUrl ?? defaultWorkerUrl(), baseUrl());
     if (options.wasm instanceof WebAssembly.Module) return new Engine(options.wasm, workerUrl);
     if (options.wasm !== undefined) return new Engine(await WebAssembly.compile(options.wasm), workerUrl);
-    const wasmUrl = new URL(options.wasmUrl ?? new URL("./engine.wasm", import.meta.url), document.baseURI);
-    return new Engine(await WebAssembly.compileStreaming(fetch(wasmUrl)), workerUrl);
+    const wasmUrl = new URL(options.wasmUrl ?? new URL("./engine.wasm", import.meta.url), baseUrl());
+    return new Engine(await compileEngine(wasmUrl), workerUrl);
   }
 
   #worker(): WorkerClient {
