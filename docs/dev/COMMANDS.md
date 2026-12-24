@@ -178,7 +178,7 @@ Not in CI: run it when the formulas of the reference change, or to follow a newe
 
 ## Measurements
 
-Every script runs from the repository root, with Node 22 and, for Python, the pinned `.venv`. A script that writes a result writes `bench/results/<name>.json`, its date and engine commit first; the committed results are what PROGRESS.md and MODEL.md quote, and a cloud session does not rewrite them (CLOUD.md §3).
+Every script runs from the repository root, with Node 22 and, for Python, the pinned `.venv`. A script that writes a result writes `bench/results/<name>.json`, its date and engine commit first (a commit this history does not have is of the private repository the engine was written in before it moved here); the committed results are what PROGRESS.md and MODEL.md quote, and a cloud session does not rewrite them (CLOUD.md §3).
 
 | Folder | Holds |
 | --- | --- |
@@ -257,9 +257,9 @@ GitHub Actions, one workflow per concern in `.github/workflows/`, each started b
 
 | Workflow | Runs | When |
 | --- | --- | --- |
-| `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/` |
-| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs` | `npm/`, the engine without its tests, the Chromium check, goldens, datasets |
+| `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date, `mooncake.mjs` | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/`, `README.md`, `.moonignore`, `mooncake.mjs` |
+| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `consumer.mjs` | `npm/` with its README, the engine without its tests, the two checks, goldens, datasets |
 | `reference.yml` | the reference tests with NumPy only, installed by its hash | `bench/reference/`, goldens, datasets, `testdata/` |
 | `posterior.yml` | `posterior.mjs` | by hand only (Actions, "Run workflow"), before a release at least |
 
-A pull request of documents or of `bench/results/` alone starts nothing. A test that reads a new file adds it to the `paths` of its workflow.
+A pull request of `docs/`, PROGRESS.md or `bench/results/` alone starts nothing; the two READMEs hold examples that are run. A test that reads a new file adds it to the `paths` of its workflow.

@@ -1,4 +1,4 @@
-// mbt-mmm: marketing mix modelling in the browser, without UI. Everything numerical runs in
+// mbt-mmm: marketing mix modelling in the browser and in Node, without UI. Everything numerical runs in
 // workers, one engine wasm each; nothing is sent anywhere (docs/dev/ARCHITECTURE.md).
 import { CancelledError, WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";

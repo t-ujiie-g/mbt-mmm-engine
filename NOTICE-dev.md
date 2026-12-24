@@ -60,4 +60,5 @@ Installed from npm with exact versions and a committed lockfile, not vendored an
 distributed: the package `mbt-mmm` has no run-time dependency.
 
 - `npm/`: esbuild 0.28.2 (MIT License), TypeScript 7.0.2 (Apache License 2.0).
-- `bench/`: Playwright 1.63.0 (Apache License 2.0), with the browsers it downloads.
+- `bench/`: Playwright 1.63.0 (Apache License 2.0), with the browsers it downloads; Vite 8.4.6
+  (MIT License), which `consumer.mjs` bundles the package with.

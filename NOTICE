@@ -9,8 +9,9 @@ This file covers what is distributed. Each port or
 derived work gets an entry here, with its source, version, copyright notice and
 license text, in the PR that adds it.
 
-Test data, fixtures and development dependencies used only in the repository
-are in NOTICE-dev.md.
+Test data, fixtures and development dependencies are not distributed; the
+repository lists them in its NOTICE-dev.md
+(https://github.com/t-ujiie-g/mbt-mmm-engine).
 
 ================================================================================
 1. Third-party code included in mbt-mmm
@@ -21,7 +22,7 @@ are in NOTICE-dev.md.
   https://prng.di.unimi.it/. Written from the published algorithms.
 - num/norm_ppf.mbt: inverse normal CDF by P. J. Acklam's rational
   approximation (coefficients as published by the author, who allows its use
-  for any purpose with credit; see NOTICE-dev.md).
+  for any purpose with credit).
 - num/special.mbt: the logarithm of the gamma function by the Lanczos
   approximation (C. Lanczos, "A Precision Approximation of the Gamma Function",
   SIAM Journal on Numerical Analysis, Series B, 1 (1964), 86-96) with g = 7 and

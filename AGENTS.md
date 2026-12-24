@@ -2,7 +2,7 @@
 
 Contributor and AI-agent guide (Claude Code, Codex, Cursor, …). `CLAUDE.md` is a symlink to this file. It holds what every session needs: the rules, a map of the repository and the invariants. The detail lives in `docs/dev/`. The conventions are those of `t-ujiie-g/mbt-map`, the same author's WebGIS library; where this file is silent, do as mbt-map does.
 
-mbt-mmm is marketing mix modelling that runs entirely in the browser, so that an advertiser can measure what its advertising did for sales without the sales data leaving its machine: a MoonBit engine compiled to wasm-gc (one Bayesian model, a NUTS sampler, diagnostics, the numbers derived from the posterior), a TypeScript package without UI (`mbt-mmm`: data preparation, workers, results), and golden tests against a Python reference in `bench/`. This repository holds the engine and the package, to be published to mooncakes and npm; the application that reads the package is in another repository.
+mbt-mmm is marketing mix modelling that runs entirely on the user's machine, in the browser or in Node, so that an advertiser can measure what its advertising did for sales without the sales data leaving its machine: a MoonBit engine compiled to wasm-gc (one Bayesian model, a NUTS sampler, diagnostics, the numbers derived from the posterior), a TypeScript package without UI (`mbt-mmm`: data preparation, workers, results), and golden tests against a Python reference in `bench/`. This repository holds the engine and the package, to be published to mooncakes and npm; the application that reads the package is in another repository.
 
 | Read | For |
 | --- | --- |
@@ -97,7 +97,7 @@ Invariants that prevent expensive mistakes:
 
 When the user says **「リファクタリング」 / "refactor" / "tidy up" / "clean up"**, and after each phase (§2), follow the `refactoring-review` skill: its lenses in the order below, a findings list written **before** any code changes, design-level findings confirmed with the user. This section holds only what this repository adds to each lens; where the skill and this file differ, this file wins. Without the skill (§9), the list below is the checklist.
 
-1. **Constants.** The prior parameters, `MAX_LAG`, the thresholds of the reliability labels and message type tags are a `pub const` in the owning package, defined exactly once. Their values are MODEL.md's; the reference holds the same names.
+1. **Constants.** The prior parameters, `MAX_LAG`, the thresholds of the reliability labels and message type tags are a `const` in the owning package, defined exactly once, and `pub` only when a caller refers to them. Their values are MODEL.md's; the reference holds the same names.
 2. **Duplicate and dead code.** Identical helpers move to the lowest package that may own them (§4). A `pub` item with no external caller becomes private or is deleted.
 3. **Simplicity.** Write for a reader who is new to the project and to MoonBit: no needlessly clever code, and one feature's implementation in one place, so that reading it does not mean jumping between folders. The exception is `logp_and_grad` and the sampler's inner loop, which keep their allocation-free form (§4).
 4. **Splitting.** A `.mbt` file over ~500 lines is a smell, not a rule; split only at a logical boundary. Blackbox (`*_test.mbt`) and whitebox (`*_wbtest.mbt`) tests stay separate.

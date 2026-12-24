@@ -156,7 +156,7 @@ pub fn build(
     config,
     kpi: country_kpi(),
     spend: inputs.spend.map(series => series.national()),
-    media: inputs.media.map(series => model.spec().in_periods(series.national())),
+    media: inputs.media.map(series => after_history(series.national())),
     media_rows: inputs.media.map(n_rows),
     input_flags: inputs.input_flags.copy(),
     controls: inputs.controls.copy(),
@@ -188,6 +188,14 @@ fn n_rows(series : @model.GeoSeries) -> Int32 {
     Nationwide(_) => 1
     PerGeo(rows) => rows.length()
   }
+}
+
+///|
+/// A pushed variable in the periods of the KPI: without the history pushed, of which the model keeps
+/// `max_lag` periods at most.
+fn after_history(series : FixedArray[Double]) -> FixedArray[Double] {
+  let history = inputs.history
+  FixedArray::makei(series.length() - history, t => series[history + t])
 }
 
 ///|
