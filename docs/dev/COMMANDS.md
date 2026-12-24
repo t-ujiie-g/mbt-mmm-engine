@@ -164,13 +164,25 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 - The datasets of a full funnel have no files: `funnel.json` holds their inputs.
 - A dataset that is only timed is in no golden, so a JSON file beside it (`weekly_10ch_mixed.json`, `geo_47.json`) describes its channels.
 
+### Against Meridian
+
+`bench/checks/against_meridian.py` runs Meridian 2.2.2 itself beside the reference, on synthetic datasets whose baseline both can state (knots at whole periods, no seasonality), with Meridian's own default priors. At 40 random parameter vectors a dataset it compares the log density, the fit, the contributions per period, the ROI, the marginal ROI of a 1% increase and the response curves. It passes when every difference is below 1e-9 of the largest value, and writes `bench/results/meridian.json`.
+
+```sh
+python3 -m venv .venv-meridian                  # about 3 GB; gitignored
+.venv-meridian/bin/pip install -r bench/checks/meridian-requirements.txt
+.venv-meridian/bin/python bench/checks/against_meridian.py   # about a minute
+```
+
+Not in CI: run it when the formulas of the reference change, or to follow a newer Meridian.
+
 ## Measurements
 
 Every script runs from the repository root, with Node 22 and, for Python, the pinned `.venv`. A script that writes a result writes `bench/results/<name>.json`, its date and engine commit first; the committed results are what PROGRESS.md and MODEL.md quote, and a cloud session does not rewrite them (CLOUD.md §3).
 
 | Folder | Holds |
 | --- | --- |
-| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `chromium.mjs` ("npm") |
+| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs` ("npm") |
 | `bench/timing/` | timings, run alone on the dev machine (AGENTS.md §5) |
 | `bench/decisions/` | the measurements behind a decision (a default, a rule of the labels, a method). They record no time, so they may run in parallel threads and in a cloud session |
 | `bench/lib/` | what the scripts share, one subject a file |
@@ -237,7 +249,7 @@ The three `prior_*.py` take `smoke` to try a few short fits and write nothing. `
 
 ## Reference sources
 
-Code to port from is cloned into `.repos/` (gitignored) at a pinned tag or commit and read there; record the pin and the notice in `NOTICE` when the port lands. Never run anything from `.repos/` (AGENTS.md §8.1).
+Code to port from is cloned into `.repos/` (gitignored) at a pinned tag or commit and read there; record the pin and the notice in `NOTICE` when the port lands. Never run anything from `.repos/` (AGENTS.md §8.1); "Against Meridian" runs the release from PyPI instead.
 
 ## CI
 

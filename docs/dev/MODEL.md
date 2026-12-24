@@ -785,7 +785,7 @@ The cases where no result can be computed, each reported with what to fix:
 
 ## Differences from Meridian
 
-Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Compared line by line against its source at commit `03e356b` (version 2.2.2) for a national model on 2026-12-10 and for a geo model on 2026-12-19 and 2026-12-22; file references are to that commit.
+Meridian (Apache-2.0) is the model this follows. Nothing of its code is used. Compared line by line against its source at commit `03e356b` (version 2.2.2) for a national model on 2026-12-10 and for a geo model on 2026-12-19 and 2026-12-22; file references are to that commit. Where the two state the same model, they were also run beside each other on 2026-12-24: the log density, the fit, the contributions, the ROI, the marginal ROI of a 1% increase and the response curves of six synthetic models, national and by geo, agree to the rounding of double precision (COMMANDS.md "Against Meridian").
 
 | | Meridian | mbt-mmm v1 |
 | --- | --- | --- |

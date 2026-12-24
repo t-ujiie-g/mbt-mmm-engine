@@ -18,6 +18,7 @@ npm/NOTICE
 __pycache__/
 *.pyc
 .venv/
+.venv-meridian/
 
 # Real data never enters the repository (AGENTS.md §8.4)
 bench/fixtures/private/

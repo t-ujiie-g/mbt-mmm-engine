@@ -36,7 +36,8 @@ are in NOTICE-dev.md.
   ROI parameterisation, the prior on the share of a channel without spend, the
   ROI prior made from the paid total and the default priors. The formulas and
   defaults were checked against its source at commit 03e356b (version 2.2.2),
-  which was read and not executed. No code of Meridian is included.
+  which was read, and by running the two on the same data. No code of
+  Meridian is included.
 - diagnostics/: rank-normalised split R-hat and effective sample size after
   Vehtari, Gelman, Simpson, Carpenter and Buerkner (2021), following the
   implementations in Stan (BSD 3-Clause) and ArviZ (Apache License 2.0). No

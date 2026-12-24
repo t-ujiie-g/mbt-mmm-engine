@@ -11,8 +11,8 @@ compare the engine with other implementations. The third-party code that is dist
   and Hill transforms, the transform of reach and frequency, the ROI parameterisation, the
   priors of a channel without spend and of a count KPI, and the default priors. The formulas
   and defaults were checked against Meridian's source at commit `03e356b` (version 2.2.2),
-  which was read and not executed (MODEL.md "Differences from Meridian"). No code of Meridian
-  is copied.
+  which was read (MODEL.md "Differences from Meridian"), and by running Meridian 2.2.2 on the
+  same data (`bench/checks/against_meridian.py`). No code of Meridian is copied.
 - `geo_reference.py`, the geo model: written for this project after Meridian's geo hierarchy
   (same repository, license and commit): the scaling per capita, the log-normal hierarchy of
   the media effects with non-centred deviations, the intercepts per geo with a baseline geo, the
@@ -37,6 +37,9 @@ Installed from PyPI (`bench/reference/requirements.txt`), not vendored: NumPy (B
 SciPy (BSD 3-Clause), PyMC (Apache License 2.0), PyTensor (BSD 3-Clause), ArviZ (Apache License 2.0).
 `bench/golden/posterior.json`, `bench/golden/posterior_channels.json`, `bench/golden/posterior_geo.json` and the draws in
 `bench/golden/reliability.json` are output of PyMC's NUTS sampler on the synthetic datasets.
+
+In an environment of its own (`bench/checks/meridian-requirements.txt`), also not vendored: Meridian
+(Apache License 2.0) with JAX, TensorFlow and TensorFlow Probability (Apache License 2.0).
 
 ## Ported code in the reference
 

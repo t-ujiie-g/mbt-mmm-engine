@@ -1,0 +1,76 @@
+{
+ "measured": "2026-12-24",
+ "engine_commit": "5d266e5 with uncommitted changes",
+ "meridian": "2.2.2",
+ "draws": 40,
+ "seed": 20261224,
+ "tolerance": 1e-09,
+ "cases": {
+  "weekly_3ch": {
+   "periods": 156,
+   "history": 0,
+   "parameters": 17,
+   "log_density": 1.4571988638330841e-15,
+   "fit": 3.693123527161933e-16,
+   "contributions_by_period": 3.646258189345666e-16,
+   "roi": 6.737270464686273e-16,
+   "marginal_roi_of_1_percent": 5.1716740391990575e-14,
+   "response_curves": 3.079722847811522e-16
+  },
+  "weekly_3ch, media before the KPI": {
+   "periods": 148,
+   "history": 8,
+   "parameters": 19,
+   "log_density": 9.759125274090247e-16,
+   "fit": 3.711253714157406e-16,
+   "contributions_by_period": 3.974594620861213e-16,
+   "roi": 2.329988916964015e-16,
+   "marginal_roi_of_1_percent": 5.688570660788911e-14,
+   "response_curves": 3.9673702224092137e-16
+  },
+  "weekly_mixed": {
+   "periods": 156,
+   "history": 0,
+   "parameters": 21,
+   "log_density": 2.110266653372684e-15,
+   "fit": 3.041442220986177e-16,
+   "contributions_by_period": 9.191609294692538e-16,
+   "roi": 7.092822436809619e-16,
+   "marginal_roi_of_1_percent": 3.4577509379446516e-14,
+   "response_curves": 4.501387139325898e-16
+  },
+  "geo_small": {
+   "periods": 104,
+   "history": 0,
+   "parameters": 48,
+   "log_density": 2.1369212332080403e-15,
+   "fit": 5.546978982593649e-16,
+   "contributions_by_period": 8.309313956245622e-16,
+   "roi": 1.0883387134174104e-15,
+   "marginal_roi_of_1_percent": 5.819157882042311e-14,
+   "response_curves": 1.0025242196536258e-15
+  },
+  "geo_small, media before the KPI, sigma per geo": {
+   "periods": 96,
+   "history": 8,
+   "parameters": 56,
+   "log_density": 3.765003558833522e-15,
+   "fit": 6.680304686585418e-16,
+   "contributions_by_period": 1.3077671179969586e-15,
+   "roi": 1.8834709197994144e-15,
+   "marginal_roi_of_1_percent": 5.200013422409863e-14,
+   "response_curves": 1.7683025681165274e-15
+  },
+  "geo_skewed": {
+   "periods": 104,
+   "history": 0,
+   "parameters": 93,
+   "log_density": 3.1372129122141506e-15,
+   "fit": 7.226448442516285e-16,
+   "contributions_by_period": 3.466212561100122e-15,
+   "roi": 2.1138946985882242e-15,
+   "marginal_roi_of_1_percent": 3.487926252670578e-14,
+   "response_curves": 3.0035841646213663e-15
+  }
+ }
+}
