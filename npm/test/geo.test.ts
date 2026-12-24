@@ -11,26 +11,26 @@ const TABLE: PreparedGeoTable = {
   geos: ["__proto__", "大阪"],
   population: [3, 1],
   period: "day",
-  periods_per_year: 365.25,
+  periodsPerYear: 365.25,
   starts: [0, 1, 2],
   kpi: [
     [10, 20, 30],
     [1, 2, 3],
   ],
   channels: [
-    { name: "search", variable: "media", effect: "roi", spend: [[1, 2, 3], [4, 5, 6]], media: [[1, 2, 3], [4, 5, 6]], media_history: [], frequency: null, frequency_history: null, flags: ["no_search_volume"], delivery_without_spend: [], spend_without_delivery: [] },
-    { name: "video", variable: "reach_frequency", effect: "roi", spend: [[1, 1, 0], [1, 1, 0]], media: [[10, 30, 0], [30, 10, 0]], media_history: [], frequency: [[1, 2, 0], [3, 4, 0]], frequency_history: [], flags: [], delivery_without_spend: [], spend_without_delivery: [] },
-    { name: "tv", variable: "media", effect: "roi", spend: [8, 0, 4], media: [8, 0, 4], media_history: [], frequency: null, frequency_history: null, flags: ["national_only"], delivery_without_spend: [], spend_without_delivery: [] },
+    { name: "search", variable: "media", effect: "roi", spend: [[1, 2, 3], [4, 5, 6]], media: [[1, 2, 3], [4, 5, 6]], mediaHistory: [], frequency: null, frequencyHistory: null, flags: ["no_search_volume"], deliveryWithoutSpend: [], spendWithoutDelivery: [] },
+    { name: "video", variable: "reach_frequency", effect: "roi", spend: [[1, 1, 0], [1, 1, 0]], media: [[10, 30, 0], [30, 10, 0]], mediaHistory: [], frequency: [[1, 2, 0], [3, 4, 0]], frequencyHistory: [], flags: [], deliveryWithoutSpend: [], spendWithoutDelivery: [] },
+    { name: "tv", variable: "media", effect: "roi", spend: [8, 0, 4], media: [8, 0, 4], mediaHistory: [], frequency: null, frequencyHistory: null, flags: ["national_only"], deliveryWithoutSpend: [], spendWithoutDelivery: [] },
   ],
   controls: [
     { name: "temperature", values: [[5, 6, 7], [8, 9, 10]], mean: true },
     { name: "holiday", values: [0, 1, 0], mean: false },
   ],
   mediators: [],
-  left_out: [],
-  dropped_days: [],
+  leftOut: [],
+  droppedDays: [],
   spread: [],
-  overlap_days: [],
+  overlapDays: [],
 };
 const MODEL: GeoModel = modelOf(TABLE, { kpiValue: 2 });
 
@@ -82,7 +82,7 @@ test("a group of a geo model is the sum of its media in each geo, a national med
 test("the media before the KPI of a geo table reaches the model, its first periods and its groups", () => {
   const histories = [[[1, 2], [3, 4]], [[5, 5], [6, 6]], [8, 0]];
   const frequencies = [null, [[1, 1], [2, 2]], null];
-  const channels = TABLE.channels.map((c, i) => ({ ...c, media_history: histories[i], frequency_history: frequencies[i] }));
+  const channels = TABLE.channels.map((c, i) => ({ ...c, mediaHistory: histories[i], frequencyHistory: frequencies[i] }));
   const model = modelOf({ ...TABLE, channels });
   assert.deepEqual(model.channels.map((c) => c.mediaHistory), histories);
   assert.deepEqual(model.channels.map((c) => c.frequencyHistory), frequencies);
@@ -99,5 +99,5 @@ test("the media before the KPI of a geo table reaches the model, its first perio
 test("the evaluation of an event refuses a geo model by name, before any run", async () => {
   const engine = { call: () => assert.fail("called"), sample: () => assert.fail("sampled") };
   const refused = evaluateEvent(engine as never, MODEL as never, { first: 8, days: 1 }, { seed: 1 });
-  await assert.rejects(refused, (e) => e instanceof GeoModelError && e.name === "GeoModelError" && e.call === "evaluateEvent" && /country/.test(e.message));
+  await assert.rejects(refused, (e: unknown) => e instanceof GeoModelError && e.name === "GeoModelError" && e.call === "evaluateEvent" && /country/.test(e.message));
 });

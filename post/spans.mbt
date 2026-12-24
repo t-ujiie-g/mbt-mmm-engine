@@ -26,7 +26,7 @@ pub struct SpanChannel {
 ///|
 /// The `SpanResults` of each of `ranges` (first period, number of periods) of `kpi` and `spend`, as
 /// the data has them, summed over the geos for a model of geos (MODEL.md "Results over a span"), of
-/// the total effects with `mediators`. Raises `Segment` for a span that is empty or not in the data.
+/// the total effects with `mediators`. Raises `Segment` for a span outside the data and `SeriesLength`.
 pub fn spans(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -42,6 +42,8 @@ pub fn spans(
   let c = funnel.n_channels()
   let j_all = mediators.length()
   check_segments(ranges, t)
+  check_series([kpi], 1, t)
+  check_series(spend, c, t)
   let n = draws.length()
   let make = () => FixedArray::make(n, 0.0)
   let per_span = ranges.map(_ => {
@@ -146,6 +148,23 @@ fn check_segments(
     let (first, days) = segment
     guard days >= 1 && first >= 0 && days <= n - first else {
       raise Segment(first~, days~)
+    }
+  }
+}
+
+///|
+/// The first `n` series are there and have `t` periods.
+fn check_series(
+  series : Array[FixedArray[Double]],
+  n : Int32,
+  t : Int32,
+) -> Unit raise PlanError {
+  guard series.length() >= n else {
+    raise SeriesLength(expected=n, got=series.length())
+  }
+  for x in series[:n] {
+    guard x.length() == t else {
+      raise SeriesLength(expected=t, got=x.length())
     }
   }
 }

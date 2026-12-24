@@ -133,9 +133,9 @@ pub fn build_model_data(
 }
 
 ///|
-/// Scales a model whose channels are described one by one (MODEL.md
-/// "Channels"): `media` is each one's variable, it and `frequency` from `history`
-/// periods before the KPI, `kpi_value` the value of a unit of a count KPI.
+/// Scales a model whose channels are described one by one (MODEL.md "Channels"): `media` is each
+/// one's variable, it and `frequency` from `history` periods before the KPI, `kpi_value` the value
+/// of a unit of a count KPI. Raises `DataError`, `ChannelError` and `ScaleError`.
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -207,6 +207,22 @@ fn scaled_kpi(
 }
 
 ///|
+/// `@transform.scale_media` of channel `i`, refusing one whose values are so far
+/// apart that the scaled ones are not finite.
+fn scale_channel(
+  i : Int32,
+  series : FixedArray[Double],
+  history~ : Int32,
+  rows~ : Int32 = 1,
+) -> (FixedArray[Double], Double) raise {
+  let (scaled, median) = @transform.scale_media(series, history~, rows~)
+  if !scaled.iter().all(x => x.is_finite()) {
+    raise NotFinite(Media(i))
+  }
+  (scaled, median)
+}
+
+///|
 /// The national model of inputs that have been checked.
 fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
   let { kpi, spend, history, base, .. } = inputs
@@ -214,7 +230,7 @@ fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
   let media = []
   let media_median = FixedArray::make(inputs.media.length(), 0.0)
   for i, series in inputs.media {
-    let (scaled, median) = @transform.scale_media(series, history~)
+    let (scaled, median) = scale_channel(i, series, history~)
     media.push(scaled)
     media_median[i] = median
   }

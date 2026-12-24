@@ -71,11 +71,11 @@ def spread(values: np.ndarray, truth: float) -> dict:
 
 
 def labelled(channel: dict) -> dict:
-    return {key: channel[key] for key in ("label", "flags", "interval_ratio", "contraction", "rhat", "ess_bulk")}
+    return {"label": channel["label"], "flags": channel["flags"], "interval_ratio": channel["intervalRatio"], "contraction": channel["contraction"], "rhat": channel["rhat"], "ess_bulk": channel["essBulk"]}
 
 
 def run_of(fitted: dict) -> dict:
-    return {key: fitted["run"][key] for key in ("divergent", "draws", "data_level", "flags")}
+    return {"divergent": fitted["run"]["divergent"], "draws": fitted["run"]["draws"], "data_level": fitted["run"]["dataLevel"], "flags": fitted["run"]["flags"]}
 
 
 def answer(dataset: dict, share_b: float, its_mediators: list[dict]) -> dict:

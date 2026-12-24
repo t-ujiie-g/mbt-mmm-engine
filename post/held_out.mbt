@@ -62,7 +62,7 @@ fn Source::later_control(
 
 ///|
 /// The periods of `actual`, which has the first `c` channels, for a model whose data ends before
-/// them, with the `controls` of its data; `n_times` periods in, the shared columns of the baseline continue as in a plan.
+/// them, with the `controls` of its data. The shared columns of the baseline continue as in a plan.
 fn Source::happened(
   self : Source,
   config : @model.Config,
@@ -78,7 +78,7 @@ fn Source::happened(
   guard actual.media.length() == c else {
     raise MediaPlan(channel=actual.media.length())
   }
-  let (shared, _) = future_base_design(self.n_times, config, horizon, [], [])
+  let (shared, _) = national_base_design(self.n_times, config, horizon, [], [])
   let later_controls = []
   for k, history in controls {
     guard self.later_control(
@@ -94,6 +94,10 @@ fn Source::happened(
       National(_) => shared.push(rows[0])
       Geo(_) => later_controls.push(rows)
     }
+  }
+  let n_base = shared.length() + later_controls.length()
+  guard n_base == self.spec.n_base() else {
+    raise BaseColumns(expected=self.spec.n_base(), got=n_base)
   }
   let scaled = []
   let frequency = []
@@ -138,8 +142,8 @@ pub(all) struct MediatorActual {
 
 ///|
 /// The mean expected KPI of the country in the `horizon` periods after the data of `model`, given
-/// what happened in them (MODEL.md "Model comparison"). `config`, `controls` and `per_capita` are
-/// those the model was built with; `mediators` are predicted, each from its `MediatorActual`.
+/// what happened in them; `config`, `controls` and `per_capita` are the model's, and `mediators` are
+/// predicted (MODEL.md "Model comparison"). Raises `PlanError`, `ParamsError`, `FunnelError`.
 pub fn held_out(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

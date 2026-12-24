@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, readDataset, readDescribed, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, buildEntry, camelKeys, fixtureConfig, readDataset, readDescribed, readGeoDataset, readGolden, root } from "../../bench/lib/harness.mjs";
 import { FLAGS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { Packer, Unpacker, instantiate, readBytes, readOutput, writeBytes, writeInput } from "./host.mjs";
@@ -40,7 +40,7 @@ export function describedOf(name) {
   const description = readGolden("channels.json")[name];
   if (description) {
     const d = readDescribed(name, description);
-    return { d, config: { ...fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), ...description.config } };
+    return { d, config: { ...fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), ...camelKeys(description.config) } };
   }
   const d = readDataset(name);
   const n = d.kpi.length;
@@ -92,6 +92,12 @@ export function geoSmall() {
   return { d, model: modelOf(d, fixtureConfig(d.kpi[0].length, WEEKS_PER_YEAR)) };
 }
 
+// The name of the glue's field `key` in the goldens.
+export const snake = (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+// A spec of prepare.json or prepare_geo.json, whose ranges are pairs, as the package takes it.
+export const specOf = (spec) => ({ ...camelKeys(spec), intervals: spec.intervals.map((i) => ({ ...i, ranges: i.ranges.map(([first, last]) => ({ first, last })) })) });
+
 // Flags as the engine gives them: each once, in the order of their bits.
 export const inOrder = (flags) => FLAGS.filter((flag) => flags.includes(flag));
 
@@ -130,7 +136,7 @@ export function withHistory(name) {
         frequencyHistory: before(d.frequency[i]),
       })),
       periodsPerYear: WEEKS_PER_YEAR,
-      config: { ...fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), ...golden.config },
+      config: { ...fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), ...camelKeys(golden.config) },
       kpiValue: d.kpi_value,
     },
   };
@@ -167,29 +173,30 @@ const closeSeries = (got, want) =>
 // Checks a prepared table against the reference's: exact but for the series, within 1e-12.
 export function assertTable(name, got, want) {
   assert.equal(got.period, want.period, name);
-  assert.equal(got.periods_per_year, want.periods_per_year);
+  assert.equal(got.periodsPerYear, want.periods_per_year);
   assert.deepEqual(got.starts, want.starts);
   assert.ok(closeSeries(got.kpi, want.kpi), `${name} kpi`);
   assert.equal(got.channels.length, want.channels.length);
   got.channels.forEach((ch, i) => {
     const w = want.channels[i];
-    for (const key of ["name", "variable", "effect", "flags", "delivery_without_spend", "spend_without_delivery"]) {
-      assert.deepEqual(ch[key], w[key], `${name} ${w.name} ${key}`);
+    for (const key of ["name", "variable", "effect", "flags", "deliveryWithoutSpend", "spendWithoutDelivery"]) {
+      assert.deepEqual(ch[key], w[snake(key)], `${name} ${w.name} ${key}`);
     }
     assert.ok(closeSeries(ch.spend, w.spend) && closeSeries(ch.media, w.media), `${name} ${w.name}`);
-    assert.ok(closeSeries(ch.media_history, w.media_history), `${name} ${w.name} media_history`);
-    for (const key of ["frequency", "frequency_history"]) {
-      assert.ok(w[key] === null ? ch[key] === null : closeSeries(ch[key], w[key]), `${name} ${w.name} ${key}`);
+    assert.ok(closeSeries(ch.mediaHistory, w.media_history), `${name} ${w.name} media_history`);
+    for (const key of ["frequency", "frequencyHistory"]) {
+      const series = w[snake(key)];
+      assert.ok(series === null ? ch[key] === null : closeSeries(ch[key], series), `${name} ${w.name} ${key}`);
     }
   });
   assert.deepEqual(got.controls.map((c) => c.name), want.controls.map((c) => c.name));
   got.controls.forEach((ctl, j) => assert.ok(closeSeries(ctl.values, want.controls[j].values), `${name} ${ctl.name}`));
-  assert.deepEqual(got.mediators.map((m) => [m.name, m.moved_by]), want.mediators.map((m) => [m.name, m.moved_by]), name);
+  assert.deepEqual(got.mediators.map((m) => [m.name, m.movedBy]), want.mediators.map((m) => [m.name, m.moved_by]), name);
   got.mediators.forEach((m, j) => {
     for (const key of ["values", "history"]) assert.ok(closeSeries(m[key], want.mediators[j][key]), `${name} ${m.name} ${key}`);
   });
-  assert.deepEqual(got.left_out, want.left_out);
-  assert.deepEqual(Object.fromEntries(got.dropped_days.map((d) => [d.source, d.days])), want.dropped_days);
+  assert.deepEqual(got.leftOut, want.left_out);
+  assert.deepEqual(Object.fromEntries(got.droppedDays.map((d) => [d.source, d.days])), want.dropped_days);
   assert.deepEqual(got.spread, want.spread);
-  assert.deepEqual(got.overlap_days, want.overlap_days);
+  assert.deepEqual(got.overlapDays, want.overlap_days);
 }

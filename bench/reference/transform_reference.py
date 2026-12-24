@@ -7,6 +7,8 @@ import math
 
 import numpy as np
 
+from num_reference import is_constant
+
 
 # The weekday columns (MODEL.md "Baseline"): a week's days, and the value of first_weekday for none.
 WEEKDAYS = 7
@@ -24,7 +26,8 @@ def first_weekday(config: dict) -> int:
 
 def scale_media(spend: np.ndarray, history: int = 0) -> tuple[np.ndarray, np.ndarray]:
     """Divides each column by the median of its non-zero values. Returns (scaled, medians). The first
-    `history` rows are before the KPI: they take part in the median, but activity in them alone is none."""
+    `history` rows are before the KPI: they take part in the median, but activity in them alone is none.
+    Values too far apart to be scaled are refused."""
     spend = np.asarray(spend, dtype=np.float64)
     medians = np.empty(spend.shape[1])
     for c in range(spend.shape[1]):
@@ -32,7 +35,14 @@ def scale_media(spend: np.ndarray, history: int = 0) -> tuple[np.ndarray, np.nda
         if not np.any(spend[history:, c] > 0.0):
             raise ValueError(f"channel {c} has no spend")
         medians[c] = float(np.median(nonzero))
-    return spend / medians, medians
+    return finite_media(spend / medians), medians
+
+
+def finite_media(scaled: np.ndarray) -> np.ndarray:
+    """The scaled variables, refused when dividing by the median overflowed."""
+    if not np.all(np.isfinite(scaled)):
+        raise ValueError("a channel's values are too far apart to be scaled")
+    return scaled
 
 
 def scale_kpi(y: np.ndarray) -> tuple[np.ndarray, float, float]:
@@ -40,7 +50,7 @@ def scale_kpi(y: np.ndarray) -> tuple[np.ndarray, float, float]:
     y = np.asarray(y, dtype=np.float64)
     mean = float(y.mean())
     std = float(y.std())
-    if std == 0.0:
+    if is_constant(y) or std == 0.0:
         raise ValueError("the KPI is constant")
     return (y - mean) / std, mean, std
 
@@ -93,9 +103,15 @@ def weekday_design(n_times: int, first_weekday: int, start: int = 0) -> np.ndarr
 
 def standardize(x: np.ndarray) -> np.ndarray:
     """Centres and scales a control column; a constant column becomes zeros."""
-    x = np.asarray(x, dtype=np.float64)
-    std = float(x.std())
-    return (x - x.mean()) / std if std > 0.0 else np.zeros_like(x)
+    return standardize_like(x, x)
+
+
+def standardize_like(values: np.ndarray, history: np.ndarray) -> np.ndarray:
+    """`values` centred and scaled as standardize() does `history`; zeros when that is constant."""
+    values = np.asarray(values, dtype=np.float64)
+    history = np.asarray(history, dtype=np.float64)
+    std = float(history.std())
+    return np.zeros_like(values) if is_constant(history) or std == 0.0 else (values - history.mean()) / std
 
 
 def adstock(x: np.ndarray, alpha: float, max_lag: int, history: int = 0) -> np.ndarray:

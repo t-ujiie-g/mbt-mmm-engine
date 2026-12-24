@@ -17,10 +17,10 @@ export const WINDOW_SAMPLER = EVENT_CHECK_SAMPLER;
 // settings they change: knots every quarter or every month instead of every year, a carryover of
 // four weeks instead of eight days, a seasonality of order 16 instead of 8.
 export const BASELINES = {
-  knots_quarter: (T) => ({ n_knots: Math.min(T, Math.floor(T / 91) + 1) }),
-  knots_month: (T) => ({ n_knots: Math.min(T, Math.floor(T / 30) + 1) }),
-  lag_28: (T) => ({ max_lag: Math.min(T, 28) }),
-  order_16: (T) => (T >= YEAR ? { fourier_order: 16 } : {}),
+  knots_quarter: (T) => ({ nKnots: Math.min(T, Math.floor(T / 91) + 1) }),
+  knots_month: (T) => ({ nKnots: Math.min(T, Math.floor(T / 30) + 1) }),
+  lag_28: (T) => ({ maxLag: Math.min(T, 28) }),
+  order_16: (T) => (T >= YEAR ? { fourierOrder: 16 } : {}),
 };
 
 // Every trial of trials.event_trials (of trials.event_noisy_trials with `noisy`), the first
@@ -91,7 +91,7 @@ export function engine(e, trial, weekday, a, n, sampler, baseline, own = null, e
   const pace = sum(trial.spend.slice(a - days, a)) / days;
   const actual = sum(trial.kpi.slice(a, a + n));
   const planned = controls.map((c) => c(windowDays));
-  const read = (plan) => multiplier(actual, glue.forecast(e, plan.length, 1, { horizon: n, controls: plan, media: [new Array(n).fill(pace)], noiseSeed: SEED }).predicted_total);
+  const read = (plan) => multiplier(actual, glue.forecast(e, plan.length, 1, { horizon: n, controls: plan, media: [new Array(n).fill(pace)], noiseSeed: SEED }).predictedTotal);
   const steady = extra.map((x, k) => {
     const usual = sum(x.slice(a - days, a)) / days;
     return read(planned.map((series, j) => (j === controls.length - extra.length + k ? new Array(n).fill(usual) : series)));

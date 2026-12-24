@@ -293,9 +293,8 @@ fn FunnelDraw::noise(
 
 ///|
 /// The `Forecast` of a plan from the unconstrained `draws` of `model` (MODEL.md "Forecast"):
-/// `future_base` as `future_base_design` gives it, `media` each channel's planned variable (that of
-/// the country) and `frequency` that of each reach-and-frequency channel, in the data's units, both
-/// without the `mediators`, which are forecast too (MODEL.md "Results of a full funnel").
+/// `future_base` of `future_base_design`, `media` and `frequency` the country's plan of each channel
+/// in the data's units, the `mediators` left out. Raises `PlanError`, `ParamsError`, `FunnelError`.
 pub fn forecast(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

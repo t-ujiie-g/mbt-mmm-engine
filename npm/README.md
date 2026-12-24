@@ -8,7 +8,7 @@ Marketing mix modelling (MMM) on the user's own machine, in the browser or in No
 
 - One Bayesian model after Google's [Meridian](https://github.com/google/meridian): adstock, saturation, seasonality, reach and frequency, ROI priors. National, or one series per region (a geo-level hierarchy), or a full funnel (advertising to a count in between, such as branded searches or visits, to sales).
 - A NUTS sampler in WebAssembly, one worker per chain. The page's thread computes nothing.
-- Every number comes with an interval and a **reliability label** (`high`, `medium`, `low`) with its reasons.
+- The results come with 90% intervals, and each channel with a **reliability label** (`high`, `medium`, `low`) and its reasons.
 - On a run: response curves, budget reallocation, forecasts, results by month, the next experiment to try, the evaluation of an event.
 - No UI, no dependencies, no network request but for the package's own files, nothing stored.
 
@@ -43,9 +43,9 @@ export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgres
     const table = await engine.prepare({
       sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend", video: "spend", promo: "control" }),
       channels: ["search", "social", "video"].map(channel),
-      controls: [{ source: "promo", mean: false, search_volume: false }],
+      controls: [{ source: "promo", mean: false, searchVolume: false }],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
     });
     const sampling = engine.sample(modelOf(table), sampler);
     for await (const { done, total } of sampling) onProgress(Math.min(...done) / total);
@@ -63,7 +63,7 @@ export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgres
 }
 ```
 
-In a page, `await measure(new Uint8Array(await file.arrayBuffer()), { seed: 1 })`. In Node, 22 or later, the same function runs in worker threads; the process ends once `engine.close()` has stopped them:
+In a page, `await measure(new Uint8Array(await file.arrayBuffer()), { seed: 1 })`. In Node, 22 or later, the same function runs in worker threads; the process ends once `engine.close()` has stopped them (Node runs the TypeScript file as it is from 22.18):
 
 ```js
 import { readFile } from "node:fs/promises";
@@ -95,7 +95,7 @@ export async function measureRegions(sales: Uint8Array, television: Uint8Array, 
       channels: ["search", "social", "tv"].map(channel),
       controls: [],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
       population: { geos: index.map((i) => names[i]), values },
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
@@ -118,9 +118,9 @@ export async function measureFunnel(csv: Uint8Array, sampler: SampleOptions) {
       sources: await sourcesOf(engine, csv, { kpi: "kpi", tv: "spend", social: "spend", searches: "mediator" }),
       channels: ["tv", "social"].map(channel),
       controls: [],
-      mediators: [{ source: "searches", moved_by: ["tv"] }],
+      mediators: [{ source: "searches", movedBy: ["tv"] }],
       intervals: [],
-      kpi_outcome: false,
+      kpiOutcome: false,
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
     return results.channels.map(({ name, contribution, parts, reliability }) => ({
@@ -141,7 +141,7 @@ export async function measureFunnel(csv: Uint8Array, sampler: SampleOptions) {
 
 ## The rest of the API
 
-The declarations document every call and field, and an editor shows them.
+The declarations document the calls and their fields, and an editor shows them.
 
 | On a model and its run | |
 | --- | --- |
@@ -155,7 +155,7 @@ The declarations document every call and field, and an editor shows them.
 
 Before a run: `split` and `splitGeos` for long files (one row per campaign), `defaultPriors` and `roiPriorFromRange` for priors, `recurringPeaks` and `controlCorrelations` for what to check in the data. `toCsv` writes a table that a spreadsheet can open safely.
 
-A file or table that cannot be used rejects with an `EngineError`, whose `code` and `detail` say why.
+A file, table or model that cannot be used rejects with an `EngineError`, whose `code` and `detail` say why, and a file that is not text in its encoding with an `EncodingError`. An argument out of range is a `RangeError` or a `TypeError`; `sample` throws it at once. What `cancel()`, a signal or `close()` ends rejects with a `CancelledError`, and a worker that could not run with a `WorkerError`.
 
 ## Bundlers and browsers
 

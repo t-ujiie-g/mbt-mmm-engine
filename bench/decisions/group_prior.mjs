@@ -17,7 +17,7 @@ function runTrial(e, trial) {
   const groups = fullRunWithLayers(e, models.groups);
   const byRho = {};
   for (const rho of RHOS) {
-    const media = fullRunWithLayers(e, { ...models.media, config: { ...config, group_rho: rho } });
+    const media = fullRunWithLayers(e, { ...models.media, config: { ...config, groupRho: rho } });
     const got = layered(media, groups, models.grouping);
     byRho[rho] = {
       media: got.media.map((m, i) => ({

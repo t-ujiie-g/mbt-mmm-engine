@@ -37,12 +37,9 @@ test "build_channel_model_data reads each channel's variable, effect and frequen
     unspent=true,
     media=[[1.0, 2.0], [0.0, 5.0]],
   )
-  assert_eq(data.spec.rf_channels.length(), 1)
   assert_eq(data.n_params(), 2 * 3 + 1 + 1 + 1)
   assert_eq(data.spec.is_rf, [false, true])
   assert_eq(data.spec.is_share, [false, true])
-  assert_eq(data.spec.rf_channels, [1])
-  assert_eq(data.spec.slope_index, [-1, 0])
   assert_eq(data.frequency, [[], [0.0, 2.0]])
   assert_eq(data.log_frequency, [[], [0.0, @num.log(2.0)]])
   assert_eq(data.media[1], [0.0, 1.0])
@@ -50,8 +47,6 @@ test "build_channel_model_data reads each channel's variable, effect and frequen
   assert_eq(data.spec.kpi_total, 4.0)
   assert_eq(data.spec.effect_scale, [3.0, 4.0])
   assert_eq(data.spec.ec_mu, [@model.EC_MU, @model.RF_EC_MU])
-  assert_eq(data.spec.share_log_beta[1], @num.log_beta(1.0, 99.0))
-  assert_eq(data.spec.log_slope_sd[1], @num.log(@model.RF_SLOPE_SD))
 }
 
 ///|
@@ -129,6 +124,7 @@ test "paid_total_prior wants a KPI total and spend totals above 0" {
   let nan = @double.not_a_number
   assert_true(@model.paid_total_prior(10.0, [1.0, 2.0]) is Some(_))
   assert_true(@model.paid_total_prior(0.0, [1.0]) is None)
+  assert_true(@model.paid_total_prior(1.0, [1.0e200]) is None)
   assert_true(@model.paid_total_prior(-1.0, [1.0]) is None)
   assert_true(@model.paid_total_prior(nan, [1.0]) is None)
   assert_true(@model.paid_total_prior(10.0, []) is None)
@@ -182,7 +178,7 @@ test "both builders refuse a series of the wrong length, a number that is not fi
     simple_refusal([1.0, inf], good, base) is Some(@model.NotFinite(Kpi)),
   )
   assert_true(
-    simple_refusal([1.7e308, 1.7e308], good, base)
+    simple_refusal([1.7e308, 1.6e308], good, base)
     is Some(@model.NotFinite(Kpi)),
   )
   assert_true(

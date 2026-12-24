@@ -2,7 +2,7 @@
 // copied so that a page can word its messages without starting the engine. The copy is checked
 // against the engine's own constants by engine_worker/js/inputs.test.mjs.
 
-/** The engine's limits, in the order `mmm_limits` writes them. */
+/** The engine's limits, in the order `mmm_limits` writes them. A release may change a value: read it from here. */
 export const LIMITS = {
   /** The largest CSV file, in bytes. */
   fileBytes: 50 * 1024 * 1024,

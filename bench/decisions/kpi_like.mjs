@@ -27,7 +27,7 @@ function run(e, job) {
     return {
       ...head,
       effect: trial.effect,
-      data_level: results.run.data_level,
+      data_level: results.run.dataLevel,
       channels: results.channels.map((c, i) => ({
         label: c.reliability.label,
         flags: c.reliability.flags,
@@ -37,7 +37,7 @@ function run(e, job) {
     };
   }
   const r = evaluated(e, trial, control.series === null ? [] : [control.series]);
-  const label = eventLabel(e, r.days_fitted, PERIODS_PER_YEAR, r.checks.map((c) => [c.engine.q05, c.engine.q95]));
+  const label = eventLabel(e, r.days_fitted, PERIODS_PER_YEAR, r.checks.map((c) => c.engine));
   return { ...head, lift: trial.lift, days_fitted: r.days_fitted, event: r.event, checks: r.checks, label: label.label, flags: label.flags };
 }
 

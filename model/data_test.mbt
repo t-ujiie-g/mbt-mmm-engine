@@ -86,3 +86,25 @@ test "build_model_data refuses a constant KPI and a channel without spend" {
   })
   assert_true(unspent is Some(@transform.NoSpend))
 }
+
+///|
+test "media too far apart to be scaled is refused, national and by geo" {
+  let far : FixedArray[Double] = [1.0e300, 1.0e-10, 1.0e-10]
+  let national = refusal(() => {
+    @model.build_model_data([1.0, 2.0, 4.0], [far], [], 2)
+  })
+  assert_true(national is Some(@model.NotFinite(Media(0))))
+  let geos = refusal(() => {
+    @model.build_geo_model(
+      [[1.0, 2.0, 4.0], [2.0, 1.0, 3.0]],
+      [10.0, 20.0],
+      [PerGeo([far, far])],
+      [],
+      2,
+      [@model.Channel::new()],
+      media=[PerGeo([far, far])],
+    )
+    |> ignore
+  })
+  assert_true(geos is Some(@model.NotFinite(Media(0))))
+}

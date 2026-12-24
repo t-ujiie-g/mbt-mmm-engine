@@ -58,3 +58,10 @@ test "Priors::usable draws the line at EC_MASS_MIN of the mass of ec, on either 
   assert_false({ ..d, ec_mu: 0.05, ec_sd: 0.0214, }.usable())
   assert_true({ ..d, ec_mu: 5.0, ec_sd: 0.001, }.usable())
 }
+
+///|
+test "RANGE_Z is the quantile of PRIOR_RANGE_MASS" {
+  assert_eq((RANGE_Z, EC_MASS_MIN), (1.6448536269514722, 0.01))
+  let quantile = @num.norm_ppf((1.0 + PRIOR_RANGE_MASS) / 2.0)
+  assert_true(@num.within(quantile, RANGE_Z, 1.0e-8))
+}

@@ -247,7 +247,7 @@ class Geo(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "too large to add up"):
                 build(spend=[np.full((5, 104), 1e308), *dataset["spend"][1:]], media=dataset["spend"])
             with self.assertRaisesRegex(ValueError, "too large to be standardized"):
-                build(controls=[np.full((5, 104), 1e308)])
+                build(controls=[np.tile([1e308, 1.5e308], (5, 52))])
         bad = [
             {"population": np.array([1.0, 2.0, 0.0, 3.0, 4.0])},
             {"population": np.array([1.0, 2.0, math.inf, 3.0, 4.0])},

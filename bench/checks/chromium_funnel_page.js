@@ -14,13 +14,13 @@ window.runFunnel = async (bytes, settings) => {
   const table = await engine.prepare({
     sources,
     channels: ["tv", "video", "social", "brand_search"].map((name) => ({ ...channel(name), ...(name === "video" ? { reach: "video_reach", frequency: "video_frequency" } : {}) })),
-    controls: ["demand", "promo"].map((source) => ({ source, mean: false, search_volume: false })),
+    controls: ["demand", "promo"].map((source) => ({ source, mean: false, searchVolume: false })),
     mediators: [
-      { source: "searches", moved_by: ["tv", "video"] },
-      { source: "visits", moved_by: null },
+      { source: "searches", movedBy: ["tv", "video"] },
+      { source: "visits", movedBy: null },
     ],
     intervals: [],
-    kpi_outcome: false,
+    kpiOutcome: false,
   });
   const model = modelOf(table);
   const quick = await engine.quickResults(model);

@@ -123,7 +123,6 @@ test "the limits are those of FORMATS.md and text.json" {
   assert_eq(@table.MAX_COLUMNS, 500)
   assert_eq(@table.MAX_FIELD_LENGTH, 10_000)
   assert_eq(@table.MAX_CELLS, 10_000_000)
-  assert_eq(@table.DELIMITER_LINES, 10)
   guard @json.parse(@testdata.text_golden) is Object(golden) &&
     golden.get("limits") is Some(Object(limits)) else {
     fail("no limits in text.json")
@@ -133,7 +132,6 @@ test "the limits are those of FORMATS.md and text.json" {
   assert_eq(json_int(limits.get("max_columns")), @table.MAX_COLUMNS)
   assert_eq(json_int(limits.get("max_field_length")), @table.MAX_FIELD_LENGTH)
   assert_eq(json_int(limits.get("max_cells")), @table.MAX_CELLS)
-  assert_eq(json_int(limits.get("delimiter_lines")), @table.DELIMITER_LINES)
 }
 
 ///|

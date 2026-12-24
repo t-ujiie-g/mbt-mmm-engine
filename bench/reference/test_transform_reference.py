@@ -19,6 +19,19 @@ class Transforms(unittest.TestCase):
         np.testing.assert_allclose(a[model.MAX_LAG :], 7.0, rtol=1e-14)
         self.assertLess(a[0], 7.0)
 
+    def test_a_series_of_one_decimal_is_constant(self):
+        # The mean of 104 times 19.99 is not 19.99, which leaves a spread that is not 0.
+        price = np.full(104, 19.99)
+        self.assertGreater(price.std(), 0.0)
+        self.assertEqual(transform.standardize(price).tolist(), [0.0] * 104)
+        self.assertEqual(transform.standardize_like(np.array([17.99]), price).tolist(), [0.0])
+        with self.assertRaises(ValueError):
+            transform.scale_kpi(price)
+
+    def test_media_too_far_apart_to_be_scaled_is_refused(self):
+        with self.assertRaises(ValueError), np.errstate(over="ignore"):
+            transform.scale_media(np.array([[1.0e300], [1.0e-10], [1.0e-10]]))
+
     def test_adstock_with_alpha_near_zero_is_the_input(self):
         x = np.arange(20, dtype=np.float64)
         np.testing.assert_allclose(transform.adstock(x, 1e-12, model.MAX_LAG), x, atol=1e-9)

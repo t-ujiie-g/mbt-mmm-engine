@@ -26,25 +26,25 @@ test("a call before the engine is loaded is answered with an error", async () =>
 test("each operation refuses arguments of another shape before they reach the engine", async () => {
   const kpi = [3, 5, 4, 6, 8, 7, 9, 8, 11, 10];
   const spend = [1, 2, 1, 3, 4, 2, 5, 3, 6, 4];
-  const config = { n_knots: 1, fourier_order: 0, period: 52, max_lag: 1 };
+  const config = { nKnots: 1, fourierOrder: 0, period: 52, maxLag: 1 };
   const model = { kpi, controls: [], channels: [{ name: "a", variable: "media", effect: "roi", spend, media: spend, frequency: null }], periodsPerYear: 52, config };
   const { mode } = (await call("quickResults", { model })).value;
   const run = { model, chains: [{ draws: Float64Array.from([...mode, ...mode]), divergent: 0 }], mediators: [] };
-  const plan = { horizon: 1, controls: [], media: [[1]], frequency: null, actual: [9], segments: [[0, 1]], seed: 1 };
+  const plan = { horizon: 1, controls: [], media: [[1]], frequency: null, actual: [9], segments: [{ first: 0, days: 1 }], seed: 1 };
   const curve = { ...run, periods: [0, 1], multipliers: [1] };
-  const window = { start: 500, length: 7, declared: [[0, 3]], periodsPerYear: 365.25 };
-  const label = { nTimes: 730, periodsPerYear: 365.25, checks: [[0.9, 1.1]], kpiLike: false };
+  const window = { start: 500, length: 7, declared: [{ first: 0, days: 3 }], periodsPerYear: 365.25 };
+  const label = { nTimes: 730, periodsPerYear: 365.25, checks: [{ q05: 0.9, q95: 1.1 }], kpiLike: false };
   // An accepted message of each operation, and the arguments that make it one to refuse.
   const cases: [string, object, object[]][] = [
     ["controlCorrelations", { kpi, controls: [spend] }, [{ kpi: 1 }, { controls: null }, { controls: [[1, 2]] }]],
     ["nextMoves", { ...run, plans: [plan] }, [{ plans: plan }]],
     ["eventEffect", { ...run, plan }, [{ plan: null }, { plan: { ...plan, segments: 1 } }, { plan: { ...plan, actual: null } }]],
-    ["spans", { ...run, spans: [[0, 2]] }, [{ spans: 3 }]],
+    ["spans", { ...run, spans: [{ first: 0, periods: 2 }] }, [{ spans: 3 }, { spans: [[0, 2]] }]],
     ["periodCurves", curve, [{ periods: 1 }, { periods: [0.5] }, { periods: new Array(kpi.length + 1).fill(0) }, { multipliers: [NaN] }, { multipliers: new Array(MAX_MULTIPLIERS + 1).fill(1) }]],
     ["periodTrial", curve, [{ periods: null }, { multipliers: ["1"] }]],
     ["eventPace", { series: [spend], start: 5 }, [{ series: spend }, { series: null }]],
-    ["checkWindows", window, [{ declared: null }, { declared: [[0]] }]],
-    ["eventLabel", label, [{ checks: 1 }, { checks: [[1, 2, 3]] }]],
+    ["checkWindows", window, [{ declared: null }, { declared: [[0, 3]] }]],
+    ["eventLabel", label, [{ checks: 1 }, { checks: [[1, 2]] }]],
   ];
   for (const [op, accepted, refused] of cases) {
     assert.equal((await call(op, accepted)).error, undefined, op);

@@ -2,7 +2,6 @@
 #derive(FromJson)
 priv struct GroupGolden {
   group : Array[Int32]
-  pooled : Array[Array[Int32]]
   n_params : Int32
   points : Array[Point]
 }
@@ -31,29 +30,7 @@ test "the prior of a group matches group_prior.json" {
     group=FixedArray::from_array(golden.group),
   )
   assert_eq(data.n_params(), golden.n_params)
-  assert_eq(data.spec.pools.length(), golden.pooled.length())
-  for g, members in golden.pooled {
-    assert_eq(data.spec.pools[g], FixedArray::from_array(members))
-  }
   assert_density_matches(National(data), golden.points)
-}
-
-///|
-test "a group pools only its channels with an ROI, and nothing at rho 0" {
-  let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
-  let pools = (rho : Double, group : FixedArray[Int32]) => {
-    dataset.model(grouped_config(dataset, rho), group~).spec.pools
-  }
-  assert_eq(pools(0.0, [0, 0, 0, 0]).length(), 0)
-  assert_eq(pools(0.5, [0, 0, 0, 0]), [[0, 1, 2]])
-  assert_eq(pools(0.5, [1, -1, 1, 1]), [[0, 2]])
-  assert_eq(pools(0.5, [0, 1, 2, 2]).length(), 0)
-  // However large the numbers: only those used are visited.
-  assert_eq(pools(0.5, [2147483646, -1, 2147483646, 2147483646]), [[0, 2]])
-  let plain = dataset.model(grouped_config(dataset, 0.0))
-  assert_eq(plain.spec.pool_of, [-1, -1, -1, -1])
-  let grouped = dataset.model(grouped_config(dataset, 0.5), group=[1, -1, 1, 1])
-  assert_eq(grouped.spec.pool_of, [0, -1, 0, -1])
 }
 
 ///|
@@ -99,5 +76,5 @@ test "a model refuses a rho outside [0, 1) and groups that do not fit" {
   for group in [FixedArray::make(2, 0), [0], [0, -2, 0]] {
     assert_true(refusal(() => build(group, 0.5)) is Some(@model.Group))
   }
-  assert_eq(build([0, 0, -1], 0.5).spec.pools.length(), 1)
+  assert_eq(build([0, 0, -1], 0.5).spec.group_rho, 0.5)
 }

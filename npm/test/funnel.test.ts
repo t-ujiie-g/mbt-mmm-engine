@@ -2,7 +2,7 @@
 // of the same data (funnel.json), and the worker's answers for a run of them (funnel_results.json).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, buildEntry, camelKeys, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import { funnelModels } from "../src/funnel.ts";
 import { averageSeries } from "../src/geo.ts";
@@ -60,7 +60,7 @@ test("the models of a full funnel are those of the reference, national and of ge
       same(model.population ?? [1], want.population, "population");
       same(model.controls, want.controls, "controls");
       model.channels.forEach((c: any, i: number) => {
-        const { variable = "media", effect = "roi", ...priors } = want.specs[i];
+        const { variable = "media", effect = "roi", ...priors } = camelKeys(want.specs[i]);
         assert.deepEqual([c.variable, c.effect], [variable, effect]);
         same([c.spend, c.media, c.frequency ?? null], [want.spend[i], want.media[i], want.frequency[i]], want.channels[i]);
         for (const key of Object.keys(priors)) same(c.priors[key], priors[key], key);
@@ -90,7 +90,7 @@ test("a channel without spend has a share of the mediator, and history follows i
   const { outcome, mediators } = funnelModels(engine, model);
   assert.deepEqual(outcome.channels[3].mediaHistory, [7]);
   const [ofFree, ofSeen] = mediators[0].model.channels;
-  assert.deepEqual([ofFree.effect, ofFree.mediaHistory, ofFree.priors!.share_b], ["share", [10, 5], 99]);
+  assert.deepEqual([ofFree.effect, ofFree.mediaHistory, ofFree.priors!.shareB], ["share", [10, 5], 99]);
   assert.deepEqual([ofSeen.effect, ofSeen.mediaHistory, ofSeen.frequencyHistory], ["roi", [40], [2.5]]);
   assert.deepEqual(averageSeries([[1, 2], [5, 6]], [3, 1]), [2, 3]);
   assert.deepEqual(averageSeries([1, 2], [3, 1]), [1, 2]);
@@ -104,8 +104,8 @@ test("a mediator moved by what is no channel of the model, or by one twice, is r
 });
 
 test("the mediators of a table reach its model by the places of their channels, and are cut with it", () => {
-  const channel = (name: string) => ({ name, variable: "media", effect: "roi", spend: [1, 2, 3], media: [1, 2, 3], media_history: [], frequency: null, frequency_history: null, flags: [] });
-  const table = { period: "week", periods_per_year: 52, starts: [0, 7, 14], kpi: [1, 2, 4], channels: ["a", "b", "__proto__"].map(channel), controls: [], mediators: [{ name: "searches", values: [5, 6, 8], history: [4], moved_by: ["b", "__proto__"] }] };
+  const channel = (name: string) => ({ name, variable: "media", effect: "roi", spend: [1, 2, 3], media: [1, 2, 3], mediaHistory: [], frequency: null, frequencyHistory: null, flags: [] });
+  const table = { period: "week", periodsPerYear: 52, starts: [0, 7, 14], kpi: [1, 2, 4], channels: ["a", "b", "__proto__"].map(channel), controls: [], mediators: [{ name: "searches", values: [5, 6, 8], history: [4], movedBy: ["b", "__proto__"] }] };
   const model = modelOf(table as unknown as PreparedTable);
   assert.deepEqual(model.mediators, [{ name: "searches", series: [5, 6, 8], history: [4], movedBy: [1, 2] }]);
   const cut = (from: number, to?: number) => sliceModel({ ...model, mediators: [{ ...model.mediators![0], movers: model.channels.slice(1) }] }, from, to).mediators![0];
@@ -139,7 +139,7 @@ test("the worker answers for the whole of a full funnel: the results of funnel_r
       same(c.parts.direct.roi.q95, g.results.roi_parts.q95[i][0]);
     });
     assert.deepEqual(results.mediators.map((m: any) => m.name), ["searches", "visits"]);
-    results.mediators.forEach((m: any, j: number) => same(m.own_total.mean, g.results.own_total.mean[j]));
+    results.mediators.forEach((m: any, j: number) => same(m.ownTotal.mean, g.results.own_total.mean[j]));
     assert.equal(results.layers.channels.length, 4);
     // Of its own: what the channels bring to the mediator, in its units.
     assert.deepEqual(value.mediators.map((r: any) => r.channels.map((c: any) => c.name)), [["tv", "video"], ["tv", "social"]]);

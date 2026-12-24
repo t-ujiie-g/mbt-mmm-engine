@@ -3,12 +3,10 @@
 // encoding of the exports of Japanese ad platforms. The user can name the encoding instead.
 
 import { LIMITS } from "./limits.ts";
+import type { Encoding } from "./types.ts";
 
 /** The largest file read, in bytes, compared before anything is decoded. */
 export const MAX_FILE_BYTES = LIMITS.fileBytes;
-
-/** The encodings a file is read in. */
-export type Encoding = "utf-8" | "utf-16le" | "utf-16be" | "shift_jis";
 
 /** Every encoding `decode` accepts. */
 export const ENCODINGS: readonly Encoding[] = ["utf-8", "utf-16le", "utf-16be", "shift_jis"];

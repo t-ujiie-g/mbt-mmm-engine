@@ -542,7 +542,7 @@ class Channels(unittest.TestCase):
         for spec in ({"alpha_a": 1.0e306}, {"share_b": 1.0e306}, {"roi_sd": 1.0e-170}, {"ec_sd": 1.0e-170}, {"slope_sd": 1.0e-170}):
             with self.assertRaises(ValueError):
                 model.build_model_data(dataset["kpi"], dataset["spend"], base, 8, [{}, spec, {}])
-        for kpi_total, spend_total in ((0.0, [1.0]), (-1.0, [1.0]), (10.0, []), (10.0, [1.0, 0.0]), (math.nan, [1.0]), (10.0, [math.inf])):
+        for kpi_total, spend_total in ((0.0, [1.0]), (-1.0, [1.0]), (10.0, []), (10.0, [1.0, 0.0]), (math.nan, [1.0]), (10.0, [math.inf]), (1.0, [1.0e200])):
             with self.assertRaises(ValueError):
                 model.paid_total_prior(kpi_total, np.array(spend_total))
 

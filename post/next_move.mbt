@@ -4,9 +4,8 @@ pub const NEXT_MOVE_REPLICATIONS : Int32 = 30
 
 ///|
 /// How much the interval of each channel's effect would narrow if a plan's periods were observed
-/// (MODEL.md "Next move"): per channel the ratio of the widths on the log scale after to before
-/// (NaN when the width before is 0), in a full funnel of the total effect and of its direct part
-/// (empty without mediators), and the median effective number of draws.
+/// (MODEL.md "Next move"): per channel the width on the log scale after over before (NaN when it was
+/// 0), `direct_ratio` of the direct part in a full funnel; the median effective number of draws.
 pub struct NextMove {
   ratio : FixedArray[Double]
   direct_ratio : FixedArray[Double]
@@ -196,7 +195,7 @@ fn MoveEffect::add(self : MoveEffect, weights : FixedArray[Double]) -> Unit {
 ///|
 /// The `NextMove` of a plan given as for `forecast`, from the unconstrained `draws` of a model of
 /// `data`, never of geos (MODEL.md "Next move", "Next move of a full funnel"); `seed` drives the
-/// `replications` KPIs, and `mediators`, simulated for it.
+/// `replications` KPIs, and `mediators`, simulated for it. Raises as `forecast` does.
 pub fn next_move(
   draws : Array[FixedArray[Double]],
   data : @model.ModelData,

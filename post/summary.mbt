@@ -2,7 +2,7 @@
 /// A value over the draws: its mean and its 5%, 50% and 95% quantiles
 /// (MODEL.md "Results").
 #derive(Debug)
-pub(all) struct Summary {
+pub struct Summary {
   mean : Double
   q05 : Double
   q50 : Double

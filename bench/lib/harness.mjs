@@ -50,6 +50,16 @@ export function readGolden(name) {
   return JSON.parse(readFileSync(join(root, "bench/golden", name), "utf8"));
 }
 
+const camel = (key) => key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+
+// A value of a golden with its fields named as the glue names them (`roi_mu` as `roiMu`), for a
+// value none of whose keys comes from data.
+export function camelKeys(value) {
+  if (Array.isArray(value)) return value.map(camelKeys);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, v]) => [camel(key), camelKeys(v)]));
+}
+
 function controlsInGolden(name) {
   const golden = readGolden("logp_grad.json")[name];
   return golden.base_columns.length - golden.config.n_knots - 2 * golden.config.fourier_order;
@@ -109,7 +119,7 @@ export function readDescribed(name, description, extra = {}) {
     media: series.map((s) => s.media),
     frequency: series.map((s) => s.frequency),
     controls: base.slice(config.n_knots + 2 * config.fourier_order).map(column),
-    channels: description.channels.map(({ variable, effect, priors }) => ({ variable, effect, priors })),
+    channels: description.channels.map(({ variable, effect, priors }) => ({ variable, effect, priors: camelKeys(priors) })),
     kpi_value: description.kpi_value,
     ...extra,
   };
@@ -150,7 +160,7 @@ export function readGeoDataset(name, description, extra = {}) {
     media: channels.map((c) => c.media),
     frequency: channels.map((c) => c.frequency),
     controls: description.control_names.map(column),
-    channels: description.channels.map(({ variable, effect, priors }) => ({ variable, effect, priors })),
+    channels: description.channels.map(({ variable, effect, priors }) => ({ variable, effect, priors: camelKeys(priors) })),
     kpi_value: description.kpi_value,
     ...extra,
   };
@@ -161,13 +171,13 @@ export function readGeoDataset(name, description, extra = {}) {
 export function fixtureConfig(nTimes, periodsPerYear) {
   const whole = Math.floor(periodsPerYear);
   return {
-    n_knots: Math.floor(nTimes / whole) + 1,
-    fourier_order: nTimes >= 2 * whole ? 2 : nTimes >= whole ? 1 : 0,
+    nKnots: Math.floor(nTimes / whole) + 1,
+    fourierOrder: nTimes >= 2 * whole ? 2 : nTimes >= whole ? 1 : 0,
     period: periodsPerYear,
-    max_lag: 8,
-    season_sd: 5,
-    season_power: 0,
-    group_rho: 0,
+    maxLag: 8,
+    seasonSd: 5,
+    seasonPower: 0,
+    groupRho: 0,
   };
 }
 
@@ -177,7 +187,7 @@ export function loadDataset(e, dataset, weeksPerYear) {
   e.bench_reset();
   // The order of the fields of the engine's Priors, as build_channels reads them
   // (bench/entry/logp.mbt).
-  const priors = ["roi_mu", "roi_sd", "share_a", "share_b", "alpha_a", "alpha_b", "ec_mu", "ec_sd", "slope_mu", "slope_sd"];
+  const priors = ["roiMu", "roiSd", "shareA", "shareB", "alphaA", "alphaB", "ecMu", "ecSd", "slopeMu", "slopeSd"];
   const describe = () =>
     dataset.channels.forEach((channel, c) => {
       e.bench_push_channel(channel.variable === "reach_frequency" ? 1 : 0, channel.effect === "share" ? 1 : 0);

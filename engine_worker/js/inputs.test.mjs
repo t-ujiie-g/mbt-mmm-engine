@@ -2,7 +2,7 @@
 //   node --test engine_worker/js/inputs.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEEKS_PER_YEAR, readGolden } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, camelKeys, readGolden } from "../../bench/lib/harness.mjs";
 import { LIMITS } from "../../npm/src/limits.ts";
 import { ERRORS, PRIOR_KEYS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
@@ -20,7 +20,7 @@ test("the default config and priors are those of MODEL.md", () => {
   const c = FIXTURE;
   const quickWith = (sd, power, rho) => {
     build();
-    assert.ok(engine.mmm_build(c.n_knots, c.fourier_order, c.period, c.max_lag, sd, power, rho, -1, 1) > 0);
+    assert.ok(engine.mmm_build(c.nKnots, c.fourierOrder, c.period, c.maxLag, sd, power, rho, -1, 1) > 0);
     return call(engine, "mmm_quick", []);
   };
   const absent = quickWith(NaN, NaN, NaN);
@@ -60,27 +60,27 @@ test("the limits are the engine's constants, and npm's copy of them is the same"
 
 test("the prior steps and conversions are those of MODEL.md \"Priors as they are asked\"", () => {
   assert.deepEqual(glue.priorSteps(engine), {
-    carryover: { unknown: { alpha_a: 1, alpha_b: 1 }, quick: { alpha_a: 1, alpha_b: 3 }, lasting: { alpha_a: 3, alpha_b: 2 } },
-    saturation: { default: { ec_mu: 0.8, ec_sd: 0.8 }, early: { ec_mu: 0.4, ec_sd: 0.4 }, late: { ec_mu: 2, ec_sd: 1 } },
+    carryover: { unknown: { alphaA: 1, alphaB: 1 }, quick: { alphaA: 1, alphaB: 3 }, lasting: { alphaA: 3, alphaB: 2 } },
+    saturation: { default: { ecMu: 0.8, ecSd: 0.8 }, early: { ecMu: 0.4, ecSd: 0.4 }, late: { ecMu: 2, ecSd: 1 } },
   });
   const range = glue.roiPriorFromRange(engine, 0.5, 3);
-  assert.ok(within(range.roi_mu, 0.20273255405408225, 1e-14));
-  assert.ok(within(range.roi_sd, 0.5446562052299007, 1e-14));
+  assert.ok(within(range.roiMu, 0.20273255405408225, 1e-14));
+  assert.ok(within(range.roiSd, 0.5446562052299007, 1e-14));
   const reading = glue.roiPriorReading(engine, range, 0.5);
   assert.ok(within(reading.low, 0.5, 1e-14) && within(reading.high, 3, 1e-14) && within(reading.above, 0.95, 1e-12));
-  const fallback = glue.roiPriorReading(engine, { roi_mu: 0.2, roi_sd: 0.9 });
+  const fallback = glue.roiPriorReading(engine, { roiMu: 0.2, roiSd: 0.9 });
   assert.ok(within(fallback.above, 0.5879, 1e-4));
   const experiment = glue.roiPriorFromEstimate(engine, 1.8, 0.6);
-  assert.ok(within(Math.exp(experiment.roi_mu + experiment.roi_sd ** 2 / 2), 1.8, 1e-14));
+  assert.ok(within(Math.exp(experiment.roiMu + experiment.roiSd ** 2 / 2), 1.8, 1e-14));
   for (const [low, high] of [[0, 1], [2, 2], [3, 1], [NaN, 1]]) assert.equal(glue.roiPriorFromRange(engine, low, high), null);
   for (const [estimate, se] of [[0, 1], [1, 0], [1, -1], [Infinity, 1]]) assert.equal(glue.roiPriorFromEstimate(engine, estimate, se), null);
-  for (const [prior, value] of [[{ roi_mu: 0, roi_sd: 0 }, 1], [{ roi_mu: NaN, roi_sd: 1 }, 1], [{ roi_mu: 0, roi_sd: 1 }, 0]]) {
+  for (const [prior, value] of [[{ roiMu: 0, roiSd: 0 }, 1], [{ roiMu: NaN, roiSd: 1 }, 1], [{ roiMu: 0, roiSd: 1 }, 0]]) {
     assert.equal(glue.roiPriorReading(engine, prior, value), null);
   }
   const count = readGolden("channels.json").weekly_count;
   const paid = glue.paidTotalPrior(engine, count.kpi_total, count.spend_total);
-  assert.ok(within(paid.roi_mu, count.channels[0].priors.roi_mu, 1e-12));
-  assert.ok(within(paid.roi_sd, count.channels[0].priors.roi_sd, 1e-12));
+  assert.ok(within(paid.roiMu, count.channels[0].priors.roi_mu, 1e-12));
+  assert.ok(within(paid.roiSd, count.channels[0].priors.roi_sd, 1e-12));
   assert.equal(glue.paidTotalPrior(engine, count.kpi_total, []), null);
   assert.equal(glue.paidTotalPrior(engine, 0, count.spend_total), null);
   assert.equal(glue.paidTotalPrior(engine, count.kpi_total, [1, 0]), null);
@@ -226,7 +226,7 @@ test("a year, a baseline or a plan too long to compute is refused, not trapped o
   }
   // The longest year accepted has no season to read in the data.
   const n = build();
-  assert.equal(engine.mmm_build(FIXTURE.n_knots, FIXTURE.fourier_order, 2 ** 30 - 1, 8, 5, 0, 0, -1, 1), n);
+  assert.equal(engine.mmm_build(FIXTURE.nKnots, FIXTURE.fourierOrder, 2 ** 30 - 1, 8, 5, 0, 0, -1, 1), n);
   writeInput(engine, new Array(n).fill(0));
   engine.mmm_pool_chain(0);
   writeInput(engine, [1]);
@@ -256,7 +256,7 @@ test("a year, a baseline or a plan too long to compute is refused, not trapped o
 });
 
 test("what the glue fills in for a model that does not say is the engine's default", () => {
-  const { first_weekday, ...config } = glue.defaultConfig(engine, T, WEEKS_PER_YEAR);
+  const { firstWeekday, ...config } = glue.defaultConfig(engine, T, WEEKS_PER_YEAR);
   const channel = { variable: "media", effect: "roi", spend: dataset.spend[0], media: dataset.spend[0], frequency: null };
   const model = { kpi: dataset.kpi, controls: [], channels: [channel], periodsPerYear: WEEKS_PER_YEAR, config };
   const quickOf = (m) => {
@@ -264,17 +264,25 @@ test("what the glue fills in for a model that does not say is the engine's defau
     return glue.quick(engine);
   };
   const mode = quickOf(model);
-  assert.deepEqual(mode, quickOf({ ...model, config: { ...config, first_weekday } }));
+  assert.deepEqual(mode, quickOf({ ...model, config: { ...config, firstWeekday } }));
   // Without a value per unit the KPI is in currency: the ROI is the contribution over the spend.
   const [{ contribution, roi }] = glue.summarise(engine, [{ draws: mode, divergent: 0 }], [1], T, 1).channels;
   const spend = dataset.spend[0].reduce((a, b) => a + b, 0);
   assert.ok(within(roi.mean, contribution.mean / spend, 1e-12));
 });
 
+test("a channel of an unknown variable or effect is refused", () => {
+  const spend = dataset.spend[0];
+  const channel = { variable: "media", effect: "roi", spend, media: spend, frequency: null };
+  const buildWith = (changed) => glue.build(engine, { kpi: dataset.kpi, controls: [], channels: [{ ...channel, ...changed }], periodsPerYear: WEEKS_PER_YEAR });
+  assert.ok(buildWith({}) > 0);
+  for (const changed of [{ variable: "reach" }, { effect: "contribution" }, { effect: undefined }]) assert.throws(() => buildWith(changed), RangeError);
+});
+
 test("groups of media are set after the channels, and their prior moves the quick estimate", () => {
   const n = build();
   const config = FIXTURE;
-  const rebuild = (rho) => engine.mmm_build(config.n_knots, config.fourier_order, config.period, config.max_lag, 5, 0, rho, -1, 1);
+  const rebuild = (rho) => engine.mmm_build(config.nKnots, config.fourierOrder, config.period, config.maxLag, 5, 0, rho, -1, 1);
   const plain = call(engine, "mmm_quick", []);
   writeInput(engine, [0, 0, -1]);
   assert.equal(engine.mmm_set_groups(), 3);
@@ -316,12 +324,12 @@ test("the smallest arguments an export accepts are accepted, one less is refused
   // One knot and no seasonality build; no knot, a negative order and a period of 0 do not.
   const n = build();
   const config = FIXTURE;
-  const buildAs = (knots, order, period) => engine.mmm_build(knots, order, period, config.max_lag, 5, 0, 0, -1, 1);
-  assert.equal(buildAs(1, config.fourier_order, config.period), n - config.n_knots + 1);
-  assert.equal(buildAs(config.n_knots, 0, config.period), n - 2 * config.fourier_order);
-  assert.equal(buildAs(0, config.fourier_order, config.period), ERROR_INPUT);
-  assert.equal(buildAs(config.n_knots, -1, config.period), ERROR_INPUT);
-  assert.equal(buildAs(config.n_knots, config.fourier_order, 0), ERROR_INPUT);
+  const buildAs = (knots, order, period) => engine.mmm_build(knots, order, period, config.maxLag, 5, 0, 0, -1, 1);
+  assert.equal(buildAs(1, config.fourierOrder, config.period), n - config.nKnots + 1);
+  assert.equal(buildAs(config.nKnots, 0, config.period), n - 2 * config.fourierOrder);
+  assert.equal(buildAs(0, config.fourierOrder, config.period), ERROR_INPUT);
+  assert.equal(buildAs(config.nKnots, -1, config.period), ERROR_INPUT);
+  assert.equal(buildAs(config.nKnots, config.fourierOrder, 0), ERROR_INPUT);
   // A default config for one period, and for one period a year.
   assert.equal(engine.mmm_default_config(1, WEEKS_PER_YEAR), 8);
   assert.equal(engine.mmm_default_config(T, 1), 8);
@@ -340,12 +348,16 @@ test("the smallest arguments an export accepts are accepted, one less is refused
 test("a model's firstWeekday gives the weekday columns when its config does not say", () => {
   const golden = readGolden("daily.json");
   const d = golden.dataset;
-  const { first_weekday, ...config } = d.config;
+  const { firstWeekday, ...config } = camelKeys(d.config);
   const model = { kpi: d.kpi, controls: [], channels: [], periodsPerYear: 365.25, config };
   const without = glue.build(engine, model);
-  assert.equal(glue.build(engine, { ...model, firstWeekday: first_weekday }), without + 6);
+  assert.equal(glue.build(engine, { ...model, firstWeekday }), without + 6);
+  // So does a model without a config, whose defaults have none.
+  const { config: _, ...plain } = model;
+  assert.equal(glue.build(engine, { ...plain, firstWeekday }), glue.build(engine, plain) + 6);
+  assert.equal(glue.configOf(engine, { ...plain, firstWeekday }, d.kpi.length).firstWeekday, firstWeekday);
   // The config, when it says, wins.
-  assert.equal(glue.build(engine, { ...model, config: { ...config, first_weekday: -1 }, firstWeekday: first_weekday }), without);
+  assert.equal(glue.build(engine, { ...model, config: { ...config, firstWeekday: -1 }, firstWeekday }), without);
 });
 
 test("the correlations of the controls with the KPI are controls.json within 1e-12", () => {

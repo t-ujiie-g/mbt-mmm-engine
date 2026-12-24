@@ -20,7 +20,7 @@ fn correlation(a : FixedArray[Double], b : FixedArray[Double]) -> Double {
     aa += da * da
     bb += db * db
   }
-  if !(aa > 0.0 && bb > 0.0) {
+  if @num.is_constant(a) || @num.is_constant(b) || !(aa > 0.0 && bb > 0.0) {
     return @double.not_a_number
   }
   ab / (aa * bb).sqrt()
@@ -39,7 +39,7 @@ pub struct TradeOff {
 ///|
 /// For each channel of a group (`group_of[c] >= 0`), the lowest correlation of its effect draws,
 /// chains pooled in order, with another channel of its group: a tie goes to the first channel and
-/// a NaN correlation is passed over (MODEL.md "Layers").
+/// a NaN correlation is passed over (MODEL.md "Layers"). It needs one group per channel.
 pub fn trade_offs(
   effect : Array[FixedArray[Double]],
   group_of : FixedArray[Int32],

@@ -18,7 +18,7 @@ export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
 /** The mediators of a prepared table, the channels that move each by their places in the table's. */
 function mediatorsOf(table: PreparedTable | PreparedGeoTable): GeoModelMediator[] {
   const names = table.channels.map((c) => c.name);
-  return table.mediators.map((m) => ({ name: m.name, series: m.values, history: m.history, movedBy: m.moved_by.map((name) => names.indexOf(name)) }));
+  return table.mediators.map((m) => ({ name: m.name, series: m.values, history: m.history, movedBy: m.movedBy.map((name) => names.indexOf(name)) }));
 }
 
 /** The model of a prepared table, every channel with the defaults of MODEL.md; a table of days with the weekday of its first day. */
@@ -36,12 +36,12 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
       spend: c.spend,
       media: c.media,
       frequency: c.frequency,
-      mediaHistory: c.media_history,
-      frequencyHistory: c.frequency_history,
+      mediaHistory: c.mediaHistory,
+      frequencyHistory: c.frequencyHistory,
       flags: [...c.flags],
     })),
     ...(table.mediators.length > 0 ? { mediators: mediatorsOf(table) } : {}),
-    periodsPerYear: table.periods_per_year,
+    periodsPerYear: table.periodsPerYear,
     kpiValue: options.kpiValue,
     ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
   };

@@ -84,13 +84,13 @@ pub const SIGMA_SD : Double = 5.0
 /// `log(Phi((EC_HI - EC_MU) / EC_SD) - Phi((EC_LO - EC_MU) / EC_SD))`, the
 /// truncation constant of the prior of `ec` under its default parameters
 /// (MODEL.md "Log density and gradient").
-pub const EC_LOG_NORM : Double = -0.21169305030457777
+const EC_LOG_NORM : Double = -0.21169305030457777
 
 ///|
 /// The least mass a Normal(`ec_mu`, `ec_sd`) may put within
 /// `[EC_LO, EC_HI]`: below it the prior of `ec` says the half-saturation
 /// point lies outside the range the model allows.
-pub const EC_MASS_MIN : Double = 0.01
+const EC_MASS_MIN : Double = 0.01
 
 ///|
 /// `alpha_a` of an effect that is gone quickly. This and the seven constants
@@ -132,7 +132,7 @@ pub const PRIOR_RANGE_MASS : Double = 0.9
 
 ///|
 /// The standard normal quantile at `(1 + PRIOR_RANGE_MASS) / 2`.
-pub const RANGE_Z : Double = 1.6448536269514722
+const RANGE_Z : Double = 1.6448536269514722
 
 ///|
 /// The prior parameters of one channel (MODEL.md "Priors"). A channel reads
@@ -200,7 +200,7 @@ pub fn Priors::to_array(self : Priors) -> FixedArray[Double] {
 
 ///|
 /// The priors written by `to_array`, from the first `PRIORS_PER_CHANNEL` of
-/// `values`.
+/// `values`. It aborts on fewer.
 pub fn Priors::from_array(values : ArrayView[Double]) -> Priors {
   {
     roi_mu: values[0],
@@ -335,9 +335,9 @@ pub fn roi_prior_above(
 }
 
 ///|
-/// `(roi_mu, roi_sd)` of the common ROI prior of the channels with spend, given
-/// their totals, for a count KPI without a value per unit (MODEL.md "Channels").
-/// `None` unless the KPI total and every spend total are positive and finite.
+/// `(roi_mu, roi_sd)` of the common ROI prior of the channels with spend, given their totals, for a
+/// count KPI without a value per unit (MODEL.md "Channels"). `None` unless the KPI total and every
+/// spend total are positive and finite, and the prior is.
 pub fn paid_total_prior(
   kpi_total : Double,
   spend_total : FixedArray[Double],
@@ -353,5 +353,10 @@ pub fn paid_total_prior(
   let mean = PAID_SHARE_MEAN * kpi_total / @num.sum(spend_total)
   let sd = PAID_SHARE_SD * kpi_total / @num.dot(spend_total, spend_total).sqrt()
   let sigma = @num.log(sd * sd / (mean * mean) + 1.0).sqrt()
-  Some((@num.log(mean) - 0.5 * sigma * sigma, sigma))
+  let mu = @num.log(mean) - 0.5 * sigma * sigma
+  if mu.is_finite() && sigma.is_finite() {
+    Some((mu, sigma))
+  } else {
+    None
+  }
 }

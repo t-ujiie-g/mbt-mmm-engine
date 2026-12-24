@@ -17,6 +17,13 @@ def norm_cdf(z: float) -> float:
     return 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
 
 
+def is_constant(x) -> bool:
+    """Whether every value is the first one. The mean of 19.99 repeated is not always 19.99, so a
+    spread around the mean does not tell."""
+    x = np.asarray(x, dtype=np.float64)
+    return bool(np.all(x == x.flat[0])) if x.size > 0 else True
+
+
 # trigamma(x) is shifted up to this argument by the recurrence before its asymptotic series is
 # used: the first term left out of the series is then below 1e-15 of the value.
 TRIGAMMA_SHIFT = 20.0
@@ -24,7 +31,9 @@ TRIGAMMA_SHIFT = 20.0
 
 def trigamma(x: float) -> float:
     """The derivative of the digamma function, for x > 0, by the recurrence and series of MODEL.md
-    "Reliability labels" (`prior_variance`)."""
+    "Reliability labels" (`prior_variance`); not a number for any other x."""
+    if not x > 0.0:
+        return math.nan
     total = 0.0
     while x < TRIGAMMA_SHIFT:
         total += 1.0 / (x * x)

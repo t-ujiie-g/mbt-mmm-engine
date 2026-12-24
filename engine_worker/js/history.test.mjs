@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, writeInput } from "./host.mjs";
-import { C, T, closeSummary, dataset, engine, nationalSeries, withHistory } from "./testing.mjs";
+import { C, T, closeSummary, dataset, engine, nationalSeries, snake, withHistory } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 
@@ -17,16 +17,16 @@ test("models with media before the KPI are those of history.json: the quick esti
     const T = nationalSeries(model.kpi).length;
     const C = model.channels.length;
     const found = glue.summarise(engine, [{ draws: golden.draws.flat(), divergent: 0 }], golden.multipliers, T, C);
-    assert.equal(found.run.media_history, golden.history);
+    assert.equal(found.run.mediaHistory, golden.history);
     const same = (got, want, at) => assert.ok(closeSummary(got, want, at, 1e-10), name);
     const want = golden.results;
     found.contributions.forEach((series, i) => series.forEach((s, t) => same(s, want.contributions, (v) => v[t][i])));
     found.channels.forEach((c, i) => {
-      for (const key of ["contribution", "roi", "share", "marginal_roi"]) same(c[key], want[key], (v) => v[i]);
-      c.response_curve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k]));
+      for (const key of ["contribution", "roi", "share", "marginalRoi"]) same(c[key], want[snake(key)], (v) => v[i]);
+      c.responseCurve.forEach((s, k) => same(s, want.response_curves, (v) => v[i][k]));
       // The flags from the inputs read the periods of the KPI only.
-      if (golden.data_flags) assert.equal(c.reliability.active_periods, golden.data_flags.channels[i].active_periods);
-      else assert.equal(c.reliability.active_periods, model.channels[i].media.filter((v) => v > 0).length);
+      if (golden.data_flags) assert.equal(c.reliability.activePeriods, golden.data_flags.channels[i].active_periods);
+      else assert.equal(c.reliability.activePeriods, model.channels[i].media.filter((v) => v > 0).length);
     });
   }
 });

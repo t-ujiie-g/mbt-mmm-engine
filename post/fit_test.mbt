@@ -132,6 +132,8 @@ test "fit_metrics of a perfect fit, and NaN where there is nothing to divide by"
   let constant = @post.fit_metrics([2.0, 2.0], [1.0, 3.0])
   assert_true(constant.r2.is_nan())
   assert_eq(constant.wmape, 0.5)
+  let price = FixedArray::make(104, 19.99)
+  assert_true(@post.fit_metrics(price, FixedArray::make(104, 20.0)).r2.is_nan())
   let zeros = @post.fit_metrics([0.0, 0.0], [1.0, 0.0])
   assert_true(zeros.r2.is_nan() && zeros.mape.is_nan() && zeros.wmape.is_nan())
   assert_eq(zeros.mape_excluded, 2)

@@ -57,9 +57,9 @@ fn baseline_share(
 }
 
 ///|
-/// The results of the unconstrained `draws` of `model`, with the response curves at `multipliers`;
-/// those of the country for a model of geos (MODEL.md "Results of a geo model"), and of the total
-/// effects with the `mediators` of a full funnel, the last channels of `model`.
+/// The results of the unconstrained `draws` of `model`, with the response curves at `multipliers`:
+/// of the country for a model of geos, and of the total effects with the `mediators` of a full funnel,
+/// the last channels of `model`. Raises `ParamsError` for draws of another length, `FunnelError`.
 pub fn results(
   draws : Array[FixedArray[Double]],
   model : @model.Model,

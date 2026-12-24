@@ -248,6 +248,8 @@ class Comparison(unittest.TestCase):
     def test_nan_where_there_is_nothing_to_divide_by(self):
         constant = post.fit_metrics(np.array([2.0, 2.0]), np.array([1.0, 3.0]))
         self.assertTrue(math.isnan(constant["r2"]))
+        price = np.full(104, 19.99)
+        self.assertTrue(math.isnan(post.fit_metrics(price, price + 1.0)["r2"]))
         zeros = post.fit_metrics(np.array([0.0, 0.0]), np.array([1.0, 0.0]))
         self.assertTrue(all(math.isnan(zeros[k]) for k in ("r2", "mape", "wmape")))
         with self.assertRaises(ValueError):

@@ -24,12 +24,12 @@ const SETTINGS = ["default", `order${RAISED_ORDER}`, ...PRIORS.map((p) => `order
 // carry (`default`).
 function baselines(T, perYear) {
   const d = fixtureConfig(T, perYear);
-  const raised = { ...d, fourier_order: d.fourier_order === 0 ? 0 : Math.min(RAISED_ORDER, Math.floor(Math.floor(perYear) / 2)) };
+  const raised = { ...d, fourierOrder: d.fourierOrder === 0 ? 0 : Math.min(RAISED_ORDER, Math.floor(Math.floor(perYear) / 2)) };
   const out = { default: d, [`order${RAISED_ORDER}`]: raised };
   for (const p of PRIORS) {
-    const [season_sd, season_power] = p;
-    out[`order${RAISED_ORDER}_${prior(p)}`] = { ...raised, season_sd, season_power };
-    out[prior(p)] = { ...d, season_sd, season_power };
+    const [seasonSd, seasonPower] = p;
+    out[`order${RAISED_ORDER}_${prior(p)}`] = { ...raised, seasonSd, seasonPower };
+    out[prior(p)] = { ...d, seasonSd, seasonPower };
   }
   return out;
 }

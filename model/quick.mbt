@@ -1,41 +1,41 @@
 ///|
 /// The number of pairs the direction is built from. This and the constants
 /// below are the settings of the quick estimate (MODEL.md "Sampler").
-pub const QUICK_MEMORY : Int32 = 8
+const QUICK_MEMORY : Int32 = 8
 
 ///|
 /// The most iterations it takes.
-pub const QUICK_MAX_ITERATIONS : Int32 = 2000
+const QUICK_MAX_ITERATIONS : Int32 = 2000
 
 ///|
 /// The most halvings of one step.
-pub const QUICK_MAX_HALVINGS : Int32 = 40
+const QUICK_MAX_HALVINGS : Int32 = 40
 
 ///|
 /// It stops when the largest `|gradient|` is at most this.
-pub const QUICK_GRADIENT_TOLERANCE : Double = 1.0e-6
+const QUICK_GRADIENT_TOLERANCE : Double = 1.0e-6
 
 ///|
 /// It stops when a step improves `-logp` by at most this times `max(1, |logp|)`.
-pub const QUICK_IMPROVEMENT_TOLERANCE : Double = 1.0e-12
+const QUICK_IMPROVEMENT_TOLERANCE : Double = 1.0e-12
 
 ///|
 /// The share of the predicted decrease a step must achieve.
-pub const QUICK_ARMIJO : Double = 1.0e-4
+const QUICK_ARMIJO : Double = 1.0e-4
 
 ///|
 /// A pair is kept when `s . y` exceeds this times `|s| |y|`.
-pub const QUICK_CURVATURE : Double = 1.0e-10
+const QUICK_CURVATURE : Double = 1.0e-10
 
 ///|
 /// It starts the `ec` of a media channel at `ec_mu`, kept this share of
 /// `[EC_LO, EC_HI]` inside its ends.
-pub const EC_START_INSET : Double = 0.01
+const EC_START_INSET : Double = 0.01
 
 ///|
 /// Why the quick estimate stopped. `Gradient` and `Improvement` mean it reached
 /// the mode; after `LineSearch` or `Iterations` the point is the best it found.
-pub(all) enum QuickStop {
+pub enum QuickStop {
   Gradient
   Improvement
   LineSearch

@@ -1,10 +1,6 @@
 ///|
 test "the prior constants are MODEL.md's" {
   assert_eq(@model.PRIOR_RANGE_MASS, 0.9)
-  assert_eq(@model.RANGE_Z, 1.6448536269514722)
-  let quantile = @num.norm_ppf((1.0 + @model.PRIOR_RANGE_MASS) / 2.0)
-  assert_true(@num.within(quantile, @model.RANGE_Z, 1.0e-8))
-  assert_eq(@model.EC_MASS_MIN, 0.01)
   assert_eq((@model.ROI_MU, @model.ROI_SD), (0.2, 0.9))
   assert_eq((@model.SHARE_A, @model.SHARE_B), (1.0, 99.0))
   assert_eq(@model.MEDIATOR_SHARE_B, 9.0)
@@ -100,7 +96,7 @@ test "roi_prior_from_range puts the range at the middle 90% of the LogNormal" {
   }
   assert_true(@num.within(mu, 0.20273255405408225, 1.0e-14))
   assert_true(@num.within(sd, 0.5446562052299007, 1.0e-14))
-  let z = @model.RANGE_Z
+  let z = 1.6448536269514722
   assert_true(@num.within(@num.exp(mu - z * sd), 0.5, 1.0e-14))
   assert_true(@num.within(@num.exp(mu + z * sd), 3.0, 1.0e-14))
   assert_true(

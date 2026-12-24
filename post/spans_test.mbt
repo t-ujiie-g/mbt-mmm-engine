@@ -94,3 +94,42 @@ test "spans reads a span of one period, and its ROI is in currency per currency 
   }
   assert_true(checked >= 1)
 }
+
+///|
+test "spans, period_curves and period_trial refuse a KPI or a spend that is not as long as the data" {
+  let (dataset, data, entry) = span_cases()[0]
+  let draws = entry.draws[:1].to_owned()
+  let short = dataset.spend.map(x => {
+    FixedArray::makei(x.length() - 1, t => x[t])
+  })
+  let refused = (run : () -> Unit raise) => {
+    try {
+      run()
+      false
+    } catch {
+      @post.SeriesLength(..) => true
+      _ => false
+    }
+  }
+  let run = (kpi, spend) => {
+    refused(() => {
+      @post.spans(draws, National(data), kpi, spend, [(0, 1)]) |> ignore
+    })
+  }
+  assert_true(!run(dataset.kpi, dataset.spend))
+  assert_true(run([1.0], dataset.spend))
+  let ones = FixedArray::make(dataset.spend.length(), 1.0)
+  for spend in [short, []] {
+    assert_true(run(dataset.kpi, spend))
+    assert_true(
+      refused(() => {
+        @post.period_curves(draws, National(data), spend, [0], ones) |> ignore
+      }),
+    )
+    assert_true(
+      refused(() => {
+        @post.period_trial(draws, National(data), spend, [0], ones) |> ignore
+      }),
+    )
+  }
+}

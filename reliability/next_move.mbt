@@ -8,9 +8,9 @@ pub const NEXT_MOVE_ESS_SHARE : Double = 0.4
 pub const FUNNEL_NEXT_MOVE_ESS_SHARE : Double = 0.01
 
 ///|
-/// What lowers the label of a next move (MODEL.md "Next move"): `FewEffectiveDraws`, the effective
-/// draws below `NEXT_MOVE_ESS_SHARE` of the draws (`FUNNEL_NEXT_MOVE_ESS_SHARE`); `FormChanges`, data under one year that the
-/// plan takes to one year, which brings in the seasonal terms.
+/// What lowers the label of a next move (MODEL.md "Next move"): `FewEffectiveDraws`, too few
+/// effective draws (`NEXT_MOVE_ESS_SHARE`, `FUNNEL_NEXT_MOVE_ESS_SHARE`); `FormChanges`, data under
+/// one year that the plan takes to one year, which brings in the seasonal terms.
 #derive(Eq, Debug)
 pub(all) enum NextMoveFlag {
   FewEffectiveDraws

@@ -14,7 +14,7 @@ function runTrial(e, trial) {
     kind: trial.kind,
     effect: trial.effect,
     periods: trial.kpi.length,
-    run: { data_level: results.run.data_level, flags: results.run.flags, divergent: results.run.divergent },
+    run: { data_level: results.run.dataLevel, flags: results.run.flags, divergent: results.run.divergent },
     baseline_share: { true: 1 - sum(trial.true.share), estimated: results.baseline.reduce((a, s) => a + s.mean, 0) / sum(trial.kpi) },
     channels: results.channels.map((c, i) => {
       const { q05, q50, q95 } = c.roi;

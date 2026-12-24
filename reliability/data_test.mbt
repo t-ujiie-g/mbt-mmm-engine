@@ -203,3 +203,15 @@ test "data_flags: exactly two years is checked, and a calendar share of exactly 
   let short = @reliability.data_flags([five], 0, five, 3.0)
   assert_true(short.channels[0].flags.contains(SeasonUnchecked))
 }
+
+///|
+test "a series of one decimal neither correlates nor repeats with the calendar" {
+  let price = FixedArray::make(104, 19.99)
+  let moving = FixedArray::makei(104, t => (t * t).to_double())
+  assert_true(@reliability.calendar_share(price, 52.0).is_nan())
+  assert_true(@reliability.control_correlations(moving, [price])[0].is_nan())
+  let got = @reliability.data_flags([price, moving], 3, moving, 52.0)
+  assert_eq(got.channels.map(c => c.max_correlation_with), [-1, -1])
+  let pairs = @reliability.trade_offs([price, moving], [0, 0])
+  assert_eq(pairs.map(pair => pair.partner), [-1, -1])
+}

@@ -6,7 +6,7 @@ type Exports = WebAssembly.Exports;
 export const CSV_PREVIEW_ROWS: number;
 
 export function readCsv(e: Exports, utf8: Uint8Array, delimiter?: string | null, preview?: number): object;
-export function readNumbers(e: Exports, column: number): { values: Float64Array; bad_count: number; bad_rows: number[] };
+export function readNumbers(e: Exports, column: number): { values: Float64Array; badCount: number; badRows: number[] };
 export function dropCsv(e: Exports): void;
 export function readDates(e: Exports, column: number): unknown;
 export function split(e: Exports, column: number, days: number[], values: (number | null)[], groups?: [string, string][]): unknown;

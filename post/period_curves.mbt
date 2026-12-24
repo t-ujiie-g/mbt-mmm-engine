@@ -244,7 +244,7 @@ fn Funnel::over_set(
 ///|
 /// The `PeriodCurve` of each channel with spend in the set `periods` (MODEL.md "Response curves
 /// over periods"), of its total effect with `mediators`. `spend` is each channel's spend in the
-/// country, as the data has it. Raises `PeriodSet` (-1 for an empty set) and `Multiplier`.
+/// country, as the data has it. Raises `PeriodSet` (-1 for an empty set), `Multiplier` and `SeriesLength`.
 pub fn period_curves(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -256,6 +256,7 @@ pub fn period_curves(
   let funnel = Funnel::new(draws, model, mediators)
   let outcome = funnel.sources[0]
   let inside = period_set(outcome.n_times, periods, multipliers)
+  check_series(spend, funnel.n_channels(), outcome.n_times)
   let read = funnel.read()
   let out = []
   for i in 0..<funnel.n_channels() {
@@ -295,6 +296,7 @@ pub fn period_trial(
     raise MultiplierCount(expected=c, got=multipliers.length())
   }
   let inside = period_set(outcome.n_times, periods, multipliers)
+  check_series(spend, c, outcome.n_times)
   let n = draws.length()
   let read = funnel.read()
   let totals = FixedArray::make(n, 0.0)

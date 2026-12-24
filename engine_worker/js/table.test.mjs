@@ -10,7 +10,7 @@ import { ERRORS } from "./codes.mjs";
 import { build, quick } from "./engine.mjs";
 import { MAX_INPUT_BYTES, Packer, Unpacker, readBytes, readOutput, writeBytes } from "./host.mjs";
 import { packSpec, splitValues, unpackPrepared } from "./table.mjs";
-import { assertTable, csvRows, encode, engine, freshEngine, quoted, readCsv, splitInput } from "./testing.mjs";
+import { assertTable, csvRows, encode, engine, freshEngine, quoted, readCsv, specOf, splitInput } from "./testing.mjs";
 
 const { input: ERROR_INPUT, csv: ERROR_CSV, prepare: ERROR_PREPARE } = ERRORS;
 // `MAX_FILE_BYTES` of the engine (docs/dev/FORMATS.md "Limits").
@@ -246,13 +246,13 @@ test("a split by the last column is read, one past it is refused, and a group of
 
 test("the tables of prepare.json are made as there, series within 1e-12", () => {
   for (const [name, c] of Object.entries(golden.tables)) {
-    writeBytes(engine, packSpec(c.spec));
+    writeBytes(engine, packSpec(specOf(c.spec)));
     assertTable(name, unpackPrepared(readBytes(engine, engine.mmm_prepare())), c.table);
   }
 });
 
 test("an overlap of the media files of a channel reaches the glue as media", () => {
-  const spec = structuredClone(golden.tables.joined.spec);
+  const spec = specOf(golden.tables.joined.spec);
   const first = spec.sources.find((s) => s.name === "social_first");
   const second = spec.sources.find((s) => s.name === "social_second");
   // Move the second file back so that its first week is the first file's last.
@@ -260,7 +260,7 @@ test("an overlap of the media files of a channel reaches the glue as media", () 
   second.days = second.days.map((d) => d - shift);
   writeBytes(engine, packSpec(spec));
   const got = unpackPrepared(readBytes(engine, engine.mmm_prepare()));
-  assert.deepEqual(got.overlap_days, [
+  assert.deepEqual(got.overlapDays, [
     { channel: "search", role: "spend", days: 7 },
     { channel: "social", role: "media", days: 7 },
   ]);
@@ -268,7 +268,7 @@ test("an overlap of the media files of a channel reaches the glue as media", () 
 
 test("the refusals of prepare.json: kind, source, days and count as there", () => {
   for (const [name, c] of Object.entries(golden.errors)) {
-    writeBytes(engine, packSpec(c.spec));
+    writeBytes(engine, packSpec(specOf(c.spec)));
     assert.equal(engine.mmm_prepare(), ERROR_PREPARE, name);
     const [kind, source, count, days] = errorDetail((u) => [u.string(), u.string(), u.i32(), u.i32s()]);
     assert.equal(kind, c.error, name);
@@ -279,7 +279,7 @@ test("the refusals of prepare.json: kind, source, days and count as there", () =
 });
 
 test("a packed spec that is cut short, too long or of an unknown role is refused as input", () => {
-  const spec = Object.values(golden.tables)[0].spec;
+  const spec = specOf(Object.values(golden.tables)[0].spec);
   const bytes = packSpec(spec);
   writeBytes(engine, bytes.slice(0, bytes.length - 1));
   assert.equal(engine.mmm_prepare(), ERROR_INPUT);
@@ -339,7 +339,7 @@ test("weekly_3ch.csv through the entry alone: read, prepared and modelled as the
   const spec = {
     sources,
     channels: ["search", "social", "video"].map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
-    controls: [{ source: "promo", mean: false, search_volume: false }],
+    controls: [{ source: "promo", mean: false, searchVolume: false }],
     intervals: [],
   };
   writeBytes(engine, packSpec(spec));
@@ -359,8 +359,8 @@ test("weekly_3ch.csv through the entry alone: read, prepared and modelled as the
   // The golden is computed with the baseline the synthetic datasets carry, not the default.
   const T = table.kpi.length;
   const controls = table.controls.map((c) => c.values);
-  const config = fixtureConfig(T, table.periods_per_year);
-  const p = build(engine, { kpi: table.kpi, controls, channels: table.channels, periodsPerYear: table.periods_per_year, config });
+  const config = fixtureConfig(T, table.periodsPerYear);
+  const p = build(engine, { kpi: table.kpi, controls, channels: table.channels, periodsPerYear: table.periodsPerYear, config });
   const mode = quick(engine);
   assert.equal(mode.length, p);
   const golden = readGolden("quick.json").weekly_3ch.theta;

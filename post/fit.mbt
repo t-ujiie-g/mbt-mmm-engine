@@ -14,7 +14,7 @@ pub suberror FitError {
 /// `mape` over the periods where the KPI is not 0, the number of periods it leaves out, and
 /// `wmape`. Each is NaN when it has nothing to divide by.
 #derive(Debug)
-pub(all) struct FitMetrics {
+pub struct FitMetrics {
   r2 : Double
   mape : Double
   mape_excluded : Int32
@@ -29,9 +29,8 @@ pub fn holdout_length(n_times : Int32) -> Int32 {
 }
 
 ///|
-/// In each period the mean over the unconstrained `draws` of the expected
-/// KPI of the country, baseline plus contributions. Raises when a draw does not
-/// have `model.n_params()` values.
+/// In each period the mean over the unconstrained `draws` of the expected KPI of the country,
+/// baseline plus contributions. Raises `ParamsError` for draws of another length.
 pub fn fitted(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -79,7 +78,7 @@ pub fn fit_metrics(
     absolute += y.abs()
   }
   {
-    r2: if spread > 0.0 {
+    r2: if spread > 0.0 && !@num.is_constant(actual) {
       1.0 - residual / spread
     } else {
       @double.not_a_number

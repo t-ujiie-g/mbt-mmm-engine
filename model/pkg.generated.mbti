@@ -32,15 +32,9 @@ pub const EC_LATE_SD : Double = 1.0
 
 pub const EC_LO : Double = 0.1
 
-pub const EC_LOG_NORM : Double = -0.21169305030457777
-
-pub const EC_MASS_MIN : Double = 0.01
-
 pub const EC_MU : Double = 0.8
 
 pub const EC_SD : Double = 0.8
-
-pub const EC_START_INSET : Double = 0.01
 
 pub const ETA_SD : Double = 1.0
 
@@ -59,22 +53,6 @@ pub const PAID_SHARE_SD : Double = 0.2
 pub const PRIORS_PER_CHANNEL : Int32 = 10
 
 pub const PRIOR_RANGE_MASS : Double = 0.9
-
-pub const QUICK_ARMIJO : Double = 1.0e-4
-
-pub const QUICK_CURVATURE : Double = 1.0e-10
-
-pub const QUICK_GRADIENT_TOLERANCE : Double = 1.0e-6
-
-pub const QUICK_IMPROVEMENT_TOLERANCE : Double = 1.0e-12
-
-pub const QUICK_MAX_HALVINGS : Int32 = 40
-
-pub const QUICK_MAX_ITERATIONS : Int32 = 2000
-
-pub const QUICK_MEMORY : Int32 = 8
-
-pub const RANGE_Z : Double = 1.6448536269514722
 
 pub const RF_EC_MU : Double = 0.7
 
@@ -293,24 +271,10 @@ pub struct ModelSpec {
   ec_sd : FixedArray[Double]
   slope_mu : FixedArray[Double]
   slope_sd : FixedArray[Double]
-  rf_channels : FixedArray[Int32]
-  slope_index : FixedArray[Int32]
-  ec_index : FixedArray[Int32]
-  n_ec : Int32
   effect_scale : FixedArray[Double]
-  log_roi_sd : FixedArray[Double]
-  log_ec_sd : FixedArray[Double]
-  log_slope_sd : FixedArray[Double]
-  share_log_beta : FixedArray[Double]
-  alpha_log_beta : FixedArray[Double]
-  ec_log_norm : FixedArray[Double]
   coef_sd : FixedArray[Double]
-  log_coef_sd : FixedArray[Double]
   group_rho : Double
-  pools : Array[FixedArray[Int32]]
-  pool_shrink : FixedArray[Double]
-  pool_log_norm : FixedArray[Double]
-  pool_of : FixedArray[Int32]
+  // private fields
 }
 pub fn ModelSpec::in_periods(Self, FixedArray[Double]) -> FixedArray[Double]
 pub fn ModelSpec::is_straight(Self, Int32) -> Bool
@@ -352,7 +316,7 @@ pub struct QuickEstimate {
   stop : QuickStop
 }
 
-pub(all) enum QuickStop {
+pub enum QuickStop {
   Gradient
   Improvement
   LineSearch

@@ -25,6 +25,7 @@
     "directory": "npm"
   },
   "type": "module",
+  "sideEffects": ["./dist/worker.js", "./dist/node-worker.js"],
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
@@ -33,6 +34,7 @@
       "default": "./dist/index.js"
     },
     "./worker.js": "./dist/worker.js",
+    "./node-worker.js": "./dist/node-worker.js",
     "./engine.wasm": "./dist/engine.wasm",
     "./package.json": "./package.json"
   },
@@ -48,7 +50,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "node --test test/*.test.ts",
     "prepack": "npm run build"
   },

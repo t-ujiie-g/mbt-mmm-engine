@@ -66,7 +66,6 @@ priv struct ChannelCase {
   spend_total : Array[Double]
   media_medians : Array[Double]
   effect_scale : Array[Double]
-  ec_log_norm : Array[Double]
   start : Array[Double]
   points : Array[ChannelPoint]
 }

@@ -10,7 +10,7 @@ import numpy as np
 from diagnostics_reference import ess_bulk, rhat
 from geo_reference import GeoData
 from model_reference import ModelData
-from num_reference import sigmoid, sum_from_first, trigamma
+from num_reference import is_constant, sigmoid, sum_from_first, trigamma
 
 
 # The thresholds of MODEL.md "Reliability labels", provisional until tuned on real data.
@@ -81,7 +81,7 @@ def correlation(a, b) -> float:
         ab += da * db
         aa += da * da
         bb += db * db
-    if not (aa > 0.0 and bb > 0.0):
+    if is_constant(a) or is_constant(b) or not (aa > 0.0 and bb > 0.0):
         return math.nan
     return ab / math.sqrt(aa * bb)
 
@@ -203,7 +203,7 @@ def calendar_share(x, periods_per_year: float) -> float:
     profile = [sum_from_first(values[b::p]) / len(values[b::p]) for b in range(p)]
     ssr = sum_from_first([(v - profile[i % p]) ** 2 for i, v in enumerate(values)])
     sst = sum_from_first([(v - mean) ** 2 for v in values])
-    if not sst > 0.0:
+    if is_constant(values) or not sst > 0.0:
         return math.nan
     return 1.0 - (ssr / (t - p)) / (sst / (t - 1))
 
@@ -211,6 +211,16 @@ def calendar_share(x, periods_per_year: float) -> float:
 def level_of_points(points: float) -> str:
     """The data level the data points per effect give."""
     return "low" if points < RATIO_LOW else ("medium" if points < RATIO_HIGH else "high")
+
+
+def correlations(columns: np.ndarray) -> np.ndarray:
+    """NumPy's corrcoef of the columns, not a number where a column is constant."""
+    c = columns.shape[1]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out = np.corrcoef(columns, rowvar=False).reshape(c, c)
+    constant = [i for i in range(c) if is_constant(columns[:, i])]
+    out[constant, :] = out[:, constant] = math.nan
+    return out
 
 
 def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
@@ -221,7 +231,7 @@ def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) 
     kpi_share = calendar_share(kpi, periods_per_year)
     unchecked = t < 2 * int(math.floor(periods_per_year))
     ratio = t / (c + n_base)
-    corr = np.corrcoef(spend, rowvar=False) if c > 1 else np.ones((1, 1))
+    corr = correlations(spend)
     channels = []
     for i in range(c):
         x = spend[:, i]
@@ -301,8 +311,7 @@ def control_correlations(kpi, controls) -> list[float]:
     y = np.asarray(kpi, dtype=np.float64)
     out = []
     for x in controls:
-        with np.errstate(invalid="ignore", divide="ignore"):
-            out.append(float(np.corrcoef(np.asarray(x, dtype=np.float64), y)[0, 1]))
+        out.append(float(correlations(np.column_stack([np.asarray(x, dtype=np.float64), y]))[0, 1]))
     return out
 
 

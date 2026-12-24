@@ -84,3 +84,10 @@ test "trigamma of a Beta(1, 99) prior's logit is what the reference computes" {
     ),
   )
 }
+
+///|
+test "trigamma is NaN unless its argument is positive" {
+  for x in [0.0, -1.5, @double.neg_infinity, @double.not_a_number] {
+    assert_true(@num.trigamma(x).is_nan())
+  }
+}

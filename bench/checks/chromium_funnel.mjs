@@ -97,7 +97,7 @@ function inNode(e) {
 /** Runs the page's `runFunnel` and checks what it gives; `e` is the engine of the same wasm in Node. */
 export async function checkFunnel(page, e) {
   const got = await page.evaluate(([bytes, settings]) => window.runFunnel(bytes, settings), [Array.from(new TextEncoder().encode(csv())), SETTINGS]);
-  assert.deepEqual(got.table.mediators, [4, 5].map((i, j) => ({ name: inputs.channels[i], values: inputs.media[i], history: [], moved_by: MOVED_BY[j].map((c) => CHANNELS[c]) })));
+  assert.deepEqual(got.table.mediators, [4, 5].map((i, j) => ({ name: inputs.channels[i], values: inputs.media[i], history: [], movedBy: MOVED_BY[j].map((c) => CHANNELS[c]) })));
   const want = inNode(e);
   for (const key of Object.keys(want)) assert.deepEqual(got[key], want[key], key);
   assert.deepEqual(got.stored, got.forecast);

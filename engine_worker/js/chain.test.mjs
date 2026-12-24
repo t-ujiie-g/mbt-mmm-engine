@@ -2,7 +2,7 @@
 //   node --test engine_worker/js/chain.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEEKS_PER_YEAR, loadDataset, readGolden } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, camelKeys, loadDataset, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, readOutput } from "./host.mjs";
@@ -29,7 +29,7 @@ test("the quick estimate is that of the engine called directly, bit for bit", ()
 test("channels of channels.json, with reach and frequency or a share, build the model of the engine called directly", () => {
   const described = readGolden("channels.json");
   // The default priors are those of a media channel and of a reach and frequency channel there.
-  const byVariable = Object.fromEntries(described.weekly_mixed.channels.map((c) => [c.variable, c.priors]));
+  const byVariable = Object.fromEntries(described.weekly_mixed.channels.map((c) => [c.variable, camelKeys(c.priors)]));
   assert.deepEqual(glue.defaultPriors(engine, "media"), byVariable.media);
   assert.deepEqual(glue.defaultPriors(engine, "reach_frequency"), byVariable.reach_frequency);
   const quickOf = (name, model) => {
@@ -47,7 +47,7 @@ test("channels of channels.json, with reach and frequency or a share, build the 
     const golden = readGolden("quick_channels.json")[name].theta;
     mode.forEach((v, i) => assert.ok(Math.abs(v - golden[i]) <= 1e-3, `${name} coordinate ${i}`));
   }
-  // Priors whose alpha_a and alpha_b, and ec_mu and ec_sd, differ reach the model each in its place.
+  // Priors whose alphaA and alphaB, and ecMu and ecSd, differ reach the model each in its place.
   const model = describedOf("weekly_mixed");
   const steps = glue.priorSteps(engine);
   model.d.channels[0].priors = { ...model.d.channels[0].priors, ...steps.carryover.lasting, ...steps.saturation.late };

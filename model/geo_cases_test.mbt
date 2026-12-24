@@ -77,7 +77,6 @@ priv struct GeoCase {
   spend_total : Array[Double]
   media_medians : Array[Double]
   effect_scale : Array[Double]
-  ec_log_norm : Array[Double]
   coef_sd : Array[Double]
   start : Array[Double]
   points : Array[GeoPoint]

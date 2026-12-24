@@ -9,7 +9,7 @@ function specOf(header, days, columns) {
   return {
     sources: roles.map((role, i) => ({ name: header[i + 1], role, granularity: "week", days, values: columns[i] })),
     channels: channels.map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
-    controls: [{ source: header[header.length - 1], mean: false, search_volume: false }],
+    controls: [{ source: header[header.length - 1], mean: false, searchVolume: false }],
     intervals: [],
   };
 }
@@ -48,7 +48,7 @@ window.run = async (bytes, seed) => {
   [, ms.fit] = await timed(() => engine.fit(model, run));
   engine.close();
   const rhat = Math.max(...run.results.channels.map((c) => c.reliability.rhat));
-  const ess = Math.min(...run.results.channels.map((c) => c.reliability.ess_bulk));
+  const ess = Math.min(...run.results.channels.map((c) => c.reliability.essBulk));
   return { ms, divergent: run.results.run.divergent, draws: run.results.run.draws, rhat_max: rhat, ess_bulk_min: ess, labels: run.results.channels.map((c) => c.reliability.label) };
 };
 

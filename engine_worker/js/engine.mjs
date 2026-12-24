@@ -1,10 +1,10 @@
 // The engine's exports on a model as functions of plain values (docs/dev/FORMATS.md "Engine
 // exports"): the layouts each export reads and writes, in one place for the worker and the tests.
 // Uses nothing but the web platform. The exports on files and tables are in table.mjs.
-import { ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, VARIABLES, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
+import { EFFECTS, ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, VARIABLES, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
 import { writeInput } from "./host.mjs";
 
-// The `first_weekday` of a baseline without weekday columns (MODEL.md "Defaults").
+// The `firstWeekday` of a baseline without weekday columns (MODEL.md "Defaults").
 const NO_WEEKDAY = -1;
 // The value of one unit of the KPI when the model does not say: a KPI in currency.
 const CURRENCY_KPI_VALUE = 1;
@@ -23,25 +23,25 @@ export function priorSteps(e) {
   const [qa, qb, la, lb, emu, esd, lmu, lsd] = f64s(e, e.mmm_prior_steps());
   return {
     carryover: {
-      unknown: { alpha_a: d.alpha_a, alpha_b: d.alpha_b },
-      quick: { alpha_a: qa, alpha_b: qb },
-      lasting: { alpha_a: la, alpha_b: lb },
+      unknown: { alphaA: d.alphaA, alphaB: d.alphaB },
+      quick: { alphaA: qa, alphaB: qb },
+      lasting: { alphaA: la, alphaB: lb },
     },
     saturation: {
-      default: { ec_mu: d.ec_mu, ec_sd: d.ec_sd },
-      early: { ec_mu: emu, ec_sd: esd },
-      late: { ec_mu: lmu, ec_sd: lsd },
+      default: { ecMu: d.ecMu, ecSd: d.ecSd },
+      early: { ecMu: emu, ecSd: esd },
+      late: { ecMu: lmu, ecSd: lsd },
     },
   };
 }
 
-// An ROI prior { roi_mu, roi_sd }, or null for what cannot make one: from the range that holds its
+// An ROI prior { roiMu, roiSd }, or null for what cannot make one: from the range that holds its
 // middle 90%, from an experiment's estimate and standard error, and for the channels with spend of
 // a count KPI without a value per unit, from the KPI total and their spend totals.
 const roiPrior = (e, code) => {
   if (code === ERRORS.input) return null;
-  const [roi_mu, roi_sd] = f64s(e, code);
-  return { roi_mu, roi_sd };
+  const [roiMu, roiSd] = f64s(e, code);
+  return { roiMu, roiSd };
 };
 export const roiPriorFromRange = (e, low, high) => roiPrior(e, e.mmm_roi_prior_from_range(low, high));
 export const roiPriorFromEstimate = (e, estimate, standardError) =>
@@ -53,20 +53,23 @@ export function paidTotalPrior(e, kpiTotal, spendTotals) {
 
 // What a screen says of an ROI prior: the range of its middle 90% and the probability of an ROI
 // above `value`; null for a prior that is not one.
-export function roiPriorReading(e, { roi_mu, roi_sd }, value = 1) {
-  const code = e.mmm_roi_prior_reading(roi_mu, roi_sd, value);
+export function roiPriorReading(e, { roiMu, roiSd }, value = 1) {
+  const code = e.mmm_roi_prior_reading(roiMu, roiSd, value);
   if (code === ERRORS.input) return null;
   const [low, high, above] = f64s(e, code);
   return { low, high, above };
 }
 
 export function defaultConfig(e, nTimes, periodsPerYear) {
-  const [n_knots, fourier_order, period, max_lag, season_sd, season_power, group_rho, first_weekday] = f64s(
+  const [nKnots, fourierOrder, period, maxLag, seasonSd, seasonPower, groupRho, firstWeekday] = f64s(
     e,
     e.mmm_default_config(nTimes, periodsPerYear),
   );
-  return { n_knots, fourier_order, period, max_lag, season_sd, season_power, group_rho, first_weekday };
+  return { nKnots, fourierOrder, period, maxLag, seasonSd, seasonPower, groupRho, firstWeekday };
 }
+
+// The config of `model`, of `T` periods, or its defaults with the weekday columns of a model of days.
+export const configOf = (e, model, T) => model.config ?? { ...defaultConfig(e, T, model.periodsPerYear), firstWeekday: model.firstWeekday ?? NO_WEEKDAY };
 
 // The periods of the year in which the KPI rises every year: [{ first, length }] in bins
 // (t mod floor(periodsPerYear)).
@@ -132,6 +135,7 @@ function buildBeside(e, model) {
   const H = historyLength(model.channels);
   for (const c of model.channels) {
     const national = !isPerGeo(c.spend);
+    if (!VARIABLES.includes(c.variable) || !EFFECTS.includes(c.effect)) throw new RangeError(`engine: no channel of variable ${c.variable} and effect ${c.effect}`);
     const zeros = new Float64Array(T);
     const frequency = c.frequency ?? (national ? zeros : c.spend.map(() => zeros));
     if ([c.media, frequency].some((s) => isPerGeo(s) === national)) throw new RangeError("engine: a channel's series are all national or all per geo");
@@ -142,7 +146,7 @@ function buildBeside(e, model) {
       ...withHistory(rows(frequency), c.frequencyHistory, H),
     ]);
     const flags = (c.flags ?? []).filter((flag) => !(perGeo && flag === NATIONAL_ONLY));
-    check(e, e.mmm_push_channel(VARIABLES.indexOf(c.variable), c.effect === "share" ? 1 : 0, flagWord(flags), national ? 1 : 0, H));
+    check(e, e.mmm_push_channel(VARIABLES.indexOf(c.variable), EFFECTS.indexOf(c.effect), flagWord(flags), national ? 1 : 0, H));
   }
   return buildPushed(e, model, T);
 }
@@ -186,21 +190,21 @@ const priorsOf = (e, c) => {
 
 // Sets the groups of the pushed channels and builds the model with its config.
 function buildPushed(e, model, T) {
-  const config = model.config ?? defaultConfig(e, T, model.periodsPerYear);
+  const config = configOf(e, model, T);
   const grouped = model.channels.some((c) => c.group !== undefined);
   writeInput(e, grouped ? model.channels.map((c) => c.group ?? -1) : []);
   check(e, e.mmm_set_groups());
   return check(
     e,
     e.mmm_build(
-      config.n_knots,
-      config.fourier_order,
+      config.nKnots,
+      config.fourierOrder,
       config.period,
-      config.max_lag,
-      config.season_sd ?? NaN,
-      config.season_power ?? NaN,
-      config.group_rho ?? NaN,
-      config.first_weekday ?? model.firstWeekday ?? NO_WEEKDAY,
+      config.maxLag,
+      config.seasonSd ?? NaN,
+      config.seasonPower ?? NaN,
+      config.groupRho ?? NaN,
+      config.firstWeekday ?? model.firstWeekday ?? NO_WEEKDAY,
       model.kpiValue ?? CURRENCY_KPI_VALUE,
     ),
   );
@@ -260,14 +264,14 @@ const labelOf = (r) => ({
   label: LEVELS[r.one()],
   flags: flagsOf(FLAGS, r.one()),
   contraction: r.one(),
-  interval_ratio: r.one(),
+  intervalRatio: r.one(),
   rhat: r.one(),
-  ess_bulk: r.one(),
-  active_periods: r.one(),
+  essBulk: r.one(),
+  activePeriods: r.one(),
   variation: r.one(),
-  max_correlation: r.one(),
-  max_correlation_with: r.one(),
-  points_per_effect: r.one(),
+  maxCorrelation: r.one(),
+  maxCorrelationWith: r.one(),
+  pointsPerEffect: r.one(),
 });
 
 // A part of a channel's effect with its label; null through a mediator it does not move.
@@ -294,24 +298,24 @@ export function summarise(e, chains, multipliers, T, C, J = 0) {
     contribution: r.summary(),
     roi: r.summary(),
     share: r.summary(),
-    marginal_roi: r.summary(),
-    response_curve: r.summaries(M),
+    marginalRoi: r.summary(),
+    responseCurve: r.summaries(M),
   }));
   const run = {
-    data_level: LEVELS[r.one()],
-    points_per_effect: r.one(),
+    dataLevel: LEVELS[r.one()],
+    pointsPerEffect: r.one(),
     divergent: r.one(),
     draws: r.one(),
     flags: flagsOf(FLAGS, r.one()),
-    kpi_like_controls: Array.from(r.take(r.one())),
+    kpiLikeControls: Array.from(r.take(r.one())),
   };
   const baselineShare = r.summary();
-  run.media_history = r.one();
+  run.mediaHistory = r.one();
   channels.forEach((channel) => (channel.reliability = labelOf(r)));
   channels.forEach((channel) => (channel.parts = J > 0 ? partsOf(J, () => partOf(r)) : null));
-  const mediators = Array.from({ length: J }, () => ({ own: r.summaries(T), own_total: r.summary(), reliability: labelOf(r) }));
+  const mediators = Array.from({ length: J }, () => ({ own: r.summaries(T), ownTotal: r.summary(), reliability: labelOf(r) }));
   if (!r.end()) throw new Error("engine: the summary is longer than its layout");
-  return { multipliers: [...multipliers], baseline, contributions, baseline_share: baselineShare, channels, mediators, run };
+  return { multipliers: [...multipliers], baseline, contributions, baselineShare: baselineShare, channels, mediators, run };
 }
 
 // The layers of the pooled chains after `summarise` (MODEL.md "Layers"): `groupOf` gives each of
@@ -323,7 +327,7 @@ export function layers(e, groupOf, C) {
   const groups = Math.max(-1, ...groupOf) + 1;
   const pooled = r.summaries(groups);
   const all = { roi: r.summary(), label: LEVELS[r.one()] };
-  const channels = Array.from({ length: C }, () => ({ correlation: r.one(), partner: r.one(), trades_off: r.one() === 1 }));
+  const channels = Array.from({ length: C }, () => ({ correlation: r.one(), partner: r.one(), tradesOff: r.one() === 1 }));
   if (!r.end()) throw new Error("engine: the layers are longer than their layout");
   return { groups: pooled, all, channels };
 }
@@ -358,15 +362,15 @@ export function reallocate(e, C, { budget = null, lower = null, upper = null, st
   const found = {
     budget: used,
     channels: Array.from({ length: C }, (_, i) => ({
-      spend_before: before[i],
-      spend_after: after[i],
+      spendBefore: before[i],
+      spendAfter: after[i],
       steps: taken[i],
-      contribution_before: contributionBefore[i],
-      contribution_after: contributionAfter[i],
-      roi_after: roiAfter[i],
+      contributionBefore: contributionBefore[i],
+      contributionAfter: contributionAfter[i],
+      roiAfter: roiAfter[i],
     })),
-    total_before: r.summary(),
-    total_after: r.summary(),
+    totalBefore: r.summary(),
+    totalAfter: r.summary(),
     uplift: r.summary(),
   };
   if (!r.end()) throw new Error("engine: the reallocation is longer than its layout");
@@ -410,19 +414,19 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
     baseline: r.summaries(H),
     contributions: Array.from({ length: C }, () => r.summaries(H)),
     expected: r.summaries(H),
-    channel_totals: r.summaries(C),
+    channelTotals: r.summaries(C),
     uplift: r.summary(),
-    expected_total: r.summary(),
+    expectedTotal: r.summary(),
     predicted: r.summaries(H),
-    predicted_total: r.summary(),
+    predictedTotal: r.summary(),
     own: Array.from({ length: J }, () => r.summaries(H)),
-    own_totals: r.summaries(J),
+    ownTotals: r.summaries(J),
   };
   if (!r.end()) throw new Error("engine: the forecast is longer than its layout");
   // Without a seed the engine writes NaN in their place.
   if (noiseSeed === null) {
     found.predicted = null;
-    found.predicted_total = null;
+    found.predictedTotal = null;
   }
   return found;
 }
@@ -435,25 +439,25 @@ export function nextMove(e, K, C, { horizon, controls, media, frequency = null, 
   const [high, low] = seedHalves(seed);
   const r = cursor(f64s(e, e.mmm_next_move(horizon, high, low)));
   const ratio = Array.from(r.take(C));
-  const [effective_draws, draws, bits, cap] = r.take(4);
-  const direct_ratio = J > 0 ? Array.from(r.take(C)) : null;
+  const [effectiveDraws, draws, bits, cap] = r.take(4);
+  const directRatio = J > 0 ? Array.from(r.take(C)) : null;
   if (!r.end()) throw new Error("engine: the next move is longer than its layout");
   return {
     ratio,
-    direct_ratio,
-    effective_draws,
+    directRatio,
+    effectiveDraws,
     draws,
     flags: flagsOf(NEXT_MOVE_FLAGS, bits),
     cap: LEVELS[cap],
   };
 }
 
-// The `segments` ([first, days]) of an event read from the pooled draws of the model of the days
+// The `segments` ({ first, days }) of an event read from the pooled draws of the model of the days
 // before it (MODEL.md "Evaluation of an event"): the plan of its days as `forecast` takes it, with
 // the `actual` KPI of those days and the `seed` of the predicted KPI.
 export function eventEffect(e, K, C, { horizon, controls, media, frequency = null, actual, segments, seed }) {
   if (actual.length !== horizon) throw new RangeError(`engine: the actual KPI is not ${horizon} periods long`);
-  writeInput(e, [...planValues(K, C, { horizon, controls, media, frequency }), ...Array.from(actual), ...segments.flat()]);
+  writeInput(e, [...planValues(K, C, { horizon, controls, media, frequency }), ...Array.from(actual), ...segments.flatMap((s) => [s.first, s.days])]);
   const [high, low] = seedHalves(seed);
   const r = cursor(f64s(e, e.mmm_event_effect(horizon, segments.length, high, low)));
   const found = segments.map(() => {
@@ -472,25 +476,25 @@ export function eventPace(e, series, start) {
 }
 
 // The first days of the check windows of the event of `length` days from day `start`, the latest
-// first, clear of the `declared` periods ([first, days]) (MODEL.md "Evaluation of an event").
+// first, clear of the `declared` periods ({ first, days }) (MODEL.md "Evaluation of an event").
 export function checkWindows(e, start, length, declared, periodsPerYear) {
-  writeInput(e, declared.flat());
+  writeInput(e, declared.flatMap((d) => [d.first, d.days]));
   return Array.from(f64s(e, e.mmm_check_windows(start, length, periodsPerYear)));
 }
 
-// The label of an event evaluated on `nTimes` days, from the [q05, q95] of the multiplier of each
-// of its check windows: { label, flags, off }. `kpiLike`: a control of the event's model is mostly
+// The label of an event evaluated on `nTimes` days, from the multiplier (its q05 and q95) of
+// each of its check windows: { label, flags, off }. `kpiLike`: a control of the event's model is mostly
 // the KPI again over the days fitted (controlCorrelations).
 export function eventLabel(e, nTimes, periodsPerYear, checks, kpiLike = false) {
-  writeInput(e, checks.flat());
+  writeInput(e, checks.flatMap((c) => [c.q05, c.q95]));
   const [label, bits, off] = f64s(e, e.mmm_event_label(nTimes, periodsPerYear, kpiLike ? 1 : 0));
   return { label: LEVELS[label], flags: flagsOf(EVENT_FLAGS, bits), off };
 }
 
-// What the pooled draws of a model of `C` channels and `J` mediators say about `spans` ([first,
-// periods]) of its data (MODEL.md "Results over a span").
+// What the pooled draws of a model of `C` channels and `J` mediators say about `spans` ({ first,
+// periods }) of its data (MODEL.md "Results over a span").
 export function spans(e, C, spans, J = 0) {
-  writeInput(e, spans.flat());
+  writeInput(e, spans.flatMap((s) => [s.first, s.periods]));
   const r = cursor(f64s(e, e.mmm_spans()));
   const found = spans.map(() => {
     const [first, periods, kpi] = r.take(3);
@@ -546,8 +550,8 @@ export function periodTrial(e, periods, multipliers) {
 }
 
 function metricsOf(values) {
-  const [r2, mape, mape_excluded, wmape] = values;
-  return { r2, mape, mape_excluded, wmape };
+  const [r2, mape, mapeExcluded, wmape] = values;
+  return { r2, mape, mapeExcluded, wmape };
 }
 
 // The fit of the pooled draws over the data: the mean expected KPI in each period and its metrics

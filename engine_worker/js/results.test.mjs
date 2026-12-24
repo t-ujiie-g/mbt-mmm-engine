@@ -7,7 +7,7 @@ import { WEEKS_PER_YEAR, fixtureConfig, readGolden } from "../../bench/lib/harne
 import { ERRORS, FLAGS, INPUT_FLAGS, LEVELS, flagWord } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, writeInput } from "./host.mjs";
-import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrder, pool, poolEffects, within } from "./testing.mjs";
+import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrder, pool, poolEffects, snake, within } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 
@@ -24,17 +24,17 @@ test("the summary of the draws of results.json is results.json within 1e-10", ()
     for (const q of ["mean", "q05", "q50", "q95"]) assert.ok(within(s[q], at(want[q]), 1e-10), q);
   };
   got.baseline.forEach((s, t) => check(s, golden.baseline, (v) => v[t]));
-  check(got.baseline_share, golden.baseline_share, (v) => v);
+  check(got.baselineShare, golden.baseline_share, (v) => v);
   // Positive here: the run takes no negative_baseline.
-  assert.ok(got.baseline_share.q50 > 0);
+  assert.ok(got.baselineShare.q50 > 0);
   assert.ok(!got.run.flags.includes("negative_baseline"));
   got.contributions.forEach((series, i) => series.forEach((s, t) => check(s, golden.contributions, (v) => v[t][i])));
   got.channels.forEach((channel, i) => {
-    for (const key of ["contribution", "roi", "share", "marginal_roi"]) check(channel[key], golden[key], (v) => v[i]);
-    channel.response_curve.forEach((s, m) => check(s, golden.response_curves, (v) => v[i][m]));
+    for (const key of ["contribution", "roi", "share", "marginalRoi"]) check(channel[key], golden[snake(key)], (v) => v[i]);
+    channel.responseCurve.forEach((s, m) => check(s, golden.response_curves, (v) => v[i][m]));
   });
   assert.equal(got.run.draws, golden.draws.length);
-  assert.equal(got.run.media_history, 0);
+  assert.equal(got.run.mediaHistory, 0);
   assert.equal(engine.mmm_quick(), n);
 });
 
@@ -93,7 +93,7 @@ test("a channel's flags from the inputs reach its label, and each one's level is
     poolEffects(golden.effect_draws, n, run.divergent);
     const got = glue.summarise(engine, [], [1], kpi.length, C);
     assert.deepEqual(got.run.flags, inOrder([...run.flags, "kpi_like_control"]));
-    assert.deepEqual(got.run.kpi_like_controls, [base.d.controls.length]);
+    assert.deepEqual(got.run.kpiLikeControls, [base.d.controls.length]);
     got.channels.forEach(({ reliability: r }) => assert.equal(r.label, "low"));
   }
   // The levels on their own: medium for the two that keep a channel from high, low for the others.
@@ -116,19 +116,19 @@ function checkReliability(name, golden) {
     assert.equal(got.run.draws, run.draws);
     assert.equal(got.run.divergent, run.divergent);
     assert.deepEqual(got.run.flags, inOrder(run.flags));
-    assert.equal(got.run.data_level, golden.data.data_level);
-    assert.equal(got.run.points_per_effect, golden.data.points_per_effect);
+    assert.equal(got.run.dataLevel, golden.data.data_level);
+    assert.equal(got.run.pointsPerEffect, golden.data.points_per_effect);
     got.channels.forEach(({ reliability: r }, i) => {
       const data = golden.data.channels[i];
       const posterior = golden.posterior[i];
       assert.equal(r.label, run.labels[i]);
       assert.deepEqual(r.flags, inOrder([...data.flags, ...posterior.flags, ...golden.effect[i], ...run.flags]));
-      for (const key of ["contraction", "interval_ratio", "rhat", "ess_bulk"]) {
-        assert.ok(within(r[key], posterior[key], 1e-9), key);
+      for (const key of ["contraction", "intervalRatio", "rhat", "essBulk"]) {
+        assert.ok(within(r[key], posterior[snake(key)], 1e-9), key);
       }
-      assert.equal(r.active_periods, data.active_periods);
-      assert.equal(r.max_correlation_with, data.max_correlation_with);
-      for (const key of ["variation", "max_correlation"]) assert.ok(within(r[key], data[key], 1e-9), key);
+      assert.equal(r.activePeriods, data.active_periods);
+      assert.equal(r.maxCorrelationWith, data.max_correlation_with);
+      for (const key of ["variation", "maxCorrelation"]) assert.ok(within(r[key], data[snake(key)], 1e-9), key);
     });
   }
 }
@@ -150,7 +150,7 @@ test("the layers of the draws of layers.json are layers.json within 1e-10, and a
   const none = glue.layers(engine, [-1, -1, -1], C);
   assert.equal(none.groups.length, 0);
   check(none.all.roi, caseOf([0, 1, 2]));
-  assert.ok(none.channels.every((c) => c.partner === -1 && Number.isNaN(c.correlation) && !c.trades_off));
+  assert.ok(none.channels.every((c) => c.partner === -1 && Number.isNaN(c.correlation) && !c.tradesOff));
 });
 
 test("the trade-offs of the effect draws of reliability.json are layers.json's: partners and flags identical, correlations within 1e-12", () => {
@@ -164,7 +164,7 @@ test("the trade-offs of the effect draws of reliability.json are layers.json's: 
     const got = glue.layers(engine, t.group_of, C);
     t.trade_offs.forEach((want, i) => {
       assert.equal(got.channels[i].partner, want.partner);
-      assert.equal(got.channels[i].trades_off, want.trades_off);
+      assert.equal(got.channels[i].tradesOff, want.trades_off);
       assert.ok(within(got.channels[i].correlation, want.correlation, 1e-12));
     });
   }
@@ -198,7 +198,7 @@ test("the trade-offs of the effect draws made to trade off reach the glue", () =
     const got = glue.layers(engine, t.group_of, C);
     t.trade_offs.forEach((want, i) => {
       assert.equal(got.channels[i].partner, want.partner);
-      assert.equal(got.channels[i].trades_off, want.trades_off);
+      assert.equal(got.channels[i].tradesOff, want.trades_off);
     });
   }
   assert.ok(golden.trade_offs.some((t) => t.name === "made_to_trade_off" && t.trade_offs.some((x) => x.trades_off)));
@@ -212,15 +212,15 @@ test("reallocation over the draws of reallocation.json is reallocation.json: ste
     const found = glue.reallocate(engine, C, { budget: want.budget_asked ?? null, lower: want.lower ?? null, upper: want.upper ?? null });
     assert.ok(within(found.budget, want.budget, 1e-12));
     found.channels.forEach((c, i) => {
-      assert.ok(within(c.spend_before, want.spend_before[i], 1e-12));
-      assert.ok(within(c.spend_after, want.spend_after[i], 1e-12));
+      assert.ok(within(c.spendBefore, want.spend_before[i], 1e-12));
+      assert.ok(within(c.spendAfter, want.spend_after[i], 1e-12));
       assert.equal(c.steps, want.steps_taken[i]);
-      for (const key of ["contribution_before", "contribution_after", "roi_after"]) {
-        assert.ok(closeSummary(c[key], want[key], (v) => v[i], 1e-10), key);
+      for (const key of ["contributionBefore", "contributionAfter", "roiAfter"]) {
+        assert.ok(closeSummary(c[key], want[snake(key)], (v) => v[i], 1e-10), key);
       }
     });
-    assert.ok(closeSummary(found.total_before, want.total_before, (v) => v, 1e-10));
-    assert.ok(closeSummary(found.total_after, want.total_after, (v) => v, 1e-10));
+    assert.ok(closeSummary(found.totalBefore, want.total_before, (v) => v, 1e-10));
+    assert.ok(closeSummary(found.totalAfter, want.total_after, (v) => v, 1e-10));
     // The uplift is a difference of two close totals: its tolerance is relative to them.
     assert.ok(Math.abs(found.uplift.mean - want.uplift.mean) <= 1e-10 * Math.abs(want.total_before.mean));
   }
@@ -235,7 +235,7 @@ test("reallocation over the draws of reallocation.json is reallocation.json: ste
 test("the fit and the holdout of fit.json, in the sample and on the periods held out, within 1e-10", () => {
   const golden = readGolden("fit.json").weekly_3ch;
   const metrics = (found, want) => {
-    for (const key of ["r2", "mape", "mape_excluded", "wmape"]) assert.ok(within(found[key], want[key], 1e-10), key);
+    for (const key of ["r2", "mape", "mapeExcluded", "wmape"]) assert.ok(within(found[key], want[snake(key)], 1e-10), key);
   };
   pool(golden.draws);
   const found = glue.fit(engine, T);
@@ -267,7 +267,7 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
 test("the results over spans match spans.json, and spans outside the data are refused", () => {
   const golden = readGolden("spans.json").weekly_3ch;
   pool(golden.draws);
-  const found = glue.spans(engine, C, golden.spans.map((s) => [s.first, s.periods]));
+  const found = glue.spans(engine, C, golden.spans);
   const close = (a, b) => assert.ok((Number.isNaN(a) && b === null) || Math.abs(a - b) <= 1e-10 * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
   found.forEach((got, j) => {
     const want = golden.spans[j];
@@ -280,7 +280,7 @@ test("the results over spans match spans.json, and spans outside the data are re
       });
     }
   });
-  assert.throws(() => glue.spans(engine, C, [[T - 2, 3]]), /plan/);
+  assert.throws(() => glue.spans(engine, C, [{ first: T - 2, periods: 3 }]), /plan/);
   writeInput(engine, []);
   assert.equal(engine.mmm_spans(), ERROR_INPUT);
 });
@@ -363,7 +363,7 @@ test("the models of a full funnel, linear channels included, are read as in funn
       const got = glue.summarise(engine, [{ draws: points[0].theta, divergent: 0 }], multipliers, weeks, channels.length);
       contributions.forEach((series, i) => {
         series.forEach((v, t) => assert.ok(within(got.contributions[i][t].mean, v, 1e-10), `${inputs.name} ${i} ${t}`));
-        response_curves[i].forEach((v, m) => assert.ok(within(got.channels[i].response_curve[m].mean, v, 1e-10), `${inputs.name} ${i} curve ${m}`));
+        response_curves[i].forEach((v, m) => assert.ok(within(got.channels[i].responseCurve[m].mean, v, 1e-10), `${inputs.name} ${i} curve ${m}`));
       });
     }
   }

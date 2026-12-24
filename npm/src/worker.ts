@@ -4,12 +4,12 @@
 import { EngineError } from "../../engine_worker/js/codes.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
-import { decode, type Encoding } from "./decode.ts";
+import { decode } from "./decode.ts";
 import { funnelModels } from "./funnel.ts";
 import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
-import type { AnyModel } from "./types.ts";
+import type { AnyModel, Encoding } from "./types.ts";
 
 // The worker's own postMessage, which takes no target origin.
 const post = (message: unknown, transfer: Transferable[] = []) =>
@@ -114,14 +114,14 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   eventEffect(e, m) {
     pooled(e, m.model, m);
-    if (typeof m.plan !== "object" || m.plan === null || !Array.isArray(m.plan.segments) || !Array.isArray(m.plan.actual)) {
+    if (typeof m.plan !== "object" || m.plan === null || !listOf(m.plan.segments, "first", "days") || !Array.isArray(m.plan.actual)) {
       throw new TypeError("eventEffect: the plan has no segments or actual KPI");
     }
     return [engine.eventEffect(e, m.model.controls.length, m.model.channels.length, m.plan), []];
   },
   spans(e, m) {
     pooled(e, m.model, m);
-    if (!Array.isArray(m.spans)) throw new TypeError("spans: the spans are not a list");
+    if (!listOf(m.spans, "first", "periods")) throw new TypeError("spans: the spans have no first period or number of periods");
     return [engine.spans(e, m.model.channels.length, m.spans, m.mediators.length), []];
   },
   periodCurves(e, m) {
@@ -139,15 +139,11 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [m.series.map((s: number[]) => engine.eventPace(e, s, m.start)), []];
   },
   checkWindows(e, m) {
-    if (!Array.isArray(m.declared) || !m.declared.every((d: unknown) => Array.isArray(d) && d.length === 2)) {
-      throw new TypeError("checkWindows: the declared periods are not pairs");
-    }
+    if (!listOf(m.declared, "first", "days")) throw new TypeError("checkWindows: the declared periods have no first day or number of days");
     return [engine.checkWindows(e, m.start, m.length, m.declared, m.periodsPerYear), []];
   },
   eventLabel(e, m) {
-    if (!Array.isArray(m.checks) || !m.checks.every((c: unknown) => Array.isArray(c) && c.length === 2)) {
-      throw new TypeError("eventLabel: the checks are not pairs");
-    }
+    if (!listOf(m.checks, "q05", "q95")) throw new TypeError("eventLabel: the checks are not intervals");
     return [engine.eventLabel(e, m.nTimes, m.periodsPerYear, m.checks, m.kpiLike === true), []];
   },
   fit(e, m) {
@@ -158,8 +154,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   holdout(e, m) {
     const T = periodsOf(m.model);
     const length = engine.holdoutLength(e, T);
-    const config = m.model.config ?? engine.defaultConfig(e, T, m.model.periodsPerYear);
-    const model = { ...sliceModel(m.model, 0, T - length), config };
+    const model = { ...sliceModel(m.model, 0, T - length), config: engine.configOf(e, m.model, T) };
     try {
       for (const one of modelsOf(e, model)) engine.build(e, one);
     } catch (error) {
@@ -181,6 +176,9 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
 
 // The engine's codes for data that cannot make a model (MODEL.md "Input errors").
 const UNMODELLABLE = new Set(["data", "channel", "scale", "knots"]);
+
+// Whether `value` is a list of objects with a number in each of `fields`.
+const listOf = (value: unknown, ...fields: string[]) => Array.isArray(value) && value.every((v) => fields.every((f) => typeof v?.[f] === "number"));
 
 // The set of periods and the multipliers of a curve or a trial, checked before they reach the
 // engine: whole numbers within the `periods` of the model, finite numbers, and not too many.
@@ -257,7 +255,7 @@ self.onmessage = async (event: MessageEvent) => {
     post({
       type: "result",
       id: m.id,
-      error: { name: error?.name ?? "Error", message: String(error?.message ?? error), code: error?.code ?? null, detail: error?.detail ?? null },
+      error: { name: error?.name ?? "Error", message: String(error?.message ?? error), code: error?.code ?? null, detail: error?.detail ?? error?.encoding ?? null },
     });
   }
 };

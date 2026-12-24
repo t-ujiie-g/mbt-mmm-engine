@@ -3,7 +3,7 @@
 //   node --test engine_worker/js/plans.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readGolden } from "../../bench/lib/harness.mjs";
+import { camelKeys, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, readOutput, writeInput } from "./host.mjs";
@@ -25,7 +25,7 @@ test("a next move from the draws and plans of next_move.json is next_move.json w
       seed: entry.seed,
     });
     found.ratio.forEach((r, i) => assert.ok(within(r, want.ratio[i], 1e-9)));
-    assert.ok(within(found.effective_draws, want.effective_draws, 1e-9));
+    assert.ok(within(found.effectiveDraws, want.effective_draws, 1e-9));
     assert.equal(found.draws, want.draws);
     // 200 draws: the effective draws decide the flag; 156 weeks of data: the form stays.
     const few = want.effective_draws < golden.ess_share * want.draws;
@@ -53,7 +53,7 @@ test("a next move's flags reach the glue in their bits: few effective draws over
   });
   pool(entry.draws);
   const long = glue.nextMove(engine, K, C, plan(520, 3));
-  assert.ok(long.effective_draws < 0.4 * long.draws);
+  assert.ok(long.effectiveDraws < 0.4 * long.draws);
   assert.deepEqual(long.flags, ["few_effective_draws"]);
   assert.equal(long.cap, "medium");
   // 40 weeks of data and a plan of 12 bring the data to a year.
@@ -85,15 +85,15 @@ test("a forecast from the draws and plans of forecast.json is forecast.json with
       series.forEach((s, h) => assert.ok(closeSummary(s, want.contributions, (v) => v[h][i], tolerance))),
     );
     found.expected.forEach((s, h) => assert.ok(closeSummary(s, want.expected, (v) => v[h], tolerance)));
-    found.channel_totals.forEach((s, i) => assert.ok(closeSummary(s, want.channel_totals, (v) => v[i], tolerance)));
+    found.channelTotals.forEach((s, i) => assert.ok(closeSummary(s, want.channel_totals, (v) => v[i], tolerance)));
     assert.ok(closeSummary(found.uplift, want.uplift, (v) => v, tolerance));
-    assert.ok(closeSummary(found.expected_total, want.expected_total, (v) => v, tolerance));
+    assert.ok(closeSummary(found.expectedTotal, want.expected_total, (v) => v, tolerance));
     if (want.noise_seed === undefined) {
       assert.equal(found.predicted, null);
-      assert.equal(found.predicted_total, null);
+      assert.equal(found.predictedTotal, null);
     } else {
       found.predicted.forEach((s, h) => assert.ok(closeSummary(s, want.predicted, (v) => v[h], tolerance)));
-      assert.ok(closeSummary(found.predicted_total, want.predicted_total, (v) => v, tolerance));
+      assert.ok(closeSummary(found.predictedTotal, want.predicted_total, (v) => v, tolerance));
     }
   }
   // Without a seed the engine writes NaN for the predicted KPI.
@@ -158,7 +158,7 @@ test("a forecast reads each control's plan and each channel's frequency from its
 test("a model of days without channels runs, summarises and forecasts with its weekday columns", () => {
   const golden = readGolden("daily.json");
   const d = golden.dataset;
-  const model = { kpi: d.kpi, controls: [], channels: [], periodsPerYear: 365.25, config: d.config };
+  const model = { kpi: d.kpi, controls: [], channels: [], periodsPerYear: 365.25, config: camelKeys(d.config) };
   const n = glue.build(engine, model);
   assert.equal(n, golden.models.no_channels.n_params);
   const chains = [0, 1].map((chain) => glue.chain(engine, { seed: 3, chain, warmup: 60, draws: 60, targetAccept: 0.9 }));
@@ -169,8 +169,8 @@ test("a model of days without channels runs, summarises and forecasts with its w
   glue.build(engine, model);
   glue.pool(engine, chains);
   const found = glue.forecast(engine, 0, 0, { horizon: 7, controls: [], media: [], noiseSeed: 5 });
-  assert.equal(found.channel_totals.length, 0);
-  assert.ok(found.predicted_total.q05 < found.predicted_total.q95);
+  assert.equal(found.channelTotals.length, 0);
+  assert.ok(found.predictedTotal.q05 < found.predictedTotal.q95);
   // Saturday and Sunday: the weekday shape continues into the forecast.
   const days = found.expected.map((s) => s.q50);
   assert.equal(days.length, 7);
@@ -180,11 +180,11 @@ test("a model of days without channels runs, summarises and forecasts with its w
 test("the evaluation of an event, its check windows and its label match event.json", () => {
   const golden = readGolden("event.json");
   const d = readGolden("daily.json").dataset;
-  const model = { kpi: d.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend: d.spend, media: d.spend, frequency: null }], periodsPerYear: 365.25, config: d.config };
+  const model = { kpi: d.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend: d.spend, media: d.spend, frequency: null }], periodsPerYear: 365.25, config: camelKeys(d.config) };
   glue.build(engine, model);
   writeInput(engine, golden.draws.flat());
   assert.equal(engine.mmm_pool_chain(0), 1);
-  const found = glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: golden.segments, seed: golden.noise_seed });
+  const found = glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: golden.segments.map(([first, days]) => ({ first, days })), seed: golden.noise_seed });
   const close = (a, b) => assert.ok(Math.abs(a - b) <= 1e-10 * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
   found.forEach((got, j) => {
     const want = golden.segments_found[j];
@@ -193,12 +193,12 @@ test("the evaluation of an event, its check windows and its label match event.js
     for (const key of ["baseline", "multiplier", "uplift"]) for (const stat of ["mean", "q05", "q50", "q95"]) close(got[key][stat], want[key][stat]);
   });
   // A segment outside the plan, and an actual KPI with a number that is not finite.
-  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: [[20, 5]], seed: 1 }), /plan/);
-  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.map((v, i) => (i === 2 ? NaN : v)), segments: [[0, 2]], seed: 1 }), /plan/);
-  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.slice(1), segments: [[0, 2]], seed: 1 }), RangeError);
+  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual, segments: [{ first: 20, days: 5 }], seed: 1 }), /plan/);
+  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.map((v, i) => (i === 2 ? NaN : v)), segments: [{ first: 0, days: 2 }], seed: 1 }), /plan/);
+  assert.throws(() => glue.eventEffect(engine, 0, 1, { horizon: golden.actual.length, controls: [], media: [golden.media], actual: golden.actual.slice(1), segments: [{ first: 0, days: 2 }], seed: 1 }), RangeError);
   for (const c of golden.check_windows) {
     if (c.length < 1) continue;
-    assert.deepEqual(glue.checkWindows(engine, c.start, c.length, c.declared, 365.25), c.starts);
+    assert.deepEqual(glue.checkWindows(engine, c.start, c.length, c.declared.map(([first, days]) => ({ first, days })), 365.25), c.starts);
   }
   assert.throws(() => glue.checkWindows(engine, 730, 0, [], 365.25), /plan/);
   // A start before the data, and a declared period of a number that is not whole, are refused as input.
@@ -213,14 +213,14 @@ test("the evaluation of an event, its check windows and its label match event.js
   writeInput(engine, series);
   assert.equal(engine.mmm_event_pace(-1), ERROR_INPUT);
   for (const c of golden.labels) {
-    assert.deepEqual(glue.eventLabel(engine, c.n_times, 365.25, c.checks, c.kpi_like), { label: c.label, flags: c.flags, off: c.off });
+    assert.deepEqual(glue.eventLabel(engine, c.n_times, 365.25, c.checks.map(([q05, q95]) => ({ q05, q95 })), c.kpi_like), { label: c.label, flags: c.flags, off: c.off });
   }
   writeInput(engine, [1]);
   assert.equal(engine.mmm_event_label(730, 365.25, 0), ERROR_INPUT);
   assert.equal(engine.mmm_check_windows(730, 14, 365.25), ERROR_INPUT);
   // The smallest inputs that are accepted, and the first that are not.
   const day = { horizon: 1, controls: [], media: [[golden.media[0]]], actual: [golden.actual[0]], seed: 1 };
-  const [one] = glue.eventEffect(engine, 0, 1, { ...day, segments: [[0, 1]] });
+  const [one] = glue.eventEffect(engine, 0, 1, { ...day, segments: [{ first: 0, days: 1 }] });
   assert.deepEqual([one.first, one.days, one.actual], [0, 1, golden.actual[0]]);
   writeInput(engine, [golden.media[0], golden.media[0], golden.actual[0]]);
   assert.equal(engine.mmm_event_effect(1, 0, 0, 1), ERROR_INPUT);
@@ -231,14 +231,14 @@ test("the evaluation of an event, its check windows and its label match event.js
   writeInput(engine, []);
   assert.equal(engine.mmm_check_windows(10, 2, 0.5), ERROR_INPUT);
   assert.deepEqual(glue.eventLabel(engine, 0, 365.25, []).label, "low");
-  assert.deepEqual(glue.eventLabel(engine, 5, 1, [[0.95, 1.05]]), { label: "high", flags: [], off: 0 });
+  assert.deepEqual(glue.eventLabel(engine, 5, 1, [{ q05: 0.95, q95: 1.05 }]), { label: "high", flags: [], off: 0 });
   writeInput(engine, []);
   assert.equal(engine.mmm_event_label(-1, 365.25, 0), ERROR_INPUT);
   assert.equal(engine.mmm_event_label(5, 0.5, 0), ERROR_INPUT);
   assert.equal(engine.mmm_event_label(5, 1, 2), ERROR_INPUT);
-  assert.deepEqual(glue.eventLabel(engine, 5, 1, [[0.95, 1.05]], true), { label: "low", flags: ["kpi_like_control"], off: 0 });
+  assert.deepEqual(glue.eventLabel(engine, 5, 1, [{ q05: 0.95, q95: 1.05 }], true), { label: "low", flags: ["kpi_like_control"], off: 0 });
   // A declared period is a pair of whole numbers that an Int32 holds.
-  assert.deepEqual(glue.checkWindows(engine, 800, 14, [[2147483647, 1], [-2147483648, 1]], 365.25), [786, 772, 758, 744]);
+  assert.deepEqual(glue.checkWindows(engine, 800, 14, [{ first: 2147483647, days: 1 }, { first: -2147483648, days: 1 }], 365.25), [786, 772, 758, 744]);
   for (const v of [2147483648, -2147483649]) {
     writeInput(engine, [v, 1]);
     assert.equal(engine.mmm_check_windows(800, 14, 365.25), ERROR_INPUT);
@@ -254,7 +254,7 @@ test("an event of several periods, channels and a control reads the forecast of 
   // Both halves of the seed count.
   const seed = 5 * 2 ** 32 + 7;
   const actual = dataset.kpi.slice(0, H);
-  const [whole] = glue.eventEffect(engine, K, C, { ...plan, actual, segments: [[0, H]], seed });
-  assert.deepEqual(whole.baseline, glue.forecast(engine, K, C, { ...plan, noiseSeed: seed }).predicted_total);
-  assert.notDeepEqual(whole.baseline, glue.forecast(engine, K, C, { ...plan, noiseSeed: 7 }).predicted_total);
+  const [whole] = glue.eventEffect(engine, K, C, { ...plan, actual, segments: [{ first: 0, days: H }], seed });
+  assert.deepEqual(whole.baseline, glue.forecast(engine, K, C, { ...plan, noiseSeed: seed }).predictedTotal);
+  assert.notDeepEqual(whole.baseline, glue.forecast(engine, K, C, { ...plan, noiseSeed: 7 }).predictedTotal);
 });

@@ -66,3 +66,9 @@ fn[T] refusal(build : () -> T raise) -> Error? {
     e => Some(e)
   }
 }
+
+///|
+/// The number of reach-and-frequency channels of a model.
+fn rf_count(spec : @model.ModelSpec) -> Int32 {
+  spec.is_rf.fold(init=0, (n, is_rf) => if is_rf { n + 1 } else { n })
+}

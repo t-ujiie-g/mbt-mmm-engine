@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 import geo_reference as geo
-from transform_reference import adstock, frequency_hill, hill
+from transform_reference import adstock, frequency_hill, hill, standardize_like
 
 
 def national_series(series: np.ndarray) -> np.ndarray:
@@ -232,8 +232,7 @@ def happened(data: geo.GeoData, shared: np.ndarray, controls: list, later: dict,
     for k, (past, future) in enumerate(zip(controls, later["controls"])):
         over = pop[:, None] if per_capita[k] else 1.0
         past = np.asarray(past, dtype=np.float64) / over
-        std = float(past.std())
-        xc[:, :, k] = (np.asarray(future, dtype=np.float64) / over - past.mean()) / std if std > 0.0 else 0.0
+        xc[:, :, k] = standardize_like(np.asarray(future, dtype=np.float64) / over, past)
     xs, fs = [], []
     for c, (x, f) in enumerate(zip(later["media"], later["frequency"])):
         people = geo.sum_in_order(pop) if data.national[c] else pop[:, None]

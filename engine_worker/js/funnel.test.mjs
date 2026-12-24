@@ -7,7 +7,7 @@ import { WEEKS_PER_YEAR, fixtureConfig, readGolden } from "../../bench/lib/harne
 import { ERRORS, LEVELS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { writeInput } from "./host.mjs";
-import { closeSummary, engine, inOrder, within } from "./testing.mjs";
+import { closeSummary, engine, inOrder, snake, within } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 const models = readGolden("funnel.json");
@@ -70,19 +70,19 @@ test("the summary of a full funnel is funnel_results.json within 1e-10, a part i
     const got = summaryOf(run, g.multipliers);
     const want = g.results;
     got.baseline.forEach((s, t) => close(s, want.baseline, (v) => v[t]));
-    close(got.baseline_share, want.baseline_share, (v) => v);
+    close(got.baselineShare, want.baseline_share, (v) => v);
     assert.equal(got.channels.length, run.C);
     got.contributions.forEach((series, i) => series.forEach((s, t) => close(s, want.contributions, (v) => v[t][i])));
     got.channels.forEach((channel, i) => {
-      for (const key of ["contribution", "roi", "share", "marginal_roi"]) close(channel[key], want[key], (v) => v[i]);
-      channel.response_curve.forEach((s, m) => close(s, want.response_curves, (v) => v[i][m]));
+      for (const key of ["contribution", "roi", "share", "marginalRoi"]) close(channel[key], want[snake(key)], (v) => v[i]);
+      channel.responseCurve.forEach((s, m) => close(s, want.response_curves, (v) => v[i][m]));
       for (const key of ["contribution", "roi", "share"]) partsClose(channel, i, want[`${key}_parts`], key);
       channel.parts.mediators.forEach((part, j) => assert.equal(part !== null, g.moved_by[j].includes(i)));
     });
     assert.equal(got.mediators.length, run.J);
     got.mediators.forEach((m, j) => {
       m.own.forEach((s, t) => close(s, want.own, (v) => v[t][j]));
-      close(m.own_total, want.own_total, (v) => v[j]);
+      close(m.ownTotal, want.own_total, (v) => v[j]);
     });
     for (const { members, roi } of g.pooled_roi) {
       const groupOf = Array.from({ length: run.C }, (_, i) => (members.includes(i) ? 0 : -1));
@@ -98,7 +98,7 @@ test("the spans, curves, trials and reallocation of a full funnel are funnel_res
     const run = runsOf(g);
     poolFunnel(run);
     const { C, J } = run;
-    const spans = glue.spans(engine, C, g.spans.map((s) => [s.first, s.periods]), J);
+    const spans = glue.spans(engine, C, g.spans, J);
     spans.forEach((span, k) => {
       const want = g.spans[k];
       span.spend.forEach((v, i) => assert.ok(within(v, want.spend[i], 1e-12)));
@@ -136,7 +136,7 @@ test("the forecast, the next move and the holdout of a full funnel are funnel_re
     const got = glue.forecast(engine, K, C, { ...plan, noiseSeed: g.plan.noise_seed }, J);
     for (const key of ["baseline", "expected", "predicted"]) got[key].forEach((s, h) => close(s, g.forecast[key], (v) => v[h]));
     got.own.forEach((series, j) => series.forEach((s, h) => close(s, g.forecast.own, (v) => v[h][j])));
-    got.own_totals.forEach((s, j) => close(s, g.forecast.own_totals, (v) => v[j]));
+    got.ownTotals.forEach((s, j) => close(s, g.forecast.own_totals, (v) => v[j]));
     close(got.uplift, g.forecast.uplift, (v) => v);
 
     const last = (model, n) => {
@@ -150,8 +150,8 @@ test("the forecast, the next move and the holdout of a full funnel are funnel_re
     if (g.next_move) {
       poolFunnel(runsOf(g, g.next_move.points));
       const move = glue.nextMove(engine, K, C, { ...plan, seed: g.next_move.seed }, J);
-      for (const key of ["ratio", "direct_ratio"]) move[key].forEach((v, i) => assert.ok(within(v, g.next_move[key][i], 1e-9)));
-      assert.ok(within(move.effective_draws, g.next_move.effective_draws, 1e-9));
+      for (const key of ["ratio", "directRatio"]) move[key].forEach((v, i) => assert.ok(within(v, g.next_move[snake(key)][i], 1e-9)));
+      assert.ok(within(move.effectiveDraws, g.next_move.effective_draws, 1e-9));
       assert.ok(!move.flags.includes("few_effective_draws"));
     }
   }
@@ -173,7 +173,7 @@ test("a path has the lowest label of its two models, and a total's flags drop wh
     const total = channel.reliability;
     const flags = new Set(direct.flags.filter((f) => !OF_THE_DIRECT_PART.includes(f)));
     const ratio = channel.contribution.q95 / channel.contribution.q05;
-    assert.ok(within(total.interval_ratio, ratio, 1e-12));
+    assert.ok(within(total.intervalRatio, ratio, 1e-12));
     if (ratio > 3) flags.add(ratio > 6 ? "wide_interval" : "moderate_interval");
     if (channel.share.q50 < 0.02) flags.add("small_effect");
     mediators.forEach((part, j) => {
@@ -206,7 +206,7 @@ test("a mediator that is the KPI again lowers every channel, and one that brings
   const got = summaryOf(copy);
   assert.ok(got.run.flags.includes("kpi_like_mediator"));
   got.channels.forEach((c) => assert.ok(c.reliability.label === "low" && c.reliability.flags.includes("kpi_like_mediator")));
-  assert.ok(got.mediators[0].own_total.q50 < 0);
+  assert.ok(got.mediators[0].ownTotal.q50 < 0);
   assert.ok(got.mediators[0].reliability.flags.includes("negative_own"));
   const through = got.channels[golden[0].moved_by[0][0]];
   assert.ok(through.parts.mediators[0].flags.includes("negative_own"));

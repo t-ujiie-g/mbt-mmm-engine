@@ -4,7 +4,7 @@ import { GeoModelError, isGeoModel } from "./geo.ts";
 import { LIMITS } from "./limits.ts";
 import { drawsOf, plain, planMessage, sliceModel } from "./model.ts";
 import { EVENT_CHECK_SAMPLER, isWhole } from "./settings.ts";
-import type { EventEvaluation, EventOptions, EventSegment, Model, Run, SampleOptions, Summary } from "./types.ts";
+import type { DayRange, EventEvaluation, EventOptions, EventSegment, Model, Run, SampleOptions, Summary } from "./types.ts";
 
 /** What evaluating an event needs of the engine: calls to its main worker, and runs of the sampler. */
 export interface EventEngine {
@@ -21,7 +21,7 @@ export function movedWithEvent(multiplier: number, usual: number): boolean {
   return Math.max(usual / multiplier, multiplier / usual) >= 1 + LIMITS.eventUsualChange;
 }
 
-type Segments = [first: number, days: number][];
+type Segments = DayRange[];
 type WindowPlan = { horizon: number; controls: number[][]; media: number[][]; frequency: (number[] | null)[] };
 
 // The model fitted on the days before `start`, its run, and the plan of the `horizon` days from it.
@@ -72,27 +72,27 @@ async function movedControls(engine: EventEngine, model: Model, window: Window, 
   for (const [j, control] of columns.entries()) {
     const usual = levels[j];
     const held = window.plan.controls.map((c, k) => (k === control ? new Array<number>(window.horizon).fill(usual) : c));
-    const [{ multiplier }] = await readWindow(engine, model, window, held, [[0, event.days]], seed);
+    const [{ multiplier }] = await readWindow(engine, model, window, held, [{ first: 0, days: event.days }], seed);
     if (movedWithEvent(event.multiplier.q50, multiplier.q50)) moved.push({ control, usual, multiplier });
   }
   return moved;
 }
 
 // The check windows of the event and the multiplier of each, from its own fit.
-async function checkWindows(engine: EventEngine, model: Model, event: { first: number; days: number }, options: EventOptions) {
+async function checkWindows(engine: EventEngine, model: Model, event: DayRange, options: EventOptions) {
   const declared = options.declared ?? [];
   const starts = await engine.call<number[]>("checkWindows", { start: event.first, length: event.days, declared, periodsPerYear: LIMITS.daysPerYear });
   const checks: { first: number; days: number; multiplier: Summary }[] = [];
   for (const first of starts) {
     const sampler = { ...(options.checkSampler ?? EVENT_CHECK_SAMPLER), seed: options.seed, signal: options.signal };
     const window = await fitWindow(engine, model, first, event.days, null, sampler);
-    const [{ multiplier }] = await readWindow(engine, model, window, window.plan.controls, [[0, event.days]], options.seed);
+    const [{ multiplier }] = await readWindow(engine, model, window, window.plan.controls, [{ first: 0, days: event.days }], options.seed);
     checks.push({ first, days: event.days, multiplier });
   }
   return checks;
 }
 
-function checkEvent(model: Model, event: { first: number; days: number }, after: number, own: number | null, columns: number[]): void {
+function checkEvent(model: Model, event: DayRange, after: number, own: number | null, columns: number[]): void {
   if (isGeoModel(model)) throw new GeoModelError("evaluateEvent", "prepare the files summed to the country (`country`, `daily`)");
   if (model.periodsPerYear !== LIMITS.daysPerYear) throw new RangeError("mbt-mmm: an event is evaluated on a model of days");
   if (!isWhole(event.first, LIMITS.minPeriods) || !isWhole(event.days, 1) || !isWhole(after, 0) || event.first + event.days + after > model.kpi.length) {
@@ -110,7 +110,7 @@ function checkEvent(model: Model, event: { first: number; days: number }, after:
  * What the event of `event.days` days from day `event.first` of a model of days brought
  * (`Engine.evaluateEvent`). It reads no mediators (MODEL.md "Results of a full funnel").
  */
-export async function evaluateEvent(engine: EventEngine, { mediators: _, ...model }: Model, event: { first: number; days: number }, options: EventOptions): Promise<EventEvaluation> {
+export async function evaluateEvent(engine: EventEngine, { mediators: _, ...model }: Model, event: DayRange, options: EventOptions): Promise<EventEvaluation> {
   const after = options.after ?? 0;
   const own = options.own ?? null;
   const columns = options.columns ?? [];
@@ -119,18 +119,18 @@ export async function evaluateEvent(engine: EventEngine, { mediators: _, ...mode
   const sampler = { ...options.sampler, seed: options.seed, signal: options.signal };
   const window = await fitWindow(engine, model, first, days + after, own === null ? null : { control: own, days }, sampler);
   const read = (controls: number[][], segments: Segments) => readWindow(engine, model, window, controls, segments, options.seed);
-  const found = await read(window.plan.controls, after > 0 ? [[0, days], [days, after]] : [[0, days]]);
+  const found = await read(window.plan.controls, after > 0 ? [{ first: 0, days }, { first: days, days: after }] : [{ first: 0, days }]);
   // The own period recurs when it has days both before the event and on it.
   const declared = own === null ? [] : Array.from(model.controls[own]);
   const recurs = declared.slice(0, first).some((v) => v !== 0) && declared.slice(first, first + days).some((v) => v !== 0);
-  const againstEarlier = recurs ? (await read(controlsFrom(model, first, window.horizon), [[0, days]]))[0] : null;
+  const againstEarlier = recurs ? (await read(controlsFrom(model, first, window.horizon), [{ first: 0, days }]))[0] : null;
   const moved = await movedControls(engine, model, window, columns, found[0], options.seed);
   const checks = await checkWindows(engine, model, event, options);
-  const kpiLike = window.run.results.run.kpi_like_controls;
+  const kpiLike = window.run.results.run.kpiLikeControls;
   const label = await engine.call<{ label: EventEvaluation["label"]; flags: EventEvaluation["flags"]; off: number }>("eventLabel", {
     nTimes: first,
     periodsPerYear: LIMITS.daysPerYear,
-    checks: checks.map((c) => [c.multiplier.q05, c.multiplier.q95]),
+    checks: checks.map((c) => c.multiplier),
     kpiLike: kpiLike.length > 0,
   });
   return {

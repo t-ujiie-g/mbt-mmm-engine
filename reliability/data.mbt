@@ -58,7 +58,7 @@ pub fn calendar_share(
     let e = value - m
     sst += e * e
   }
-  guard sst > 0.0 else { return @double.not_a_number }
+  guard sst > 0.0 && !@num.is_constant(x) else { return @double.not_a_number }
   1.0 - ssr / (t - p).to_double() / (sst / (t - 1).to_double())
 }
 
@@ -80,7 +80,13 @@ fn correlations(
       @num.dot(centred[i], centred[j]) / (n - 1).to_double()
     })
   })
-  let sd = FixedArray::makei(c, i => cov[i][i].sqrt())
+  let sd = FixedArray::makei(c, i => {
+    if @num.is_constant(series[i]) {
+      @double.not_a_number
+    } else {
+      cov[i][i].sqrt()
+    }
+  })
   Array::makei(c, i => {
     FixedArray::makei(c, j => @num.clamp(cov[i][j] / sd[i] / sd[j], -1.0, 1.0))
   })
