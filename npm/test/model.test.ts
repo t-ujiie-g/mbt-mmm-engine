@@ -16,6 +16,7 @@ const table = (period: "day" | "week", first: number): PreparedTable => {
     kpi: starts.map((_, i) => 100 + i),
     channels: [{ name: "tv", variable: "media", effect: "roi", spend: starts.map(() => 5), media: starts.map(() => 5), frequency: null, flags: [], delivery_without_spend: [], spend_without_delivery: [] }],
     controls: [],
+    mediators: [],
     left_out: [],
     dropped_days: [],
     spread: [],

@@ -1,7 +1,7 @@
 // Models from prepared tables, cut to periods, and as the worker takes them: plain arrays.
 import { isoMonth, weekdayOf } from "./days.ts";
 import { isGeoTable, mapRows } from "./geo.ts";
-import type { AnyModel, GeoModel, GeoSeries, Level, Model, Plan, PreparedGeoTable, PreparedTable, Run, Span } from "./types.ts";
+import type { AnyModel, GeoModel, GeoModelChannel, GeoModelMediator, GeoSeries, Level, Model, Plan, PreparedGeoTable, PreparedTable, Run, RunDraws, Span } from "./types.ts";
 
 /** The months of a prepared table as spans, in order: a week falls in the month of its Monday. */
 export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
@@ -13,6 +13,12 @@ export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
     else out.push({ name, first: t, periods: 1 });
   });
   return out;
+}
+
+/** The mediators of a prepared table, the channels that move each by their places in the table's. */
+function mediatorsOf(table: PreparedTable | PreparedGeoTable): GeoModelMediator[] {
+  const names = table.channels.map((c) => c.name);
+  return table.mediators.map((m) => ({ name: m.name, series: m.values, history: m.history, movedBy: m.moved_by.map((name) => names.indexOf(name)) }));
 }
 
 /** The model of a prepared table, every channel with the defaults of MODEL.md; a table of days with the weekday of its first day. */
@@ -34,6 +40,7 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
       frequencyHistory: c.frequency_history,
       flags: [...c.flags],
     })),
+    ...(table.mediators.length > 0 ? { mediators: mediatorsOf(table) } : {}),
     periodsPerYear: table.periods_per_year,
     kpiValue: options.kpiValue,
     ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
@@ -44,23 +51,26 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
 
 /**
  * The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain
- * arrays; the media before the KPI stays with the first period.
+ * arrays; the media and the mediators before the KPI stay with the first period.
  */
 export function sliceModel<M extends AnyModel>(model: M, from: number, to?: number): M {
   const slice = (series: GeoSeries) => mapRows(series, (row) => Array.from(row).slice(from, to));
   const history = (series: GeoSeries | null | undefined) => (from > 0 || !series ? undefined : mapRows(series, (row) => Array.from(row)));
+  const channel = (c: GeoModelChannel) => ({
+    ...c,
+    spend: slice(c.spend),
+    media: slice(c.media),
+    frequency: c.frequency === null ? null : slice(c.frequency),
+    mediaHistory: history(c.mediaHistory),
+    frequencyHistory: history(c.frequencyHistory),
+  });
+  const mediator = (m: GeoModelMediator) => ({ ...m, series: slice(m.series), history: history(m.history), movedBy: [...m.movedBy], movers: m.movers?.map(channel) });
   return {
     ...model,
     kpi: slice(model.kpi),
     controls: model.controls.map(slice),
-    channels: model.channels.map((c) => ({
-      ...c,
-      spend: slice(c.spend),
-      media: slice(c.media),
-      frequency: c.frequency === null ? null : slice(c.frequency),
-      mediaHistory: history(c.mediaHistory),
-      frequencyHistory: history(c.frequencyHistory),
-    })),
+    channels: model.channels.map(channel),
+    ...(model.mediators === undefined ? {} : { mediators: model.mediators.map(mediator) }),
   };
 }
 
@@ -78,9 +88,10 @@ export function planMessage(plan: Omit<Plan, "noiseSeed">) {
   };
 }
 
-/** The draws of a run's chains, for a message; the run keeps its own. */
-export function chainsOf(run: Pick<Run, "chains">): { draws: Float64Array; divergent: number }[] {
-  return run.chains.map((c) => ({ draws: c.draws, divergent: c.divergent }));
+/** The draws of a run's chains and of its mediators' (`mediators`), for a message; the run keeps its own. */
+export function drawsOf(run: RunDraws) {
+  const plainChains = (chains: RunDraws["chains"]) => chains.map((c) => ({ draws: c.draws, divergent: c.divergent }));
+  return { chains: plainChains(run.chains), mediators: (run.mediators ?? []).map((m) => plainChains(m.chains)) };
 }
 
 /** Each channel's label in `run`. */

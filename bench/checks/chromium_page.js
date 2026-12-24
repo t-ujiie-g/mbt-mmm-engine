@@ -1,5 +1,6 @@
 // The page of chromium.mjs: weekly_3ch.csv from its bytes to the results through the API of
 // mbt-mmm, as an application calls it.
+import "/funnel.js";
 import "/geo.js";
 import { CancelledError, Engine, FileTooLargeError, MAX_FILE_BYTES, modelOf, monthSpans } from "/dist/index.js";
 

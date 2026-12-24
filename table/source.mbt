@@ -37,10 +37,9 @@ fn check_shape(source : Source) -> Unit raise PrepareError {
 }
 
 ///|
-/// Refuses a source the table cannot use (`check_source` in `prepare_reference.py`): the shape
-/// `check_shape` checks, rows of overlapping periods, a negative spend, variable, reach or
-/// frequency, for the KPI and a control a blank cell or a date missing inside the source, and for a
-/// mediator all of these.
+/// Refuses a source the table cannot use (`check_source` in `prepare_reference.py`): its shape, rows
+/// of overlapping periods, a negative value of an activity or a mediator, and for the KPI, a control
+/// and a mediator a blank cell or a date missing inside the source.
 fn check_source(source : Source) -> Unit raise PrepareError {
   check_shape(source)
   let (days, values) = sorted_rows(source)

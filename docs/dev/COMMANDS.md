@@ -25,7 +25,7 @@ The entry tests build the wasm-gc release and call its exports through the glue 
 (cd npm && npm audit) && (cd bench && npm audit)
 ```
 
-`chromium.mjs` runs `weekly_3ch.csv`, a daily event trial and the three files of `geo_small` through the package's API in a page, from the files' bytes to the results. The results must equal, bit for bit, the same steps through the engine's exports in Node; the page is served under a content security policy, and the only requests are GETs of its own files. It runs in Chromium unless `BROWSER` is `firefox` or `webkit`.
+`chromium.mjs` runs `weekly_3ch.csv`, a daily event trial, the three files of `geo_small` and a file with two mediators (the inputs of `funnel_weekly`) through the package's API in a page, from the files' bytes to the results. The results must equal, bit for bit, the same steps through the engine's exports in Node; the page is served under a content security policy, and the only requests are GETs of its own files. It runs in Chromium unless `BROWSER` is `firefox` or `webkit`.
 
 ## The Python reference
 
@@ -107,7 +107,7 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 | `sampler.json` | `sampler` | three chains of the reference sampler, 50 warm-up transitions and 10 after, transition by transition | below |
 | `posterior.json`, `posterior_channels.json`, `posterior_geo.json` | `sampler`, by `node bench/checks/posterior.mjs` | PyMC's posterior of the datasets: statistics per parameter, and the true parameters | below |
 | `text.json` | `table` | cells read as numbers and dates, CSV texts, typed columns, cells written for a spreadsheet, the limits | everything identical, numbers by their bits |
-| `prepare.json` | `table` | the tables `prepare` makes of sources and the refusals it gives, splits, granularities | periods, names, flags, reported days and refusals identical; values within 1e-12 |
+| `prepare.json` | `table` | the tables `prepare` makes of sources, with mediators too, and the refusals it gives, splits, granularities | periods, names, flags, reported days and refusals identical; values within 1e-12 |
 | `prepare_geo.json` | `table` | the same of `prepare_geo`, with lists of geos | as `prepare.json`; geos (those a source lacks too) and populations identical |
 
 **The quick estimate.** The first 20 iterations are compared closely, so that a change to the method fails the test. The mode is compared loosely, because the path amplifies the last bits of every step. A geo model's mode has wider bounds because the hierarchy has flat directions: from starts moved by 1e-13, the reference itself ends up to 3.5e-3 apart in a parameter and 7.5e-6 in the log density.

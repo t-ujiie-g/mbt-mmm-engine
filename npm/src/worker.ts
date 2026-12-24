@@ -5,6 +5,7 @@ import { EngineError } from "../../engine_worker/js/codes.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
 import { decode, type Encoding } from "./decode.ts";
+import { funnelModels } from "./funnel.ts";
 import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
@@ -50,20 +51,24 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [{ table: geos.length > 0 ? { ...table, geos, population } : table, ...reported }, []];
   },
   quick(e, m) {
-    build(e, m.model);
+    engine.build(e, modelsOf(e, m.model)[0]);
     const mode = engine.quick(e);
     return [mode, [mode.buffer]];
   },
   quickResults(e, m) {
-    build(e, m.model);
-    const mode = engine.quick(e);
-    // The mode summarised as a run of one draw: each summary is the value at the mode.
-    const results = engine.summarise(e, [{ draws: mode.slice(), divergent: 0 }], [1], periodsOf(m.model), m.model.channels.length);
+    const modes = modelsOf(e, m.model).map((model) => {
+      engine.build(e, model);
+      return engine.quick(e);
+    });
+    const [mode] = modes;
+    // The modes summarised as a run of one draw: each summary is the value at them.
+    const [outcome, ...its] = modes.map((at) => [{ draws: at.slice(), divergent: 0 }]);
+    const { results } = summaryOf(e, m.model, outcome, its, [1]);
     const channels = results.channels.map((c, i) => ({ name: m.model.channels[i].name, contribution: c.contribution.mean, roi: c.roi.mean, share: c.share.mean }));
     return [{ mode, channels }, [mode.buffer]];
   },
   chain(e, m, id) {
-    build(e, m.model);
+    engine.build(e, modelsOf(e, m.model)[m.part]);
     let last = 0;
     const run = engine.chain(e, m.settings, (done, total) => {
       if (done === total || done - last >= total / PROGRESS_STEPS) {
@@ -74,12 +79,8 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [run, [run.draws.buffer]];
   },
   summarise(e, m) {
-    build(e, m.model);
-    const C = m.model.channels.length;
-    const results = engine.summarise(e, m.chains, m.multipliers, periodsOf(m.model), C);
-    results.channels.forEach((c, i) => (c.name = m.model.channels[i].name));
-    results.layers = engine.layers(e, m.model.channels.map((c: { group?: number }) => c.group ?? -1), C);
-    return [results, []];
+    const found = summaryOf(e, m.model, m.chains, m.mediators, m.multipliers);
+    return [found, []];
   },
   defaultReallocation: (e) => [engine.defaultReallocation(e), []],
   recurringPeaks: (e, m) => [engine.recurringPeaks(e, m.kpi, m.periodsPerYear), []],
@@ -97,39 +98,39 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   roiPriorReading: (e, m) => [engine.roiPriorReading(e, m.prior, m.value), []],
   paidTotalPrior: (e, m) => [engine.paidTotalPrior(e, m.kpiTotal, m.spendTotals), []],
   reallocate(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     const found = engine.reallocate(e, m.model.channels.length, m.options);
     found.channels.forEach((c, i) => (c.name = m.model.channels[i].name));
     return [found, []];
   },
   forecast(e, m) {
-    pooled(e, m.model, m.chains);
-    return [engine.forecast(e, m.model.controls.length, m.model.channels.length, m.plan), []];
+    pooled(e, m.model, m);
+    return [engine.forecast(e, m.model.controls.length, m.model.channels.length, m.plan, m.mediators.length), []];
   },
   nextMoves(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     if (!Array.isArray(m.plans)) throw new TypeError("nextMoves: the plans are not a list");
-    return [m.plans.map((plan: engine.PlanValues & { seed: number }) => engine.nextMove(e, m.model.controls.length, m.model.channels.length, plan)), []];
+    return [m.plans.map((plan: engine.PlanValues & { seed: number }) => engine.nextMove(e, m.model.controls.length, m.model.channels.length, plan, m.mediators.length)), []];
   },
   eventEffect(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     if (typeof m.plan !== "object" || m.plan === null || !Array.isArray(m.plan.segments) || !Array.isArray(m.plan.actual)) {
       throw new TypeError("eventEffect: the plan has no segments or actual KPI");
     }
     return [engine.eventEffect(e, m.model.controls.length, m.model.channels.length, m.plan), []];
   },
   spans(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     if (!Array.isArray(m.spans)) throw new TypeError("spans: the spans are not a list");
-    return [engine.spans(e, m.model.channels.length, m.spans), []];
+    return [engine.spans(e, m.model.channels.length, m.spans, m.mediators.length), []];
   },
   periodCurves(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     periodSet("periodCurves", m.periods, m.multipliers, periodsOf(m.model));
     return [engine.periodCurves(e, m.periods, m.multipliers), []];
   },
   periodTrial(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     periodSet("periodTrial", m.periods, m.multipliers, periodsOf(m.model));
     return [engine.periodTrial(e, m.periods, m.multipliers), []];
   },
@@ -150,7 +151,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [engine.eventLabel(e, m.nTimes, m.periodsPerYear, m.checks, m.kpiLike === true), []];
   },
   fit(e, m) {
-    pooled(e, m.model, m.chains);
+    pooled(e, m.model, m);
     const found = engine.fit(e, periodsOf(m.model));
     return [found, [found.fitted.buffer]];
   },
@@ -160,7 +161,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     const config = m.model.config ?? engine.defaultConfig(e, T, m.model.periodsPerYear);
     const model = { ...sliceModel(m.model, 0, T - length), config };
     try {
-      build(e, model);
+      for (const one of modelsOf(e, model)) engine.build(e, one);
     } catch (error) {
       // The earlier periods cannot make a model: there is no holdout (MODEL.md "Model comparison").
       if (error instanceof EngineError && UNMODELLABLE.has(error.code)) return [null, []];
@@ -170,9 +171,10 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   holdoutFit(e, m) {
     const { length, model } = m.holdout;
-    pooled(e, model, m.chains);
+    pooled(e, model, m);
     const actual = sliceModel(m.model as AnyModel, periodsOf(m.model) - length);
-    const fitted = engine.heldOut(e, actual);
+    const mediators = funnelModels(e, actual).mediators.map((one) => one.model);
+    const fitted = engine.heldOut(e, actual, mediators);
     return [{ fitted, metrics: engine.fitMetrics(e, nationalSeries(actual.kpi), fitted) }, [fitted.buffer]];
   },
 };
@@ -189,19 +191,53 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
   }
 }
 
-// Builds `model`, national or of geos, for the exports that follow. The glue checks the rows of a
-// geo model against its geos and periods; the engine checks the rest.
-function build(e: Exports, model: AnyModel) {
+// The models of `model` (`funnelModels`), national or of geos. The glue checks the rows of a geo model
+// against its geos and periods; the engine checks the rest.
+function funnelOf(e: Exports, model: AnyModel) {
   if (isGeoModel(model) && !(Array.isArray(model.population) && model.population.every((p) => typeof p === "number"))) {
     throw new TypeError("a geo model has the population of each geo");
   }
-  return engine.build(e, model);
+  return funnelModels(e, model);
 }
 
-// Builds `model` and pools the draws of its chains.
-function pooled(e: Exports, model: AnyModel, chains: Chains) {
-  build(e, model);
-  engine.pool(e, chains);
+// The outcome model of `model`, then the model of each mediator.
+function modelsOf(e: Exports, model: AnyModel) {
+  const { outcome, mediators } = funnelOf(e, model);
+  return [outcome, ...mediators.map((m) => m.model)];
+}
+
+// The models of `model`, each mediator's with its chains of a run, `its`.
+function runOf(e: Exports, model: AnyModel, its: Chains[]) {
+  const { outcome, mediators } = funnelOf(e, model);
+  if (!Array.isArray(its) || its.length !== mediators.length) throw new TypeError("the run is not of this model: it has the chains of other mediators");
+  return { outcome, mediators: mediators.map((m, j) => ({ ...m, chains: its[j] })) };
+}
+
+// Builds `model` and pools the draws of its chains, with those of each of its mediators.
+function pooled(e: Exports, model: AnyModel, draws: { chains: Chains; mediators: Chains[] }) {
+  const { outcome, mediators } = runOf(e, model, draws.mediators);
+  engine.poolRun(e, outcome, draws.chains, mediators);
+}
+
+// The results of the chains of `model`, and of each mediator's model on its own.
+function summaryOf(e: Exports, model: AnyModel, chains: Chains, its: Chains[], multipliers: number[]) {
+  const T = periodsOf(model);
+  const named = (results: ReturnType<typeof engine.summarise>, channels: { name?: string }[], groupOf: number[]) => {
+    results.channels.forEach((c, i) => (c.name = channels[i].name));
+    results.layers = engine.layers(e, groupOf, channels.length);
+    return results;
+  };
+  const run = runOf(e, model, its);
+  const mediators = run.mediators.map((m) => {
+    engine.build(e, m.model);
+    const { channels } = m.model;
+    return named(engine.summarise(e, m.chains, multipliers, T, channels.length), channels, channels.map(() => -1));
+  });
+  engine.poolRun(e, run.outcome, [], run.mediators);
+  const { channels } = model;
+  const results = named(engine.summarise(e, chains, multipliers, T, channels.length, its.length), channels, channels.map((c) => c.group ?? -1));
+  results.mediators.forEach((m, j) => (m.name = model.mediators![j].name));
+  return { results, mediators };
 }
 
 self.onmessage = async (event: MessageEvent) => {

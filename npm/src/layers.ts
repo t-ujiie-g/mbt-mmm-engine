@@ -1,7 +1,7 @@
 // The layers of an analysis (MODEL.md "Layers"): a run of the media and a run of their groups,
 // read together. The rules are MODEL.md's; nothing here computes over draws.
 import { isGeoModel, isPerGeo, mapRows, rowsOf, sumOfSeries } from "./geo.ts";
-import type { AnyModel, Flag, GeoModelChannel, GeoSeries, Level, NextMove, Results, Summary } from "./types.ts";
+import type { AnyModel, Flag, GeoModelChannel, GeoModelMediator, GeoSeries, Level, NextMove, Results, Summary } from "./types.ts";
 import { LEVELS, NATIONAL_ONLY } from "./names.ts";
 
 /** Which group each channel of a model of the media belongs to, and the groups' names. */
@@ -108,15 +108,35 @@ export function groupModel<M extends AnyModel>(model: M, grouping: Grouping): M 
   check(grouping, model.channels.length);
   const channels: GeoModelChannel[] = model.channels;
   const population = isGeoModel(model) ? model.population : [];
-  const groups: GeoModelChannel[] = grouping.names.map((name, g) => {
-    const members = channels.filter((_, i) => grouping.groupOf[i] === g);
-    const spend = sumOfSeries(members.map((m) => m.spend), population);
-    const flags = [...new Set(members.flatMap((m) => m.flags ?? []))].filter((flag) => flag !== NATIONAL_ONLY || !isPerGeo(spend));
-    const mediaHistory = groupHistory(members, population);
-    return { name, variable: "media", effect: "roi", spend, media: mapRows(spend, (row) => Array.from(row)), mediaHistory, frequency: null, flags };
-  });
-  const alone = channels.filter((_, i) => grouping.groupOf[i] < 0).map(withoutGroup);
-  return { ...model, channels: [...groups, ...alone] };
+  const inGroup = grouping.names.map((_, g) => channels.flatMap((_, i) => (grouping.groupOf[i] === g ? [i] : [])));
+  const alone = channels.flatMap((_, i) => (grouping.groupOf[i] < 0 ? [i] : []));
+  const groups = inGroup.map((members, g) => groupChannel(grouping.names[g], members.map((i) => channels[i]), population));
+  const mediators = (model.mediators ?? []).map((m: GeoModelMediator) => groupMediator(m, channels, inGroup, alone, grouping.names, population));
+  return { ...model, channels: [...groups, ...alone.map((i) => withoutGroup(channels[i]))], ...(mediators.length > 0 ? { mediators } : {}) };
+}
+
+/** The channel of a group of `members`. */
+function groupChannel(name: string, members: GeoModelChannel[], population: number[]): GeoModelChannel {
+  const spend = sumOfSeries(members.map((m) => m.spend), population);
+  const flags = [...new Set(members.flatMap((m) => m.flags ?? []))].filter((flag) => flag !== NATIONAL_ONLY || !isPerGeo(spend));
+  const mediaHistory = groupHistory(members, population);
+  return { name, variable: "media", effect: "roi", spend, media: mapRows(spend, (row) => Array.from(row)), mediaHistory, frequency: null, flags };
+}
+
+const hasSpend = (c: GeoModelChannel) => rowsOf(c.spend).some((row) => Array.from(row).some((x) => x > 0));
+
+/**
+ * The mediator `m` in the model of the groups: each group that has spend on media that move it does,
+ * with the sum of those media alone, and so does each channel in no group that did.
+ */
+function groupMediator(m: GeoModelMediator, channels: GeoModelChannel[], inGroup: number[][], alone: number[], names: string[], population: number[]): GeoModelMediator {
+  const moves = (i: number) => m.movedBy.includes(i);
+  const moved = [
+    ...inGroup.map((members, g) => ({ to: g, media: members.filter((i) => moves(i) && hasSpend(channels[i])).map((i) => channels[i]) })),
+    ...alone.map((i, k) => ({ to: names.length + k, media: moves(i) ? [withoutGroup(channels[i])] : [] })),
+  ].filter(({ media }) => media.length > 0);
+  const movers = moved.map(({ to, media }) => (to < names.length ? groupChannel(names[to], media, population) : media[0]));
+  return { ...m, movedBy: moved.map(({ to }) => to), movers };
 }
 
 /**

@@ -88,6 +88,21 @@ test("the media before the KPI of a group is that of its media whose variable is
   assert.deepEqual(groupModel(MODEL, GROUPING).channels[0].mediaHistory, []);
 });
 
+test("a mediator of the model of the groups is moved by the groups that have spend on media that move it", () => {
+  const mediator = { name: "searches", series: [5, 6, 7], history: [4], movedBy: [3, 1, 0] };
+  const { mediators, channels } = groupModel({ ...MODEL, mediators: [mediator, { ...mediator, name: "visits", movedBy: [1, 2] }] }, GROUPING);
+  const [searches, visits] = mediators!;
+  assert.deepEqual([searches.name, searches.series, searches.history, searches.movedBy], ["searches", [5, 6, 7], [4], [0, 2]]);
+  assert.deepEqual(searches.movers, [channels[0], channels[2]]);
+  // Of the search media only a2 moves the visits.
+  assert.deepEqual([visits.movedBy, visits.movers!.map((c) => [c.name, c.media])], [[0, 1], [["search", [4, 5, 6]], ["video", [7, 8, 9]]]]);
+  // Media without spend add nothing to a group, whose variable is its spend.
+  const all = { groupOf: [0, 0, 0, 0], names: ["all"] };
+  const none = groupModel({ ...MODEL, mediators: [{ ...mediator, movedBy: [3] }] }, all).mediators![0];
+  assert.deepEqual([none.movedBy, none.movers], [[], []]);
+  assert.ok(!("mediators" in groupModel(MODEL, GROUPING)));
+});
+
 test("a grouping that does not fit the model is refused", () => {
   for (const g of [
     { groupOf: [0, 0, 1], names: ["a", "b"] },

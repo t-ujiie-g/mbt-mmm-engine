@@ -26,6 +26,7 @@ const TABLE: PreparedGeoTable = {
     { name: "temperature", values: [[5, 6, 7], [8, 9, 10]], mean: true },
     { name: "holiday", values: [0, 1, 0], mean: false },
   ],
+  mediators: [],
   left_out: [],
   dropped_days: [],
   spread: [],
