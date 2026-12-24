@@ -22,11 +22,14 @@ The entry tests build the wasm-gc release and call its exports through the glue 
 (cd npm && npm ci && npm run build)        # dist/: index.js, worker.js, the same for Node, engine.wasm, the declarations
 (cd npm && npm run typecheck && npm test)  # types; unit tests in Node (test/*.test.ts)
 (cd bench && npm ci) && node bench/checks/chromium.mjs   # the package in a browser
+node bench/checks/size.mjs                 # the size of what a page loads, as npm/dist was last built
 node bench/checks/consumer.mjs             # the package as a user installs it, in Node and in Vite
 (cd npm && npm audit) && (cd bench && npm audit)
 ```
 
 `chromium.mjs` runs `weekly_3ch.csv`, a daily event trial, the three files of `geo_small` and a file with two mediators (the inputs of `funnel_weekly`) through the package's API in a page, from the files' bytes to the results. The results must equal, bit for bit, the same steps through the engine's exports in Node; the page is served under a content security policy, and the only requests are GETs of its own files. It runs in Chromium unless `BROWSER` is `firefox` or `webkit`.
+
+`size.mjs` adds up `engine.wasm`, `index.js` and `worker.js` of `npm/dist`, gzip at level 9: at most 150,000 bytes (VISION §2).
 
 `consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs the examples of `npm/README.md` there as they stand, from the bytes of synthetic files to the results: under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
 
@@ -182,7 +185,7 @@ Every script runs from the repository root, with Node 22 and, for Python, the pi
 
 | Folder | Holds |
 | --- | --- |
-| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs` ("npm") |
+| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs`, `size.mjs`, `consumer.mjs` ("npm") |
 | `bench/timing/` | timings, run alone on the dev machine (AGENTS.md §5) |
 | `bench/decisions/` | the measurements behind a decision (a default, a rule of the labels, a method). They record no time, so they may run in parallel threads and in a cloud session |
 | `bench/lib/` | what the scripts share, one subject a file |
@@ -204,7 +207,7 @@ Every script runs from the repository root, with Node 22 and, for Python, the pi
 | `sampler_geo.mjs [--datasets a,b] [--browsers]` | the sampler on the geo datasets under the defaults; `ms_slowest` estimates a run with a worker per chain. `--warmup W --draws D` tries the script and writes nothing | `sampler_geo.json` |
 | `stages.mjs` | the stages of the reallocation and of the summary's diagnostics | `stages.json` |
 | `plan.mjs` (`node --expose-gc`) | what follows a run at the size of the time target: the summary, reallocation, forecast and fit | `plan.json` |
-| `npm.mjs` | the npm package in Chromium at the same size, and the size of what it ships. `reopen` in the committed result is no longer measured | `npm_timing.json` |
+| `npm.mjs` | the npm package in Chromium, a worker per chain: the national model at the size of the time target and the 10 geos of `geo_skewed`, from the files to the plans; and the size of what it ships. About 5 minutes. `--warmup W --draws D` tries the script and writes nothing | `npm_timing.json` |
 
 ### Decisions
 
@@ -258,7 +261,7 @@ GitHub Actions, one workflow per concern in `.github/workflows/`, each started b
 | Workflow | Runs | When |
 | --- | --- | --- |
 | `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date, `mooncake.mjs` | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/`, `README.md`, `.moonignore`, `mooncake.mjs` |
-| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `consumer.mjs` | `npm/` with its README, the engine without its tests, the two checks, goldens, datasets |
+| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `size.mjs`, `consumer.mjs` | `npm/` with its README, the engine without its tests, the three checks, goldens, datasets |
 | `reference.yml` | the reference tests with NumPy only, installed by its hash | `bench/reference/`, goldens, datasets, `testdata/` |
 | `posterior.yml` | `posterior.mjs` | by hand only (Actions, "Run workflow"), before a release at least |
 

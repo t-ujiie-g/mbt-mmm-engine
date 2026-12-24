@@ -3,16 +3,16 @@
 // Dev machine only, alone.
 //   node bench/timing/npm.mjs
 //   node bench/timing/npm.mjs --warmup W --draws D   (checks the script; writes nothing)
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { cpus } from "node:os";
-import { join, relative } from "node:path";
-import { gzipSync } from "node:zlib";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import { option } from "../lib/args.mjs";
 import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import { machine, writeResult } from "../lib/results.mjs";
+import { sizes } from "../lib/sizes.mjs";
 import { SEED } from "../lib/trials.mjs";
 
 buildPackage();
@@ -23,24 +23,6 @@ const warmup = option("--warmup", null);
 const draws = option("--draws", null);
 const checking = warmup !== null || draws !== null;
 const settings = checking ? { seed: SEED, warmup: warmup ?? 1000, draws: draws ?? 2000 } : { seed: SEED };
-
-// The files of `dir` that ship (no declarations, no maps), each raw and gzip (level 9).
-function sizes(dir) {
-  const out = {};
-  const walk = (d) => {
-    for (const name of readdirSync(d).sort()) {
-      const path = join(d, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (!/\.(d\.ts|map)$/.test(name)) {
-        const bytes = readFileSync(path);
-        out[relative(dir, path)] = { bytes: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length };
-      }
-    }
-  };
-  walk(dir);
-  const total = Object.values(out).reduce((a, s) => ({ bytes: a.bytes + s.bytes, gzip: a.gzip + s.gzip }), { bytes: 0, gzip: 0 });
-  return { files: out, total };
-}
 
 const FILES = {
   "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>timing</title><script type="module" src="/timing.js"></script>'],
