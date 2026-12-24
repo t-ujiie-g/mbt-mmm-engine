@@ -328,6 +328,7 @@ def errors() -> dict:
         "a source with a value short": ("bad_source", changed(daily_to_weeks, one_value_short)),
         "a source with a day before 1900": ("bad_source", changed(daily_to_weeks, before_1900)),
         "a control that is a spend": ("bad_source", changed(daily_to_weeks, set_field("price", "role", "spend"))),
+        "two channels of one name": ("bad_channel", changed(daily_to_weeks, lambda spec: spec["channels"][1].update(name=spec["channels"][0]["name"]))),
         "impressions that are a spend": ("bad_channel", changed(daily_to_weeks, set_channel(0, "media", "radio_spend"))),
         "a source joined twice": ("bad_channel", changed(joined, set_channel(0, "spend", ["search_first", "search_first"]))),
         "a joined source of another role": ("bad_channel", changed(joined, set_channel(1, "media", ["social_first", "social_spend"]))),

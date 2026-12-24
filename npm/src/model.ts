@@ -1,7 +1,7 @@
 // Models from prepared tables, cut to periods, and as the worker takes them: plain arrays.
 import { isoMonth, weekdayOf } from "./days.ts";
 import { isGeoTable, mapRows } from "./geo.ts";
-import type { AnyModel, GeoModel, GeoModelChannel, GeoModelMediator, GeoSeries, Level, Model, Plan, PreparedGeoTable, PreparedTable, Run, RunDraws, Span } from "./types.ts";
+import type { AnyModel, GeoModel, GeoModelChannel, GeoModelMediator, GeoSeries, Level, Model, PartResults, Parts, Plan, PreparedGeoTable, PreparedTable, Results, Run, RunDraws, Span, SpanPart, SpanResults, Summary } from "./types.ts";
 
 /** The months of a prepared table as spans, in order: a week falls in the month of its Monday. */
 export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
@@ -96,3 +96,36 @@ export function drawsOf(run: RunDraws) {
 
 /** Each channel's label in `run`. */
 export const labelsOf = (run: Pick<Run, "results">): Level[] => run.results.channels.map((c) => c.reliability.label);
+
+type Unlabelled = Omit<SpanPart, "label">;
+
+/** What the worker finds of a span: `SpanResults` without the labels of the run. */
+export interface SpanFound {
+  kpi: number;
+  spend: number[];
+  baseline: Summary;
+  own: Summary[];
+  channels: (Unlabelled & { parts: Parts<Unlabelled> | null })[];
+}
+
+/** What was found of `span`, with the labels `results` give each channel, part and mediator. */
+export function labelledSpan(span: Span, { kpi, spend, baseline, own, channels }: SpanFound, results: Results): SpanResults {
+  return {
+    span,
+    kpi,
+    spend,
+    baseline,
+    mediators: own.map((summary, j) => ({ own: summary, label: results.mediators[j].reliability.label })),
+    channels: channels.map((c, i) => {
+      const { reliability, parts } = results.channels[i];
+      return { ...c, label: reliability.label, parts: c.parts && parts && labelledParts(c.parts, parts) };
+    }),
+  };
+}
+
+function labelledParts(found: Parts<Unlabelled>, results: Parts<PartResults>): Parts<SpanPart> {
+  return {
+    direct: { ...found.direct, label: results.direct.label },
+    mediators: results.mediators.map((part, j) => part && { ...found.mediators[j]!, label: part.label }),
+  };
+}

@@ -21,7 +21,7 @@ import post_reference as post
 import reliability_reference as reliability
 from next_move import log_width
 from next_move_methods import plans
-from results import write_result
+from results import saved, write_result
 from synthetic import WEEKS_PER_YEAR
 
 TRIAL_KINDS = ("usual", "strong", "mostly_indirect", "linked", "short")
@@ -44,17 +44,6 @@ def widths(models: funnel.Funnel, draws: np.ndarray, its: list[np.ndarray], t: i
     sums = np.array([funnel.decompose(theta, list(at), models).sums(0, t) for theta, *at in zip(draws, *its)])
     of = lambda x: [log_width(v) for v in x.T]  # noqa: E731
     return {"ratio": of(sums.sum(axis=2)), "direct_ratio": of(sums[:, :, 0])}
-
-
-def saved(file: Path, make) -> dict:
-    """What `file` holds, made and written whole first when it is not there."""
-    if not file.exists():
-        made = json.dumps(make())
-        partial = file.with_suffix(".tmp")
-        partial.write_text(made)
-        partial.rename(file)
-        print(file.stem, flush=True)
-    return json.loads(file.read_text())
 
 
 def fit_before(trial: tuple[str, int], cache: Path, share_b: float) -> dict:

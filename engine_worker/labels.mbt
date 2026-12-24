@@ -11,10 +11,16 @@ priv struct RunLabels {
 }
 
 ///|
-/// A channel's flags, those of its run included, and its label.
-priv struct ChannelLabel {
+/// A label, with the flags it comes from.
+priv struct Label {
   level : @reliability.Level
   flags : Array[@reliability.Flag]
+}
+
+///|
+/// The label of a channel, its flags those of its run too, and what its draws say of it.
+priv struct ChannelLabel {
+  label : Label
   posterior : @reliability.PosteriorFlags
 }
 
@@ -59,7 +65,7 @@ fn Sampled::labels(
       ..run_flags,
     ]
     let level = @reliability.label(data.channels[i].data_level, flags)
-    ChannelLabel::{ level, flags, posterior, }
+    ChannelLabel::{ label: { level, flags, }, posterior, }
   })
   {
     data,
@@ -75,8 +81,8 @@ fn Sampled::labels(
 /// each mediator, `None` for one it does not move.
 priv struct FunnelLabels {
   outcome : RunLabels
-  totals : Array[(@reliability.Level, Array[@reliability.Flag])]
-  paths : Array[Array[(@reliability.Level, Array[@reliability.Flag])?]]
+  totals : Array[Label]
+  paths : Array[Array[Label?]]
 }
 
 ///|
@@ -95,7 +101,7 @@ fn Analysis::labels(
   let { run, b, draws, mediators, n_channels: c, } = self
   if mediators.is_empty() {
     let outcome = run.labels(results)
-    let totals = outcome.channels.map(x => (x.level, x.flags))
+    let totals = outcome.channels.map(x => x.label)
     return { outcome, totals, paths: [], }
   }
   let alone = @post.results(draws, b.model, [])
@@ -109,9 +115,9 @@ fn Analysis::labels(
       return x
     }
     let own = @reliability.own_flags(results.mediators[i - c].total.q50)
-    let flags = [..x.flags, ..own]
+    let flags = [..x.label.flags, ..own]
     let level = @reliability.label(found.data.channels[i].data_level, flags)
-    { ..x, level, flags, }
+    { ..x, label: { level, flags, }, }
   })
   let of_mediators = []
   for k, mediator in mediators {
@@ -122,22 +128,22 @@ fn Analysis::labels(
   let paths = Array::makei(c, i => {
     mediators.mapi((j, mediator) => {
       guard mediator.moved_by.search(i) is Some(k) else { return None }
-      let moved = of_mediators[j][k]
-      let through = channels[c + j]
+      let moved = of_mediators[j][k].label
+      let through = channels[c + j].label
       let level = @reliability.lowest([moved.level, through.level])
-      let flags = moved.flags + through.flags
-      Some((level, flags))
+      Some(Label::{ level, flags: moved.flags + through.flags, })
     })
   })
   let totals = Array::makei(c, i => {
     let total = results.channels[i]
     let flags = @reliability.total_flags(
-      channels[i].flags,
-      paths[i].filter_map(path => path).map(path => path.1),
+      channels[i].label.flags,
+      paths[i].filter_map(path => path).map(path => path.flags),
       interval_ratio(total.contribution),
       total.share.q50,
     )
-    (@reliability.label(found.data.channels[i].data_level, flags), flags)
+    let level = @reliability.label(found.data.channels[i].data_level, flags)
+    Label::{ level, flags, }
   })
   { outcome: { ..found, channels, }, totals, paths, }
 }

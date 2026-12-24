@@ -6,7 +6,7 @@ import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, readGolden } from "../../ben
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import { funnelModels } from "../src/funnel.ts";
 import { averageSeries } from "../src/geo.ts";
-import { modelOf } from "../src/index.ts";
+import { groupModel, modelOf } from "../src/index.ts";
 import { sliceModel } from "../src/model.ts";
 import type { AnyModel, GeoModel, Model, PreparedTable } from "../src/types.ts";
 
@@ -168,4 +168,40 @@ test("a holdout has every model, or none when one of them cannot be made", async
   const flat = Array.from(model.kpi, (_, t) => (t < model.kpi.length - value.length ? 3 : 4));
   const mediators = [{ ...model.mediators![0], series: flat }];
   assert.deepEqual((await call("holdout", { model: { ...model, mediators } })).value, null);
+});
+
+// The chains of every model of `model`, short: what they say is not looked at here.
+async function sampled(model: AnyModel) {
+  const chains = [];
+  for (let part = 0; part <= model.mediators!.length; part++) {
+    const { value, error } = await call("chain", { model, part, settings: { seed: 1, chain: part, warmup: 10, draws: 5, targetAccept: 0.9 } });
+    assert.equal(error, undefined);
+    chains.push([{ draws: value.draws, divergent: 0 }]);
+  }
+  return { model, chains: chains[0], mediators: chains.slice(1) };
+}
+
+test("a mediator no channel moves, a channel without spend and the groups go through a run and its holdout", async () => {
+  for (const dataset of ["funnel_weekly", "funnel_geo"]) {
+    const page = pageModel(dataset) as GeoModel;
+    const [searches, visits] = page.mediators!;
+    const channels = page.channels.map((c, i) => (i === 2 ? { ...c, effect: "share" as const, spend: (c.media as any).map((x: any) => (Array.isArray(x) ? x.map(() => 0) : 0)) } : c));
+    // The channels each mediator's part of a channel is there for.
+    const cases: [GeoModel, number[][]][] = [
+      [{ ...page, mediators: [{ ...searches, movedBy: [] }, visits] }, [[], [0, 2]]],
+      [{ ...page, channels }, MOVED_BY],
+      [groupModel(page, { groupOf: [0, 1, 0, -1], names: ["online", "video"] }), [[0, 1], [0]]],
+    ];
+    for (const [model, movedBy] of cases) {
+      const run = await sampled(model);
+      const { results, mediators } = (await call("summarise", { ...run, multipliers: [1] })).value;
+      const through = movedBy.map((_, j) => results.channels.flatMap((c: any, i: number) => (c.parts.mediators[j] === null ? [] : [i])));
+      assert.deepEqual(through, movedBy);
+      assert.deepEqual(mediators.map((r: any) => r.channels.length), movedBy.map((by) => by.length));
+      const { value: holdout } = await call("holdout", { model });
+      const { value } = await call("holdoutFit", { ...(await sampled(holdout.model)), model, holdout });
+      assert.equal(value.fitted.length, holdout.length);
+      assert.ok(value.fitted.every(Number.isFinite));
+    }
+  }
 });

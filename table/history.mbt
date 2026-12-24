@@ -1,10 +1,10 @@
 ///|
 /// A channel the table keeps: as the project describes it, as prepared on the kept periods, and
-/// the projects its rows are read from, one per geo with its name or one of no geo.
+/// the projects its rows are read from.
 priv struct KeptChannel {
   channel : ChannelSpec
   prepared : PreparedChannel
-  projects : Array[(String?, Spec)]
+  projects : Array[Project]
 }
 
 ///|
@@ -52,12 +52,9 @@ fn with_history(
     let media = []
     let frequency = []
     for project in one.projects {
-      let (geo, spec) = project
-      let read = () => variable_series(spec, one.channel, past, period)
-      let (x, f) = match geo {
-        Some(geo) => in_geo(geo, read)
-        None => read()
-      }
+      let (x, f) = project.read(spec => {
+        variable_series(spec, one.channel, past, period)
+      })
       media.append([..zeros(past), ..x])
       if f is Some(f) {
         frequency.append([..zeros(past), ..f])
