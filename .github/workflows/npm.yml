@@ -20,7 +20,6 @@ on:
       - "bench/checks/consumer*"
       - "bench/golden/**"
       - ".github/workflows/npm.yml"
-      - "!npm/**/*.md"
 
 # A newer push to the pull request stops the run of the one before.
 concurrency:

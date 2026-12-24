@@ -11,7 +11,8 @@ const MOVED_BY = [[0, 1], [0, 1, 2]];
 const { inputs } = readGolden("funnel.json").funnel_weekly[0];
 const [kpi, T] = [inputs.kpi[0], inputs.kpi[0].length];
 
-function csv() {
+// The dataset as a file, with its mediators.
+export function csv() {
   const date = (t) => new Date(Date.UTC(2023, 0, 2 + 7 * t)).toISOString().slice(0, 10);
   const columns = {
     date: Array.from({ length: T }, (_, t) => date(t)),

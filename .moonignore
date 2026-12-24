@@ -1,0 +1,17 @@
+# What the module on mooncakes leaves out: the packages that compute are in it, with their README and
+# notices. `testdata` keeps its moon.pkg alone, which the packages name for their tests.
+/.github/
+/bench/
+/docs/
+/engine_worker/
+/npm/
+/scripts/
+/testdata/*.mbt
+/testdata/pkg.generated.mbti
+/wasmio/
+*_test.mbt
+*_wbtest.mbt
+/AGENTS.md
+/CLAUDE.md
+/NOTICE-dev.md
+/PROGRESS.md
