@@ -64,10 +64,9 @@ pub fn calendar_share(
 }
 
 ///|
-/// How far `x` follows the season of `kpi`, of the same length (MODEL.md
-/// "Reliability labels"): the mean correlation of `x` in one whole year with
-/// `kpi` in another, over the ordered pairs of different years. NaN below two
-/// years of data or when either series is constant.
+/// How far `x` follows the season of `kpi`, of the same length (MODEL.md "Reliability labels"): the mean
+/// correlation of `x` in one whole year with `kpi` in another, over the ordered pairs of different years.
+/// NaN below two years of data or when either series is constant.
 pub fn season_correlation(
   x : FixedArray[Double],
   kpi : FixedArray[Double],

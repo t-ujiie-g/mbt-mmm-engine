@@ -93,10 +93,7 @@ pub fn build(
 ) -> Int32 {
   guard inputs.kpi is [first, ..] else { return ERROR_INPUT }
   let t = first.length()
-  guard n_knots >= 1 &&
-    fourier_order >= 0 &&
-    period > 0.0 &&
-    period <= MAX_PERIODS_PER_YEAR else {
+  guard n_knots >= 1 && fourier_order >= 0 && is_year(period) else {
     return ERROR_INPUT
   }
   guard baseline_fits(t, n_knots, fourier_order) else { return ERROR_KNOTS }

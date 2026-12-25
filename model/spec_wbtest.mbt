@@ -95,3 +95,13 @@ test "a group pools only its channels with an ROI, and nothing at rho 0" {
   let grouped = small_spec(channels, group=[1, -1, 1, 1])
   assert_eq(grouped.pool_of, [0, -1, 0, -1])
 }
+
+///|
+test "is_straight: reach and frequency and a linear channel, not one of media" {
+  let spec = small_spec([
+    Channel::new(variable=Media, effect=Roi),
+    Channel::new(variable=ReachFrequency, effect=Roi),
+    Channel::new(variable=Linear, effect=Share),
+  ])
+  assert_eq([0, 1, 2].map(i => spec.is_straight(i)), [false, true, true])
+}
