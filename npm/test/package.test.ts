@@ -131,3 +131,18 @@ test("sampler settings fill in the defaults and refuse what a run cannot be made
   ];
   for (const options of bad) assert.throws(() => samplerSettings(options), RangeError, JSON.stringify(options));
 });
+
+test("the API page names every export and method, and the guides every flag and refusal", () => {
+  const [index, types, api] = [source("npm/src/index.ts"), source("npm/src/types.ts"), source("docs/api.md")];
+  const listed = [...index.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1].split(",").map((name: string) => name.trim().replace(/^type /, "")));
+  const declared = [...(index + types).matchAll(/^export (?:interface|type|class|const|function) (\w+)/gm)].map((m) => m[1]);
+  const methods = [...index.slice(index.indexOf("export class Engine")).matchAll(/^  (?:async )?(\w+)(?:<[^>]*>)?\(/gm)].map((m) => m[1]);
+  assert.ok(listed.length > 30 && declared.length > 60 && methods.length > 30);
+  assert.deepEqual([...listed, ...declared].filter((name) => !new RegExp(`\\b${name}\\b`).test(api)), []);
+  assert.deepEqual(methods.filter((name) => name !== "constructor" && !api.includes(`\`${name}(`)), []);
+  const missing = (page: string, names: string[]) => names.filter((name) => !source(page).includes(`\`${name}\``));
+  assert.deepEqual(missing("docs/data.md", [...union("CsvErrorKind"), ...union("PrepareErrorKind")]), []);
+  assert.deepEqual(missing("docs/results.md", union("Flag")), []);
+  assert.deepEqual(missing("docs/planning.md", [...union("EventFlag"), ...union("NextMoveFlag")]), []);
+  assert.deepEqual(missing("docs/api.md", union("EngineErrorCode")), []);
+});

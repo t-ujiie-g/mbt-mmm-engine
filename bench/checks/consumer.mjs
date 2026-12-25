@@ -1,9 +1,10 @@
-// The npm package packed and installed in an empty project: the examples of its README typed, then run in
-// Node and from Vite's dev server and build in Chromium, all alike; exits with 1 when a check fails (CI).
+// The npm package packed and installed in an empty project: the examples of its README and of the guides in docs/
+// typed and run in Node, those of the README from Vite's dev server and build in Chromium too, all alike;
+// exits with 1 when a check fails (CI).
 //   node bench/checks/consumer.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -12,6 +13,7 @@ import { examples } from "../lib/readme.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import { csv as funnelCsv } from "./chromium_funnel.mjs";
 
+const GUIDES = ["data", "model", "results", "planning"];
 const SETTINGS = { seed: 20261224, chains: 2, warmup: 40, draws: 20, multipliers: [0, 1] };
 // A run is far shorter than this: a process that has not ended by then was kept alive by a worker.
 const TIMEOUT_MS = 120_000;
@@ -34,8 +36,22 @@ function install() {
   dataset("geo_small_national.csv", "public/television.csv");
   dataset("geo_small_population.csv", "public/people.csv");
   write("public/funnel.csv", funnelCsv());
+  dataset("weekly_mixed.csv", "public/mixed.csv");
+  dataset("daily_2ch.csv", "public/daily.csv");
+  write("public/campaigns.csv", campaignCsv());
   write("measure.ts", examples("npm/README.md", "ts").join("\n"));
+  for (const guide of GUIDES) write(`${guide}.ts`, examples(`docs/${guide}.md`, "ts").join("\n"));
   console.log(`packed: ${files.length} files, ${Math.round(size / 1024)} KB`);
+}
+
+// An export of an ad platform: a row per week and campaign, the spend of weekly_3ch.csv.
+function campaignCsv() {
+  const [, ...weeks] = readFileSync(join(root, "bench/fixtures/synthetic/weekly_3ch.csv"), "utf8").trim().split("\n");
+  const rows = weeks.flatMap((week) => {
+    const [date, , search, social] = week.split(",");
+    return [[date, "search brand", search / 4], [date, "search generic", (3 * search) / 4], [date, "social", social]];
+  });
+  return [["date", "campaign", "cost"], ...rows].map((row) => row.join(",")).join("\n") + "\n";
 }
 
 const IMPORT = 'import { measure, measureFunnel, measureRegions } from "./measure.ts";';
@@ -51,7 +67,7 @@ const found = JSON.stringify({
 
 function typed() {
   for (const [module, moduleResolution] of [["ESNext", "Bundler"], ["NodeNext", "NodeNext"]]) {
-    write("tsconfig.json", JSON.stringify({ compilerOptions: { module, moduleResolution, target: "ES2022", lib: ["ES2022", "DOM"], types: [], strict: true, noEmit: true }, files: ["measure.ts"] }));
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { module, moduleResolution, target: "ES2022", lib: ["ES2022", "DOM"], types: [], strict: true, noEmit: true, noUnusedLocals: true, allowImportingTsExtensions: true }, files: ["measure.ts", ...GUIDES.map((guide) => `${guide}.ts`)] }));
     run(join(root, "npm/node_modules/.bin/tsc"), ["-p", "tsconfig.json"]);
   }
   console.log("typed, for a bundler and for Node");
@@ -66,6 +82,57 @@ function inNode() {
   write("stopped.mjs", STOPPED);
   assert.deepEqual(JSON.parse(run("node", ["stopped.mjs"])), ["CancelledError", "WorkerError", "ENOENT"]);
   return results;
+}
+
+// Every function of the guides, on the synthetic files.
+const GUIDED = `import { readFile } from "node:fs/promises";
+import { Engine, modelOf } from "mbt-mmm";
+import * as data from "./data.ts";
+import * as models from "./model.ts";
+import * as results from "./results.ts";
+import * as planning from "./planning.ts";
+const read = (name) => readFile("public/" + name);
+const sampler = ${JSON.stringify(SETTINGS)};
+const engine = await Engine.start();
+const table = await data.prepareWeekly(engine, await read("mixed.csv"));
+const campaigns = await data.campaignSources(engine, await read("campaigns.csv"), [["search brand", "search"], ["search generic", "search"]]);
+const why = await engine.readCsv(new TextEncoder().encode("a,b\\n1,2,3\\n")).then(() => null, data.explain);
+const counted = await models.countModel(engine, table);
+const model = await models.withSearchPrior(engine, modelOf(table));
+const progress = [];
+const run = await models.sampled(engine, model, sampler, (share) => progress.push(share));
+const found = {
+  campaigns: campaigns.map((c) => c.name),
+  why,
+  warnings: await models.warnings(engine, table),
+  counted: counted.channels.map((c) => c.priors?.roiMu ?? null),
+  done: progress.at(-1),
+  errors: await models.errors(engine, model, run, sampler),
+  layers: await models.byGroup(engine, model, models.grouping, sampler),
+  sentences: run.results.channels.map(results.sentence),
+  months: await results.monthly(engine, table, model, run),
+  csv: results.table(run.results),
+  more: await planning.moreSearch(engine, model, run, [0, 1, 2, 3]),
+  split: await planning.split(engine, model, run),
+  forecast: await planning.sameAgain(engine, model, run, 13),
+  moves: await planning.testOnSearch(engine, model, run),
+  sale: await planning.sale(engine, await read("daily.csv"), "2026-10-19", "2026-10-25", sampler),
+};
+engine.close();
+process.stdout.write(JSON.stringify(found));
+`;
+
+function guides() {
+  write("guides.mjs", GUIDED);
+  const found = JSON.parse(run("node", ["guides.mjs"]).trim().split("\n").at(-1));
+  assert.deepEqual(found.campaigns, ["search", "social"]);
+  assert.equal(found.why, "extra_cells, line 2");
+  assert.deepEqual(found.counted.map((mu) => mu !== null), [true, true, true, false]);
+  assert.deepEqual([found.done, found.layers.groups.length, found.layers.media.length, found.sentences.length], [1, 2, 4, 4]);
+  assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);
+  assert.ok(found.split.channels.every((c) => c.name !== "video" || c.spendAfter <= c.spendBefore * 1.0001));
+  assert.deepEqual([found.moves.length, found.sale.event.days, found.sale.checks.length], [2, 7, 2]);
+  console.log("Node: every function of the guides in docs/");
 }
 
 // A run cancelled, a worker script and a wasm that are not there: each rejects, and the process ends.
@@ -124,6 +191,7 @@ try {
   assert.deepEqual([done, funnel[1].throughSearches], [1, null]);
   assert.ok([...national, ...regions, ...funnel].every((c) => Number.isFinite(c.roi ?? c.total) && c.label));
   console.log("Node: the examples from their files to the results; the process ends by itself, after a cancelled run too");
+  guides();
   await inVite(expected);
 } finally {
   rmSync(project, { recursive: true, force: true });

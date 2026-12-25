@@ -166,6 +166,14 @@ A file, table or model that cannot be used rejects with an `EngineError`, whose 
 
 ## Documentation
 
+- [Preparing the data](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/data.md): roles, channels, regions, and what a refusal means.
+- [Models and priors](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/model.md): settings, priors, a run, comparing models, groups of channels.
+- [Results and reliability labels](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/results.md): every flag and what to do about it.
+- [Planning](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/planning.md): budgets, forecasts, the next experiment, the evaluation of an event.
+- [API](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/api.md): every function, class and constant.
+
+How it works inside:
+
 - [The model](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/MODEL.md): its formulas, priors, labels and how it differs from Meridian.
 - [The formats](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/FORMATS.md): files, roles, how a table is prepared and why one is refused.
 - [Changes](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/CHANGELOG.md).
