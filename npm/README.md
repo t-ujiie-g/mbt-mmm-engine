@@ -1,8 +1,10 @@
 # mbt-mmm
 
 [![npm](https://img.shields.io/npm/v/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
+[![mooncakes](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmooncakes.io%2Fapi%2Fv0%2Fmodules%2Ft-ujiie-g%2Fmbtmmm_engine&query=%24.version&prefix=v&label=mooncakes&color=8a2be2)](https://mooncakes.io/docs/t-ujiie-g/mbtmmm_engine)
 [![license](https://img.shields.io/npm/l/mbt-mmm)](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/LICENSE)
-[![mooncakes](https://img.shields.io/badge/mooncakes-t--ujiie--g%2Fmbtmmm__engine-8a2be2)](https://mooncakes.io/docs/t-ujiie-g/mbtmmm_engine)
+[![types](https://img.shields.io/npm/types/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
+[![node](https://img.shields.io/node/v/mbt-mmm)](https://nodejs.org/)
 
 Marketing mix modelling (MMM) on the user's own machine, in the browser or in Node: what advertising did for sales, from CSV files, without the data being sent anywhere.
 
