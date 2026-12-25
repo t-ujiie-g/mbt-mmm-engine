@@ -112,9 +112,7 @@ export async function sale(engine: Engine, csv: Uint8Array, from: string, to: st
   const table = await engine.prepare({
     sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend" }),
     channels: ["search", "social"].map((name) => ({ name, spend: [name] })),
-    controls: [],
     intervals: [{ name: "sale", ranges: [{ first: day(from), last: day(to) }] }],
-    kpiOutcome: false,
     daily: true,
   });
   const event = { first: table.starts.indexOf(day(from)), days: day(to) - day(from) + 1 };

@@ -84,13 +84,31 @@ test("columns are read by name or position from rows as from a file, and a name 
   await both("readGeos", { column: "campaign" }, { column: 1 });
   const long = { days: dates.days, values, groups: [] };
   await both("splitGeos", { column: "campaign", geoColumn: "date", ...long }, { column: 1, geoColumn: 0, ...long });
-  const refusal = async (column: string) => (await call("readNumbers", { column })).error;
-  assert.deepEqual([(await refusal("spend")).name, (await refusal("spend")).message], ["RangeError", 'mbt-mmm: no column is named "spend"']);
+  const refusal = async (column: unknown) => {
+    const { error } = await call("readNumbers", { column });
+    assert.equal(error?.name, "RangeError", String(column));
+    return error.message;
+  };
+  assert.equal(await refusal("spend"), 'mbt-mmm: no column is named "spend"');
+  for (const column of [undefined, null, NaN, 1.5, -1, 3, 2 ** 32 + 1]) assert.equal(await refusal(column), `mbt-mmm: a column is a name or a position from 0 to 2, not ${column}`);
   await call("readCsv", { bytes: new TextEncoder().encode("a,a\n1,2\n") });
-  assert.match((await refusal("a")).message, /several columns are named "a"/);
-  assert.match((await refusal("cost")).message, /no column/);
-  await call("dropCsv", {});
-  assert.match((await refusal("a")).message, /no column/);
+  assert.match(await refusal("a"), /several columns are named "a"/);
+  assert.match(await refusal("cost"), /no column is named/);
+  // A read that fails, and dropCsv, leave nothing to read.
+  for (const [op, args] of [["readCsv", { bytes: Uint8Array.of(0xff), encoding: "utf-8" }], ["readRows", { bytes: new Uint8Array() }], ["dropCsv", {}]] as const) {
+    await call("readRows", { bytes: bytesOfRows(rows) });
+    assert.equal((await call(op, args)).error === undefined, op === "dropCsv");
+    for (const column of ["cost", 0]) assert.match(await refusal(column), /no file or rows are held/);
+  }
+});
+
+test("a preview is a number of rows or every one, and another is refused before the file is read", async () => {
+  const bytes = new TextEncoder().encode("a\n1\n2\n3\n");
+  for (const [preview, rows] of [[0, 0], [2, 2], [9, 3], [Infinity, 3], [undefined, 3]]) {
+    const { value } = await call("readCsv", { bytes, preview });
+    assert.deepEqual([value.header, value.preview.length], [["a"], rows], String(preview));
+  }
+  for (const preview of [-1, 0.5, NaN, 2 ** 31, "2"]) assert.equal((await call("readCsv", { bytes, preview })).error?.name, "RangeError", String(preview));
 });
 
 test("a spec may leave out what it does not use, and text or a day that is not whole is refused where it stands", async () => {
@@ -109,12 +127,22 @@ test("a spec may leave out what it does not use, and text or a day that is not w
   const made = await call("prepare", { spec: short });
   assert.equal(made.error, undefined);
   assert.deepEqual(made, await call("prepare", { spec: full }));
-  assert.deepEqual((await call("prepareGeo", { spec: { ...short, population: { geos: [], values: [] }, groups: [] } })).value.table, made.value);
-  assert.equal((await call("prepare", { spec: { sources: sources.slice(0, 1) } })).error?.name, (await call("prepare", { spec: { ...full, sources: sources.slice(0, 1), channels: [], controls: [], mediators: [] } })).error?.name);
+  assert.deepEqual((await call("prepareGeo", { spec: short })).value.table, made.value);
+  const [alone] = sources;
+  const bare = await call("prepare", { spec: { sources: [alone] } });
+  assert.equal(bare.error, undefined);
+  assert.deepEqual(bare, await call("prepare", { spec: { ...full, sources: [alone], channels: [], controls: [], mediators: [] } }));
   const refused = async (changed: object) => (await call("prepare", { spec: { ...short, sources: [{ ...sources[0], ...changed }, ...sources.slice(1)] } })).error;
   const text = await refused({ values: ["1", ...sources[0].values.slice(1)] });
   assert.deepEqual([text.name, text.message], ["TypeError", 'the source "kpi": value 1 is "1", not a number: read text with readNumbers']);
-  for (const day of ["2026-01-05", 20458.5, null]) assert.match((await refused({ days: [day, ...days.slice(1)] })).message, /^the source "kpi": day 1 is /);
+  assert.match((await refused({ values: [3n, ...sources[0].values.slice(1)] })).message, /^the source "kpi": value 1 is 3, /);
+  for (const day of ["2026-01-05", 20458.5, null, NaN, Date.UTC(2026, 0, 5), 20458 + 2 ** 32]) assert.match((await refused({ days: [day, ...days.slice(1)] })).message, /^the source "kpi": day 1 is /);
+  const sale = (first: unknown, last: unknown) => call("prepare", { spec: { ...short, intervals: [{ name: "sale", ranges: [{ first, last }] }] } });
+  assert.equal((await sale(days[1], days[2])).error, undefined);
+  for (const [first, last, day] of [["2026-02-02", days[2], '1 is "2026-02-02"'], [days[1], undefined, "2 is undefined"]]) {
+    assert.equal((await sale(first, last)).error.message, `the interval "sale": day ${day}, not a number of days since 1970-01-01`);
+  }
+  await call("readRows", { bytes: bytesOfRows([{ a: "x" }]) });
   assert.equal((await call("splitValues", { column: 0, values: ["3"] })).error.name, "TypeError");
   assert.equal((await call("split", { column: 0, days: ["2026-01-05"], values: [1] })).error.name, "TypeError");
 });

@@ -41,7 +41,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | --- | --- |
 | `controlCorrelations(kpi, controls)` | which controls are mostly the KPI again |
 | `calendarShares(series, periodsPerYear)` | how much of each series repeats every year |
-| `seasonOverlaps(kpi, variables, periodsPerYear)` | which channels run in the season of the KPI, and will have `seasonal_overlap` |
+| `seasonOverlaps(kpi, variables, periodsPerYear)` | which channels follow the season of the KPI or run in the same weeks every year under it, and will have `seasonal_overlap` |
 | `recurringPeaks(kpi, periodsPerYear)` | the periods of the year in which the KPI peaks every year |
 | `defaultPriors(variable)` | the default priors of a channel |
 | `priorSteps()` | the steps offered for the carryover and the saturation |
@@ -92,7 +92,7 @@ Stops every worker. Calls that wait, and calls made after it, reject with a `Can
 | `nationalSeries(series)`, `nationalFrequency(reach, frequency)` | the country's series from those of the regions |
 | `samplerSettings(options)` | the settings of a run with the defaults filled in, to record them |
 | `decode(bytes, encoding?)`, `detectEncoding(bytes)` | the text of a file, as `readCsv` reads it |
-| `toReport({ table, model, run, options, spans?, reallocation?, forecast?, periods? })` | a run as one JSON object ([Results](results.md#a-json-report)) |
+| `toReport({ table, model, run, options, spans?, reallocation?, forecast?, layers?, periods? })` | a run as one JSON object ([Results](results.md#a-json-report)) |
 | `toCsv(rows)` | CSV that a spreadsheet opens safely |
 
 ## Errors

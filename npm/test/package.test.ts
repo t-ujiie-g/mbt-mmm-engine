@@ -135,7 +135,7 @@ test("sampler settings fill in the defaults and refuse what a run cannot be made
 test("the API page names every export and method, and the guides every flag and refusal", () => {
   const [index, types, api] = [source("npm/src/index.ts"), source("npm/src/types.ts"), source("docs/api.md")];
   const listed = [...index.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1].split(",").map((name: string) => name.trim().replace(/^type /, "")));
-  const declared = [...(index + types).matchAll(/^export (?:interface|type|class|const|function) (\w+)/gm)].map((m) => m[1]);
+  const declared = [...(index + types + source("npm/src/report-types.ts")).matchAll(/^export (?:interface|type|class|const|function) (\w+)/gm)].map((m) => m[1]);
   const methods = [...index.slice(index.indexOf("export class Engine")).matchAll(/^  (?:async )?(\w+)(?:<[^>]*>)?\(/gm)].map((m) => m[1]);
   assert.ok(listed.length > 30 && declared.length > 60 && methods.length > 30);
   assert.deepEqual([...listed, ...declared].filter((name) => !new RegExp(`\\b${name}\\b`).test(api)), []);

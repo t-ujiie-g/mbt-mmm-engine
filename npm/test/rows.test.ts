@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { EngineError } from "../src/client.ts";
+import { LIMITS } from "../src/limits.ts";
 import { bytesOfRows } from "../src/rows.ts";
 
 const text = (rows: object[]) => new TextDecoder().decode(bytesOfRows(rows));
@@ -36,4 +38,23 @@ test("a text at midnight is its day, and one at another time stays as it is", ()
 test("what is no row or no value is refused with its place", () => {
   for (const row of [null, 3, "a", [1]]) assert.throws(() => bytesOfRows([{ a: 1 }, row as any]), { name: "TypeError", message: /row 2 is not an object/ });
   for (const value of [{}, [1], () => 1, Symbol("a")]) assert.throws(() => bytesOfRows([{ a: value }]), { name: "TypeError", message: /"a" of row 1/ });
+});
+
+test("rows past a limit of a file are refused as the file would be, before their text is made", () => {
+  const refusal = (rows: object[]) => {
+    try {
+      bytesOfRows(rows);
+    } catch (error: any) {
+      return error instanceof EngineError && [error.code, error.detail];
+    }
+    return null;
+  };
+  const row = (columns: number) => Object.fromEntries(Array.from({ length: columns }, (_, i) => [`c${i}`, 1]));
+  assert.deepEqual(refusal(new Array(LIMITS.rows).fill({})), ["csv", { kind: "too_many_rows", line: LIMITS.rows + 1 }]);
+  assert.equal(refusal([row(LIMITS.columns)]), null);
+  assert.deepEqual(refusal([{}, row(LIMITS.columns + 1)]), ["csv", { kind: "too_many_columns", line: 3 }]);
+  assert.deepEqual(refusal(new Array(LIMITS.cells / LIMITS.columns + 1).fill(row(LIMITS.columns))), ["csv", { kind: "too_many_cells", line: -1 }]);
+  const long = { a: "x".repeat(LIMITS.fileBytes / 8) };
+  assert.equal(refusal(new Array(7).fill(long)), null);
+  assert.deepEqual(refusal(new Array(8).fill(long)), ["csv", { kind: "too_large", line: -1 }]);
 });

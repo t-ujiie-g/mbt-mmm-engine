@@ -231,7 +231,7 @@ try {
   assert.equal(refused.prepare.detail.kind, "no_kpi");
   assert.deepEqual(refused.model, { name: "EngineError", code: "scale" });
   assert.equal(refused.holdout, null);
-  assert.deepEqual(refused.dropped, { name: "EngineError", code: "input" });
+  assert.deepEqual(refused.dropped, { name: "RangeError", code: undefined });
   assert.equal(refused.tooLarge, true);
   assert.ok(refused.split.names.length >= 2);
   assert.ok(refused.split.series.every((n) => n === refused.split.days));

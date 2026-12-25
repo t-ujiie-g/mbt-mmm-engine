@@ -31,6 +31,7 @@ export interface LayeredGroup {
   name: string;
   roi: Summary;
   label: Level;
+  flags: Flag[];
   mediaRoi: Summary;
   /** Whether two of its media trade off: then `mediaRoi` is what the media run can say of them. */
   tradesOff: boolean;
@@ -158,6 +159,7 @@ export function layered(media: Results, groups: Results, grouping: Grouping): La
       name,
       roi: groups.channels[g].roi,
       label: groups.channels[g].reliability.label,
+      flags: [...groups.channels[g].reliability.flags],
       mediaRoi: mediaLayers.groups[g],
       tradesOff: trading.has(g),
     })),

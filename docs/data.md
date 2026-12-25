@@ -41,7 +41,7 @@ async function sourcesOfColumns(engine: Engine, roles: Record<string, Role>): Pr
 - **Encoding and delimiter** are detected (UTF-8, UTF-16 with a byte-order mark, Shift_JIS; comma, tab, semicolon) and can be given: `readCsv(bytes, { encoding: "shift_jis", delimiter: "\t" })`.
 - **Dates** are days (`2026-01-05`, `2026/1/5`, `20260105`, `2026年1月5日`) or months (`2026-01`). `granularity` is `day`, `week` or `month`, and null when a cell is not a date or the column mixes days and months. Days are counted from 1970-01-01: `new Date(day * 86_400_000)`.
 - **Numbers** may have thousands separators, a currency sign, `%` or `円`. A cell that is not a number is counted in `badCount`, never read as 0; `badRows` has the first 20 of the rows, the first data row being 1. A blank cell is NaN and is not counted.
-- `preview` of `readCsv` gives the first rows as text, for a screen that asks for the role of each column.
+- `preview` gives the first rows as text (20 unless told, `Infinity` for all), for a screen that asks for the role of each column.
 
 ## Rows of JSON, Excel and other formats
 
@@ -57,6 +57,7 @@ export async function sourcesOfRows(engine: Engine, rows: object[], roles: Recor
 - A value is text, read as a cell of a file is, a number, a boolean (1 or 0) or a `Date`. `null`, `undefined`, `NaN` and a name that a row does not have are blank.
 - A `Date` is a day: that of UTC when it is midnight there, else that of the machine's own time zone. A text with a time other than 0:00 is not a date, so convert a time stamp to the day it means first.
 - An object or a list as a value is a `TypeError`: flatten nested JSON first.
+- The limits are those of a file (`LIMITS`), and a refusal has the same `code` and `detail`.
 
 **Excel, Parquet and other formats** are not read by this package, which has no dependencies. Any library that gives rows as objects will do. With [SheetJS](https://docs.sheetjs.com/), for instance:
 

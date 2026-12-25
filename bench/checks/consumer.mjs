@@ -86,7 +86,7 @@ function inNode() {
 
 // Every function of the guides, on the synthetic files.
 const GUIDED = `import { readFile } from "node:fs/promises";
-import { Engine, modelOf } from "mbt-mmm";
+import { Engine, modelOf, toReport } from "mbt-mmm";
 import * as data from "./data.ts";
 import * as models from "./model.ts";
 import * as results from "./results.ts";
@@ -104,6 +104,7 @@ const counted = await models.countModel(engine, table);
 const model = await models.withSearchPrior(engine, modelOf(table));
 const progress = [];
 const run = await models.sampled(engine, model, sampler, (share) => progress.push(share));
+const layers = await models.byGroup(engine, model, models.grouping, sampler);
 const found = {
   campaigns: campaigns.map((c) => c.name),
   why,
@@ -113,7 +114,8 @@ const found = {
   counted: counted.channels.map((c) => c.priors?.roiMu ?? null),
   done: progress.at(-1),
   errors: await models.errors(engine, model, run, sampler),
-  layers: await models.byGroup(engine, model, models.grouping, sampler),
+  layers,
+  grouped: toReport({ table, model, run, options: sampler, layers, periods: false }),
   sentences: run.results.channels.map(results.sentence),
   months: await results.monthly(engine, table, model, run),
   csv: results.table(run.results),
@@ -135,6 +137,8 @@ function guides() {
   assert.deepEqual(found.rows[0], found.rows[1]);
   const { channels, periods, spans, reallocation } = found.report;
   assert.deepEqual([channels.length, periods.length, spans.length, reallocation.channels.length], [4, 156, 36, 4]);
+  assert.deepEqual(found.grouped.groups.map((g) => g.channels.length), [1, 2]);
+  assert.deepEqual(found.grouped.channels.map((c) => c.label), found.layers.media.map((m) => m.label));
   assert.deepEqual(found.counted.map((mu) => mu !== null), [true, true, true, false]);
   assert.deepEqual([found.done, found.layers.groups.length, found.layers.media.length, found.sentences.length], [1, 2, 4, 4]);
   assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);

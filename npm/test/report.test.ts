@@ -4,7 +4,9 @@ import { startAfter } from "../src/days.ts";
 import { FLAG_EXPLANATIONS } from "../src/explanations.ts";
 import { modelOf } from "../src/model.ts";
 import { toReport } from "../src/report.ts";
-import type { PreparedGeoTable, ReportInput } from "../src/types.ts";
+import type { Layered } from "../src/layers.ts";
+import type { ReportInput } from "../src/report-types.ts";
+import type { PreparedGeoTable } from "../src/types.ts";
 import { ENGINE_VERSION } from "../src/version.ts";
 
 const s = (v: number) => ({ mean: v, q05: v - 1, q50: v, q95: v + 1 });
@@ -61,6 +63,7 @@ test("a report names, dates and labels what a run gives, with the country's seri
   assert.deepEqual([search.name, search.label, search.flags, search.spend], ["search", "low", ["wide_interval", "season_unchecked"], 21]);
   assert.deepEqual(search.responseCurve, [{ multiplier: 0, spend: 0, contribution: e(0) }, { multiplier: 2, spend: 42, contribution: e(10) }]);
   assert.deepEqual([search.parts!.direct.contribution, search.parts!.mediators.map((m) => [m.name, m.label, m.contribution])], [e(3), [["visits", "medium", e(4)]]]);
+  assert.deepEqual([report.groups, search.group, search.tradesOffWith], [[], null, null]);
   assert.deepEqual([posts.spend, posts.roi, posts.marginalRoi, posts.parts], [0, null, null, null]);
   assert.deepEqual(report.mediators, [{ name: "visits", label: "high", flags: [], own: e(3) }]);
   assert.deepEqual(report.periods[1], {
@@ -79,7 +82,7 @@ test("a report names, dates and labels what a run gives, with the country's seri
 test("a report holds the spans, the reallocation and the forecast it is given, a channel a part does not reach left out", () => {
   const spans = [{ span: { name: "2026", first: 1, periods: 2 }, kpi: 55, baseline: s(5), spend: [16, 0], mediators: [{ own: s(2), label: "high" }], channels: [{ contribution: s(11), roi: s(3) }, { contribution: s(17), roi: NONE }] }] as any;
   const moved = { spendBefore: 21, spendAfter: 20, contributionBefore: s(1), contributionAfter: s(2), roiAfter: s(3) };
-  const reallocation = { budget: 21, uplift: s(1), totalBefore: s(2), totalAfter: s(3), channels: [moved, { ...moved, roiAfter: NONE }] } as any;
+  const reallocation = { budget: 21, uplift: s(1), totalBefore: s(2), totalAfter: s(3), channels: [{ name: "search", ...moved }, { name: "posts", ...moved, roiAfter: NONE }] } as any;
   const forecast = { expected: [s(1), s(2)], predicted: null, baseline: [s(3), s(4)], contributions: [[s(5), s(6)], [s(7), s(8)]], own: [[s(9), s(10)]], expectedTotal: s(3), predictedTotal: null, uplift: s(1), channelTotals: [s(11), s(15)] } as any;
   const report = toReport({ ...input, spans, reallocation, forecast });
   assert.deepEqual(report.spans, [{
@@ -107,16 +110,42 @@ test("a report holds the spans, the reallocation and the forecast it is given, a
   assert.deepEqual(toReport({ ...input, run: unreached }).channels[0].parts!.mediators, []);
 });
 
+test("a report of a grouped analysis has the labels the layers lowered, in every part, and the groups", () => {
+  const medium = { roi: s(2), correlation: -0.8 };
+  const layers: Layered = {
+    all: { roi: s(9), label: "medium" },
+    groups: [{ name: "demand", roi: s(4), label: "low", flags: ["collinear"], mediaRoi: s(3), tradesOff: true }],
+    media: [
+      { name: "search", group: 0, label: "low", ownLabel: "high", flags: ["trades_off"], partner: 1, ...medium },
+      { name: "posts", group: -1, label: "medium", ownLabel: "medium", flags: [], partner: -1, ...medium },
+    ],
+  };
+  const high = structuredClone(run) as any;
+  Object.assign(high.results.channels[0], { reliability: { label: "high", flags: [] }, parts: null });
+  const report = toReport({ ...input, run: high, layers });
+  assert.deepEqual(report.channels.map((c) => [c.label, c.flags, c.group, c.tradesOffWith]), [["low", ["trades_off"], "demand", "posts"], ["medium", [], null, null]]);
+  assert.deepEqual(report.periods[0].channels.map((c) => c.label), ["low", "medium"]);
+  assert.deepEqual([report.total.roi, report.total.label], [e(9), "medium"]);
+  assert.deepEqual(report.groups, [{ name: "demand", label: "low", flags: ["collinear"], channels: ["search"], spend: 21, roi: e(4), channelsRoi: e(3) }]);
+  assert.deepEqual(report.explanations.map((x) => x.code), ["season_unchecked", "trades_off", "collinear"]);
+  assert.throws(() => toReport({ ...input, layers: { ...layers, media: [...layers.media].reverse() } }), { name: "RangeError", message: /layers of different/ });
+});
+
 test("a report of what does not belong together is refused", () => {
   const { model } = input;
+  const span = { span: { name: "", first: 1, periods: 2 }, channels: [{}, {}], mediators: [{}] };
   const cases: [Partial<ReportInput>, RegExp][] = [
     [{ table: { ...table, starts: table.starts.slice(1) } as any }, /different periods/],
     [{ table: { ...table, controls: [] } as any }, /different controls/],
     [{ model: { ...model, channels: [...model.channels].reverse() } as any }, /model and a run of different channels/],
     [{ model: { ...model, channels: model.channels.slice(1) } as any }, /model and a run of different channels/],
-    [{ spans: [{ channels: [] }] as any }, /spans of different/],
-    [{ reallocation: { channels: [] } as any }, /reallocation of different/],
-    [{ forecast: { channelTotals: [] } as any }, /forecast of different/],
+    [{ model: { ...model, mediators: [] } as any }, /different mediators/],
+    [{ spans: [{ ...span, channels: [{}] }] as any }, /spans of different/],
+    [{ spans: [{ ...span, mediators: [] }] as any }, /spans of different/],
+    [{ spans: [{ ...span, span: { name: "", first: 2, periods: 2 } }] as any }, /spans of different/],
+    [{ reallocation: { channels: [{ name: "posts" }, { name: "search" }] } as any }, /reallocation of different/],
+    [{ forecast: { channelTotals: [s(1)], own: [[]] } as any }, /forecast of different/],
+    [{ forecast: { channelTotals: [s(1), s(1)], own: [] } as any }, /forecast of different/],
   ];
   for (const [changed, message] of cases) assert.throws(() => toReport({ ...input, ...changed }), { name: "RangeError", message });
   assert.throws(() => toReport({ ...input, options: { seed: -1 } }), RangeError);

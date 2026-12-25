@@ -6,12 +6,21 @@ import { Packer, Unpacker, writeBytes } from "./host.mjs";
 
 // The data rows `readCsv` returns as text when it is not told.
 export const CSV_PREVIEW_ROWS = 20;
+const MAX_I32 = 2 ** 31 - 1;
+
+// `preview` as a count of rows an export takes, Infinity being every row.
+function rowsShown(preview) {
+  if (preview === Infinity) return MAX_I32 - 1;
+  if (!Number.isInteger(preview) || preview < 0 || preview >= MAX_I32) throw new RangeError(`preview is a whole number of rows or Infinity, not ${preview}`);
+  return preview;
+}
 
 // Reads `bytes` (UTF-8) as CSV and keeps it; returns its shape, header and first `preview` rows.
 export function readCsv(e, utf8, delimiter = null, preview = CSV_PREVIEW_ROWS) {
+  const shownRows = rowsShown(preview);
   writeBytes(e, utf8);
   const [d, rows, columns, skippedLines, paddedRows, trimmedRows] = f64s(e, e.mmm_read_csv(delimiter === null ? 0 : delimiter.codePointAt(0)));
-  const u = new Unpacker(bytes(e, e.mmm_csv_rows(0, preview + 1)));
+  const u = new Unpacker(bytes(e, e.mmm_csv_rows(0, shownRows + 1)));
   const shown = u.list((row) => row.list((cell) => cell.string()));
   return { delimiter: String.fromCodePoint(d), rows, columns, skippedLines, paddedRows, trimmedRows, header: shown[0], preview: shown.slice(1) };
 }
@@ -50,19 +59,22 @@ function packPairs(p, pairs) {
   return p;
 }
 
+// A refused value as a message shows it: text in quotes, so that "3" is told from 3.
+const shownValue = (v) => (typeof v === "string" ? JSON.stringify(v) : String(v));
+
 // `values` as numbers, a blank NaN. Text would become a blank or a number unseen, so it is refused.
 function numbers(values, what) {
   return Array.from(values, (v, i) => {
     if (v === null || v === undefined) return NaN;
-    if (typeof v !== "number") throw new TypeError(`${what}: value ${i + 1} is ${JSON.stringify(v)}, not a number: read text with readNumbers`);
+    if (typeof v !== "number") throw new TypeError(`${what}: value ${i + 1} is ${shownValue(v)}, not a number: read text with readNumbers`);
     return v;
   });
 }
 
-// `days` as whole days since 1970-01-01.
+// `days` as whole days since 1970-01-01. Milliseconds are past an i32 and would wrap to other days.
 function wholeDays(days, what) {
   return Array.from(days, (d, i) => {
-    if (!Number.isInteger(d)) throw new TypeError(`${what}: day ${i + 1} is ${JSON.stringify(d)}, not a number of days since 1970-01-01: read dates with readDates`);
+    if (!Number.isInteger(d) || Math.abs(d) > MAX_I32) throw new TypeError(`${what}: day ${i + 1} is ${shownValue(d)}, not a number of days since 1970-01-01`);
     return d;
   });
 }
@@ -136,7 +148,7 @@ function putSpec(p, spec) {
   p.i32(intervals.length);
   for (const i of intervals) {
     p.string(i.name).i32(i.ranges.length);
-    i.ranges.forEach(({ first, last }) => p.i32(first).i32(last));
+    for (const { first, last } of i.ranges) wholeDays([first, last], `the interval "${i.name}"`).forEach((day) => p.i32(day));
   }
   p.flag(spec.kpiOutcome === true);
   p.flag(spec.daily === true);
@@ -151,8 +163,9 @@ export function packGeoSpec(spec) {
     p.flag(geos != null);
     if (geos != null) p.strings(geos.names).i32s(geos.index);
   }
-  p.strings(spec.population.geos).f64s(numbers(spec.population.values, "the population"));
-  packPairs(p, spec.groups);
+  const { geos, values } = spec.population ?? { geos: [], values: [] };
+  p.strings(geos).f64s(numbers(values, "the population"));
+  packPairs(p, spec.groups ?? []);
   p.flag(spec.country === true);
   return p.bytes();
 }
