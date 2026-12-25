@@ -1,0 +1,4923 @@
+{
+ "measured": "2026-12-25",
+ "engine_commit": "f4e9cec",
+ "sampler": {
+  "chains": 4,
+  "warmup": 1000,
+  "draws": 2000,
+  "targetAccept": 0.99,
+  "seed": 1
+ },
+ "trial_seeds": [
+  10,
+  14
+ ],
+ "definitions": {
+  "missed": "the true ROI is outside the 90% interval",
+  "wrong": "missed, or the median more than 50% from the true ROI",
+  "right": "not missed, and the median within 25% of the true ROI",
+  "wrong_among_high": "of the channels labelled high, the share that is wrong",
+  "wrong_among_high_or_medium": "of the channels labelled high or medium, the share that is wrong",
+  "right_not_high": "of the channels that are right, the share not labelled high"
+ },
+ "trials": 70,
+ "all": {
+  "channels": 210,
+  "labels": {
+   "high": 34,
+   "medium": 5,
+   "low": 171
+  },
+  "missed": 103,
+  "wrong": 136,
+  "right": 47,
+  "wrong_among_high": 0.029,
+  "wrong_among_high_or_medium": 0.103,
+  "right_not_high": 0.362
+ },
+ "by_effect": {
+  "large": {
+   "channels": 105,
+   "labels": {
+    "high": 34,
+    "medium": 2,
+    "low": 69
+   },
+   "missed": 21,
+   "wrong": 38,
+   "right": 44,
+   "wrong_among_high": 0.029,
+   "wrong_among_high_or_medium": 0.028,
+   "right_not_high": 0.318
+  },
+  "small": {
+   "channels": 105,
+   "labels": {
+    "high": 0,
+    "medium": 3,
+    "low": 102
+   },
+   "missed": 82,
+   "wrong": 98,
+   "right": 3,
+   "wrong_among_high": null,
+   "wrong_among_high_or_medium": 1,
+   "right_not_high": 1
+  }
+ },
+ "by_type": {
+  "seasonal_spend": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 5,
+     "medium": 0,
+     "low": 10
+    },
+    "missed": 6,
+    "wrong": 8,
+    "right": 7,
+    "wrong_among_high": 0,
+    "wrong_among_high_or_medium": 0,
+    "right_not_high": 0.286
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 12,
+    "wrong": 15,
+    "right": 0,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": null
+   }
+  },
+  "seasonal_flat": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 4,
+     "medium": 1,
+     "low": 10
+    },
+    "missed": 2,
+    "wrong": 8,
+    "right": 5,
+    "wrong_among_high": 0,
+    "wrong_among_high_or_medium": 0,
+    "right_not_high": 0.2
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 11,
+    "wrong": 15,
+    "right": 0,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": null
+   }
+  },
+  "no_season": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 9,
+     "medium": 1,
+     "low": 5
+    },
+    "missed": 0,
+    "wrong": 2,
+    "right": 10,
+    "wrong_among_high": 0,
+    "wrong_among_high_or_medium": 0,
+    "right_not_high": 0.3
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 5,
+    "wrong": 11,
+    "right": 2,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": 1
+   }
+  },
+  "growing": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 10,
+     "medium": 0,
+     "low": 5
+    },
+    "missed": 0,
+    "wrong": 1,
+    "right": 10,
+    "wrong_among_high": 0,
+    "wrong_among_high_or_medium": 0,
+    "right_not_high": 0.1
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 3,
+     "low": 12
+    },
+    "missed": 9,
+    "wrong": 12,
+    "right": 1,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": 1,
+    "right_not_high": 1
+   }
+  },
+  "short": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 8,
+    "wrong": 11,
+    "right": 1,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": 1
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 15,
+    "wrong": 15,
+    "right": 0,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": null
+   }
+  },
+  "monthly": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 0,
+    "wrong": 0,
+    "right": 5,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": 1
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 15,
+    "wrong": 15,
+    "right": 0,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": null
+   }
+  },
+  "count": {
+   "large": {
+    "channels": 15,
+    "labels": {
+     "high": 6,
+     "medium": 0,
+     "low": 9
+    },
+    "missed": 5,
+    "wrong": 8,
+    "right": 6,
+    "wrong_among_high": 0.167,
+    "wrong_among_high_or_medium": 0.167,
+    "right_not_high": 0.167
+   },
+   "small": {
+    "channels": 15,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 15
+    },
+    "missed": 15,
+    "wrong": 15,
+    "right": 0,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": null
+   }
+  }
+ },
+ "runs": [
+  {
+   "name": "seasonal_spend_large_10",
+   "kind": "seasonal_spend",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6990286035759088,
+    "estimated": 0.40783653906377504
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.653283757949798,
+     "roi": {
+      "q05": 3.3797597613085304,
+      "q50": 4.051648172810275,
+      "q95": 4.887091349099126
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.7688558386331978,
+     "roi": {
+      "q05": 2.893497564791416,
+      "q50": 7.321428506421817,
+      "q95": 14.897659137101462
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0613135031799197,
+     "roi": {
+      "q05": 0.7084593062293325,
+      "q50": 0.9424814023897615,
+      "q95": 1.1819389905376476
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_large_11",
+   "kind": "seasonal_spend",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.699297610012933,
+    "estimated": 0.5003817537868531
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.753914638381898,
+     "roi": {
+      "q05": 4.304929465766744,
+      "q50": 4.995763245077914,
+      "q95": 5.852782801278322
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8359430922545976,
+     "roi": {
+      "q05": 0.5118762210281084,
+      "q50": 2.0377440569661793,
+      "q95": 5.32490086481485
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1015658553527587,
+     "roi": {
+      "q05": 0.8512010686012031,
+      "q50": 1.052930425835862,
+      "q95": 1.2513048031495486
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_large_12",
+   "kind": "seasonal_spend",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6997485033040363,
+    "estimated": 0.554319177525103
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.6621797148568986,
+     "roi": {
+      "q05": 3.4886499274331184,
+      "q50": 4.104412964148368,
+      "q95": 4.87708686173034
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.774786476571266,
+     "roi": {
+      "q05": 0.44231180290042277,
+      "q50": 2.0442397745844936,
+      "q95": 6.502243549899626
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.064871885942759,
+     "roi": {
+      "q05": 0.8226763120271006,
+      "q50": 1.0419376973457573,
+      "q95": 1.2689840164671586
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_large_13",
+   "kind": "seasonal_spend",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7005854558943647,
+    "estimated": 0.4474474606802228
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.8124829305591934,
+     "roi": {
+      "q05": 4.3878987812264825,
+      "q50": 5.246422744595945,
+      "q95": 6.297425925394492
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8749886203727961,
+     "roi": {
+      "q05": 0.6567707028628547,
+      "q50": 3.4169874778037297,
+      "q95": 9.621501461472947
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1249931722236777,
+     "roi": {
+      "q05": 0.8163908824049968,
+      "q50": 1.0716472268223332,
+      "q95": 1.326269408072371
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_large_14",
+   "kind": "seasonal_spend",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6982761716775401,
+    "estimated": 0.4356972106754663
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.7070443011038163,
+     "roi": {
+      "q05": 3.967925189383625,
+      "q50": 4.725167903744128,
+      "q95": 5.663677146883722
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8046962007358751,
+     "roi": {
+      "q05": 1.2876905756424433,
+      "q50": 4.501338913035108,
+      "q95": 10.608857515440365
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0828177204415257,
+     "roi": {
+      "q05": 0.9746806510760077,
+      "q50": 1.2153298363807417,
+      "q95": 1.4498125402162418
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_small_10",
+   "kind": "seasonal_spend",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699758369291642,
+    "estimated": 0.4813188385636984
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.18972338594604643,
+     "roi": {
+      "q05": 3.2738099281531348,
+      "q50": 3.8391019856698465,
+      "q95": 4.541154558829342
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12648225729736412,
+     "roi": {
+      "q05": 0.30186371485943925,
+      "q50": 1.1310165665135314,
+      "q95": 3.5300359456906163
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07588935437841844,
+     "roi": {
+      "q05": 0.06480485289723369,
+      "q50": 0.151268721844451,
+      "q95": 0.2832614322667443
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_small_11",
+   "kind": "seasonal_spend",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9698322490735847,
+    "estimated": 0.4523391984753126
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19191549561605523,
+     "roi": {
+      "q05": 2.73514198891209,
+      "q50": 3.5223643264214477,
+      "q95": 4.562140043269582
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12794366374403676,
+     "roi": {
+      "q05": 0.47686378076462704,
+      "q50": 2.5087568802522027,
+      "q95": 8.148897350663082
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.0767661982464221,
+     "roi": {
+      "q05": 0.10884902381466163,
+      "q50": 0.2456687059800241,
+      "q95": 0.43817153229306127
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_small_12",
+   "kind": "seasonal_spend",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699542816741691,
+    "estimated": 0.5567873085029245
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.1949784283471021,
+     "roi": {
+      "q05": 2.6490720992050565,
+      "q50": 3.30232391167247,
+      "q95": 4.085905509634073
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.1299856188980679,
+     "roi": {
+      "q05": 0.2868680969981261,
+      "q50": 1.168780495956867,
+      "q95": 3.7862697692863563
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07799137133884082,
+     "roi": {
+      "q05": 0.07190401166319738,
+      "q50": 0.16751072067153794,
+      "q95": 0.32296585443657627
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_small_13",
+   "kind": "seasonal_spend",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9700621727419514,
+    "estimated": 0.550373602928862
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19133396460023816,
+     "roi": {
+      "q05": 2.577069359589902,
+      "q50": 3.1808139277750493,
+      "q95": 3.8865454816391876
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.1275559764001588,
+     "roi": {
+      "q05": 0.3702053514964868,
+      "q50": 1.5239701511798311,
+      "q95": 4.408792827869121
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07653358584009531,
+     "roi": {
+      "q05": 0.06643084927308604,
+      "q50": 0.1549184868147989,
+      "q95": 0.28326906032719557
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_spend_small_14",
+   "kind": "seasonal_spend",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 2
+   },
+   "baseline_share": {
+    "true": 0.9699930447063582,
+    "estimated": 0.4451511986898944
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.191528706907681,
+     "roi": {
+      "q05": 3.109038947187689,
+      "q50": 3.8150136507150556,
+      "q95": 4.748599987216264
+     },
+     "label": "low",
+     "flags": [
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12768580460512077,
+     "roi": {
+      "q05": 0.44563913604766814,
+      "q50": 1.9545895464731657,
+      "q95": 5.601886166623355
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07661148276307236,
+     "roi": {
+      "q05": 0.08281046428148131,
+      "q50": 0.1972262960087941,
+      "q95": 0.37624869777103503
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "divergent_transitions",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_large_10",
+   "kind": "seasonal_flat",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6988727409923191,
+    "estimated": 0.8542770638374777
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.3635343672584526,
+     "roi": {
+      "q05": 0.27335868485149367,
+      "q50": 1.0822262860597949,
+      "q95": 3.259194354801534
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.2423562448389682,
+     "roi": {
+      "q05": 0.24356109098710277,
+      "q50": 1.0291799703582454,
+      "q95": 3.8535336795708663
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.3454137469033804,
+     "roi": {
+      "q05": 0.818563600366221,
+      "q50": 1.2005682629433276,
+      "q95": 1.6150199399695793
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_large_11",
+   "kind": "seasonal_flat",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7004087280351388,
+    "estimated": 0.7922516482530432
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.357472416017664,
+     "roi": {
+      "q05": 0.576593435293052,
+      "q50": 2.105188643073049,
+      "q95": 4.752578217659002
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.238314944011777,
+     "roi": {
+      "q05": 0.2456764965460378,
+      "q50": 0.9865372967466577,
+      "q95": 3.742579216796352
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.3429889664070649,
+     "roi": {
+      "q05": 0.8051600505654324,
+      "q50": 1.1850418857974634,
+      "q95": 1.578173216160247
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_large_12",
+   "kind": "seasonal_flat",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7001318710328569,
+    "estimated": 0.8784205302904712
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.3181097032809497,
+     "roi": {
+      "q05": 0.2181955625189349,
+      "q50": 0.8197478387545292,
+      "q95": 2.481955390856711
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.212073135520631,
+     "roi": {
+      "q05": 0.23668694249359618,
+      "q50": 0.9280368937809501,
+      "q95": 3.308771705724113
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.3272438813123797,
+     "roi": {
+      "q05": 0.8802430170236047,
+      "q50": 1.2797507659797702,
+      "q95": 1.7233797870118586
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_large_13",
+   "kind": "seasonal_flat",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 1
+   },
+   "baseline_share": {
+    "true": 0.7002078292443967,
+    "estimated": 0.8074467202706296
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.2785515162316585,
+     "roi": {
+      "q05": 0.43523759628260333,
+      "q50": 1.8078042131935423,
+      "q95": 4.614938476994212
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.185701010821105,
+     "roi": {
+      "q05": 0.22970129669206701,
+      "q50": 0.8795853109268559,
+      "q95": 3.1352013543218153
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.3114206064926628,
+     "roi": {
+      "q05": 0.8053993736712752,
+      "q50": 1.167022333634765,
+      "q95": 1.5668952383378252
+     },
+     "label": "medium",
+     "flags": [
+      "divergent_transitions"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_large_14",
+   "kind": "seasonal_flat",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7008619361304069,
+    "estimated": 0.8206398818703099
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.374918734176731,
+     "roi": {
+      "q05": 0.36606696301900205,
+      "q50": 1.62056844337258,
+      "q95": 4.598495186945721
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.2499458227844875,
+     "roi": {
+      "q05": 0.24433090490364548,
+      "q50": 0.9136896288851876,
+      "q95": 3.2382537669624645
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.3499674936706925,
+     "roi": {
+      "q05": 0.840267244187399,
+      "q50": 1.2252408878377055,
+      "q95": 1.6435467811764328
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_small_10",
+   "kind": "seasonal_flat",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699695170578047,
+    "estimated": 0.8750563710796091
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.2434396667342447,
+     "roi": {
+      "q05": 0.18850547153127273,
+      "q50": 0.6769631510634404,
+      "q95": 2.0812646605064593
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.16229311115616318,
+     "roi": {
+      "q05": 0.22342292319161236,
+      "q50": 0.8551236710920769,
+      "q95": 3.228707814952207
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.09737586669369784,
+     "roi": {
+      "q05": 0.10723390867024778,
+      "q50": 0.26653998972471515,
+      "q95": 0.5397863552033458
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_small_11",
+   "kind": "seasonal_flat",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 7
+   },
+   "baseline_share": {
+    "true": 0.9701479366479332,
+    "estimated": 0.838246560873687
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.24676052199672038,
+     "roi": {
+      "q05": 0.256248573958911,
+      "q50": 0.9962688714759267,
+      "q95": 3.0784542341598864
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.16450701466448023,
+     "roi": {
+      "q05": 0.22207584660969534,
+      "q50": 0.8763064097818714,
+      "q95": 3.446534843157683
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.09870420879868816,
+     "roi": {
+      "q05": 0.11045129007986196,
+      "q50": 0.28884298642589745,
+      "q95": 0.5845985244576987
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "divergent_transitions",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_small_12",
+   "kind": "seasonal_flat",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 2
+   },
+   "baseline_share": {
+    "true": 0.9701043526214601,
+    "estimated": 0.864029763178908
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.2379082580893811,
+     "roi": {
+      "q05": 0.20814362579232065,
+      "q50": 0.7678680175716125,
+      "q95": 2.2899801682249614
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.1586055053929207,
+     "roi": {
+      "q05": 0.22032928703470372,
+      "q50": 0.8409965213495483,
+      "q95": 2.9910401048624333
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.09516330323575242,
+     "roi": {
+      "q05": 0.10085479821819958,
+      "q50": 0.25494656875060756,
+      "q95": 0.5093004604672898
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "divergent_transitions",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_small_13",
+   "kind": "seasonal_flat",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 5
+   },
+   "baseline_share": {
+    "true": 0.9699709447940906,
+    "estimated": 0.8644128475767536
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.23808302069908804,
+     "roi": {
+      "q05": 0.20941890176520314,
+      "q50": 0.7363559583529835,
+      "q95": 2.1167590676007952
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.15872201379939194,
+     "roi": {
+      "q05": 0.22097864439883108,
+      "q50": 0.9053176261947766,
+      "q95": 3.6476841927821644
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.09523320827963515,
+     "roi": {
+      "q05": 0.10552707057188956,
+      "q50": 0.2772466732214137,
+      "q95": 0.5664346886160265
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "divergent_transitions",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "seasonal_flat_small_14",
+   "kind": "seasonal_flat",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [
+     "divergent_transitions"
+    ],
+    "divergent": 12
+   },
+   "baseline_share": {
+    "true": 0.9700829094581568,
+    "estimated": 0.8490836145023577
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.23935708049083346,
+     "roi": {
+      "q05": 0.23479989080449382,
+      "q50": 0.8517545464400215,
+      "q95": 2.6819684657103666
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.159571386993889,
+     "roi": {
+      "q05": 0.2407521452305984,
+      "q50": 0.9283666956255776,
+      "q95": 3.3913212535248567
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "divergent_transitions",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.0957428321963334,
+     "roi": {
+      "q05": 0.10205209943374349,
+      "q50": 0.2530124952840153,
+      "q95": 0.5192509963296192
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "divergent_transitions",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "no_season_large_10",
+   "kind": "no_season",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7000160414498862,
+    "estimated": 0.7632976548446146
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.9091729596733025,
+     "roi": {
+      "q05": 1.3005101772786565,
+      "q50": 2.0008945980633235,
+      "q95": 3.198980915507143
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.9394486397821995,
+     "roi": {
+      "q05": 0.5018332499406833,
+      "q50": 1.6730633399908779,
+      "q95": 4.0417145878638125
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1636691838693203,
+     "roi": {
+      "q05": 1.0616784925283125,
+      "q50": 1.169669902640073,
+      "q95": 1.2799016834984678
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_large_11",
+   "kind": "no_season",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6999934671654358,
+    "estimated": 0.7599434359639827
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.105188210831824,
+     "roi": {
+      "q05": 1.389451361515223,
+      "q50": 2.247679439674232,
+      "q95": 3.521361517021358
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.070125473887881,
+     "roi": {
+      "q05": 0.5184964094798707,
+      "q50": 1.6605131112781024,
+      "q95": 3.6882915961915006
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.242075284332729,
+     "roi": {
+      "q05": 1.182034242299001,
+      "q50": 1.2820675266934893,
+      "q95": 1.38476726449085
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_large_12",
+   "kind": "no_season",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6993814851137888,
+    "estimated": 0.7899243706921857
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.984204148334533,
+     "roi": {
+      "q05": 1.1040787681760236,
+      "q50": 2.0027390961127445,
+      "q95": 3.374748161565118
+     },
+     "label": "medium",
+     "flags": [
+      "moderate_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.9894694322230224,
+     "roi": {
+      "q05": 0.23410153922241964,
+      "q50": 0.8317638063353565,
+      "q95": 2.7325911486331607
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.193681659333814,
+     "roi": {
+      "q05": 1.1101394719345914,
+      "q50": 1.207686230764336,
+      "q95": 1.3058704945140298
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_large_13",
+   "kind": "no_season",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6993880137329574,
+    "estimated": 0.7247666046907947
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.0635185751953915,
+     "roi": {
+      "q05": 1.9356260717159706,
+      "q50": 2.663335471855834,
+      "q95": 3.7569361556098553
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.0423457167969263,
+     "roi": {
+      "q05": 0.5770509202815036,
+      "q50": 1.7739903630209086,
+      "q95": 3.857907631227754
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.2254074300781566,
+     "roi": {
+      "q05": 1.1886922140175522,
+      "q50": 1.2874270779258343,
+      "q95": 1.3853474812189952
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_large_14",
+   "kind": "no_season",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6997366324561258,
+    "estimated": 0.7619796431529615
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.055535187739087,
+     "roi": {
+      "q05": 1.7231864739091185,
+      "q50": 2.463689876441947,
+      "q95": 3.5199608953268626
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.037023458492726,
+     "roi": {
+      "q05": 0.2894002665230414,
+      "q50": 0.9978090574193581,
+      "q95": 2.768443953871268
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.2222140750956356,
+     "roi": {
+      "q05": 1.0911241510768903,
+      "q50": 1.194410140051112,
+      "q95": 1.297335810956303
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_small_10",
+   "kind": "no_season",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699531894382202,
+    "estimated": 0.9186434347923308
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.21945769968516343,
+     "roi": {
+      "q05": 0.1435714791141634,
+      "q50": 0.42181579072870046,
+      "q95": 1.0207787436907518
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14630513312344232,
+     "roi": {
+      "q05": 0.1887622056130073,
+      "q50": 0.6313098933687452,
+      "q95": 1.7346015781158128
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08778307987406543,
+     "roi": {
+      "q05": 0.06306636572310709,
+      "q50": 0.13122626026345616,
+      "q95": 0.22202741377837248
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "no_season_small_11",
+   "kind": "no_season",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.970059660674734,
+    "estimated": 0.9188160820587145
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.2175375960233494,
+     "roi": {
+      "q05": 0.15936299691567807,
+      "q50": 0.4469028924306908,
+      "q95": 0.9831275275042328
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14502506401556634,
+     "roi": {
+      "q05": 0.18002361245935564,
+      "q50": 0.5952970835933354,
+      "q95": 1.761788248165837
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08701503840933973,
+     "roi": {
+      "q05": 0.06554277025379672,
+      "q50": 0.1279011220902194,
+      "q95": 0.21180321387232307
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "no_season_small_12",
+   "kind": "no_season",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699230908368608,
+    "estimated": 0.9276380834855189
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.21797160859809234,
+     "roi": {
+      "q05": 0.13191824318673018,
+      "q50": 0.38435866144826086,
+      "q95": 0.8898478642019597
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.1453144057320616,
+     "roi": {
+      "q05": 0.17373864596466485,
+      "q50": 0.5606421999291525,
+      "q95": 1.5950397453342706
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08718864343923702,
+     "roi": {
+      "q05": 0.0526330409330537,
+      "q50": 0.10541883152293305,
+      "q95": 0.18030464798250592
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "no_season_small_13",
+   "kind": "no_season",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699769425035438,
+    "estimated": 0.9191765102894572
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.22464765534510894,
+     "roi": {
+      "q05": 0.14329471859113163,
+      "q50": 0.4257365257396666,
+      "q95": 1.009697964296995
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14976510356340597,
+     "roi": {
+      "q05": 0.17872614855750055,
+      "q50": 0.6240267752292397,
+      "q95": 1.8925410589674099
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08985906213804355,
+     "roi": {
+      "q05": 0.07585597080426959,
+      "q50": 0.15566980855633905,
+      "q95": 0.2512005341931313
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "no_season_small_14",
+   "kind": "no_season",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9700808785390476,
+    "estimated": 0.9194385519068548
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.21983340740670107,
+     "roi": {
+      "q05": 0.15395981288059782,
+      "q50": 0.4312088919074001,
+      "q95": 0.9748975298652303
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14655560493780062,
+     "roi": {
+      "q05": 0.20428129085027144,
+      "q50": 0.6559860478021589,
+      "q95": 1.8483274519831618
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.0879333629626804,
+     "roi": {
+      "q05": 0.03940314022031273,
+      "q50": 0.08449056754175982,
+      "q95": 0.1503467921410344
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_large_10",
+   "kind": "growing",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6997187358539954,
+    "estimated": 0.7038334702816124
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.068651021548658,
+     "roi": {
+      "q05": 1.8252307388026132,
+      "q50": 2.6903964892510834,
+      "q95": 4.5938265670083105
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.045767347699108,
+     "roi": {
+      "q05": 0.38926888517124164,
+      "q50": 1.781341993193385,
+      "q95": 6.020674681184807
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.2274604086194627,
+     "roi": {
+      "q05": 1.1780201600283762,
+      "q50": 1.2586083191033053,
+      "q95": 1.3396798307936222
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_large_11",
+   "kind": "growing",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7008181032950356,
+    "estimated": 0.6898378586431964
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.0220395276805108,
+     "roi": {
+      "q05": 2.0622281733779895,
+      "q50": 3.2044307242580023,
+      "q95": 5.459397366217149
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.014693018453674,
+     "roi": {
+      "q05": 0.3453125851700926,
+      "q50": 1.0928590997209833,
+      "q95": 3.128470987975226
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.2088158110722047,
+     "roi": {
+      "q05": 1.1716431475075484,
+      "q50": 1.248123634291977,
+      "q95": 1.321720659937668
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_large_12",
+   "kind": "growing",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6996717147215779,
+    "estimated": 0.7317863167527912
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.0083051793921545,
+     "roi": {
+      "q05": 1.8547679015967817,
+      "q50": 2.6597480142576533,
+      "q95": 4.0105265182267935
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.005536786261438,
+     "roi": {
+      "q05": 0.4029384249580686,
+      "q50": 1.2728114957516883,
+      "q95": 3.359253396079561
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.203322071756862,
+     "roi": {
+      "q05": 1.1095046184734396,
+      "q50": 1.195596511325218,
+      "q95": 1.2810152297170359
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_large_13",
+   "kind": "growing",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7005150506306974,
+    "estimated": 0.7587736816243164
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.9997969599408263,
+     "roi": {
+      "q05": 1.5423233019310933,
+      "q50": 2.199294848294503,
+      "q95": 3.510372598059597
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.9998646399605502,
+     "roi": {
+      "q05": 0.5123776943130162,
+      "q50": 1.4697876814241448,
+      "q95": 3.6193954351279
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1999187839763297,
+     "roi": {
+      "q05": 1.120633548767917,
+      "q50": 1.201179013011592,
+      "q95": 1.2824022643450692
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_large_14",
+   "kind": "growing",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6992149467741056,
+    "estimated": 0.7607194923128795
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 3.010912593365377,
+     "roi": {
+      "q05": 1.8034927757399077,
+      "q50": 2.411665373414143,
+      "q95": 3.625244275948183
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 2.0072750622435844,
+     "roi": {
+      "q05": 0.2280628476117732,
+      "q50": 0.8605837364965685,
+      "q95": 2.8294118448944827
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.2043650373461503,
+     "roi": {
+      "q05": 1.0956768134288568,
+      "q50": 1.1808711491853061,
+      "q95": 1.265392411138179
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_small_10",
+   "kind": "growing",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.970021818870022,
+    "estimated": 0.8933791656311919
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.22289233201592248,
+     "roi": {
+      "q05": 0.2635368641632615,
+      "q50": 0.6515307597203805,
+      "q95": 1.5215277918429482
+     },
+     "label": "medium",
+     "flags": [
+      "moderate_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14859488801061504,
+     "roi": {
+      "q05": 0.1699004165229771,
+      "q50": 0.614641953872215,
+      "q95": 2.0445520089493208
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.089156932806369,
+     "roi": {
+      "q05": 0.06994733675287361,
+      "q50": 0.12699564977625705,
+      "q95": 0.19867669926322626
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "growing_small_11",
+   "kind": "growing",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699475615547885,
+    "estimated": 0.9088282383380273
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.22253960400141928,
+     "roi": {
+      "q05": 0.17501570340259281,
+      "q50": 0.4924677317053974,
+      "q95": 1.2782858844604765
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14835973600094604,
+     "roi": {
+      "q05": 0.1811634632312083,
+      "q50": 0.616064139524624,
+      "q95": 1.9983463737705693
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08901584160056761,
+     "roi": {
+      "q05": 0.07507177483470513,
+      "q50": 0.14037188871119494,
+      "q95": 0.221897116334399
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "growing_small_12",
+   "kind": "growing",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9700223956727778,
+    "estimated": 0.8879889165653468
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.2136958246332707,
+     "roi": {
+      "q05": 0.24808576464461657,
+      "q50": 0.5802282850355147,
+      "q95": 1.378191009354179
+     },
+     "label": "medium",
+     "flags": [
+      "moderate_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14246388308884708,
+     "roi": {
+      "q05": 0.22062750970193806,
+      "q50": 0.7688408506653229,
+      "q95": 2.5126064534770314
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08547832985330824,
+     "roi": {
+      "q05": 0.08931705313009525,
+      "q50": 0.1589199976932803,
+      "q95": 0.23624320054171905
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "growing_small_13",
+   "kind": "growing",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9700199631694432,
+    "estimated": 0.9020334378082748
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.21979479832183751,
+     "roi": {
+      "q05": 0.1835664427396051,
+      "q50": 0.5293856952398512,
+      "q95": 1.317955976041136
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14652986554789169,
+     "roi": {
+      "q05": 0.19419247777609366,
+      "q50": 0.6824112217103765,
+      "q95": 2.2851161049135613
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08791791932873494,
+     "roi": {
+      "q05": 0.05386035079469398,
+      "q50": 0.10235962750172206,
+      "q95": 0.167880929346772
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "growing_small_14",
+   "kind": "growing",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9698827616284245,
+    "estimated": 0.8536475245345552
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.2160337331491021,
+     "roi": {
+      "q05": 0.3856668769513823,
+      "q50": 0.9586197647606852,
+      "q95": 1.9842520018970058
+     },
+     "label": "medium",
+     "flags": [
+      "moderate_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14402248876606796,
+     "roi": {
+      "q05": 0.2094900195374075,
+      "q50": 0.7258710888420586,
+      "q95": 2.2846877792956377
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08641349325964078,
+     "roi": {
+      "q05": 0.05424882972763143,
+      "q50": 0.10875002107532393,
+      "q95": 0.18232391559387487
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_large_10",
+   "kind": "short",
+   "effect": "large",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6984804557572359,
+    "estimated": 0.24237969573040158
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.7244624798142114,
+     "roi": {
+      "q05": 6.926100459747791,
+      "q50": 8.537146371125555,
+      "q95": 10.750720403954096
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8163083198761398,
+     "roi": {
+      "q05": 0.20584416242769385,
+      "q50": 0.7538888034743996,
+      "q95": 2.775087524586571
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0897849919256835,
+     "roi": {
+      "q05": 1.3328290611456548,
+      "q50": 1.6515145255222774,
+      "q95": 1.9854247233360423
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_large_11",
+   "kind": "short",
+   "effect": "large",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6996837861711062,
+    "estimated": 0.23252024072349234
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.812895018112904,
+     "roi": {
+      "q05": 6.988539118140504,
+      "q50": 9.077031006241256,
+      "q95": 11.975756948894741
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8752633454086038,
+     "roi": {
+      "q05": 0.26928195124081933,
+      "q50": 1.0308323506917176,
+      "q95": 3.45147013014823
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.125158007245162,
+     "roi": {
+      "q05": 0.8712331860273884,
+      "q50": 1.2871939408572675,
+      "q95": 1.76505691463818
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "short_large_12",
+   "kind": "short",
+   "effect": "large",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6999009996526271,
+    "estimated": 0.2166353260689507
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.717889573879178,
+     "roi": {
+      "q05": 6.400754708840654,
+      "q50": 8.79729736496201,
+      "q95": 12.347394052952392
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8119263825861194,
+     "roi": {
+      "q05": 0.20624626564144297,
+      "q50": 0.7382104005079442,
+      "q95": 2.53878116207854
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0871558295516714,
+     "roi": {
+      "q05": 1.0583045202915218,
+      "q50": 1.5094932561343088,
+      "q95": 2.0065898641795292
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_large_13",
+   "kind": "short",
+   "effect": "large",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7011430490354966,
+    "estimated": 0.27031935590899275
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.6250881231398613,
+     "roi": {
+      "q05": 6.255056586688654,
+      "q50": 7.628291121234989,
+      "q95": 9.673391622489143
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.7500587487599073,
+     "roi": {
+      "q05": 0.2228382435077222,
+      "q50": 0.8914905168005829,
+      "q95": 3.0433079266206096
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0500352492559446,
+     "roi": {
+      "q05": 1.2182081199177206,
+      "q50": 1.5651984731741244,
+      "q95": 1.9348482019843063
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_large_14",
+   "kind": "short",
+   "effect": "large",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7017222658535394,
+    "estimated": 0.24620931234487609
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.887164983185677,
+     "roi": {
+      "q05": 6.867014371973907,
+      "q50": 8.850089017099528,
+      "q95": 11.567662888099164
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.9247766554571177,
+     "roi": {
+      "q05": 0.2421172325045547,
+      "q50": 0.9437228537079023,
+      "q95": 3.2936218251132736
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1548659932742704,
+     "roi": {
+      "q05": 1.2320055491273911,
+      "q50": 1.7154498854320215,
+      "q95": 2.2361480076308715
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_small_10",
+   "kind": "short",
+   "effect": "small",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9703639617443431,
+    "estimated": 0.39750189217109705
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19288265967045082,
+     "roi": {
+      "q05": 2.9035010447007257,
+      "q50": 4.632073684679225,
+      "q95": 6.8864909594833374
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12858843978030057,
+     "roi": {
+      "q05": 0.23198160827837558,
+      "q50": 0.8928928097900508,
+      "q95": 3.2856814799407776
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07715306386818027,
+     "roi": {
+      "q05": 0.2842383809244043,
+      "q50": 0.6544042819023626,
+      "q95": 1.1971860275079473
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_small_11",
+   "kind": "short",
+   "effect": "small",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9698325033109869,
+    "estimated": 0.019962244740380834
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.18580139794204412,
+     "roi": {
+      "q05": 5.063149295177014,
+      "q50": 7.795134188425146,
+      "q95": 11.433767676980876
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12386759862802939,
+     "roi": {
+      "q05": 0.23772849767746054,
+      "q50": 0.8897130169415273,
+      "q95": 3.284925204495676
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07432055917681761,
+     "roi": {
+      "q05": 0.13892422894825632,
+      "q50": 0.36534446397068154,
+      "q95": 0.7609420877081389
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "season_unchecked",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_small_12",
+   "kind": "short",
+   "effect": "small",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9701251187376644,
+    "estimated": 0.21076496018281046
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19657550801952878,
+     "roi": {
+      "q05": 4.428572830949273,
+      "q50": 6.430186098518975,
+      "q95": 8.9658827849291
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.13105033867968588,
+     "roi": {
+      "q05": 0.2362011946122132,
+      "q50": 0.9527141282075166,
+      "q95": 3.237893082656848
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07863020320781156,
+     "roi": {
+      "q05": 0.2889649885883091,
+      "q50": 0.6167578145107283,
+      "q95": 1.0771666874517243
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_small_13",
+   "kind": "short",
+   "effect": "small",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9701447748270502,
+    "estimated": 0.22833378417895095
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19606939277399518,
+     "roi": {
+      "q05": 4.975023806300152,
+      "q50": 6.517546146102843,
+      "q95": 8.555615175714355
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.13071292851599683,
+     "roi": {
+      "q05": 0.20822069755316078,
+      "q50": 0.7698797881182967,
+      "q95": 2.621587817137946
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07842775710959808,
+     "roi": {
+      "q05": 0.18828793662555804,
+      "q50": 0.4392666053599752,
+      "q95": 0.8128106273949152
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "short_small_14",
+   "kind": "short",
+   "effect": "small",
+   "periods": 40,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9698613224915167,
+    "estimated": 0.4202412830982443
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19372597979622103,
+     "roi": {
+      "q05": 2.5702017182159183,
+      "q50": 4.467931821369981,
+      "q95": 6.8144731325508205
+     },
+     "label": "low",
+     "flags": [
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12915065319748073,
+     "roi": {
+      "q05": 0.21497616063230562,
+      "q50": 0.8339628634094154,
+      "q95": 2.905236240628873
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.0774903919184884,
+     "roi": {
+      "q05": 0.3080809458316449,
+      "q50": 0.6695310294641504,
+      "q95": 1.1772234649855466
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "season_unchecked"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_large_10",
+   "kind": "monthly",
+   "effect": "large",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7016351132497339,
+    "estimated": 0.7853603408612766
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.705010423540068,
+     "roi": {
+      "q05": 0.7243050647803108,
+      "q50": 1.5681354661406515,
+      "q95": 2.997347163445998
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8033402823600444,
+     "roi": {
+      "q05": 0.2645357743898898,
+      "q50": 1.1176684277463758,
+      "q95": 4.544438937358793
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.0820041694160267,
+     "roi": {
+      "q05": 0.7351872852849705,
+      "q50": 1.4035953563463148,
+      "q95": 2.3182212849760333
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_large_11",
+   "kind": "monthly",
+   "effect": "large",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6987903804165936,
+    "estimated": 0.6207924343521931
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.822970069878882,
+     "roi": {
+      "q05": 1.4591645414876475,
+      "q50": 3.6547306818857255,
+      "q95": 7.203273471870182
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8819800465859216,
+     "roi": {
+      "q05": 0.26466690833072265,
+      "q50": 1.1198623002693173,
+      "q95": 4.474957864582719
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1291880279515525,
+     "roi": {
+      "q05": 0.42975523513904673,
+      "q50": 0.8158799249485633,
+      "q95": 1.8305857590285515
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_large_12",
+   "kind": "monthly",
+   "effect": "large",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6996745679974915,
+    "estimated": 0.6527383788835783
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.7876605677191195,
+     "roi": {
+      "q05": 2.002897093652077,
+      "q50": 3.15731983114327,
+      "q95": 5.0046175239486095
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8584403784794132,
+     "roi": {
+      "q05": 0.288679301623416,
+      "q50": 1.300426542742429,
+      "q95": 5.084703384588679
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.1150642270876479,
+     "roi": {
+      "q05": 0.9805980301506472,
+      "q50": 1.3485466445815515,
+      "q95": 1.8080018044342652
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "monthly_large_13",
+   "kind": "monthly",
+   "effect": "large",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7009590932784358,
+    "estimated": 0.6968464183982863
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.7308204148706476,
+     "roi": {
+      "q05": 1.2958363691341952,
+      "q50": 2.810251756268963,
+      "q95": 4.73664694431671
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8205469432470989,
+     "roi": {
+      "q05": 0.2528873770547778,
+      "q50": 1.0758038641432766,
+      "q95": 4.206631603506213
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap",
+      "small_effect"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.092328165948259,
+     "roi": {
+      "q05": 0.5821772729868342,
+      "q50": 0.9159529418078931,
+      "q95": 1.520722754412803
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "monthly_large_14",
+   "kind": "monthly",
+   "effect": "large",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6998956250745408,
+    "estimated": 0.7652024638763937
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 2.7263020349443217,
+     "roi": {
+      "q05": 0.6202289827394777,
+      "q50": 1.835768727330302,
+      "q95": 4.090542113273255
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 1.8175346899628824,
+     "roi": {
+      "q05": 0.2725592825838507,
+      "q50": 1.0875814527850727,
+      "q95": 4.301087941976472
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 1.090520813977729,
+     "roi": {
+      "q05": 0.6857923728293689,
+      "q50": 1.0405963442705057,
+      "q95": 1.5818035928568133
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "monthly_small_10",
+   "kind": "monthly",
+   "effect": "small",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9697250855462115,
+    "estimated": 0.8386359706760834
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.21092602626388451,
+     "roi": {
+      "q05": 0.2523169784141838,
+      "q50": 0.8031312109793813,
+      "q95": 2.0627879245790983
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.14061735084258967,
+     "roi": {
+      "q05": 0.2500943702084548,
+      "q50": 1.0723779781526606,
+      "q95": 4.02799015094747
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08437041050555383,
+     "roi": {
+      "q05": 0.13302742679665605,
+      "q50": 0.45799260954962717,
+      "q95": 1.1641987589061733
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "wide_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_small_11",
+   "kind": "monthly",
+   "effect": "small",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9704402759653334,
+    "estimated": 0.8471412007363716
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.19997748132972498,
+     "roi": {
+      "q05": 0.24075890658154506,
+      "q50": 0.7681605489888993,
+      "q95": 1.8702740176479336
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.13331832088648324,
+     "roi": {
+      "q05": 0.2493132989453457,
+      "q50": 1.0283973091295657,
+      "q95": 3.785518754623935
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.07999099253188992,
+     "roi": {
+      "q05": 0.10817921493346372,
+      "q50": 0.27895047695799785,
+      "q95": 0.7541057632621401
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "wide_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_small_12",
+   "kind": "monthly",
+   "effect": "small",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9702051788939162,
+    "estimated": 0.7510151972285162
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.20473720076542734,
+     "roi": {
+      "q05": 0.3521244448928198,
+      "q50": 1.188340347633149,
+      "q95": 2.8902637993914917
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.13649146717695165,
+     "roi": {
+      "q05": 0.29493901434573083,
+      "q50": 1.4557538088943263,
+      "q95": 6.395790501126612
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.081894880306171,
+     "roi": {
+      "q05": 0.21990823760941763,
+      "q50": 0.9111633470851905,
+      "q95": 1.8942727443152265
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "wide_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_small_13",
+   "kind": "monthly",
+   "effect": "small",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9701605348190472,
+    "estimated": 0.8259901507974434
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.1923957456166106,
+     "roi": {
+      "q05": 0.254346052562437,
+      "q50": 0.8766180759359623,
+      "q95": 2.1397942859358023
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.12826383041107364,
+     "roi": {
+      "q05": 0.2538695260208803,
+      "q50": 1.010453780085717,
+      "q95": 3.7287222132875892
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.0769582982466442,
+     "roi": {
+      "q05": 0.09674285664147803,
+      "q50": 0.2787892209714027,
+      "q95": 0.7018293760347422
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "wide_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "monthly_small_14",
+   "kind": "monthly",
+   "effect": "small",
+   "periods": 36,
+   "run": {
+    "data_level": "low",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9704421052292928,
+    "estimated": 0.8251789383869227
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.20454440181572908,
+     "roi": {
+      "q05": 0.23543038581758602,
+      "q50": 0.7773011801866783,
+      "q95": 1.988888330270533
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.1363629345438194,
+     "roi": {
+      "q05": 0.27478760994107815,
+      "q50": 1.1463627289216434,
+      "q95": 4.622732633027814
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.08181776072629161,
+     "roi": {
+      "q05": 0.30856173945824505,
+      "q50": 0.7874973813941718,
+      "q95": 1.6280343759172295
+     },
+     "label": "low",
+     "flags": [
+      "few_active_periods",
+      "moderate_interval"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "count_large_10",
+   "kind": "count",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.6994098198760981,
+    "estimated": 0.44237314948694906
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.8534918745701343,
+     "roi": {
+      "q05": 1.297677685584986,
+      "q50": 1.6280426708626006,
+      "q95": 2.0232306744653075
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.5689945830467559,
+     "roi": {
+      "q05": 0.3725956525192928,
+      "q50": 1.0207056624477517,
+      "q95": 2.5470115669081315
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.3413967498280536,
+     "roi": {
+      "q05": 0.21879423379747223,
+      "q50": 0.2914940690607656,
+      "q95": 0.36994089652221046
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "count_large_11",
+   "kind": "count",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7002828258836444,
+    "estimated": 0.5007563314754254
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.8621582618681258,
+     "roi": {
+      "q05": 1.248646436334503,
+      "q50": 1.5444031378505287,
+      "q95": 1.938313509286604
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.5747721745787504,
+     "roi": {
+      "q05": 0.2329871981322598,
+      "q50": 0.6626570034347677,
+      "q95": 1.7462897200936158
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.34486330474725035,
+     "roi": {
+      "q05": 0.26399335910677396,
+      "q50": 0.3469159428252955,
+      "q95": 0.4314701483217175
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "count_large_12",
+   "kind": "count",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7004001922102492,
+    "estimated": 0.5613746418406372
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.8624110725106041,
+     "roi": {
+      "q05": 1.0228354015430132,
+      "q50": 1.2869252858281692,
+      "q95": 1.6182127038794938
+     },
+     "label": "high",
+     "flags": [],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.5749407150070692,
+     "roi": {
+      "q05": 0.2747195252696975,
+      "q50": 0.7564215758750741,
+      "q95": 1.885517912802418
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": false,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.3449644290042416,
+     "roi": {
+      "q05": 0.2625326769611404,
+      "q50": 0.3402748160010446,
+      "q95": 0.4255967599744017
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "count_large_13",
+   "kind": "count",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7000032049448264,
+    "estimated": 0.4285289689295965
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.8702605826538073,
+     "roi": {
+      "q05": 1.4884996884059525,
+      "q50": 1.7760516365054344,
+      "q95": 2.118073005103276
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.5801737217692051,
+     "roi": {
+      "q05": 0.3650088926557555,
+      "q50": 0.9257639097132886,
+      "q95": 2.1069058002016403
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.348104233061523,
+     "roi": {
+      "q05": 0.2388777628295541,
+      "q50": 0.3040030030793234,
+      "q95": 0.3732939772762022
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "count_large_14",
+   "kind": "count",
+   "effect": "large",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.7001491591933837,
+    "estimated": 0.4237710345733558
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.8408746431837701,
+     "roi": {
+      "q05": 1.300875656201287,
+      "q50": 1.6501513366817104,
+      "q95": 2.0786998235607053
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.5605830954558467,
+     "roi": {
+      "q05": 0.35771281195918236,
+      "q50": 1.0189929477222628,
+      "q95": 2.5165331663298245
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": false,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.3363498572735078,
+     "roi": {
+      "q05": 0.28252475821342776,
+      "q50": 0.36321104939428295,
+      "q95": 0.45211819091713434
+     },
+     "label": "high",
+     "flags": [],
+     "missed": false,
+     "wrong": false,
+     "right": true
+    }
+   ]
+  },
+  {
+   "name": "count_small_10",
+   "kind": "count",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699200240236594,
+    "estimated": 0.4302984447379953
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.0603043213060238,
+     "roi": {
+      "q05": 0.930959725064612,
+      "q50": 1.2142290251004568,
+      "q95": 1.5650883501725878
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.04020288087068255,
+     "roi": {
+      "q05": 0.2385659107672144,
+      "q50": 0.7257900223704361,
+      "q95": 1.9089068337581803
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.02412172852240953,
+     "roi": {
+      "q05": 0.05271483690521056,
+      "q50": 0.09429476482421506,
+      "q95": 0.15088662347494528
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "count_small_11",
+   "kind": "count",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699115452180662,
+    "estimated": 0.5355151467383306
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.06200595492633731,
+     "roi": {
+      "q05": 0.7815197682757389,
+      "q50": 1.0413945324784573,
+      "q95": 1.370971774686824
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.04133730328422487,
+     "roi": {
+      "q05": 0.1787399720914745,
+      "q50": 0.5078568789646127,
+      "q95": 1.3366376223418752
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.02480238197053491,
+     "roi": {
+      "q05": 0.05902540672375536,
+      "q50": 0.11067157748671405,
+      "q95": 0.17885133996682967
+     },
+     "label": "low",
+     "flags": [
+      "moderate_interval",
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "count_small_12",
+   "kind": "count",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9699290628174773,
+    "estimated": 0.4461636000179396
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.061834168302266304,
+     "roi": {
+      "q05": 0.95646918529911,
+      "q50": 1.2632245107005562,
+      "q95": 1.6468067306356693
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.04122277886817755,
+     "roi": {
+      "q05": 0.1897428350863602,
+      "q50": 0.5329345570347486,
+      "q95": 1.4523355448045325
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.02473366732090653,
+     "roi": {
+      "q05": 0.0567335339279577,
+      "q50": 0.10114524670604567,
+      "q95": 0.16632512180518033
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "count_small_13",
+   "kind": "count",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.969927933265333,
+    "estimated": 0.4251478945540068
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.06107175800368151,
+     "roi": {
+      "q05": 1.0099995682317124,
+      "q50": 1.3219784513050283,
+      "q95": 1.7754573149659618
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.04071450533578767,
+     "roi": {
+      "q05": 0.1796381758112413,
+      "q50": 0.47822736494069423,
+      "q95": 1.1465105703076186
+     },
+     "label": "low",
+     "flags": [
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.02442870320147261,
+     "roi": {
+      "q05": 0.05266553920845607,
+      "q50": 0.09414108856179973,
+      "q95": 0.14812117117946164
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  },
+  {
+   "name": "count_small_14",
+   "kind": "count",
+   "effect": "small",
+   "periods": 156,
+   "run": {
+    "data_level": "medium",
+    "flags": [],
+    "divergent": 0
+   },
+   "baseline_share": {
+    "true": 0.9700371061562819,
+    "estimated": 0.4955191160841016
+   },
+   "channels": [
+    {
+     "name": "always_on",
+     "true_roi": 0.06263910650818688,
+     "roi": {
+      "q05": 0.8419887629943591,
+      "q50": 1.096060363883593,
+      "q95": 1.4137005675912586
+     },
+     "label": "low",
+     "flags": [
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "flights",
+     "true_roi": 0.04175940433879125,
+     "roi": {
+      "q05": 0.24179573946795638,
+      "q50": 0.7178279477403903,
+      "q95": 1.8543041958561808
+     },
+     "label": "low",
+     "flags": [
+      "prior_dominated",
+      "wide_interval",
+      "seasonal_overlap"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    },
+    {
+     "name": "bursts",
+     "true_roi": 0.025055642603274746,
+     "roi": {
+      "q05": 0.049061638138721116,
+      "q50": 0.08815744277648857,
+      "q95": 0.14334343730580737
+     },
+     "label": "low",
+     "flags": [
+      "small_effect"
+     ],
+     "missed": true,
+     "wrong": true,
+     "right": false
+    }
+   ]
+  }
+ ]
+}

@@ -96,6 +96,15 @@ export function calendarShare(e, series, periodsPerYear) {
   return f64s(e, e.mmm_calendar_share(periodsPerYear))[0];
 }
 
+// How each of `variables` shares the season of `kpi`, all of one length, and whether that raises
+// `seasonal_overlap` (`season_overlaps`). A number that cannot be read is NaN.
+export function seasonOverlaps(e, kpi, variables, periodsPerYear) {
+  if (variables.length === 0) return [];
+  writeInput(e, [...kpi, ...variables.flat()]);
+  const out = f64s(e, e.mmm_season_overlaps(kpi.length, periodsPerYear));
+  return variables.map((_, i) => ({ calendarShare: out[3 * i], correlation: out[3 * i + 1], overlaps: out[3 * i + 2] === 1 }));
+}
+
 // A series (`GeoSeries`): `T` values of the country, or a row of them per geo, in the order of the
 // KPI's geos (MODEL.md "Geography").
 export const isPerGeo = (series) => typeof series[0] === "object" && series[0] !== null;
@@ -335,7 +344,7 @@ export function layers(e, groupOf, C) {
 // The engine's limits (`mmm_limits`), named as npm's LIMITS.
 export function limits(e) {
   const v = f64s(e, e.mmm_limits());
-  const names = ["fileBytes", "rows", "columns", "fieldLength", "cells", "firstYear", "lastYear", "minPeriods", "maxSplitChannels", "minActivePeriods", "intervalMedium", "intervalLow", "maxDivergentShare", "minPointsPerEffect", "maxSplitValues", "seasonOverlap", "minEffectShare", "eventPaceDays", "eventChecks", "eventCheckBand", "eventChecksLow", "daysPerYear", "eventCheckWidth", "kpiLikeCorrelation", "eventUsualChange", "maxGeos"];
+  const names = ["fileBytes", "rows", "columns", "fieldLength", "cells", "firstYear", "lastYear", "minPeriods", "maxSplitChannels", "minActivePeriods", "intervalMedium", "intervalLow", "maxDivergentShare", "minPointsPerEffect", "maxSplitValues", "kpiSeasonShare", "minEffectShare", "eventPaceDays", "eventChecks", "eventCheckBand", "eventChecksLow", "daysPerYear", "eventCheckWidth", "kpiLikeCorrelation", "eventUsualChange", "maxGeos", "channelSeasonShare", "seasonCorrelation"];
   if (v.length !== names.length) throw new Error(`mbt-mmm: the engine's limits are not ${names.length} numbers`);
   return Object.fromEntries(names.map((name, i) => [name, v[i]]));
 }

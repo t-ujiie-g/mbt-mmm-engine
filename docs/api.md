@@ -40,6 +40,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | --- | --- |
 | `controlCorrelations(kpi, controls)` | which controls are mostly the KPI again |
 | `calendarShares(series, periodsPerYear)` | how much of each series repeats every year |
+| `seasonOverlaps(kpi, variables, periodsPerYear)` | which channels run in the season of the KPI, and will have `seasonal_overlap` |
 | `recurringPeaks(kpi, periodsPerYear)` | the periods of the year in which the KPI peaks every year |
 | `defaultPriors(variable)` | the default priors of a channel |
 | `priorSteps()` | the steps offered for the carryover and the saturation |
@@ -137,7 +138,7 @@ A model made by `modelOf` meets the codes `data`, `channel` and `input` only onc
 | --- | --- |
 | Files | `EngineOptions`, `CsvFile`, `Delimiter`, `BadCells`, `NumberColumn`, `DateColumn`, `GeoColumn`, `Split`, `SplitValues`, `GeoSplit` |
 | A table | `Spec`, `GeoSpec`, `Source`, `GeoSource`, `Role`, `ChannelSpec`, `ControlSpec`, `MediatorSpec`, `Interval`, `Population`, `PreparedTable`, `PreparedChannel`, `PreparedMediator`, `PreparedGeoTable`, `PreparedGeoChannel`, `PreparedGeoMediator`, `GeoPreparation`, `InputFlag`, `GeoInputFlag` |
-| A model | `Model`, `GeoModel`, `AnyModel`, `ModelChannel`, `ModelMediator`, `GeoModelChannel`, `GeoModelMediator`, `GeoSeries`, `Config`, `Priors`, `RoiPrior`, `RoiPriorReading`, `PriorSteps`, `CarryoverPrior`, `SaturationPrior`, `PeakRun`, `Grouping` |
+| A model | `Model`, `GeoModel`, `AnyModel`, `ModelChannel`, `ModelMediator`, `GeoModelChannel`, `GeoModelMediator`, `GeoSeries`, `Config`, `Priors`, `RoiPrior`, `RoiPriorReading`, `PriorSteps`, `CarryoverPrior`, `SaturationPrior`, `PeakRun`, `SeasonOverlap`, `Grouping` |
 | A run | `SampleOptions`, `SamplerSettings`, `Sampling`, `Progress`, `Run`, `RunDraws`, `Chain`, `MediatorRun`, `QuickResults`, `QuickChannel` |
 | Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `Fit`, `FitMetrics`, `Holdout` |
 | Planning | `PeriodCurve`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |

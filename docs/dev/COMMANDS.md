@@ -221,7 +221,8 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 
 | `node bench/decisions/…` | Question | Decides (MODEL.md) | Result |
 | --- | --- | --- | --- |
-| `labels.mjs` | how often the labels are wrong; seeds 5 to 9 check rules chosen on 0 to 4 | "Reliability labels" | `labels.json`, `labels-seeds-5-9.json` |
+| `labels.mjs` | how often the labels are wrong; seeds 5 to 9 check rules chosen on 0 to 4 | "Reliability labels" | `labels.json`, `labels-seeds-5-9.json`, `labels-seeds-10-14.json` |
+| `season_overlap.mjs` | the rule of `seasonal_overlap`, on the runs `labels.mjs` and `geo_labels.mjs` kept; the rules were fixed before weekly seeds 10 to 14 and geo seeds 6 to 8 (`geo_labels_season.json`) were run | "Reliability labels" | `season_overlap.json` |
 | `layers.mjs` | the ROI of a group summed within a run, or from a run of its own | "Layers" | `layers.json` |
 | `layer_labels.mjs` | the labels of the layers as decided | "Layers" | `layer_labels.json` |
 | `data_volume.mjs` | how the seasonal columns count in the data-volume rule | "Reliability labels" | `data_volume.json` |

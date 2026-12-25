@@ -73,6 +73,7 @@ function inNode() {
       paid: engine.paidTotalPrior(e, sum(table.kpi), table.channels.map((c) => sum(c.spend))),
       peaks: engine.recurringPeaks(e, table.kpi, table.periodsPerYear),
       calendar: [table.kpi, ...table.channels.map((c) => c.media)].map((s) => engine.calendarShare(e, s, table.periodsPerYear)),
+      seasons: engine.seasonOverlaps(e, table.kpi, table.channels.map((c) => c.media), table.periodsPerYear),
       refused: [null, null, null, null],
     };
     engine.build(e, model);

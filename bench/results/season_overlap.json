@@ -1,0 +1,1005 @@
+{
+ "measured": "2026-12-25",
+ "engine_commit": "f4e9cec with uncommitted changes",
+ "runs": {
+  "chosen_on": {
+   "geo": [
+    "geo_labels",
+    "geo_labels_confirm"
+   ],
+   "weekly": [
+    "labels-seeds-5-9"
+   ]
+  },
+  "tried_on": {
+   "geo": [
+    "geo_labels_season"
+   ],
+   "weekly": [
+    "labels-seeds-10-14"
+   ]
+  }
+ },
+ "definitions": {
+  "missed": "the true ROI is outside the 90% interval",
+  "right": "not missed, and the median within 25% of the true ROI",
+  "overstated": "the median more than 1.5 times the true ROI"
+ },
+ "models": {
+  "geo": "the geo trials under the geo model",
+  "national": "the same trials summed to the country, under the national model",
+  "weekly": "the weekly and monthly trials of trials.py"
+ },
+ "rules": {
+  "none": "no flag",
+  "before": "both calendar shares at least 0.4 (0.1.0)",
+  "correlation": "the season correlation at least 0.4",
+  "before_or_correlation": "either of the two above",
+  "adopted": "MODEL.md's: the channel's calendar share at least 0.6 and the KPI's 0.4, or the season correlation at least 0.4",
+  "adopted_correlation_0_3": "the same with the season correlation at least 0.3",
+  "adopted_correlation_0_5": "the same with the season correlation at least 0.5"
+ },
+ "results": {
+  "chosen_on": {
+   "geo": {
+    "channels": 1152,
+    "right": 495,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 132,
+       "missed": 58,
+       "share": 0.439,
+       "overstated": 45,
+       "right": 54
+      },
+      "high_or_medium": {
+       "n": 522,
+       "missed": 163,
+       "share": 0.312,
+       "overstated": 155,
+       "right": 232
+      }
+     },
+     "before": {
+      "high": {
+       "n": 62,
+       "missed": 12,
+       "share": 0.194,
+       "overstated": 12,
+       "right": 37
+      },
+      "high_or_medium": {
+       "n": 320,
+       "missed": 44,
+       "share": 0.138,
+       "overstated": 41,
+       "right": 181
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 53,
+       "missed": 7,
+       "share": 0.132,
+       "overstated": 7,
+       "right": 33
+      },
+      "high_or_medium": {
+       "n": 325,
+       "missed": 39,
+       "share": 0.12,
+       "overstated": 37,
+       "right": 186
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 52,
+       "missed": 6,
+       "share": 0.115,
+       "overstated": 6,
+       "right": 33
+      },
+      "high_or_medium": {
+       "n": 300,
+       "missed": 32,
+       "share": 0.107,
+       "overstated": 29,
+       "right": 174
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 52,
+       "missed": 6,
+       "share": 0.115,
+       "overstated": 6,
+       "right": 33
+      },
+      "high_or_medium": {
+       "n": 313,
+       "missed": 34,
+       "share": 0.109,
+       "overstated": 29,
+       "right": 184
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 52,
+       "missed": 6,
+       "share": 0.115,
+       "overstated": 6,
+       "right": 33
+      },
+      "high_or_medium": {
+       "n": 301,
+       "missed": 31,
+       "share": 0.103,
+       "overstated": 29,
+       "right": 176
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 53,
+       "missed": 6,
+       "share": 0.113,
+       "overstated": 6,
+       "right": 34
+      },
+      "high_or_medium": {
+       "n": 320,
+       "missed": 35,
+       "share": 0.109,
+       "overstated": 30,
+       "right": 189
+      }
+     }
+    }
+   },
+   "national": {
+    "channels": 1152,
+    "right": 412,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 179,
+       "missed": 101,
+       "share": 0.564,
+       "overstated": 87,
+       "right": 70
+      },
+      "high_or_medium": {
+       "n": 295,
+       "missed": 136,
+       "share": 0.461,
+       "overstated": 128,
+       "right": 110
+      }
+     },
+     "before": {
+      "high": {
+       "n": 80,
+       "missed": 24,
+       "share": 0.3,
+       "overstated": 10,
+       "right": 54
+      },
+      "high_or_medium": {
+       "n": 155,
+       "missed": 30,
+       "share": 0.194,
+       "overstated": 18,
+       "right": 91
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 77,
+       "missed": 16,
+       "share": 0.208,
+       "overstated": 2,
+       "right": 57
+      },
+      "high_or_medium": {
+       "n": 158,
+       "missed": 26,
+       "share": 0.165,
+       "overstated": 15,
+       "right": 95
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 64,
+       "missed": 14,
+       "share": 0.219,
+       "overstated": 0,
+       "right": 48
+      },
+      "high_or_medium": {
+       "n": 139,
+       "missed": 20,
+       "share": 0.144,
+       "overstated": 8,
+       "right": 85
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 73,
+       "missed": 14,
+       "share": 0.192,
+       "overstated": 0,
+       "right": 55
+      },
+      "high_or_medium": {
+       "n": 149,
+       "missed": 20,
+       "share": 0.134,
+       "overstated": 8,
+       "right": 93
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 63,
+       "missed": 14,
+       "share": 0.222,
+       "overstated": 0,
+       "right": 46
+      },
+      "high_or_medium": {
+       "n": 136,
+       "missed": 20,
+       "share": 0.147,
+       "overstated": 8,
+       "right": 81
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 79,
+       "missed": 14,
+       "share": 0.177,
+       "overstated": 0,
+       "right": 61
+      },
+      "high_or_medium": {
+       "n": 156,
+       "missed": 20,
+       "share": 0.128,
+       "overstated": 8,
+       "right": 99
+      }
+     }
+    }
+   },
+   "weekly": {
+    "channels": 210,
+    "right": 52,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 52,
+       "missed": 20,
+       "share": 0.385,
+       "overstated": 18,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 64,
+       "missed": 22,
+       "share": 0.344,
+       "overstated": 20,
+       "right": 36
+      }
+     },
+     "before": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 34,
+       "missed": 2,
+       "share": 0.059,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 44,
+       "missed": 2,
+       "share": 0.045,
+       "overstated": 0,
+       "right": 36
+      }
+     }
+    }
+   }
+  },
+  "tried_on": {
+   "geo": {
+    "channels": 576,
+    "right": 242,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 74,
+       "missed": 31,
+       "share": 0.419,
+       "overstated": 21,
+       "right": 32
+      },
+      "high_or_medium": {
+       "n": 271,
+       "missed": 87,
+       "share": 0.321,
+       "overstated": 75,
+       "right": 129
+      }
+     },
+     "before": {
+      "high": {
+       "n": 39,
+       "missed": 6,
+       "share": 0.154,
+       "overstated": 3,
+       "right": 23
+      },
+      "high_or_medium": {
+       "n": 168,
+       "missed": 25,
+       "share": 0.149,
+       "overstated": 18,
+       "right": 97
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 33,
+       "missed": 1,
+       "share": 0.03,
+       "overstated": 1,
+       "right": 22
+      },
+      "high_or_medium": {
+       "n": 176,
+       "missed": 23,
+       "share": 0.131,
+       "overstated": 21,
+       "right": 104
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 32,
+       "missed": 1,
+       "share": 0.031,
+       "overstated": 1,
+       "right": 21
+      },
+      "high_or_medium": {
+       "n": 157,
+       "missed": 19,
+       "share": 0.121,
+       "overstated": 15,
+       "right": 92
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 32,
+       "missed": 1,
+       "share": 0.031,
+       "overstated": 1,
+       "right": 21
+      },
+      "high_or_medium": {
+       "n": 169,
+       "missed": 21,
+       "share": 0.124,
+       "overstated": 17,
+       "right": 102
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 32,
+       "missed": 1,
+       "share": 0.031,
+       "overstated": 1,
+       "right": 21
+      },
+      "high_or_medium": {
+       "n": 167,
+       "missed": 21,
+       "share": 0.126,
+       "overstated": 17,
+       "right": 100
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 32,
+       "missed": 1,
+       "share": 0.031,
+       "overstated": 1,
+       "right": 21
+      },
+      "high_or_medium": {
+       "n": 174,
+       "missed": 21,
+       "share": 0.121,
+       "overstated": 17,
+       "right": 107
+      }
+     }
+    }
+   },
+   "national": {
+    "channels": 576,
+    "right": 196,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 96,
+       "missed": 53,
+       "share": 0.552,
+       "overstated": 47,
+       "right": 37
+      },
+      "high_or_medium": {
+       "n": 150,
+       "missed": 68,
+       "share": 0.453,
+       "overstated": 66,
+       "right": 55
+      }
+     },
+     "before": {
+      "high": {
+       "n": 40,
+       "missed": 9,
+       "share": 0.225,
+       "overstated": 3,
+       "right": 26
+      },
+      "high_or_medium": {
+       "n": 78,
+       "missed": 13,
+       "share": 0.167,
+       "overstated": 7,
+       "right": 43
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 41,
+       "missed": 9,
+       "share": 0.22,
+       "overstated": 3,
+       "right": 27
+      },
+      "high_or_medium": {
+       "n": 85,
+       "missed": 16,
+       "share": 0.188,
+       "overstated": 13,
+       "right": 44
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 34,
+       "missed": 7,
+       "share": 0.206,
+       "overstated": 1,
+       "right": 22
+      },
+      "high_or_medium": {
+       "n": 72,
+       "missed": 11,
+       "share": 0.153,
+       "overstated": 5,
+       "right": 39
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 40,
+       "missed": 8,
+       "share": 0.2,
+       "overstated": 2,
+       "right": 27
+      },
+      "high_or_medium": {
+       "n": 78,
+       "missed": 12,
+       "share": 0.154,
+       "overstated": 6,
+       "right": 44
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 39,
+       "missed": 8,
+       "share": 0.205,
+       "overstated": 2,
+       "right": 26
+      },
+      "high_or_medium": {
+       "n": 76,
+       "missed": 12,
+       "share": 0.158,
+       "overstated": 6,
+       "right": 42
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 44,
+       "missed": 8,
+       "share": 0.182,
+       "overstated": 2,
+       "right": 31
+      },
+      "high_or_medium": {
+       "n": 82,
+       "missed": 12,
+       "share": 0.146,
+       "overstated": 6,
+       "right": 48
+      }
+     }
+    }
+   },
+   "weekly": {
+    "channels": 210,
+    "right": 47,
+    "rules": {
+     "none": {
+      "high": {
+       "n": 52,
+       "missed": 19,
+       "share": 0.365,
+       "overstated": 18,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 60,
+       "missed": 24,
+       "share": 0.4,
+       "overstated": 24,
+       "right": 31
+      }
+     },
+     "before": {
+      "high": {
+       "n": 34,
+       "missed": 1,
+       "share": 0.029,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 39,
+       "missed": 4,
+       "share": 0.103,
+       "overstated": 3,
+       "right": 31
+      }
+     },
+     "correlation": {
+      "high": {
+       "n": 33,
+       "missed": 0,
+       "share": 0,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 40,
+       "missed": 4,
+       "share": 0.1,
+       "overstated": 5,
+       "right": 31
+      }
+     },
+     "before_or_correlation": {
+      "high": {
+       "n": 33,
+       "missed": 0,
+       "share": 0,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 38,
+       "missed": 3,
+       "share": 0.079,
+       "overstated": 3,
+       "right": 31
+      }
+     },
+     "adopted": {
+      "high": {
+       "n": 33,
+       "missed": 0,
+       "share": 0,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 38,
+       "missed": 3,
+       "share": 0.079,
+       "overstated": 3,
+       "right": 31
+      }
+     },
+     "adopted_correlation_0_3": {
+      "high": {
+       "n": 33,
+       "missed": 0,
+       "share": 0,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 38,
+       "missed": 3,
+       "share": 0.079,
+       "overstated": 3,
+       "right": 31
+      }
+     },
+     "adopted_correlation_0_5": {
+      "high": {
+       "n": 33,
+       "missed": 0,
+       "share": 0,
+       "overstated": 0,
+       "right": 30
+      },
+      "high_or_medium": {
+       "n": 38,
+       "missed": 3,
+       "share": 0.079,
+       "overstated": 3,
+       "right": 31
+      }
+     }
+    }
+   }
+  }
+ },
+ "season_correlations": {
+  "says": "smallest, median and largest, by kind of trial and channel",
+  "geo": {
+   "steady": {
+    "local": [
+     -0.174,
+     -0.001,
+     0.216
+    ],
+    "flights": [
+     -0.127,
+     -0.002,
+     0.185
+    ],
+    "proportional": [
+     -0.194,
+     -0.002,
+     0.186
+    ],
+    "tv": [
+     -0.281,
+     0.071,
+     0.417
+    ]
+   },
+   "seasonal": {
+    "local": [
+     0.468,
+     0.73,
+     0.86
+    ],
+    "flights": [
+     -0.056,
+     0.568,
+     0.812
+    ],
+    "proportional": [
+     0.553,
+     0.671,
+     0.82
+    ],
+    "tv": [
+     -0.169,
+     0.261,
+     0.738
+    ]
+   },
+   "low_variation": {
+    "local": [
+     -0.236,
+     0.003,
+     0.216
+    ],
+    "flights": [
+     -0.176,
+     -0.004,
+     0.152
+    ],
+    "proportional": [
+     -0.222,
+     -0.012,
+     0.266
+    ],
+    "tv": [
+     -0.219,
+     0.01,
+     0.289
+    ]
+   }
+  },
+  "weekly": {
+   "seasonal_spend": {
+    "always_on": [
+     0.638,
+     0.734,
+     0.798
+    ],
+    "flights": [
+     -0.157,
+     -0.109,
+     -0.079
+    ],
+    "bursts": [
+     -0.02,
+     0.009,
+     0.033
+    ]
+   },
+   "seasonal_flat": {
+    "always_on": [
+     -0.121,
+     -0.005,
+     0.113
+    ],
+    "flights": [
+     -0.323,
+     -0.296,
+     -0.235
+    ],
+    "bursts": [
+     -0.11,
+     -0.079,
+     -0.04
+    ]
+   },
+   "no_season": {
+    "always_on": [
+     -0.098,
+     -0.012,
+     0.111
+    ],
+    "flights": [
+     -0.179,
+     -0.024,
+     0.083
+    ],
+    "bursts": [
+     -0.16,
+     -0.059,
+     0.061
+    ]
+   },
+   "growing": {
+    "always_on": [
+     -0.137,
+     -0.001,
+     0.076
+    ],
+    "flights": [
+     -0.247,
+     -0.147,
+     -0.042
+    ],
+    "bursts": [
+     -0.125,
+     -0.048,
+     0.085
+    ]
+   },
+   "monthly": {
+    "always_on": [
+     0.683,
+     0.831,
+     0.896
+    ],
+    "flights": [
+     -0.268,
+     -0.187,
+     -0.134
+    ],
+    "bursts": [
+     0.023,
+     0.072,
+     0.126
+    ]
+   },
+   "count": {
+    "always_on": [
+     0.593,
+     0.695,
+     0.745
+    ],
+    "flights": [
+     -0.167,
+     -0.131,
+     -0.084
+    ],
+    "bursts": [
+     -0.016,
+     -0.001,
+     0.014
+    ]
+   }
+  }
+ },
+ "raised_by_chance": [
+  {
+   "period": "week",
+   "years": 2,
+   "growth": 0,
+   "raised": 0
+  },
+  {
+   "period": "week",
+   "years": 2,
+   "growth": 0.3,
+   "raised": 0
+  },
+  {
+   "period": "week",
+   "years": 2,
+   "growth": 1,
+   "raised": 0.042
+  },
+  {
+   "period": "week",
+   "years": 3,
+   "growth": 0,
+   "raised": 0
+  },
+  {
+   "period": "week",
+   "years": 3,
+   "growth": 0.3,
+   "raised": 0
+  },
+  {
+   "period": "week",
+   "years": 3,
+   "growth": 1,
+   "raised": 0
+  },
+  {
+   "period": "month",
+   "years": 2,
+   "growth": 0,
+   "raised": 0.03
+  },
+  {
+   "period": "month",
+   "years": 2,
+   "growth": 0.3,
+   "raised": 0.012
+  },
+  {
+   "period": "month",
+   "years": 2,
+   "growth": 1,
+   "raised": 0.254
+  },
+  {
+   "period": "month",
+   "years": 3,
+   "growth": 0,
+   "raised": 0.006
+  },
+  {
+   "period": "month",
+   "years": 3,
+   "growth": 0.3,
+   "raised": 0.002
+  },
+  {
+   "period": "month",
+   "years": 3,
+   "growth": 1,
+   "raised": 0.03
+  }
+ ]
+}

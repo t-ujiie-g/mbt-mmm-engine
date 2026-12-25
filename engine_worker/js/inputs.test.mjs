@@ -53,8 +53,25 @@ test("the calendar shares of the KPI and of each channel's variable are reliabil
   assert.equal(engine.mmm_calendar_share(0.5), ERROR_INPUT);
 });
 
+test("what the channels share of the KPI's season is reliability.json's within 1e-9, and so is the flag", () => {
+  const same = (got, want, what) => assert.ok(want === null ? Number.isNaN(got) : within(got, want, 1e-9), what);
+  for (const [name, golden] of Object.entries(readGolden("reliability.json"))) {
+    const { d } = describedOf(name);
+    const found = glue.seasonOverlaps(engine, d.kpi, d.media, golden.periods_per_year);
+    assert.equal(found.length, golden.data.channels.length);
+    golden.data.channels.forEach((c, i) => {
+      same(found[i].calendarShare, c.calendar_share, `${name} ${i}`);
+      same(found[i].correlation, c.season_correlation, `${name} ${i}`);
+      assert.equal(found[i].overlaps, c.flags.includes("seasonal_overlap"), `${name} ${i}`);
+    });
+  }
+  assert.deepEqual(glue.seasonOverlaps(engine, [1, 2, 3], [], 52), []);
+  writeInput(engine, [1, 2, 3, 4]);
+  for (const [n, year] of [[3, 52], [1, 52], [5, 52], [2, 0.5]]) assert.equal(engine.mmm_season_overlaps(n, year), ERROR_INPUT);
+});
+
 test("the limits are the engine's constants, and npm's copy of them is the same", () => {
-  assert.equal(engine.mmm_limits(), 26);
+  assert.equal(engine.mmm_limits(), 28);
   assert.deepEqual(glue.limits(engine), { ...LIMITS });
 });
 
@@ -217,6 +234,7 @@ test("a year, a baseline or a plan too long to compute is refused, not trapped o
     writeInput(engine, dataset.kpi);
     assert.equal(engine.mmm_recurring_peaks(year), ERROR_INPUT);
     assert.equal(engine.mmm_calendar_share(year), ERROR_INPUT);
+    assert.equal(engine.mmm_season_overlaps(T, year), ERROR_INPUT);
     assert.equal(engine.mmm_default_config(T, year), ERROR_INPUT);
     writeInput(engine, []);
     assert.equal(engine.mmm_check_windows(800, 14, year), ERROR_INPUT);

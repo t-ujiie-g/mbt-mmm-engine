@@ -3,8 +3,9 @@
 //   node bench/decisions/geo_labels_report.mjs [--confirm]   (on the trials of new seeds, geo_labels_confirm.json)
 import { existsSync } from "node:fs";
 import { flag } from "../lib/args.mjs";
+import { effectiveGeos, inputFlags as inputFlagsOf, resultFlags as resultFlagsOf } from "../lib/geo_labels.mjs";
 import { readResult, resultFile, writeResult } from "../lib/results.mjs";
-import { median, quantile, round3, share, sum } from "../lib/stats.mjs";
+import { median, quantile, round3, share } from "../lib/stats.mjs";
 import { DEFINITIONS, judged, labelRule, rates } from "../lib/trials.mjs";
 
 const kept = (name) => (existsSync(resultFile(name)) ? readResult(name) : null);
@@ -12,9 +13,6 @@ const TRIALS = flag("--confirm") ? "geo_labels_confirm" : "geo_labels";
 const { runs, sampler, measured, engine_commit } = kept(TRIALS);
 const rule = labelRule();
 const T = rule.thresholds;
-
-// The number of geos that count when they are weighed by population.
-const effectiveGeos = (population) => sum(population) ** 2 / sum(population.map((p) => p * p));
 
 const CANDIDATES = {
   volume: {
@@ -48,32 +46,8 @@ const POINTS = {
   none: () => Infinity,
 };
 
-function inputFlags(t, i, reading) {
-  const c = t.inputs.channels[i];
-  const geo = reading === "per_geo";
-  if (reading === "local" && c.local_share >= T.local_variation_share) return [];
-  const flags = [];
-  if ((geo ? c.geo_active_periods : c.active_periods) < T.min_active_periods) flags.push("few_active_periods");
-  const varies = reading === "local_variation" && c.local_share >= T.local_variation_share;
-  if ((geo ? c.geo_variation : c.variation) < T.min_variation && !varies) flags.push("low_variation");
-  if ((geo ? c.geo_max_correlation : c.max_correlation) > T.max_correlation) flags.push("collinear");
-  const kpi = geo ? t.inputs.geo_kpi_calendar_share : t.inputs.kpi_calendar_share;
-  if ((geo ? c.geo_calendar_share : c.calendar_share) >= T.season_overlap && kpi >= T.season_overlap) flags.push("seasonal_overlap");
-  return flags;
-}
-
-function resultFlags(run, c, draws = sampler.chains * sampler.draws) {
-  const flags = [];
-  if (c.contraction < T.min_contraction) flags.push("prior_dominated");
-  if (c.interval_ratio > T.interval_low) flags.push("wide_interval");
-  else if (c.interval_ratio > T.interval_medium) flags.push("moderate_interval");
-  if (!(c.rhat <= T.max_rhat && c.ess_bulk >= T.min_ess)) flags.push("not_converged");
-  if (c.share_median < T.min_effect_share) flags.push("small_effect");
-  if (run.baseline_share_median < 0) flags.push("negative_baseline");
-  if (run.divergent > 0) flags.push("divergent_transitions");
-  if (run.divergent >= T.max_divergent_share * draws) flags.push("many_divergent_transitions");
-  return flags;
-}
+const inputFlags = (t, i, reading) => inputFlagsOf(T, t, i, reading);
+const resultFlags = (run, c, draws = sampler.chains * sampler.draws) => resultFlagsOf(T, run, c, draws);
 
 function geoLabel(t, i, r) {
   const flags = [...inputFlags(t, i, r.inputs), ...resultFlags(t.geo.run, t.geo.channels[i])];

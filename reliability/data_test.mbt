@@ -166,14 +166,14 @@ test "data_flags: seasonal_overlap needs both series, season_unchecked every cha
     10.0 + 5.0 * peaks[t] + 0.1 * (t % 3).to_double()
   })
   let with_season = @reliability.data_flags([seasonal, flat], 0, kpi, 12.0)
-  assert_true(with_season.kpi_calendar_share >= @reliability.SEASON_OVERLAP)
+  assert_true(with_season.kpi_calendar_share >= @reliability.KPI_SEASON_SHARE)
   assert_true(
-    with_season.channels[0].calendar_share >= @reliability.SEASON_OVERLAP,
+    with_season.channels[0].calendar_share >= @reliability.CHANNEL_SEASON_SHARE,
   )
   assert_eq(with_season.channels[0].flags, [SeasonalOverlap])
   assert_eq(with_season.channels[1].flags, [])
   let quiet = @reliability.data_flags([seasonal, flat], 0, flat, 12.0)
-  assert_true(quiet.kpi_calendar_share < @reliability.SEASON_OVERLAP)
+  assert_true(quiet.kpi_calendar_share < @reliability.KPI_SEASON_SHARE)
   assert_eq(quiet.channels[0].flags, [])
   let short = @reliability.data_flags(
     [
@@ -192,14 +192,86 @@ test "data_flags: seasonal_overlap needs both series, season_unchecked every cha
 }
 
 ///|
-test "data_flags: exactly two years is checked, and a calendar share of exactly 0.4 overlaps" {
+test "season_correlation: across the whole years alone, NaN when it cannot be read" {
+  let year : FixedArray[Double] = [0.0, 1.0, 3.0, 1.0]
+  let season = FixedArray::makei(8, t => year[t % 4])
+  let of = (x, kpi) => @reliability.season_correlation(x, kpi, 4.9)
+  assert_true(@num.within(of(season, season), 1.0, 1.0e-12))
+  assert_true(@num.within(of(season, season.map(v => 2.0 - v)), -1.0, 1.0e-12))
+  // The periods after the last whole year are left out.
+  let longer = FixedArray::makei(11, t => if t < 8 { season[t] } else { 99.0 })
+  assert_eq(of(longer, longer), of(season, season))
+  // x follows the KPI of the same year and nothing across years: [0, 1, 3, 1] and
+  // [1, 0, 1, 3] centred have the product -0.25 and the squares 4.75.
+  let other = FixedArray::makei(8, t => {
+    if t < 4 {
+      year[t]
+    } else {
+      year[(t + 3) % 4]
+    }
+  })
+  assert_true(@num.within(of(other, other), -0.25 / 4.75, 1.0e-12))
+  // A year without spend counts as 0, so one of the two pairs is left.
+  let once = FixedArray::makei(8, t => if t < 4 { year[t] } else { 0.0 })
+  assert_true(@num.within(of(once, season), 0.5, 1.0e-12))
+  let flat = FixedArray::make(8, 19.99)
+  assert_true(of(flat, season).is_nan())
+  assert_true(of(season, flat).is_nan())
+  let short = FixedArray::makei(7, t => season[t])
+  assert_true(of(short, short).is_nan())
+  assert_true(@reliability.season_correlation(season, season, 0.5).is_nan())
+}
+
+///|
+test "season_overlaps: by the calendar shares of both, or by the season correlation alone" {
+  let kpi = FixedArray::makei(24, t => {
+    10.0 + (t % 12 - 6).abs().to_double() + 0.1 * (t % 5).to_double()
+  })
+  // Every other month, which the KPI does not follow.
+  let flights = FixedArray::makei(24, t => {
+    if t % 2 == 0 {
+      5.0
+    } else {
+      0.1 * (t % 5).to_double()
+    }
+  })
+  // The KPI's season under noise as large.
+  let noisy = FixedArray::makei(24, t => {
+    (t % 12 - 6).abs().to_double() + (t * 5 % 7).to_double()
+  })
+  let got = @reliability.season_overlaps(kpi, [flights, noisy], 12.0)
+  assert_true(got[0].calendar_share >= @reliability.CHANNEL_SEASON_SHARE)
+  assert_true(got[0].correlation < @reliability.SEASON_CORRELATION)
+  assert_true(got[0].overlaps)
+  assert_true(got[1].calendar_share < @reliability.CHANNEL_SEASON_SHARE)
+  assert_true(got[1].correlation >= @reliability.SEASON_CORRELATION)
+  assert_true(got[1].overlaps)
+  // Under a KPI without a season the flights alone raise nothing.
+  let flat = FixedArray::makei(24, t => (t * 5 % 7).to_double())
+  assert_true(
+    @reliability.calendar_share(flat, 12.0) < @reliability.KPI_SEASON_SHARE,
+  )
+  let quiet = @reliability.season_overlaps(flat, [flights], 12.0)
+  assert_true(!quiet[0].overlaps)
+}
+
+///|
+test "data_flags: exactly two years is checked, and a KPI's calendar share of exactly 0.4 overlaps" {
   // 1 - (SSR / 3) / (SST / 5) is exactly 0.4 for this series with 3 periods a year.
-  let x : FixedArray[Double] = [3.0, 5.0, 4.0, 1.0, 7.0, 0.0]
-  assert_eq(@reliability.calendar_share(x, 3.0), @reliability.SEASON_OVERLAP)
-  let flags = @reliability.data_flags([x], 0, x, 3.0)
+  let kpi : FixedArray[Double] = [3.0, 5.0, 4.0, 1.0, 7.0, 0.0]
+  assert_eq(
+    @reliability.calendar_share(kpi, 3.0),
+    @reliability.KPI_SEASON_SHARE,
+  )
+  // The same every year, against the KPI's season.
+  let x : FixedArray[Double] = [2.0, 0.0, 2.0, 2.0, 0.0, 2.0]
+  let flags = @reliability.data_flags([x], 0, kpi, 3.0)
+  assert_true(
+    flags.channels[0].season_correlation < @reliability.SEASON_CORRELATION,
+  )
   assert_true(flags.channels[0].flags.contains(SeasonalOverlap))
   assert_true(!flags.channels[0].flags.contains(SeasonUnchecked))
-  let five = FixedArray::makei(5, t => x[t])
+  let five = FixedArray::makei(5, t => kpi[t])
   let short = @reliability.data_flags([five], 0, five, 3.0)
   assert_true(short.channels[0].flags.contains(SeasonUnchecked))
 }

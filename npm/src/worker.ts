@@ -25,6 +25,9 @@ let ready: Promise<Exports> | null = null;
 // Progress is posted at most this many times a chain: a message per step would flood the page.
 const PROGRESS_STEPS = 100;
 
+const seriesLike = (kpi: unknown, others: unknown) =>
+  Array.isArray(kpi) && Array.isArray(others) && others.every((s: unknown) => Array.isArray(s) && s.length === kpi.length);
+
 const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readCsv(e, m) {
     const { text, encoding } = decode(m.bytes as Uint8Array, m.encoding as Encoding | undefined);
@@ -85,10 +88,12 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   defaultReallocation: (e) => [engine.defaultReallocation(e), []],
   recurringPeaks: (e, m) => [engine.recurringPeaks(e, m.kpi, m.periodsPerYear), []],
   calendarShares: (e, m) => [m.series.map((s: number[]) => engine.calendarShare(e, s, m.periodsPerYear)), []],
+  seasonOverlaps(e, m) {
+    if (!seriesLike(m.kpi, m.variables)) throw new TypeError("seasonOverlaps: the variables are not series as long as the KPI");
+    return [engine.seasonOverlaps(e, m.kpi, m.variables, m.periodsPerYear), []];
+  },
   controlCorrelations(e, m) {
-    if (!Array.isArray(m.kpi) || !Array.isArray(m.controls) || !m.controls.every((c: unknown) => Array.isArray(c) && c.length === m.kpi.length)) {
-      throw new TypeError("controlCorrelations: the controls are not series as long as the KPI");
-    }
+    if (!seriesLike(m.kpi, m.controls)) throw new TypeError("controlCorrelations: the controls are not series as long as the KPI");
     return [engine.controlCorrelations(e, m.kpi, m.controls), []];
   },
   defaultPriors: (e, m) => [engine.defaultPriors(e, m.variable), []],

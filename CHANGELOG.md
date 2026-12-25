@@ -2,6 +2,11 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
+## Unreleased
+
+- `seasonal_overlap` reads the season of a channel in another way, so labels change for the same draws: it is now raised by the correlation of the channel in one year with the KPI in the others, or by its calendar share from 0.6 on (0.4 before). Channels whose spend follows the season with much noise were `high` with an overstated ROI.
+- `Engine.seasonOverlaps` says before a run which channels will have the flag. In `LIMITS`, `kpiSeasonShare`, `channelSeasonShare` and `seasonCorrelation` replace `seasonOverlap`; in the MoonBit module, `KPI_SEASON_SHARE`, `CHANNEL_SEASON_SHARE` and `SEASON_CORRELATION` replace `SEASON_OVERLAP`.
+
 ## 0.1.0
 
 The first release.

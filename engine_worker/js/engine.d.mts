@@ -90,6 +90,7 @@ export function configOf(e: Exports, model: ModelValues, T: number): Config;
 export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number): unknown;
 export function controlCorrelations(e: Exports, kpi: number[], controls: number[][]): unknown;
 export function calendarShare(e: Exports, series: Series, periodsPerYear: number): number;
+export function seasonOverlaps(e: Exports, kpi: number[], variables: number[][], periodsPerYear: number): unknown;
 export function isPerGeo(series: GeoSeries): series is Series[];
 export function rowsOf(series: GeoSeries): Series[];
 export function build(e: Exports, model: ModelValues): number;

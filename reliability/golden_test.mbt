@@ -7,6 +7,7 @@ priv struct GoldenChannelData {
   max_correlation : Double
   max_correlation_with : Int32
   calendar_share : Json
+  season_correlation : Json
 }
 
 ///|
@@ -148,6 +149,9 @@ test "data_flags match reliability.json: flags, counts and partners identical, v
       )
       assert_true(
         same_number(channel.calendar_share, want.calendar_share, 1.0e-9),
+      )
+      assert_true(
+        same_number(channel.season_correlation, want.season_correlation, 1.0e-9),
       )
     }
   }
