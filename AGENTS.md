@@ -29,7 +29,7 @@ node --test engine_worker/js/*.test.mjs   # the wasm-gc entry
 (cd bench/reference && python3 -m unittest)   # when MODEL.md, the reference or a golden changed
 ```
 
-- First use: `scripts/setup.sh` (`--python` also builds `.venv` for the reference).
+- First use: `scripts/setup.sh` (`--python` also builds `.venv` for the reference); outside Linux x86_64 install the pinned MoonBit first.
 - The goldens, what each compares and its pass condition: `docs/dev/COMMANDS.md`. Regenerate with `python3 bench/reference/make_fixtures.py` in the pinned `.venv`; never edit one by hand, nor the `testdata/*_golden.mbt` and `*_fixture.mbt` it writes.
 - `npm/`: `npm run build`, `npm run typecheck`, `npm test`; `node bench/checks/chromium.mjs` runs it in Chromium, `consumer.mjs` beside it as a user installs it, and `mooncake.mjs` does so for the MoonBit module (COMMANDS.md "npm").
 - Numbers in PROGRESS.md come from `bench/results/*.json` (VISION §2: never claim "fast" without a reproducible script).
