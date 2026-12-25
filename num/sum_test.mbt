@@ -33,5 +33,6 @@ test "is_constant compares the values, where the mean of 19.99 repeated is not 1
   assert_true(@num.mean(price) != 19.99)
   assert_true(@num.is_constant(price))
   assert_true(@num.is_constant([]))
+  assert_true(@num.is_constant([5.0]))
   assert_true(!@num.is_constant([1.0, 1.0, 2.0]))
 }

@@ -197,3 +197,29 @@ test "geo_data_flags: geos that cancel out in the country clear low_variation, a
     assert_eq(channel.flags.contains(LowVariation), flat)
   }
 }
+
+///|
+test "geo_data_flags: geos that vary apart a little add points but leave low_variation" {
+  let dataset = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+  let n_times = dataset.kpi[0].length()
+  // Every geo swings by 1% together, the first two by 1% against each other as well: 2 / 7 of
+  // the variation is their own, between MIN_LOCAL_SHARE and LOCAL_VARIATION_SHARE.
+  let media = @model.GeoSeries::PerGeo(
+    dataset.kpi.mapi((g, _) => {
+      FixedArray::makei(n_times, t => {
+        let together = if t % 4 < 2 { 0.01 } else { -0.01 }
+        let own = if g >= 2 { 0.0 } else if t % 2 == g { 0.01 } else { -0.01 }
+        dataset.population[g] * (1.0 + together + own)
+      })
+    }),
+  )
+  let flags = geo_flags(dataset, media=[
+    media,
+    dataset.media[1],
+    dataset.media[2],
+  ])
+  let channel = flags.channels[0]
+  assert_true(channel.flags.contains(LowVariation))
+  assert_false(channel.flags.contains(NoGeoVariation))
+  assert_true(channel.points_per_effect > flags.channels[2].points_per_effect)
+}

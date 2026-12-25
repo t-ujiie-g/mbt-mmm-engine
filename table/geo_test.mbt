@@ -288,6 +288,17 @@ test "the geos are counted against max_geos after the mapping, and not for the c
 }
 
 ///|
+test "the populations are not read for a country without a control that is a mean" {
+  let spec = geo_case("country_of_days")
+  let population : @table.Population = { geos: ["a"], values: [], }
+  assert_true(geo_refusal({ ..spec, population, }, 50) is None)
+  let averaged = { ..geo_case("country"), population, }
+  assert_true(
+    geo_refusal(averaged, 50) is Some(error) && error.kind() is BadPopulation,
+  )
+}
+
+///|
 test "the populations ignored are the first MAX_REPORTED_ROWS names and the count of all" {
   let spec = geo_case("populations_of_a_country")
   let got = @table.prepare_geo(spec, max_geos=50)
@@ -302,10 +313,13 @@ test "the populations ignored are the first MAX_REPORTED_ROWS names and the coun
 ///|
 test "a list of geo columns that is not one per source is refused" {
   let spec = geo_case("regions")
-  let short = { ..spec, geos: spec.geos[1:].to_owned(), }
-  assert_true(
-    geo_refusal(short, 50) is Some(error) && error.kind() is BadSource,
-  )
+  let n = spec.geos.length()
+  for geos in [spec.geos[1:].to_owned(), spec.geos[:n - 1].to_owned()] {
+    assert_true(
+      geo_refusal({ ..spec, geos, }, 50) is Some(error) &&
+      error.kind() is BadSource,
+    )
+  }
 }
 
 ///|
@@ -350,4 +364,69 @@ test "an error names the first MAX_REPORTED_ROWS geos" {
   guard geo_refusal(spec, 50) is Some(error) else { fail("not refused") }
   assert_true(error.kind() is UnknownGeo)
   assert_eq(error.geos(), names[:@table.MAX_REPORTED_ROWS].to_owned())
+}
+
+///|
+/// Rows of eight weeks in turn, enough for a sort that does not keep equal rows in order to move
+/// some, with values whose sum depends on their order; and the sum of each day in file order.
+fn many_rows(first : Int32) -> (Array[Int32], Array[Double?], Array[Double]) {
+  let sums = Array::make(8, 0.0)
+  let days = []
+  let values = []
+  for i in 0..<800 {
+    let value = @num.exp((i * 7 % 41).to_double())
+    days.push(first + 7 * (i % 8))
+    values.push(Some(value))
+    sums[i % 8] += value
+  }
+  (days, values, sums)
+}
+
+///|
+test "the rows of one geo and day are summed in file order, however many they are" {
+  let (days, values, sums) = many_rows(day_of("2026-03-02"))
+  let n = days.length()
+  let (_, _, parts) = @table.split_geos(
+    days,
+    Array::make(n, "ads"),
+    Array::make(n, "a"),
+    values,
+  )
+  assert_eq(parts[0].values, sums.map(sum => Some(sum)))
+  let spec = geo_case("country_of_days")
+  let rows = (name : String, role : @table.Role) => {
+    let source : @table.Source = {
+      name,
+      role,
+      granularity: Weekly,
+      days,
+      values,
+    }
+    source
+  }
+  let got = @table.prepare_geo(
+    {
+      ..spec,
+      spec: {
+        ..spec.spec,
+        sources: [rows("sales", Kpi), rows("ads", Spend)],
+        channels: [
+          {
+            name: "ads",
+            spend: ["ads"],
+            media: [],
+            reach: None,
+            frequency: None,
+            kind: "other",
+            outcome: false,
+          },
+        ],
+        daily: false,
+      },
+      geos: [Some(Array::make(n, "a")), Some(Array::make(n, "a"))],
+      country: true,
+    },
+    max_geos=50,
+  )
+  assert_eq(got.table.channels[0].spend, sums)
 }

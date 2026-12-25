@@ -137,6 +137,25 @@ test "reallocate's bounds follow the budget: half the budget moves each channel 
 }
 
 ///|
+test "reallocate takes the step that ends exactly at the upper bound" {
+  let (data, dataset) = reallocation_cases()[0]
+  let c = data.n_channels()
+  let upper = FixedArray::makei(c, i => if i == 0 { 1.0 } else { 0.0 })
+  let got = @post.reallocate(
+    dataset.draws,
+    National(data),
+    lower=FixedArray::make(c, 0.0),
+    upper~,
+    steps=4,
+  )
+  assert_eq(
+    got.steps_taken,
+    FixedArray::makei(c, i => if i == 0 { 4 } else { 0 }),
+  )
+  assert_eq(got.spend_after[0], got.spend_before[0])
+}
+
+///|
 test "reallocate brings a budget its bounds leave out to the nearer end and takes no step" {
   let (data, dataset) = reallocation_cases()[0]
   let present = @num.sum(data.spec.spend_total)

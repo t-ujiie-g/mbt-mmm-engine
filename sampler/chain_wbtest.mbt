@@ -56,6 +56,7 @@ test "next_window grows by WINDOW_GROWTH, a half to the even neighbour, at least
   assert_eq(next_window(405), 608)
   assert_eq(next_window(7), 10)
   assert_eq(next_window(5), 8)
+  assert_eq(next_window(4), 6)
   assert_eq(next_window(3), 4)
   assert_eq(next_window(1), 2)
   assert_eq(next_window(0), 1)
@@ -144,6 +145,39 @@ test "is_turning: the ends move apart or one of them moves back" {
   assert_false(chain.is_turning(a, b))
   chain.scale[1] = 4.0
   assert_true(chain.is_turning(a, b))
+}
+
+///|
+test "grow: from depth 1 a trajectory also turns between the right ends or the left ends of its halves" {
+  // Two steps forward, then two more: neither half turns, nor do the ends of the whole.
+  let grown = (step : Double, x : FixedArray[Double], v : FixedArray[Double]) => {
+    let chain = gaussian_chain([1.0, 2.0], 1, Settings::default())
+    chain.scale.fill(1.0)
+    chain.step = step
+    chain.start.logp = (chain.density)(x, chain.start.grad)
+    x.blit_to(chain.start.x, len=2)
+    v.blit_to(chain.start.velocity, len=2)
+    chain.start.kinetic = 0.5 * @num.dot(v, v)
+    chain.initial_energy = chain.start.energy()
+    let tree = chain.trees[0]
+    tree.set_single(chain.start, 0.0)
+    assert_true(chain.grow(0, 1) is Extended)
+    let first_right = State::new(2)
+    first_right.copy_from(tree.right)
+    let status = chain.grow(0, 1)
+    assert_eq(tree.depth, 2)
+    assert_false(chain.is_turning(tree.left, tree.right))
+    (status is Turning, chain.is_turning(first_right, tree.right))
+  }
+  // Only the right ends turn, only the left ends, neither.
+  assert_eq(grown(1.5, [0.5, 2.0], [1.0, -0.5]), (true, true))
+  assert_eq(grown(1.25, [1.5, 2.0], [0.5, -0.5]), (true, false))
+  assert_eq(grown(1.0, [0.5, 2.0], [2.0, -2.0]), (false, false))
+}
+
+///|
+test "a draw of a diverged transition counts for the scale beyond the steps MODEL.md says" {
+  assert_eq(SCALE_MIN_STEPS_DIVERGED, 4)
 }
 
 ///|
