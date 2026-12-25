@@ -1,0 +1,103 @@
+name: release
+
+# A v* tag publishes its version: the npm package, staged through trusted publishing (OIDC, no token) and approved
+# by the owner with 2FA, and a GitHub release with the text of CHANGELOG.md. The MoonBit module is published by
+# hand, since mooncakes has no OIDC (COMMANDS.md "Publishing").
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: The tag agrees with the versions and the changelog (bench/checks/release.mjs)
+        run: node bench/checks/release.mjs "$GITHUB_REF_NAME"
+      - name: Toolchain, dependencies and Chromium (scripts/setup.sh)
+        run: |
+          scripts/setup.sh
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Audit (AGENTS §8.1)
+        run: |
+          (cd npm && npm audit)
+          (cd bench && npm audit)
+      - name: The engine
+        run: moon test --target wasm-gc && moon test --target js && node --test engine_worker/js/*.test.mjs
+      - name: Types and unit tests
+        working-directory: npm
+        run: npm run typecheck && npm test
+      - name: The packages as a user has them
+        run: |
+          node bench/checks/chromium.mjs
+          node bench/checks/size.mjs
+          node bench/checks/consumer.mjs
+          node bench/checks/mooncake.mjs
+
+  posterior:
+    uses: ./.github/workflows/posterior.yml
+
+  npm:
+    needs: [verify, posterior]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Toolchain and dependencies (scripts/setup.sh)
+        run: |
+          scripts/setup.sh --no-browser
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      # Staging a version needs npm 11.15 or later; Node 22 has npm 10.
+      - name: npm
+        run: npm install -g npm@11.21.3
+      # The first version is published by hand: a trusted publisher needs the package to exist.
+      - name: Stage the version on npm
+        working-directory: npm
+        run: |
+          package="mbt-mmm@${GITHUB_REF_NAME#v}"
+          if npm view "$package" version >/dev/null 2>&1; then
+            echo "$package is already on npm" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm stage publish
+          echo "$package is staged: approve it with 2FA on npmjs.com (mbt-mmm, Staged Packages) or with \`npm stage approve <stage-id>\`" >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The release, with the text of CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node bench/checks/release.mjs "$GITHUB_REF_NAME" --notes > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

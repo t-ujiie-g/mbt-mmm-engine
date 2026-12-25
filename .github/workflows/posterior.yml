@@ -1,9 +1,10 @@
 name: posterior
 
-# The statistical comparison of the sampler with PyMC, about five minutes, run by hand: it runs
-# locally before a pull request that changes the sampler or the model (COMMANDS.md "Goldens").
+# The statistical comparison of the sampler with PyMC, about five minutes, run by release.yml and by hand: it
+# runs locally before a pull request that changes the sampler or the model (COMMANDS.md "Goldens").
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

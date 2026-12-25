@@ -15,13 +15,13 @@ let jump_words : FixedArray[UInt64] = [
 /// The random numbers of one chain (MODEL.md "Sampler", "Random numbers"):
 /// xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna (public domain,
 /// https://prng.di.unimi.it/).
-pub struct Rng {
-  priv mut s0 : UInt64
-  priv mut s1 : UInt64
-  priv mut s2 : UInt64
-  priv mut s3 : UInt64
-  priv mut has_spare : Bool
-  priv mut spare : Double
+struct Rng {
+  mut s0 : UInt64
+  mut s1 : UInt64
+  mut s2 : UInt64
+  mut s3 : UInt64
+  mut has_spare : Bool
+  mut spare : Double
 }
 
 ///|
