@@ -18,7 +18,7 @@
 
 ## 次にやること
 
-1. 公開する（`npm publish` と `moon publish`。リポジトリも公開にする）。
+1. 0.1.0 を公開する（COMMANDS.md "Publishing"）。リポジトリを公開にし、`moon publish` と、最初の版だけは `npm publish` も手元で行い、`v0.1.0` のタグを打つ。次の版からの npm は、タグで `release.yml` が出す。
 2. 季節の割合のしきい値 0.4（`SEASON_OVERLAP`）の見直し。`high` の外れが多いことへの対策（下の「地域モデルの信頼度ラベル」）。
 
 ## エンジン 0.1.0 の進み具合
@@ -48,7 +48,7 @@ VISION §8 の 0.1.0、ステップ 4・5 で埋める。
 2. （済み、2026-12-24）`npm pack` したものを、Node と Vite 8 から読み込んで確かめた（COMMANDS.md "npm"、`consumer.mjs`）。版は 0.1.0 にし、`"private": true` を外した。
 3. （済み、2026-12-24）MoonBit の配布物は計算の 8 パッケージだけにした（`.moonignore`、6.6 MB → 152 KB）。`engine_worker` と `wasmio` は npm を作るためのものなので、内部用にする代わりに配布物から外した。
 4. （済み、2026-12-24）英語の README（MoonBit と npm）と CHANGELOG。README の例は、CI で載せたとおりに実行する（`mooncake.mjs`、`consumer.mjs`）。
-5. 公開の操作。`npm publish --dry-run` は通る。`moon publish --dry-run` も開発機で通った（2026-12-25、156 KB。配布物から外したテスト用の依存についての警告が出るが、エラーは無い）。実際の公開はアカウントを持つ人が行う（取り消しにくい）。
+5. 公開の操作。`npm publish --dry-run` は通る。`moon publish --dry-run` も開発機で通った（2026-12-25、156 KB。配布物から外したテスト用の依存についての警告が出るが、エラーは無い）。MoonBit を rc3 に上げた後も、どちらも通る。実際の公開はアカウントを持つ人が行う（取り消しにくい）。
 6. （済み、2026-12-25）公開前のレビュー（AGENTS.md §7、§8）。
 
 ## 決めたこと
@@ -58,6 +58,7 @@ VISION §8 の 0.1.0、ステップ 4・5 で埋める。
 ### 公開と進め方
 
 - 著作権者の名義は、npm パッケージも t-ujiie-g（2026-12-19）。
+- **公開の方法**：npm はタグを打つと GitHub Actions が OIDC でステージングし、2FA で承認すると公開される（mbt-map と pptx-svg と同じ）。mooncakes は OIDC に対応していないので手元から出す（2026-12-25）。`release.yml` は、公開の前に PyMC との比較（`posterior.yml`）も回す。
 - **ステップ 4 の範囲**（2026-12-24）：Node は 22 以上で、ブラウザと同じ `Engine` が動く。MoonBit は計算の 8 パッケージ（`num`、`transform`、`model`、`sampler`、`diagnostics`、`post`、`reliability`、`table`）を公開し、`engine_worker` と `wasmio` は内部用、`testdata` は配布物から外す。文書は README（npm、MoonBit）と CHANGELOG で、API の一覧ページは作らない。完了条件：`npm pack` したパッケージが、空の Vite プロジェクトと Node で CSV から結果まで通る。`moon publish` と `npm publish` の `--dry-run` が通る。README の例が動く。
 - **開発用の依存に Vite 8.4.6 を足した**（`bench/` のみ、2026-12-24）。利用者の環境での読み込みを確かめるため。配布物には入らない。ライセンスは MIT、間接の依存は MIT、ISC、BSD、Apache-2.0、MPL-2.0（lightningcss）。
 - **ステップ 5 の範囲**（2026-12-24）：コード全体（エンジン、npm、参照実装、計測、文書、ライセンス、公開 API、Git の履歴）をもう一度レビューする。Meridian とは公開の前に動かして比べる。`bench/results/` は置いたままにする。レビュー、開発機での作業、地域モデルの時間の目標が全部済んでから公開する。
@@ -336,4 +337,11 @@ Phase 0〜13（VISION §8）の記録は、アプリと一緒に開発してい�
 
 ## ツールチェーン
 
-固定している版は `scripts/toolchain.env`（moonc v1.0.0-rc2、moon 0.1.20261207。2026-12-10 に上げた）。上げるかどうかはユーザーが決める（AGENTS.md §8.1）。
+固定している版は `scripts/toolchain.env`（moonc v1.0.0-rc3、moon 0.1.20261218。2026-12-25 に rc2 から上げた）。上げるかどうかはユーザーが決める（AGENTS.md §8.1）。
+
+rc2 と rc3 を同じコードで比べた（2026-12-25）。
+
+- **結果**：同じ。`logp_and_grad` の値と勾配はビット単位で一致し（指紋 `45c219a4927f48a1`）、PyMC との比較も 7 つのデータセットで出力が一致した（すべて判定を満たす）。core に正確な丸めの `sin`・`cos` が加わったが、別のパッケージ（`math/correctly_rounded`）で、使っている `math` の関数は変わっていない。
+- **大きさ**：ブラウザが読む 3 つの合計（gzip）が 133,023 → 132,237 バイト。
+- **速さ**：同じ。`logp_and_grad` を順番を入れ替えて 3 回ずつ測り、差は揺れの中だった。所要時間の表は rc2 で測った値のまま。
+- **直したこと**：フィールドがすべて非公開の `pub struct` に警告が出るようになったので、`Rng`、`Chain`、`Reader`、`Writer` を抽象型（`struct`）にした。利用者から見た使い方は変わらない。
