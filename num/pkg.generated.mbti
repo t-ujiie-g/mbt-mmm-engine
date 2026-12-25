@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "t-ujiie-g/mbtmmm_engine/num"
 
 // Values
@@ -47,9 +47,7 @@ pub fn within(Double, Double, Double) -> Bool
 // Errors
 
 // Types and methods
-pub struct Rng {
-  // private fields
-}
+type Rng
 pub fn Rng::new(UInt64, chain? : Int32) -> Self
 pub fn Rng::next_u64(Self) -> UInt64
 pub fn Rng::normal(Self) -> Double

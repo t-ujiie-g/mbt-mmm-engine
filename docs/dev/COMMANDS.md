@@ -46,6 +46,12 @@ moon publish --dry-run                     # needs `moon login`
 
 The module and the npm package share one version: `moon.mod`, `npm/package.json` and `npm/src/version.ts` (tests compare them), with an entry in `CHANGELOG.md`. The owner of the accounts publishes; a version once published cannot be replaced.
 
+1. In a pull request: the version in the three files and its section `## X.Y.Z` in `CHANGELOG.md`, which becomes the text of the GitHub release. `node bench/checks/release.mjs vX.Y.Z` checks both.
+2. mooncakes, by hand from an up-to-date `main` with the pinned toolchain: `moon publish`. It has no OIDC, and its token has no place in CI.
+3. npm, by the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` runs the checks and `posterior.mjs`, stages the version with `npm stage publish` and creates the GitHub release. The version is public once it is approved with 2FA, on npmjs.com under Staged Packages or with `npm stage approve <stage-id>`.
+
+0.1.0 goes to npm by hand (`npm login`, then `npm publish` in `npm/`), because a trusted publisher can only be set for a package that exists; its tag then finds it on npm and only creates the release. After that, on npmjs.com under the settings of `mbt-mmm`, "Trusted publishing": GitHub Actions, owner `t-ujiie-g`, repository `mbt-mmm-engine`, workflow `release.yml`, no environment, `npm stage publish` only. A publisher that has not published within 2 days expires, so set it just before the next tag.
+
 ## The Python reference
 
 `bench/reference/` was written and run with Python 3.13. NumPy is enough for the reference and its tests; PyMC, ArviZ and SciPy are needed only to compare with them and to regenerate the `posterior*.json`.
@@ -185,7 +191,7 @@ Every script runs from the repository root, with Node 22 and, for Python, the pi
 
 | Folder | Holds |
 | --- | --- |
-| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs`, `size.mjs`, `consumer.mjs` ("npm") |
+| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs`, `size.mjs`, `consumer.mjs` ("npm"), `release.mjs` ("Publishing") |
 | `bench/timing/` | timings, run alone on the dev machine (AGENTS.md §5) |
 | `bench/decisions/` | the measurements behind a decision (a default, a rule of the labels, a method). They record no time, so they may run in parallel threads and in a cloud session |
 | `bench/lib/` | what the scripts share, one subject a file |
@@ -256,13 +262,14 @@ Code to port from is cloned into `.repos/` (gitignored) at a pinned tag or commi
 
 ## CI
 
-GitHub Actions, one workflow per concern in `.github/workflows/`, each started by a pull request that changes what it reads (its `paths`). A newer push stops the run of the one before.
+GitHub Actions, one workflow per concern in `.github/workflows/`, each but the last two started by a pull request that changes what it reads (its `paths`). A newer push stops the run of the one before.
 
 | Workflow | Runs | When |
 | --- | --- | --- |
 | `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date, `mooncake.mjs` | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/`, `README.md`, `.moonignore`, `mooncake.mjs` |
 | `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `size.mjs`, `consumer.mjs` | `npm/` with its README, the engine without its tests, the three checks, goldens, datasets |
 | `reference.yml` | the reference tests with NumPy only, installed by its hash | `bench/reference/`, goldens, datasets, `testdata/` |
-| `posterior.yml` | `posterior.mjs` | by hand only (Actions, "Run workflow"), before a release at least |
+| `posterior.yml` | `posterior.mjs` | by `release.yml`, or by hand (Actions, "Run workflow") |
+| `release.yml` | `release.mjs`, the checks of `moon.yml` and `npm.yml` on the packages, `posterior.yml`; then npm and the GitHub release ("Publishing") | a tag `v*` |
 
 A pull request of `docs/`, PROGRESS.md or `bench/results/` alone starts nothing; the two READMEs hold examples that are run. A test that reads a new file adds it to the `paths` of its workflow.

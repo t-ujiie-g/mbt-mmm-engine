@@ -9,10 +9,10 @@ pub const F64_BYTES : Int32 = 8
 /// Reads the packed layout of FORMATS.md "Engine exports". A read past the end or a malformed
 /// value sets `ok` to false and gives 0 or "", so that a caller reads on and checks `ok` once; a
 /// count is checked against the bytes left before anything of that size is made.
-pub struct Reader {
-  priv bytes : Bytes
-  priv mut at : Int32
-  priv mut failed : Bool
+struct Reader {
+  bytes : Bytes
+  mut at : Int32
+  mut failed : Bool
 }
 
 ///|
@@ -146,8 +146,8 @@ pub fn Reader::f64s(self : Reader) -> Array[Double] {
 
 ///|
 /// Writes the packed layout `Reader` reads.
-pub struct Writer {
-  priv buffer : Buffer
+struct Writer {
+  buffer : Buffer
 }
 
 ///|

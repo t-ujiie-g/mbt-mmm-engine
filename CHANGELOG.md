@@ -2,7 +2,7 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
-## 0.1.0 (not yet released)
+## 0.1.0
 
 The first release.
 

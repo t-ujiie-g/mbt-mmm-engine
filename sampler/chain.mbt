@@ -24,37 +24,37 @@ pub struct Stats {
 /// One chain of the sampler (MODEL.md "Sampler"); the same data, start, seed,
 /// chain and settings give the same draws. `trees[0]` holds the start of a
 /// trajectory, and the half that doubles `trees[k]` is built in `trees[k + 1]`.
-pub struct Chain {
-  priv density : (FixedArray[Double], FixedArray[Double]) -> Double
-  priv rng : @num.Rng
-  priv n : Int32
-  priv warmup : Int32
-  priv target : Double
-  priv max_depth : Int32
-  priv scale_from : ScaleFrom
-  priv early_end : Int32
-  priv step_window_start : Int32
-  priv x : FixedArray[Double]
-  priv grad : FixedArray[Double]
-  priv mut logp : Double
-  priv scale : FixedArray[Double]
-  priv mut step : Double
-  priv dual : DualAverage
-  priv mut draws : RunningVariance
-  priv mut grads : RunningVariance
-  priv mut draws_next : RunningVariance
-  priv mut grads_next : RunningVariance
-  priv mut window : Int32
-  priv mut scale_is_initial : Bool
-  priv mut draw_index : Int32
-  priv trees : FixedArray[Tree]
-  priv start : State
-  priv trial : State
-  priv mut initial_energy : Double
-  priv mut n_steps : Int32
-  priv mut accept_sum : Double
-  priv mut accept_sym_sum : Double
-  priv stats : Stats
+struct Chain {
+  density : (FixedArray[Double], FixedArray[Double]) -> Double
+  rng : @num.Rng
+  n : Int32
+  warmup : Int32
+  target : Double
+  max_depth : Int32
+  scale_from : ScaleFrom
+  early_end : Int32
+  step_window_start : Int32
+  x : FixedArray[Double]
+  grad : FixedArray[Double]
+  mut logp : Double
+  scale : FixedArray[Double]
+  mut step : Double
+  dual : DualAverage
+  mut draws : RunningVariance
+  mut grads : RunningVariance
+  mut draws_next : RunningVariance
+  mut grads_next : RunningVariance
+  mut window : Int32
+  mut scale_is_initial : Bool
+  mut draw_index : Int32
+  trees : FixedArray[Tree]
+  start : State
+  trial : State
+  mut initial_energy : Double
+  mut n_steps : Int32
+  mut accept_sum : Double
+  mut accept_sym_sum : Double
+  stats : Stats
 }
 
 ///|

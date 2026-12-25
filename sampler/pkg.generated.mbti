@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "t-ujiie-g/mbtmmm_engine/sampler"
 
 import {
@@ -24,9 +24,7 @@ pub suberror StartError {
 }
 
 // Types and methods
-pub struct Chain {
-  // private fields
-}
+type Chain
 pub fn Chain::n_params(Self) -> Int32
 pub fn Chain::new(@model.Model, FixedArray[Double], UInt64, Int32, settings? : Settings) -> Self raise StartError
 pub fn Chain::stats(Self) -> Stats
