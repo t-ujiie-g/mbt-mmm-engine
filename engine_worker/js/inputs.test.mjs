@@ -242,6 +242,11 @@ test("a year, a baseline or a plan too long to compute is refused, not trapped o
     build();
     assert.equal(engine.mmm_build(4, 2, year, 8, 5, 0, 0, -1, 1), ERROR_INPUT);
   }
+  // Under one period a year no season could be checked.
+  for (const year of [0, 0.5]) {
+    build();
+    assert.equal(engine.mmm_build(4, 2, year, 8, 5, 0, 0, -1, 1), ERROR_INPUT);
+  }
   // The longest year accepted has no season to read in the data.
   const n = build();
   assert.equal(engine.mmm_build(FIXTURE.nKnots, FIXTURE.fourierOrder, 2 ** 30 - 1, 8, 5, 0, 0, -1, 1), n);

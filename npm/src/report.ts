@@ -3,7 +3,9 @@ import { isoDay, startAfter } from "./days.ts";
 import { FLAG_EXPLANATIONS } from "./explanations.ts";
 import { isGeoTable, nationalSeries, periodsOf } from "./geo.ts";
 import { samplerSettings } from "./settings.ts";
-import type { AnyModel, Estimate, Flag, Forecast, PartResults, PreparedGeoTable, PreparedTable, Reallocation, Report, ReportInput, Results, SpanResults, Summary } from "./types.ts";
+import type { Layered } from "./layers.ts";
+import type { Estimate, Report, ReportInput } from "./report-types.ts";
+import type { Flag, Forecast, PartResults, PreparedTable, Reallocation, Results, Summary } from "./types.ts";
 import { ENGINE_VERSION } from "./version.ts";
 
 /** The significant digits of an estimate, far finer than its interval, and of a total of the data. */
@@ -31,16 +33,17 @@ interface Labelled {
  * reasons beside the numbers. Throws `RangeError` when the table is not the model's or a result
  * not the run's.
  */
-export function toReport({ table, model, run, options, spans = [], reallocation = null, forecast = null, periods = true }: ReportInput): Report {
+export function toReport({ table, model, run, options, spans = [], reallocation = null, forecast = null, layers = null, periods = true }: ReportInput): Report {
   const { results } = run;
-  checkTogether(table, model, results, { spans, reallocation, forecast });
-  const channels: Labelled[] = results.channels.map(({ name, reliability }) => ({ name, label: reliability.label }));
+  checkTogether({ table, model, spans, reallocation, forecast, layers }, results);
+  const channels: Labelled[] = results.channels.map(({ name, reliability }, i) => ({ name, label: layers?.media[i].label ?? reliability.label }));
   const mediators: Labelled[] = results.mediators.map(({ name, reliability }) => ({ name, label: reliability.label }));
   const spend = model.channels.map((c) => nationalSeries(c.spend));
   const kpi = nationalSeries(model.kpi);
   const controls = table.controls.map((c) => c.name);
   const { multipliers: _, ...sampler } = samplerSettings(options);
-  const { run: whole, layers } = results;
+  const { run: whole } = results;
+  const all = layers?.all ?? results.layers.all;
   return {
     schemaVersion: 1,
     engineVersion: ENGINE_VERSION,
@@ -64,10 +67,12 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
       flags: [...whole.flags],
       kpiLikeControls: whole.kpiLikeControls.map((k) => controls[k]),
     },
-    total: { roi: estimate(layers.all.roi), label: layers.all.label, baselineShare: estimate(results.baselineShare) },
+    total: { roi: estimate(all.roi), label: all.label, baselineShare: estimate(results.baselineShare) },
     channels: results.channels.map((c, i) => ({
       ...channels[i],
-      flags: [...c.reliability.flags],
+      flags: [...(layers?.media[i].flags ?? c.reliability.flags)],
+      group: layers?.groups[layers.media[i].group]?.name ?? null,
+      tradesOffWith: channels[layers?.media[i].partner ?? -1]?.name ?? null,
       spend: total(spend[i]),
       contribution: estimate(c.contribution),
       share: estimate(c.share),
@@ -83,6 +88,7 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
         mediators: c.parts.mediators.flatMap((part, j) => (part === null ? [] : [{ name: mediators[j].name, ...partOf(part) }])),
       },
     })),
+    groups: layers === null ? [] : groupsOf(layers, spend),
     mediators: results.mediators.map((m, j) => ({ ...mediators[j], flags: [...m.reliability.flags], own: estimate(m.ownTotal) })),
     spans: spans.map(({ span, ...found }) => ({
       name: span.name,
@@ -104,8 +110,23 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
         })),
     reallocation: reallocation && reallocationOf(reallocation, channels),
     forecast: forecast && forecastOf(forecast, table, channels, mediators),
-    explanations: explained(results),
+    explanations: explained(results, layers),
   };
+}
+
+function groupsOf({ groups, media }: Layered, spend: number[][]): Report["groups"] {
+  return groups.map(({ name, label, flags, roi, mediaRoi }, g) => {
+    const members = media.flatMap((m, i) => (m.group === g ? [i] : []));
+    return {
+      name,
+      label,
+      flags: [...flags],
+      channels: members.map((i) => media[i].name),
+      spend: total(members.flatMap((i) => spend[i])),
+      roi: estimate(roi),
+      channelsRoi: estimate(mediaRoi),
+    };
+  });
 }
 
 function partOf({ label, flags, contribution, share, roi }: PartResults) {
@@ -151,21 +172,27 @@ function forecastOf(forecast: Forecast, { starts, period }: Pick<PreparedTable, 
 }
 
 /** Every flag the report holds, once, with what it says. */
-function explained({ run, channels, mediators }: Results): Report["explanations"] {
+function explained({ run, channels, mediators }: Results, layers: Layered | null): Report["explanations"] {
   const parts = channels.flatMap((c) => (c.parts === null ? [] : [c.parts.direct, ...c.parts.mediators]));
-  const held: Flag[][] = [run.flags, ...[...channels, ...mediators].map((c) => c.reliability.flags), ...parts.map((part) => part?.flags ?? [])];
+  const held: Flag[][] = [run.flags, ...[...channels, ...mediators].map((c) => c.reliability.flags), ...parts.map((part) => part?.flags ?? []), ...[...(layers?.media ?? []), ...(layers?.groups ?? [])].map((l) => l.flags)];
   return [...new Set(held.flat())].map((code) => ({ code, says: FLAG_EXPLANATIONS[code] }));
 }
 
-function checkTogether(table: PreparedTable | PreparedGeoTable, model: AnyModel, results: Results, others: { spans: SpanResults[]; reallocation: Reallocation | null; forecast: Forecast | null }) {
-  const refuse = (what: string) => {
-    throw new RangeError(`mbt-mmm: a report of ${what}`);
-  };
-  const [T, C] = [table.starts.length, results.channels.length];
-  if (periodsOf(model) !== T || results.baseline.length !== T) refuse("a table, a model and a run of different periods");
-  if (table.controls.length !== model.controls.length) refuse("a table and a model of different controls");
-  if (model.channels.length !== C || !model.channels.every((c, i) => c.name === results.channels[i].name)) refuse("a model and a run of different channels");
-  if (!others.spans.every((s) => s.channels.length === C)) refuse("a run and spans of different channels");
-  if (others.reallocation !== null && others.reallocation.channels.length !== C) refuse("a run and a reallocation of different channels");
-  if (others.forecast !== null && others.forecast.channelTotals.length !== C) refuse("a run and a forecast of different channels");
+/** The names of `a` are those of `b`, in the same order. */
+const sameNames = (a: { name: string }[], b: { name: string }[]) => a.length === b.length && a.every((x, i) => x.name === b[i].name);
+
+/** What comes with a run is of that run, as far as names, counts and periods tell. */
+function checkTogether({ table, model, spans, reallocation, forecast, layers }: Required<Omit<ReportInput, "run" | "options" | "periods">>, { baseline, channels, mediators }: Results) {
+  const [T, C, J] = [table.starts.length, channels.length, mediators.length];
+  const refusals: [boolean, string][] = [
+    [periodsOf(model) !== T || baseline.length !== T, "a table, a model and a run of different periods"],
+    [table.controls.length !== model.controls.length, "a table and a model of different controls"],
+    [!sameNames(model.channels as { name: string }[], channels), "a model and a run of different channels"],
+    [!sameNames(model.mediators ?? [], mediators), "a model and a run of different mediators"],
+    [spans.some((s) => s.channels.length !== C || s.mediators.length !== J || s.span.first + s.span.periods > T), "a run and spans of different channels, mediators or periods"],
+    [reallocation !== null && !sameNames(reallocation.channels, channels), "a run and a reallocation of different channels"],
+    [forecast !== null && (forecast.channelTotals.length !== C || forecast.own.length !== J), "a run and a forecast of different channels or mediators"],
+    [layers !== null && !sameNames(layers.media, channels), "a run and layers of different channels"],
+  ];
+  for (const [refused, what] of refusals) if (refused) throw new RangeError(`mbt-mmm: a report of ${what}`);
 }

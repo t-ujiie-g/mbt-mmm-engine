@@ -1,7 +1,7 @@
 // Days as the engine counts them: whole days since 1970-01-01 (UTC), a Thursday.
 import type { Granularity } from "./types.ts";
 
-const MS_PER_DAY = 86_400_000;
+export const MS_PER_DAY = 86_400_000;
 const DAYS_PER_WEEK = 7;
 /** The weekday of 1970-01-01, Monday being 0. */
 const EPOCH_WEEKDAY = 3;

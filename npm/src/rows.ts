@@ -1,8 +1,10 @@
 // Rows of JSON as the text the engine's reader of tables takes (FORMATS.md "Rows").
-import { isoDay } from "./days.ts";
+import { EngineError } from "./client.ts";
+import { isoDay, MS_PER_DAY } from "./days.ts";
+import { LIMITS } from "./limits.ts";
+import type { CsvErrorKind } from "./types.ts";
 
 const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 86_400_000;
 /** A day written with the time 0:00, as `JSON.stringify` writes a `Date` at midnight. */
 const MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 
@@ -25,14 +27,34 @@ function cell(value: unknown, name: string, row: number): string {
 
 const quoted = (text: string) => `"${text.replaceAll('"', '""')}"`;
 
-/** `rows` as comma-separated UTF-8, a column for each name in the order they first appear; a row without a name is blank there. */
-export function bytesOfRows(rows: readonly object[]): Uint8Array<ArrayBuffer> {
+/** Refused as the engine refuses a file of that shape, before the text is made. */
+function refuse(kind: CsvErrorKind, line: number): never {
+  throw new EngineError(`engine: csv (${kind})`, "csv", { kind, line });
+}
+
+/** The names of the columns, in the order they first appear. */
+function namesOf(rows: readonly object[]): string[] {
+  if (rows.length + 1 > LIMITS.rows) refuse("too_many_rows", LIMITS.rows + 1);
   const names = new Set<string>();
   rows.forEach((row, i) => {
     if (typeof row !== "object" || row === null || Array.isArray(row)) throw new TypeError(`mbt-mmm: row ${i + 1} is not an object of names and values`);
     for (const name of Object.keys(row)) names.add(name);
+    if (names.size > LIMITS.columns) refuse("too_many_columns", i + 2);
   });
-  const header = [...names];
-  const lines = rows.map((row, i) => header.map((name) => quoted(cell(Object.hasOwn(row, name) ? (row as Record<string, unknown>)[name] : null, name, i + 1))).join(","));
-  return new TextEncoder().encode([header.map(quoted).join(","), ...lines].join("\n"));
+  if (rows.length * names.size > LIMITS.cells) refuse("too_many_cells", -1);
+  return [...names];
+}
+
+/** `rows` as comma-separated UTF-8 with a header; a row without a name is blank there. */
+export function bytesOfRows(rows: readonly object[]): Uint8Array<ArrayBuffer> {
+  const names = namesOf(rows);
+  const lines = [names.map(quoted).join(",")];
+  let length = lines[0].length;
+  rows.forEach((row, i) => {
+    const line = names.map((name) => quoted(cell(Object.hasOwn(row, name) ? (row as Record<string, unknown>)[name] : null, name, i + 1))).join(",");
+    length += line.length + 1;
+    if (length > LIMITS.fileBytes) refuse("too_large", -1);
+    lines.push(line);
+  });
+  return new TextEncoder().encode(lines.join("\n"));
 }

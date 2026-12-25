@@ -182,7 +182,7 @@ class Reliability(unittest.TestCase):
         self.assertEqual([s["overlaps"] for s in reliability.season_overlaps(apart, [flights], 52.18)], [False])
         self.assertEqual([s["overlaps"] for s in reliability.season_overlaps(kpi[:103], [noisy[:103]], 52.18)], [False])
 
-    def test_seasonal_overlap_needs_both_series(self):
+    def test_a_calendar_share_overlaps_only_under_a_kpi_with_a_season(self):
         t = np.arange(156)
         peaks = (t % 52 < 4).astype(float)
         rng = np.random.default_rng(13)

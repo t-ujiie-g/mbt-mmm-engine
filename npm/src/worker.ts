@@ -25,12 +25,22 @@ let ready: Promise<Exports> | null = null;
 // Progress is posted at most this many times a chain: a message per step would flood the page.
 const PROGRESS_STEPS = 100;
 
-// The header of the file or the rows read last; empty without any.
+// The header of the file or the rows held; empty without any.
 let header: string[] = [];
+
+// Forgets what is held, so that a read that fails leaves nothing of the one before.
+function forget(e: Exports) {
+  header = [];
+  tables.dropCsv(e);
+}
 
 // The position of a column given by its position or its name.
 function columnAt(column: unknown): number {
-  if (typeof column !== "string") return column as number;
+  if (header.length === 0) throw new RangeError("mbt-mmm: no file or rows are held to read a column of");
+  if (typeof column !== "string") {
+    if (Number.isInteger(column) && (column as number) >= 0 && (column as number) < header.length) return column as number;
+    throw new RangeError(`mbt-mmm: a column is a name or a position from 0 to ${header.length - 1}, not ${String(column)}`);
+  }
   const at = header.indexOf(column);
   if (at < 0) throw new RangeError(`mbt-mmm: no column is named "${column}"`);
   if (header.includes(column, at + 1)) throw new RangeError(`mbt-mmm: several columns are named "${column}": give its position`);
@@ -42,14 +52,14 @@ const seriesLike = (kpi: unknown, others: unknown) =>
 
 const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readCsv(e, m) {
-    header = [];
+    forget(e);
     const { text, encoding } = decode(m.bytes as Uint8Array, m.encoding as Encoding | undefined);
     const file = tables.readCsv(e, new TextEncoder().encode(text), m.delimiter ?? null, m.preview ?? tables.CSV_PREVIEW_ROWS);
     header = file.header;
     return [{ ...file, encoding }, []];
   },
   readRows(e, m) {
-    header = [];
+    forget(e);
     const { preview, ...read } = tables.readCsv(e, m.bytes, ",", m.preview ?? tables.CSV_PREVIEW_ROWS);
     header = read.header;
     return [{ header, preview }, []];
@@ -59,11 +69,10 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [column, [column.values.buffer]];
   },
   readDates: (e, m) => [tables.readDates(e, columnAt(m.column)), []],
-  split: (e, m) => [tables.split(e, columnAt(m.column), m.days, m.values, m.groups ?? []), []],
+  split: (e, m) => [tables.split(e, columnAt(m.column), m.days, m.values, m.groups), []],
   splitValues: (e, m) => [tables.splitValues(e, columnAt(m.column), m.values), []],
   dropCsv(e) {
-    header = [];
-    tables.dropCsv(e);
+    forget(e);
     return [null, []];
   },
   prepare: (e, m) => [tables.prepare(e, m.spec), []],

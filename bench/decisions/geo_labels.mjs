@@ -117,9 +117,12 @@ else {
   const noise = option("--noise", null, String);
   if (etaSd !== null && out === null) throw new Error("--eta-sd needs --out DIR, the directory its engine is written to");
 
+  // The trials of another set of seeds are kept in a result of their own.
+  const own = option("--name", null, String);
   let name = defaultSampler ? "geo_labels_default_sampler" : "geo_labels";
   if (noise !== null) name = `geo_labels_noise_${noise}`;
   if (etaSd !== null) name = `geo_labels_eta_${String(etaSd).replace(".", "_")}`;
+  if (own !== null) name = own;
   const kept = keptOrNew(name, sampler);
   const have = new Set(kept.runs.map((r) => r.name));
 

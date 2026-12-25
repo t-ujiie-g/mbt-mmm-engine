@@ -136,6 +136,8 @@ Until 1.0, a change that breaks code raises the minor version ([changes](https:/
 | [PROGRESS.md](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/PROGRESS.md) | Where things stand (Japanese) |
 | [AGENTS.md](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/AGENTS.md) | How to work in this repository |
 
+`scripts/setup.sh` installs the toolchain on Linux x86_64 only; elsewhere install the version pinned in `scripts/toolchain.env` first.
+
 The model has a Python reference (NumPy, in `bench/reference/`), checked against PyMC, and the golden data the engine is tested against (`bench/golden/`).
 
 ```sh

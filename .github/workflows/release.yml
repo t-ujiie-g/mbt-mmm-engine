@@ -66,9 +66,10 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      # This job may publish: it takes the packages the build needs and runs no install script of them.
       - name: Toolchain and dependencies (scripts/setup.sh)
         run: |
-          scripts/setup.sh --no-browser
+          scripts/setup.sh --npm-only
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       # Staging a version needs npm 11.15 or later; Node 22 has npm 10.
       - name: npm

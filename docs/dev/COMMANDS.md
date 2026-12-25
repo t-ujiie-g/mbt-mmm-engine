@@ -238,8 +238,8 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `event_noise.mjs [--trials N \| --relabel]` | the same when the days jump | "Reliability labels" | `event_noise.json` |
 | `event_own_period.mjs [--trials N]` | how the event's own declared period stands in the plan | "Evaluation of an event" | `event_own_period.json` |
 | `comoving.mjs` | a control that jumps with the KPI during an event | "Evaluation of an event" | `comoving.json` |
-| `geo_labels.mjs [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused | "Reliability labels of a geo model" | `geo_labels*.json` |
-| `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs; `--confirm` on seeds no rule was chosen on | the same | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
+| `geo_labels.mjs [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR] [--name NAME]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused. `--name` names the result, as `geo_labels_confirm` and `geo_labels_season` for seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels*.json` |
+| `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs, of engines up to 0.1.0 (the rule of `seasonal_overlap` changed after); `--confirm` on seeds no rule was chosen on | the same | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
 | `geo_convergence.mjs --cache DIR [--settings a,b] [--seeds S,…] [--report]` | which coordinates of `geo_47` do not converge, and what helps; `--report` writes the result from the runs kept in DIR | the same | `geo_convergence.json` |
 
 | `.venv/bin/python bench/decisions/…` | Question | Decides (MODEL.md) | Result |
@@ -248,7 +248,7 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `geo_sampler.py [--warmup N] [--draws N] [--datasets a,b]` | the reference sampler on the geo datasets | "Geography" | `geo_sampler.json` |
 | `sampler_options.py` | the choices the port of the sampler leaves open; about 40 minutes | "Sampler" | `sampler_options.json` |
 | `next_move_methods.py [--seeds N]` | the way of predicting how much an interval narrows; about 3 hours. Runs the engine through `next_move_fit.mjs` | "Next move" | `next_move.json` |
-| `funnel.py --cache DIR [--seeds N] [--first-seed F] [--kinds K ...]` | a full funnel under four priors of a mediator, on the trials of `funnel_trials.py`; Runs the engine through `funnel_fit.mjs` | "Priors of a full funnel", "Reliability labels of a full funnel" | the runs, in DIR |
+| `funnel.py --cache DIR [--seeds N] [--first-seed F] [--kinds K ...]` | a full funnel under four priors of a mediator, on the trials of `funnel_trials.py`, run in the engine through `funnel_fit.mjs` | "Priors of a full funnel", "Reliability labels of a full funnel" | the runs, in DIR |
 | `funnel_report.py --cache DIR [--name NAME]` | those priors and the rules for the label of the total, on the runs in DIR | the same | `funnel.json` |
 | `funnel_next_move.py --cache DIR --share-b B [--seeds N] [--report]` | the next move of a full funnel against refits; `--report` writes the result from the plans in DIR | "Next move of a full funnel" | `funnel_next_move.json` |
 | `prior_options.py` | the default priors of a count KPI and of a channel without spend; about 50 minutes, needs PyMC | "Priors" | `prior_options.json` |

@@ -1,10 +1,10 @@
 # Formats
 
-The files mbt-mmm reads, the CSV it writes, and the messages between the page and the worker. Code cites the section names here; change this file in the same PR as the layout.
+The files and rows mbt-mmm reads, the CSV and the report it writes, and the messages between the page and the worker. Code cites the section names here; change this file in the same PR as the layout.
 
 ## Input files
 
-CSV first; Excel (`.xlsx`) is later work (VISION §5). Reading never leaves the device. `bench/reference/table_reference.py` is the exact algorithm of everything below but the encoding, and `bench/golden/text.json` holds its cases.
+A file is CSV; rows of JSON are read the same way ("Rows"), and any other format is turned into rows by the caller. Reading never leaves the device. `bench/reference/table_reference.py` is the exact algorithm of everything below but the encoding, and `bench/golden/text.json` holds its cases.
 
 - **Encoding**, decided on the host with `TextDecoder`: a byte-order mark wins; otherwise UTF-8 in fatal mode; if that fails, Shift_JIS (exports of Japanese ad platforms). The user can override it, and an application keeps the choice with the project.
 - **Limits**: every dropped file is untrusted (AGENTS.md §8.2). `MAX_FILE_BYTES` = 50 MiB (50 × 1024 × 1024), `MAX_ROWS` = 1,000,000 rows with the header, `MAX_COLUMNS` = 500 cells in a row, `MAX_FIELD_LENGTH` = 10,000 characters in a cell (UTF-16 code units in the engine; the reference counts code points, which differ only outside the Basic Multilingual Plane), `MAX_CELLS` = 10,000,000 cells, the rows read times the cells of the header (short rows are filled with blank cells, so without it a 2 MB file of short rows under a header of 500 columns would ask for 500 million cells). The host compares the file's size in bytes before it decodes anything. The engine takes the text as UTF-8, which can be longer than the file: up to three times, for a file of half-width katakana in Shift_JIS (one byte each, three in UTF-8), while a character of two bytes in Shift_JIS or UTF-16 becomes at most three. So `mmm_read_csv` refuses more than `3 × MAX_FILE_BYTES` bytes (`MAX_TEXT_BYTES`) before it decodes them, and the reader compares the length of the text with `MAX_FILE_BYTES` (in characters, never more than the bytes of the file: UTF-16 code units in the engine, code points in the reference), then while reading the rows, the cells of a row, the length of a field and the cells of the rows so far, each before anything grows past its limit. A file over a limit is refused with a message that names the limit; it is never cut short. The field limit also stops a quote that is never closed from swallowing the rest of the file: the error comes when the field passes the limit, not at the end of the text.
@@ -21,7 +21,7 @@ CSV first; Excel (`.xlsx`) is later work (VISION §5). Reading never leaves the 
 
 ### Rows
 
-`Engine.readRows` takes rows of JSON, objects of names and values, and `npm/src/rows.ts` writes them as the CSV text above, every cell quoted, so that one reader serves both: the limits, numbers, dates, `split` and geo columns are those of a file, and a row of blanks keeps its place.
+`Engine.readRows` takes rows of JSON, objects of names and values, and `npm/src/rows.ts` writes them as the CSV text above, every cell quoted, so that one reader serves both: the limits, numbers, dates, `split` and geo columns are those of a file, and a row of blanks keeps its place. The limits are checked before the text is made.
 
 - The columns are the names in the order they first appear over all rows. null, undefined, NaN and a missing name are blank; a boolean is 1 or 0; an object, a list or a function is refused (`TypeError`) with its row and name.
 - A number crosses as its shortest decimal, so one of 16 or 17 digits may come back a unit in the last place off ("Numbers").
@@ -124,7 +124,7 @@ The package stores nothing and reads nothing from storage. An application keeps 
 
 ## The report
 
-`toReport` (`npm/src/report.ts`) writes a run as one JSON object; `Report` in `npm/src/types.ts` is its schema. It holds no typed arrays and no NaN: what has no value is null. Names are values, never keys. An estimate has 6 significant digits and a total of the data 12, a channel's label stands beside its numbers wherever they are, and series by region are given as the country's. `schemaVersion` is raised by a change that breaks a reader, not by a new key.
+`toReport` (`npm/src/report.ts`) writes a run as one JSON object; `Report` in `npm/src/report-types.ts` is its schema. It holds no typed arrays and no NaN: what has no value is null. Names are values, never keys. An estimate has 6 significant digits and a total of the data 12, a channel's label stands beside its numbers wherever they are (that across the layers, when `layered` is given), and series by region are given as the country's. `schemaVersion` is raised by a change that breaks a reader, not by a new key.
 
 ## Tables written for a spreadsheet
 
@@ -291,9 +291,9 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 
 | `op` | Arguments | Value |
 | --- | --- | --- |
-| `readCsv` | `bytes` of the file, `encoding?`, `delimiter?`, `preview?` (the data rows returned as text, by default `CSV_PREVIEW_ROWS` = 20 of the glue) | the file's encoding, delimiter, counts, header and first rows; the worker keeps its rows |
+| `readCsv` | `bytes` of the file, `encoding?`, `delimiter?`, `preview?` (the data rows returned as text, `Infinity` for all, by default `CSV_PREVIEW_ROWS` = 20 of the glue) | the file's encoding, delimiter, counts, header and first rows; the worker keeps its rows. Whatever was kept before is forgotten first, so that a read that fails leaves nothing |
 | `readRows` | `bytes` (the rows as text, "Rows"), `preview?` | the header and first rows; the worker keeps the rows as those of a file |
-| `readNumbers`, `readDates` | `column`: here and below its position, or its name in the header, refused (`RangeError`) when no column or several have it | the column of the kept file |
+| `readNumbers`, `readDates` | `column`: here and below its position, or its name in the header, refused (`RangeError`) when it is no position of the header, or no column or several have the name | the column of the kept file |
 | `split` | `column`, `days`, `values`, `groups?` (pairs of a value and the channel it goes to) | names, days, one series per name |
 | `splitValues` | `column`, `values` | the distinct values of the column with the total of `values` over each, for grouping them |
 | `dropCsv` | | the kept file is forgotten |

@@ -60,6 +60,7 @@ import type {
 
 export * from "./types.ts";
 export { toCsv } from "./csv.ts";
+export * from "./report-types.ts";
 export { toReport } from "./report.ts";
 export { CancelledError, EngineError, WorkerError } from "./client.ts";
 export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
@@ -92,7 +93,7 @@ const CLOSED = "the engine was closed";
 
 /**
  * The engine: one worker for files, tables and summaries, and one per chain while a run lasts.
- * Every call returns a promise; nothing computes on the page's thread.
+ * Every call returns a promise; nothing numerical runs on the page's thread.
  */
 export class Engine {
   #module: WebAssembly.Module;
@@ -122,10 +123,9 @@ export class Engine {
   }
 
   /**
-   * Reads a file as CSV (FORMATS.md "Input files"), decoded in `encoding` or the one detected,
-   * with `delimiter` or the one detected. The worker keeps its rows for `readNumbers`,
-   * `readDates` and `split`, until the next file; they take a column by its position or its name.
-   * The bytes are copied, not taken.
+   * Reads a file as CSV (FORMATS.md "Input files"), its encoding and delimiter detected unless given. The
+   * worker holds its rows, until the next `readCsv` or `readRows`, for the calls that take a column. `preview`
+   * is the number of rows returned, `Infinity` for all. The bytes are copied, not taken.
    */
   readCsv(bytes: Uint8Array, options: { encoding?: Encoding; delimiter?: Delimiter; preview?: number } = {}): Promise<CsvFile> {
     // Refused before the copy: the page does not hold a second copy of a file too large to read.
@@ -144,12 +144,12 @@ export class Engine {
     return this.#call("readRows", { preview: options.preview, bytes }, [bytes.buffer]);
   }
 
-  /** Column `column` of the file read last as numbers, with its bad cells. */
+  /** Column `column` of what was read last as numbers, with its bad cells. */
   readNumbers(column: Column): Promise<NumberColumn> {
     return this.#call("readNumbers", { column });
   }
 
-  /** Column `column` of the file read last as dates, with its bad cells and its granularity. */
+  /** Column `column` of what was read last as dates, with its bad cells and its granularity. */
   readDates(column: Column): Promise<DateColumn> {
     return this.#call("readDates", { column });
   }
@@ -168,7 +168,7 @@ export class Engine {
     return this.#call("splitValues", { column, values: Array.from(values) });
   }
 
-  /** Forgets the file read last. */
+  /** Forgets what was read last. */
   dropCsv(): Promise<void> {
     return this.#call("dropCsv", {});
   }
@@ -178,7 +178,7 @@ export class Engine {
     return this.#call("prepare", { spec });
   }
 
-  /** The geos of column `column` of the file read last, and the geo of each of its data rows. */
+  /** The geos of column `column` of what was read last, and the geo of each of its data rows. */
   readGeos(column: Column): Promise<GeoColumn> {
     return this.#call("readGeos", { column });
   }
@@ -196,7 +196,7 @@ export class Engine {
    * national one for `country` or a KPI of one geo. `modelOf` makes the model of either.
    */
   prepareGeo(spec: GeoSpec): Promise<GeoPreparation> {
-    return this.#call("prepareGeo", { spec: { ...spec, population: spec.population ?? { geos: [], values: [] }, groups: spec.groups ?? [] } });
+    return this.#call("prepareGeo", { spec });
   }
 
   /** The quick estimate, the mode of the model (MODEL.md "Quick estimate"), unconstrained. */

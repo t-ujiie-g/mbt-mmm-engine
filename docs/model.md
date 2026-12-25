@@ -28,7 +28,7 @@ export async function warnings(engine: Engine, table: PreparedTable): Promise<st
   });
   const seasons = await engine.seasonOverlaps(table.kpi, table.channels.map((c) => c.media), table.periodsPerYear);
   seasons.forEach(({ overlaps }, i) => {
-    if (overlaps) found.push(`"${table.channels[i].name}" follows the same season as the KPI`);
+    if (overlaps) found.push(`"${table.channels[i].name}" runs in the season of the KPI`);
   });
   for (const { first, length } of await engine.recurringPeaks(table.kpi, table.periodsPerYear)) {
     found.push(`the KPI peaks every year for ${length} periods from period ${first} of the year: a sale to declare?`);

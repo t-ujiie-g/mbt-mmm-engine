@@ -156,7 +156,7 @@ test "calendar_share: by its definition on two years and a half of months" {
 }
 
 ///|
-test "data_flags: seasonal_overlap needs both series, season_unchecked every channel under two years" {
+test "data_flags: a channel's calendar share overlaps only under a KPI with a season, and under two years every channel is season_unchecked" {
   let peaks = FixedArray::makei(36, t => if t % 12 < 2 { 1.0 } else { 0.0 })
   let seasonal = FixedArray::makei(36, t => {
     1.0 + 3.0 * peaks[t] + 0.01 * (t % 5).to_double()
@@ -274,6 +274,27 @@ test "data_flags: exactly two years is checked, and a KPI's calendar share of ex
   let five = FixedArray::makei(5, t => kpi[t])
   let short = @reliability.data_flags([five], 0, five, 3.0)
   assert_true(short.channels[0].flags.contains(SeasonUnchecked))
+}
+
+///|
+test "season_overlaps: a season correlation of exactly 0.4, or a channel share of exactly 0.6, overlaps" {
+  // The pairs of years correlate by 0.8 and, the second year being constant, 0.
+  let by_correlation = @reliability.season_overlaps(
+      [-28.0, 28.0, -21.0, 21.0, 28.0, -28.0, 21.0, -21.0],
+      [[1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+      4.0,
+    )[0]
+  assert_eq(by_correlation.correlation, @reliability.SEASON_CORRELATION)
+  assert_true(by_correlation.calendar_share < @reliability.CHANNEL_SEASON_SHARE)
+  assert_true(by_correlation.overlaps)
+  let by_share = @reliability.season_overlaps(
+      [3.0, 5.0, 4.0, 1.0, 7.0, 0.0],
+      [[0.0, 2.0, 3.0, 0.0, 2.0, 7.0]],
+      3.0,
+    )[0]
+  assert_eq(by_share.calendar_share, @reliability.CHANNEL_SEASON_SHARE)
+  assert_true(by_share.correlation < @reliability.SEASON_CORRELATION)
+  assert_true(by_share.overlaps)
 }
 
 ///|

@@ -28,10 +28,9 @@ pub fn calendar_share(periods_per_year : Double) -> Int32 {
 }
 
 ///|
-/// Takes the KPI then the variable of each channel, `n_times` f64s each, and
-/// writes per channel its calendar share, its season correlation with the KPI
-/// and 1 when they raise `seasonal_overlap`, else 0 (`season_overlaps`).
-/// Returns their number, or `ERROR_INPUT`.
+/// Takes the KPI then the variable of each channel, `n_times` f64s each, and writes per channel its
+/// calendar share, its season correlation with the KPI and 1 when they raise `seasonal_overlap`, else 0
+/// (`season_overlaps`). Returns their number, or `ERROR_INPUT`.
 #export_name("mmm_season_overlaps")
 pub fn season_overlaps(n_times : Int32, periods_per_year : Double) -> Int32 {
   guard is_year(periods_per_year) else { return ERROR_INPUT }

@@ -3,12 +3,11 @@
 //   node bench/decisions/data_volume.mjs
 import { isMainThread } from "node:worker_threads";
 import { writeResult } from "../lib/results.mjs";
-import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, labelRule, layeredModels, rates, runAll, trialData } from "../lib/trials.mjs";
+import { DEFINITIONS, SEED, answerJobs, fullRunWithLayers, judged, labelRule, layeredModels, lower, rates, runAll, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const LAYERS = ["media", "group", "all"];
-const RANK = { low: 0, medium: 1, high: 2 };
 
 // The ways of counting K, from a run's baseline config. `shrunk` counts the pair of order k as
 // its prior scale relative to the first pair's, k^-season_power ("Priors": Normal(0, s0 / k^p)).
@@ -36,8 +35,6 @@ function runTrial(e, trial) {
   const models = layeredModels(e, trial);
   return { name: trial.name, kind: trial.kind, effect: trial.effect, groups: trial.groups.length, group_of: trial.group_of, true: trial.true, media: run(e, models.media), groups_run: run(e, models.groups) };
 }
-
-const lower = (a, b) => (RANK[a] <= RANK[b] ? a : b);
 
 // A run's channel labels under the way of counting `count`, by `rule` (labelRule).
 function relabel(r, count, rule) {

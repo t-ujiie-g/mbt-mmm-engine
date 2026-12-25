@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# scripts/setup.sh [--no-browser] [--all-browsers] [--python]: prepares a fresh Linux x86_64 machine;
-# safe to run again. --all-browsers adds Firefox and WebKit, --python the .venv of bench/reference/.
+# scripts/setup.sh [--no-browser] [--all-browsers] [--python] [--npm-only]: prepares a fresh Linux x86_64 machine,
+# or another that has the pinned MoonBit; safe to run again. --all-browsers adds Firefox and WebKit, --python the
+# .venv of bench/reference/; --npm-only takes what npm/ is built with alone, and runs no install script of it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-browser=1 all_browsers=0 python=0
+browser=1 all_browsers=0 python=0 dirs="npm bench" npm_flags=""
 for a in "$@"; do
   case "$a" in
     --no-browser) browser=0 ;;
     --all-browsers) all_browsers=1 ;;
     --python) python=1 ;;
+    --npm-only) browser=0 dirs=npm npm_flags=--ignore-scripts ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -29,6 +31,10 @@ source scripts/toolchain.env
 moon_home="$HOME/.moon"
 want="${MOONBIT_VERSION/\%2B/+}"
 if ! "$moon_home/bin/moonc" -v 2>/dev/null | grep -qF "${want%%+*}"; then
+  if [ "$(uname -sm)" != "Linux x86_64" ]; then
+    echo "setup: install MoonBit $want first (https://www.moonbitlang.com/download): this script installs it on Linux x86_64 only" >&2
+    exit 1
+  fi
   tmp=$(mktemp -d)
   base=https://cli.moonbitlang.com
   curl -fsSL -o "$tmp/moonbit.tar.gz" "$base/binaries/$MOONBIT_VERSION/moonbit-linux-x86_64.tar.gz"
@@ -55,9 +61,10 @@ fi
 moon version --all
 moon update
 
-for dir in npm bench; do
+for dir in $dirs; do
   if [ ! -d "$dir/node_modules" ] || [ "$dir/package-lock.json" -nt "$dir/node_modules" ]; then
-    npm ci --prefix "$dir" --no-audit --no-fund
+    # shellcheck disable=SC2086
+    npm ci --prefix "$dir" --no-audit --no-fund $npm_flags
   fi
 done
 if [ "$browser" = 1 ]; then

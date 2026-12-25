@@ -4,12 +4,10 @@
 import { isMainThread } from "node:worker_threads";
 import { option } from "../lib/args.mjs";
 import { writeResult } from "../lib/results.mjs";
-import { DEFINITIONS, SEED, answerJobs, fullRun, judged, modelOf, rates, runAll, trialData } from "../lib/trials.mjs";
+import { DEFINITIONS, SEED, answerJobs, fullRun, judged, lower, modelOf, rates, runAll, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
-const RANK = { high: 2, medium: 1, low: 0 };
-const lower = (a, b) => (RANK[a] <= RANK[b] ? a : b);
 // The width of a span's interval as the labels read an ROI's (MODEL.md "Reliability labels").
 const width = (roi) => (roi.q95 / roi.q05 > 6 ? "low" : roi.q95 / roi.q05 > 3 ? "medium" : "high");
 const RULES = {
