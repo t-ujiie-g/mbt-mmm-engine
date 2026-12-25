@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { bytesOfRows } from "../src/rows.ts";
+
+const text = (rows: object[]) => new TextDecoder().decode(bytesOfRows(rows));
+
+test("rows are written with a column for each name in the order they first appear, every cell quoted", () => {
+  assert.equal(text([{ date: "2026-01-05", 売上: 1200.5 }, {}, { tv: 3n, date: 'a"b\n,' }]), '"date","売上","tv"\n"2026-01-05","1200.5",""\n"","",""\n"a""b\n,","","3"');
+  assert.equal(text([]), "");
+});
+
+test("null, undefined, NaN and a missing name are blank; a boolean is 1 or 0; infinity stays to be refused as a number", () => {
+  assert.equal(text([{ a: null, b: undefined, c: NaN, d: true, e: false, f: Infinity, g: "=x" }]), '"a","b","c","d","e","f","g"\n"","","","1","0","Infinity","=x"');
+  assert.equal(text([{ a: 1 }, JSON.parse('{"__proto__": 2}')]), '"a","__proto__"\n"1",""\n"","2"');
+});
+
+test("a date is its day, of UTC at midnight there and of the machine's time zone otherwise", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "Asia/Tokyo", "America/Los_Angeles"]) {
+      process.env.TZ = tz;
+      const days = [new Date("2026-01-05"), new Date(2026, 0, 5), new Date(2026, 6, 5, 9, 30), new Date(1969, 0, 5), new Date(NaN)];
+      assert.equal(text(days.map((d) => ({ d }))), '"d"\n"2026-01-05"\n"2026-01-05"\n"2026-07-05"\n"1969-01-05"\n"Invalid Date"', tz);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("a text at midnight is its day, and one at another time stays as it is", () => {
+  for (const d of ["2026-01-05T00:00", "2026-01-05T00:00:00", "2026-01-05T00:00:00.000Z", "2026-01-05T00:00:00+09:00"]) assert.equal(text([{ d }]), '"d"\n"2026-01-05"', d);
+  for (const d of ["2026-01-04T15:00:00.000Z", "2026-01-05T00:00:01Z", "2026-01-05T00:00:00.001Z"]) assert.equal(text([{ d }]), `"d"\n"${d}"`);
+});
+
+test("what is no row or no value is refused with its place", () => {
+  for (const row of [null, 3, "a", [1]]) assert.throws(() => bytesOfRows([{ a: 1 }, row as any]), { name: "TypeError", message: /row 2 is not an object/ });
+  for (const value of [{}, [1], () => 1, Symbol("a")]) assert.throws(() => bytesOfRows([{ a: value }]), { name: "TypeError", message: /"a" of row 1/ });
+});

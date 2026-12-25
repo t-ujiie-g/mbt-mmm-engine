@@ -50,11 +50,28 @@ function packPairs(p, pairs) {
   return p;
 }
 
-const packRows = (days, values, groups) => packPairs(new Packer().i32s(days).f64s(Array.from(values, (v) => v ?? NaN)), groups).bytes();
+// `values` as numbers, a blank NaN. Text would become a blank or a number unseen, so it is refused.
+function numbers(values, what) {
+  return Array.from(values, (v, i) => {
+    if (v === null || v === undefined) return NaN;
+    if (typeof v !== "number") throw new TypeError(`${what}: value ${i + 1} is ${JSON.stringify(v)}, not a number: read text with readNumbers`);
+    return v;
+  });
+}
+
+// `days` as whole days since 1970-01-01.
+function wholeDays(days, what) {
+  return Array.from(days, (d, i) => {
+    if (!Number.isInteger(d)) throw new TypeError(`${what}: day ${i + 1} is ${JSON.stringify(d)}, not a number of days since 1970-01-01: read dates with readDates`);
+    return d;
+  });
+}
+
+const packRows = (days, values, groups, what) => packPairs(new Packer().i32s(wholeDays(days, what)).f64s(numbers(values, what)), groups).bytes();
 
 // The long rows of the kept file split by its column `column`, from their days and values.
 export function split(e, column, days, values, groups = []) {
-  writeBytes(e, packRows(days, values, groups));
+  writeBytes(e, packRows(days, values, groups, "split"));
   const u = new Unpacker(bytes(e, e.mmm_split(column)));
   const names = u.strings();
   const sortedDays = u.i32s();
@@ -71,7 +88,7 @@ export function readGeos(e, column) {
 // The long rows of the kept file split by its column `column` and by its geo column `geoColumn`:
 // per name its rows, one per day and geo (`geos` as `readGeos` gives them, a blank value NaN).
 export function splitGeos(e, column, geoColumn, days, values, groups = []) {
-  writeBytes(e, packRows(days, values, groups));
+  writeBytes(e, packRows(days, values, groups, "splitGeos"));
   const u = new Unpacker(bytes(e, e.mmm_split_geos(column, geoColumn)));
   const names = u.strings();
   const geos = u.strings();
@@ -80,7 +97,7 @@ export function splitGeos(e, column, geoColumn, days, values, groups = []) {
 
 // The distinct values of column `column` of the file read last, with the total of `values` over each.
 export function splitValues(e, column, values) {
-  writeBytes(e, new Packer().f64s(Array.from(values, (v) => v ?? NaN)).bytes());
+  writeBytes(e, new Packer().f64s(numbers(values, "splitValues")).bytes());
   const u = new Unpacker(bytes(e, e.mmm_split_values(column)));
   const names = u.strings();
   return { names, totals: u.f64s() };
@@ -92,31 +109,32 @@ export function packSpec(spec) {
   return p.bytes();
 }
 
+// What a channel, a control or the spec leaves out takes its default (FORMATS.md "Data preparation").
 function putSpec(p, spec) {
   p.i32(spec.sources.length);
   for (const s of spec.sources) {
     p.string(s.name).u8(ROLES.indexOf(s.role)).u8(GRANULARITIES.indexOf(s.granularity));
-    p.i32s(s.days).f64s(Array.from(s.values, (v) => v ?? NaN));
+    p.i32s(wholeDays(s.days, `the source "${s.name}"`)).f64s(numbers(s.values, `the source "${s.name}"`));
   }
-  p.i32(spec.channels.length);
-  for (const c of spec.channels) {
-    p.string(c.name).i32(c.spend.length);
-    for (const s of c.spend) p.string(s);
-    p.i32(c.media.length);
-    for (const s of c.media) p.string(s);
+  const channels = spec.channels ?? [];
+  p.i32(channels.length);
+  for (const c of channels) {
+    p.string(c.name).strings(c.spend ?? []).strings(c.media ?? []);
     p.optionString(c.reach).optionString(c.frequency);
-    p.string(c.kind).flag(c.outcome);
+    p.string(c.kind ?? "other").flag(c.outcome);
   }
-  p.i32(spec.controls.length);
-  for (const c of spec.controls) p.string(c.source).flag(c.mean).flag(c.searchVolume);
+  const controls = spec.controls ?? [];
+  p.i32(controls.length);
+  for (const c of controls) p.string(c.source).flag(c.mean).flag(c.searchVolume);
   const mediators = spec.mediators ?? [];
   p.i32(mediators.length);
   for (const m of mediators) {
     p.string(m.source).flag(m.movedBy != null);
     if (m.movedBy != null) p.strings(m.movedBy);
   }
-  p.i32(spec.intervals.length);
-  for (const i of spec.intervals) {
+  const intervals = spec.intervals ?? [];
+  p.i32(intervals.length);
+  for (const i of intervals) {
     p.string(i.name).i32(i.ranges.length);
     i.ranges.forEach(({ first, last }) => p.i32(first).i32(last));
   }
@@ -133,7 +151,7 @@ export function packGeoSpec(spec) {
     p.flag(geos != null);
     if (geos != null) p.strings(geos.names).i32s(geos.index);
   }
-  p.strings(spec.population.geos).f64s(Array.from(spec.population.values, (v) => v ?? NaN));
+  p.strings(spec.population.geos).f64s(numbers(spec.population.values, "the population"));
   packPairs(p, spec.groups);
   p.flag(spec.country === true);
   return p.bytes();
@@ -239,6 +257,6 @@ export function prepareGeo(e, spec) {
   writeBytes(e, packGeoSpec(spec));
   const found = unpackPreparedGeo(bytes(e, e.mmm_prepare_geo()));
   // The controls of the project come first in the table, in its order; the declared periods follow.
-  if (found.geos.length > 0) found.table.controls.forEach((c, k) => (c.mean = spec.controls[k]?.mean ?? false));
+  if (found.geos.length > 0) found.table.controls.forEach((c, k) => (c.mean = spec.controls?.[k]?.mean ?? false));
   return found;
 }

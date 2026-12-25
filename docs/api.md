@@ -10,22 +10,23 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 
 ## `Engine`
 
-`const engine = await Engine.start(options?)`. One worker reads files, prepares tables and computes from a run, and each chain of a run has a worker of its own. Every method returns a promise but `sample` and `close`. An engine can be used for any number of files and runs; the file it reads columns from is the one read last.
+`const engine = await Engine.start(options?)`. One worker reads files, prepares tables and computes from a run, and each chain of a run has a worker of its own. Every method returns a promise but `sample` and `close`. An engine can be used for any number of files and runs; the file it reads columns from is the one read last. A `column` is its name or its position.
 
 `Engine.start` takes `workerUrl` and `wasmUrl` when the two files are not served beside the package, or `wasm` with the bytes or the compiled module.
 
-### Files ([Preparing the data](data.md))
+### Files and rows ([Preparing the data](data.md))
 
 | Method | Gives |
 | --- | --- |
 | `readCsv(bytes, { encoding?, delimiter?, preview? })` | the header, the first rows and what was detected (`CsvFile`) |
+| `readRows(rows, { preview? })` | the header and the first rows (`RowsRead`) of rows of JSON, in place of a file |
 | `readDates(column)` | the day of each row and the granularity (`DateColumn`) |
 | `readNumbers(column)` | the value of each row (`NumberColumn`) |
 | `readGeos(column)` | the region of each row (`GeoColumn`) |
 | `splitValues(column, values)` | the distinct values of a column of names, with their totals |
 | `split(column, days, values, groups?)` | a series per name, for a long file |
 | `splitGeos(column, geoColumn, days, values, groups?)` | the same, with regions |
-| `dropCsv()` | nothing: forgets the file |
+| `dropCsv()` | nothing: forgets the file or the rows |
 
 ### Tables ([Preparing the data](data.md))
 
@@ -91,6 +92,7 @@ Stops every worker. Calls that wait, and calls made after it, reject with a `Can
 | `nationalSeries(series)`, `nationalFrequency(reach, frequency)` | the country's series from those of the regions |
 | `samplerSettings(options)` | the settings of a run with the defaults filled in, to record them |
 | `decode(bytes, encoding?)`, `detectEncoding(bytes)` | the text of a file, as `readCsv` reads it |
+| `toReport({ table, model, run, options, spans?, reallocation?, forecast?, periods? })` | a run as one JSON object ([Results](results.md#a-json-report)) |
 | `toCsv(rows)` | CSV that a spreadsheet opens safely |
 
 ## Errors
@@ -136,10 +138,11 @@ A model made by `modelOf` meets the codes `data`, `channel` and `input` only onc
 
 | For | Types |
 | --- | --- |
-| Files | `EngineOptions`, `CsvFile`, `Delimiter`, `BadCells`, `NumberColumn`, `DateColumn`, `GeoColumn`, `Split`, `SplitValues`, `GeoSplit` |
+| Files | `EngineOptions`, `CsvFile`, `RowsRead`, `Column`, `Delimiter`, `BadCells`, `NumberColumn`, `DateColumn`, `GeoColumn`, `Split`, `SplitValues`, `GeoSplit` |
 | A table | `Spec`, `GeoSpec`, `Source`, `GeoSource`, `Role`, `ChannelSpec`, `ControlSpec`, `MediatorSpec`, `Interval`, `Population`, `PreparedTable`, `PreparedChannel`, `PreparedMediator`, `PreparedGeoTable`, `PreparedGeoChannel`, `PreparedGeoMediator`, `GeoPreparation`, `InputFlag`, `GeoInputFlag` |
 | A model | `Model`, `GeoModel`, `AnyModel`, `ModelChannel`, `ModelMediator`, `GeoModelChannel`, `GeoModelMediator`, `GeoSeries`, `Config`, `Priors`, `RoiPrior`, `RoiPriorReading`, `PriorSteps`, `CarryoverPrior`, `SaturationPrior`, `PeakRun`, `SeasonOverlap`, `Grouping` |
 | A run | `SampleOptions`, `SamplerSettings`, `Sampling`, `Progress`, `Run`, `RunDraws`, `Chain`, `MediatorRun`, `QuickResults`, `QuickChannel` |
 | Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `Fit`, `FitMetrics`, `Holdout` |
+| A report | `ReportInput`, `Report`, `Estimate`, `ReportChannel`, `ReportOwn`, `ReportPart` |
 | Planning | `PeriodCurve`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
 | Refusals | `EngineErrorCode`, `CsvErrorKind`, `CsvErrorDetail`, `PrepareErrorKind`, `PrepareErrorDetail` |

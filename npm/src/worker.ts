@@ -25,29 +25,50 @@ let ready: Promise<Exports> | null = null;
 // Progress is posted at most this many times a chain: a message per step would flood the page.
 const PROGRESS_STEPS = 100;
 
+// The header of the file or the rows read last; empty without any.
+let header: string[] = [];
+
+// The position of a column given by its position or its name.
+function columnAt(column: unknown): number {
+  if (typeof column !== "string") return column as number;
+  const at = header.indexOf(column);
+  if (at < 0) throw new RangeError(`mbt-mmm: no column is named "${column}"`);
+  if (header.includes(column, at + 1)) throw new RangeError(`mbt-mmm: several columns are named "${column}": give its position`);
+  return at;
+}
+
 const seriesLike = (kpi: unknown, others: unknown) =>
   Array.isArray(kpi) && Array.isArray(others) && others.every((s: unknown) => Array.isArray(s) && s.length === kpi.length);
 
 const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   readCsv(e, m) {
+    header = [];
     const { text, encoding } = decode(m.bytes as Uint8Array, m.encoding as Encoding | undefined);
     const file = tables.readCsv(e, new TextEncoder().encode(text), m.delimiter ?? null, m.preview ?? tables.CSV_PREVIEW_ROWS);
+    header = file.header;
     return [{ ...file, encoding }, []];
   },
+  readRows(e, m) {
+    header = [];
+    const { preview, ...read } = tables.readCsv(e, m.bytes, ",", m.preview ?? tables.CSV_PREVIEW_ROWS);
+    header = read.header;
+    return [{ header, preview }, []];
+  },
   readNumbers(e, m) {
-    const column = tables.readNumbers(e, m.column);
+    const column = tables.readNumbers(e, columnAt(m.column));
     return [column, [column.values.buffer]];
   },
-  readDates: (e, m) => [tables.readDates(e, m.column), []],
-  split: (e, m) => [tables.split(e, m.column, m.days, m.values, m.groups ?? []), []],
-  splitValues: (e, m) => [tables.splitValues(e, m.column, m.values), []],
+  readDates: (e, m) => [tables.readDates(e, columnAt(m.column)), []],
+  split: (e, m) => [tables.split(e, columnAt(m.column), m.days, m.values, m.groups ?? []), []],
+  splitValues: (e, m) => [tables.splitValues(e, columnAt(m.column), m.values), []],
   dropCsv(e) {
+    header = [];
     tables.dropCsv(e);
     return [null, []];
   },
   prepare: (e, m) => [tables.prepare(e, m.spec), []],
-  readGeos: (e, m) => [tables.readGeos(e, m.column), []],
-  splitGeos: (e, m) => [tables.splitGeos(e, m.column, m.geoColumn, m.days, m.values, m.groups), []],
+  readGeos: (e, m) => [tables.readGeos(e, columnAt(m.column)), []],
+  splitGeos: (e, m) => [tables.splitGeos(e, columnAt(m.column), columnAt(m.geoColumn), m.days, m.values, m.groups), []],
   prepareGeo(e, m) {
     const { geos, population, table, ...reported } = tables.prepareGeo(e, m.spec);
     // Without geos it is a national table, as `prepare` makes it.

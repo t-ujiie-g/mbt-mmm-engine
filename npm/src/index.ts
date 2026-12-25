@@ -7,10 +7,12 @@ import { GeoModelError, isGeoModel } from "./geo.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
 import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
+import { bytesOfRows } from "./rows.ts";
 import { samplerSettings } from "./settings.ts";
 import type {
   AnyModel,
   Chain,
+  Column,
   CsvFile,
   DayRange,
   Delimiter,
@@ -46,6 +48,7 @@ import type {
   PeriodTrial,
   RoiPriorReading,
   Run,
+  RowsRead,
   RunDraws,
   SampleOptions,
   SeasonOverlap,
@@ -57,6 +60,7 @@ import type {
 
 export * from "./types.ts";
 export { toCsv } from "./csv.ts";
+export { toReport } from "./report.ts";
 export { CancelledError, EngineError, WorkerError } from "./client.ts";
 export { decode, detectEncoding, ENCODINGS, EncodingError, FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 
@@ -120,7 +124,8 @@ export class Engine {
   /**
    * Reads a file as CSV (FORMATS.md "Input files"), decoded in `encoding` or the one detected,
    * with `delimiter` or the one detected. The worker keeps its rows for `readNumbers`,
-   * `readDates` and `split`, until the next file. The bytes are copied, not taken.
+   * `readDates` and `split`, until the next file; they take a column by its position or its name.
+   * The bytes are copied, not taken.
    */
   readCsv(bytes: Uint8Array, options: { encoding?: Encoding; delimiter?: Delimiter; preview?: number } = {}): Promise<CsvFile> {
     // Refused before the copy: the page does not hold a second copy of a file too large to read.
@@ -129,13 +134,23 @@ export class Engine {
     return this.#call("readCsv", { ...options, bytes: copy }, [copy.buffer]);
   }
 
+  /**
+   * Reads rows of JSON, each an object of names and values, as `readCsv` reads a file: the calls that
+   * read a column then take these rows. A value is text (read as a cell of a file is), a number, a
+   * boolean (1 or 0) or a `Date`; null, undefined, NaN and a name a row does not have are blank.
+   */
+  async readRows(rows: readonly object[], options: { preview?: number } = {}): Promise<RowsRead> {
+    const bytes = bytesOfRows(rows);
+    return this.#call("readRows", { preview: options.preview, bytes }, [bytes.buffer]);
+  }
+
   /** Column `column` of the file read last as numbers, with its bad cells. */
-  readNumbers(column: number): Promise<NumberColumn> {
+  readNumbers(column: Column): Promise<NumberColumn> {
     return this.#call("readNumbers", { column });
   }
 
   /** Column `column` of the file read last as dates, with its bad cells and its granularity. */
-  readDates(column: number): Promise<DateColumn> {
+  readDates(column: Column): Promise<DateColumn> {
     return this.#call("readDates", { column });
   }
 
@@ -144,12 +159,12 @@ export class Engine {
    * column. `groups` pairs a value of the column with the channel it is put in, so that several
    * campaigns make one channel; a value it does not name is a channel of its own.
    */
-  split(column: number, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<Split> {
+  split(column: Column, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<Split> {
     return this.#call("split", { column, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
   }
 
   /** The distinct values of column `column`, in the order they first appear, each with the total of `values` over its rows: what a screen lists to group them. */
-  splitValues(column: number, values: ArrayLike<number>): Promise<SplitValues> {
+  splitValues(column: Column, values: ArrayLike<number>): Promise<SplitValues> {
     return this.#call("splitValues", { column, values: Array.from(values) });
   }
 
@@ -164,7 +179,7 @@ export class Engine {
   }
 
   /** The geos of column `column` of the file read last, and the geo of each of its data rows. */
-  readGeos(column: number): Promise<GeoColumn> {
+  readGeos(column: Column): Promise<GeoColumn> {
     return this.#call("readGeos", { column });
   }
 
@@ -172,7 +187,7 @@ export class Engine {
    * As `split`, for a file with a geo column `geoColumn`: per name its rows, one per day and geo.
    * Each of `series` goes into a source of `prepareGeo` as it is.
    */
-  splitGeos(column: number, geoColumn: number, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<GeoSplit> {
+  splitGeos(column: Column, geoColumn: Column, days: ArrayLike<number>, values: ArrayLike<number>, groups: [value: string, channel: string][] = []): Promise<GeoSplit> {
     return this.#call("splitGeos", { column, geoColumn, days: Array.from(days), values: Array.from(values), groups: groups.map(([v, c]) => [v, c]) });
   }
 

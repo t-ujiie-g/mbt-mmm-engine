@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildEntry } from "../../bench/lib/harness.mjs";
+import { bytesOfRows } from "../src/rows.ts";
 import { MAX_MULTIPLIERS } from "../src/settings.ts";
 
 const wasm = buildEntry(undefined, "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm");
@@ -63,4 +64,57 @@ test("a geo model without the population of each geo is refused", async () => {
     const { error } = await call("quick", { model: { ...geo, population } });
     assert.deepEqual([error.name, error.message], ["TypeError", "a geo model has the population of each geo"]);
   }
+});
+
+test("columns are read by name or position from rows as from a file, and a name none or several have is refused", async () => {
+  const rows = [{ date: "2026-01-05", campaign: "a", cost: 1.5 }, { date: new Date("2026-01-12"), campaign: "b", cost: null }, { date: "2026-01-19", campaign: "a", cost: "1,200円" }];
+  assert.deepEqual((await call("readRows", { bytes: bytesOfRows(rows), preview: 1 })).value, { header: ["date", "campaign", "cost"], preview: [["2026-01-05", "a", "1.5"]] });
+  const { value: dates } = await call("readDates", { column: "date" });
+  assert.deepEqual([dates.days, dates.granularity], [[20458, 20465, 20472], "week"]);
+  const { value: cost } = await call("readNumbers", { column: "cost" });
+  assert.deepEqual([[...cost.values], cost.badCount], [[1.5, NaN, 1200], 0]);
+  const values = [...cost.values];
+  const both = async (op: string, byName: object, byPlace: object) => {
+    const named = await call(op, byName);
+    assert.equal(named.error, undefined, op);
+    assert.deepEqual(named, await call(op, byPlace), op);
+  };
+  await both("split", { column: "campaign", days: dates.days, values }, { column: 1, days: dates.days, values });
+  await both("splitValues", { column: "campaign", values }, { column: 1, values });
+  await both("readGeos", { column: "campaign" }, { column: 1 });
+  const long = { days: dates.days, values, groups: [] };
+  await both("splitGeos", { column: "campaign", geoColumn: "date", ...long }, { column: 1, geoColumn: 0, ...long });
+  const refusal = async (column: string) => (await call("readNumbers", { column })).error;
+  assert.deepEqual([(await refusal("spend")).name, (await refusal("spend")).message], ["RangeError", 'mbt-mmm: no column is named "spend"']);
+  await call("readCsv", { bytes: new TextEncoder().encode("a,a\n1,2\n") });
+  assert.match((await refusal("a")).message, /several columns are named "a"/);
+  assert.match((await refusal("cost")).message, /no column/);
+  await call("dropCsv", {});
+  assert.match((await refusal("a")).message, /no column/);
+});
+
+test("a spec may leave out what it does not use, and text or a day that is not whole is refused where it stands", async () => {
+  const days = Array.from({ length: 60 }, (_, i) => 20458 + 7 * i);
+  const source = (name: string, role: string, values: unknown[] = days.map((_, i) => 1 + ((i * 7) % 5))) => ({ name, role, granularity: "week", days, values });
+  const sources = [source("kpi", "kpi"), source("tv", "spend"), source("price", "control"), source("visits", "mediator")];
+  const short = { sources, channels: [{ name: "tv", spend: ["tv"] }], controls: [{ source: "price" }], mediators: [{ source: "visits" }] };
+  const full = {
+    sources,
+    channels: [{ name: "tv", spend: ["tv"], media: [], reach: null, frequency: null, kind: "other", outcome: false }],
+    controls: [{ source: "price", mean: false, searchVolume: false }],
+    mediators: [{ source: "visits", movedBy: null }],
+    intervals: [],
+    kpiOutcome: false,
+  };
+  const made = await call("prepare", { spec: short });
+  assert.equal(made.error, undefined);
+  assert.deepEqual(made, await call("prepare", { spec: full }));
+  assert.deepEqual((await call("prepareGeo", { spec: { ...short, population: { geos: [], values: [] }, groups: [] } })).value.table, made.value);
+  assert.equal((await call("prepare", { spec: { sources: sources.slice(0, 1) } })).error?.name, (await call("prepare", { spec: { ...full, sources: sources.slice(0, 1), channels: [], controls: [], mediators: [] } })).error?.name);
+  const refused = async (changed: object) => (await call("prepare", { spec: { ...short, sources: [{ ...sources[0], ...changed }, ...sources.slice(1)] } })).error;
+  const text = await refused({ values: ["1", ...sources[0].values.slice(1)] });
+  assert.deepEqual([text.name, text.message], ["TypeError", 'the source "kpi": value 1 is "1", not a number: read text with readNumbers']);
+  for (const day of ["2026-01-05", 20458.5, null]) assert.match((await refused({ days: [day, ...days.slice(1)] })).message, /^the source "kpi": day 1 is /);
+  assert.equal((await call("splitValues", { column: 0, values: ["3"] })).error.name, "TypeError");
+  assert.equal((await call("split", { column: 0, days: ["2026-01-05"], values: [1] })).error.name, "TypeError");
 });

@@ -29,6 +29,17 @@ export interface CsvFile {
   preview: string[][];
 }
 
+/** Rows given to `Engine.readRows`; the worker keeps them for the column reads that follow. */
+export interface RowsRead {
+  /** The names of the columns, in the order they first appear. */
+  header: string[];
+  /** The first rows, as text. */
+  preview: string[][];
+}
+
+/** A column of what was read last: its position from 0, or its name in the header. */
+export type Column = number | string;
+
 /** The cells of a column that could not be read. */
 export interface BadCells {
   badCount: number;
@@ -155,33 +166,33 @@ export type FlaggedKind = "search" | "brand_search" | "retargeting";
 /** A channel and the sources it is made of (FORMATS.md "Channels"). */
 export interface ChannelSpec {
   name: string;
-  /** The names of its spend sources, summed when there are several (FORMATS.md "Channels"). */
-  spend: string[];
-  /** The names of its media sources, summed when there are several; empty with a reach. */
-  media: string[];
-  /** The source of its reach, for a channel measured by reach and frequency; null for any other. */
-  reach: string | null;
-  /** The source of its frequency, null without a reach. */
-  frequency: string | null;
-  /** One of `FLAGGED_KINDS`, which can give the channel a flag, or any other text, which gives none. */
-  kind: FlaggedKind | (string & {});
-  /** Its media is an outcome the channel reports (visits, conversions a platform counts): gives `reported_outcome`. */
-  outcome: boolean;
+  /** The names of its spend sources, summed when there are several (FORMATS.md "Channels"); none when left out. */
+  spend?: string[];
+  /** The names of its media sources, summed when there are several; none when left out, as with a reach. */
+  media?: string[];
+  /** The source of its reach, for a channel measured by reach and frequency; null or left out for any other. */
+  reach?: string | null;
+  /** The source of its frequency; null or left out without a reach. */
+  frequency?: string | null;
+  /** One of `FLAGGED_KINDS`, which can give the channel a flag, or any other text, which gives none; `other` when left out. */
+  kind?: FlaggedKind | (string & {});
+  /** Its media is an outcome the channel reports (visits, conversions a platform counts): gives `reported_outcome`. False when left out. */
+  outcome?: boolean;
 }
 
-/** A source used as a control: `mean` to average it over a period rather than sum it. */
+/** A source used as a control: `mean` to average it over a period rather than sum it. What is left out is false. */
 export interface ControlSpec {
   source: string;
-  mean: boolean;
+  mean?: boolean;
   /** It is the volume of search queries, without which a channel of the kind `search` takes `no_search_volume`. */
-  searchVolume: boolean;
+  searchVolume?: boolean;
 }
 
 /** A source used as a mediator, a count between the advertising and the KPI (FORMATS.md "Mediators"). */
 export interface MediatorSpec {
   source: string;
-  /** The channels that move it; null for every channel but those of brand search and retargeting. */
-  movedBy: string[] | null;
+  /** The channels that move it; null or left out for every channel but those of brand search and retargeting. */
+  movedBy?: string[] | null;
 }
 
 /** A run of days of a table of days: its first day, counted from 0, and its number of days. */
@@ -199,13 +210,14 @@ export interface Interval {
 /** The sources of a project and what they are (FORMATS.md "Data preparation"). */
 export interface Spec {
   sources: Source[];
-  channels: ChannelSpec[];
-  controls: ControlSpec[];
+  /** None when left out, as for the controls and the declared periods. */
+  channels?: ChannelSpec[];
+  controls?: ControlSpec[];
   /** Counts between the advertising and the KPI, for a full funnel; none when left out. */
   mediators?: MediatorSpec[];
-  intervals: Interval[];
-  /** The KPI is a count the channels report (the platforms' conversions added up): every channel takes `reported_kpi`. */
-  kpiOutcome: boolean;
+  intervals?: Interval[];
+  /** The KPI is a count the channels report (the platforms' conversions added up): every channel takes `reported_kpi`. False when left out. */
+  kpiOutcome?: boolean;
   /** A model of days, for the evaluation of an event: every source must be daily (`not_daily` otherwise). Weeks or months when left out. */
   daily?: boolean;
 }
@@ -1034,3 +1046,138 @@ export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels" | 
 
 /** A national model or a model of geos (`isGeoModel` tells). */
 export type AnyModel = Model | GeoModel;
+
+// The JSON report of a run (`toReport`). A change that breaks a reader raises `schemaVersion`.
+
+/** What `toReport` takes: a run with its table and model, and what was asked of it. */
+export interface ReportInput {
+  /** The table the model was made of. */
+  table: PreparedTable | PreparedGeoTable;
+  model: AnyModel;
+  run: Pick<Run, "results">;
+  /** The options the run was sampled with, which the report records. */
+  options: SampleOptions;
+  /** The run by month or by any span (`Engine.spans`); none when left out. */
+  spans?: SpanResults[];
+  reallocation?: Reallocation | null;
+  forecast?: Forecast | null;
+  /** Whether to give the run period by period, most of the size of a report; true when left out. */
+  periods?: boolean;
+}
+
+/** A `Summary` rounded to 6 significant digits; null for a number there is none of. */
+export interface Estimate {
+  mean: number | null;
+  q05: number | null;
+  q50: number | null;
+  q95: number | null;
+}
+
+/** The numbers of a channel in a report beside its name and its label in the run. */
+export type ReportChannel<T> = { name: string; label: Level } & T;
+
+/** What a mediator brings without the advertising. */
+export type ReportOwn = ReportChannel<{ own: Estimate | null }>;
+
+/** A part of a channel's effect in a report. */
+export interface ReportPart {
+  label: Level;
+  flags: Flag[];
+  contribution: Estimate | null;
+  share: Estimate | null;
+  roi: Estimate | null;
+}
+
+/**
+ * A run as one JSON object: dates are `YYYY-MM-DD`, every list has one item per channel, period or
+ * span, and a number there is none of (an ROI without spend) is null, never left out.
+ */
+export interface Report {
+  schemaVersion: 1;
+  engineVersion: string;
+  sampler: { seed: number; chains: number; warmup: number; draws: number; targetAccept: number };
+  data: {
+    period: Granularity;
+    periods: number;
+    /** The first day of the first period and the last day of the last. */
+    start: string;
+    end: string;
+    kpi: number | null;
+    /** The value of one unit of the KPI, 1 for a KPI in currency. */
+    kpiValue: number;
+    spend: number | null;
+    /** Empty for a national model. */
+    regions: string[];
+    controls: string[];
+  };
+  run: {
+    dataLevel: Level;
+    pointsPerEffect: number | null;
+    divergent: number;
+    draws: number;
+    flags: Flag[];
+    /** The controls that are mostly the KPI again. */
+    kpiLikeControls: string[];
+  };
+  /** Every channel together. */
+  total: { roi: Estimate | null; label: Level; baselineShare: Estimate | null };
+  channels: ReportChannel<{
+    flags: Flag[];
+    spend: number | null;
+    contribution: Estimate | null;
+    share: Estimate | null;
+    roi: Estimate | null;
+    marginalRoi: Estimate | null;
+    responseCurve: { multiplier: number; spend: number | null; contribution: Estimate | null }[];
+    /** With mediators, the direct part and that through each mediator the channel moves; else null. */
+    parts: { direct: ReportPart; mediators: ({ name: string } & ReportPart)[] } | null;
+  }>[];
+  mediators: (ReportOwn & { flags: Flag[] })[];
+  /** Empty when none were given. */
+  spans: {
+    name: string;
+    start: string;
+    periods: number;
+    kpi: number | null;
+    baseline: Estimate | null;
+    mediators: ReportOwn[];
+    channels: ReportChannel<{ spend: number | null; contribution: Estimate | null; roi: Estimate | null }>[];
+  }[];
+  /** Empty when left out. */
+  periods: {
+    start: string;
+    kpi: number | null;
+    baseline: Estimate | null;
+    mediators: ReportOwn[];
+    channels: ReportChannel<{ spend: number | null; contribution: Estimate | null }>[];
+  }[];
+  reallocation: {
+    budget: number | null;
+    uplift: Estimate | null;
+    totalBefore: Estimate | null;
+    totalAfter: Estimate | null;
+    channels: ReportChannel<{
+      spendBefore: number | null;
+      spendAfter: number | null;
+      contributionBefore: Estimate | null;
+      contributionAfter: Estimate | null;
+      roiAfter: Estimate | null;
+    }>[];
+  } | null;
+  forecast: {
+    expected: Estimate | null;
+    predicted: Estimate | null;
+    uplift: Estimate | null;
+    channels: ReportChannel<{ contribution: Estimate | null }>[];
+    periods: {
+      start: string;
+      expected: Estimate | null;
+      predicted: Estimate | null;
+      baseline: Estimate | null;
+      mediators: ReportOwn[];
+      channels: ReportChannel<{ contribution: Estimate | null }>[];
+    }[];
+  } | null;
+  /** What each flag in the report says, in English. */
+  explanations: { code: Flag; says: string }[];
+}

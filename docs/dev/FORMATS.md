@@ -19,6 +19,14 @@ CSV first; Excel (`.xlsx`) is later work (VISION §5). Reading never leaves the 
 - **Blank cells** are read by the role of their column, as a missing date is ("Data preparation"): in a `kpi` column the date is missing, an input error that names the dates; in a `spend` or `media` column it is zero activity; in a `reach` and its `frequency` it is zero where both are blank, and reported with its dates where only one is; in a `control` column it is reported.
 - **Dates**: a day as `2026-01-05`, `2026/1/5`, `20260105` or `2026年1月5日`; a month as `2026-01`, `2026/1` or `2026年1月`. The year has four digits and lies within 1900..2200 (`MIN_YEAR`, `MAX_YEAR`); month and day have one or two digits, two in the eight bare digits; `-` and `/` are not mixed. A day may be followed by midnight, as spreadsheets write a day: a blank or `T`, then `0:00` or `00:00`, optionally `:00` (`2026/1/5 0:00`, `2026-01-05 00:00:00`). A date that does not exist (2026-02-30), any other time of day (hourly rows are not days), six bare digits and a blank cell are errors. A date is held as its number of days from 1970-01-01 in the proleptic Gregorian calendar, a month as that of its first day; the days of the week are numbered from Monday, 0. A column is one granularity: day, week (the date is the week's first day) or month.
 
+### Rows
+
+`Engine.readRows` takes rows of JSON, objects of names and values, and `npm/src/rows.ts` writes them as the CSV text above, every cell quoted, so that one reader serves both: the limits, numbers, dates, `split` and geo columns are those of a file, and a row of blanks keeps its place.
+
+- The columns are the names in the order they first appear over all rows. null, undefined, NaN and a missing name are blank; a boolean is 1 or 0; an object, a list or a function is refused (`TypeError`) with its row and name.
+- A number crosses as its shortest decimal, so one of 16 or 17 digits may come back a unit in the last place off ("Numbers").
+- A `Date` is the day of UTC when it is midnight there, else the day of the machine's time zone, so that dates read as UTC and dates made in local time both keep their day. A text `YYYY-MM-DDT00:00:00` at 0:00 exactly, with or without an offset, is its day; any other time is not a date.
+
 ## Column roles
 
 The user gives each column of each file one role; the tool proposes them from the header and the values.
@@ -113,6 +121,10 @@ The input of a full funnel (MODEL.md "Full funnel"), decided 2026-12-23. It is i
 ## On-device storage
 
 The package stores nothing and reads nothing from storage. An application keeps its projects (the dropped files, the prepared table, the runs, its templates) where it chooses, the origin private file system for instance, and reads them back as untrusted (AGENTS.md §8.2). A run kept with its model and its `Run` (chains and results) needs nothing else for the plans ("Worker messages").
+
+## The report
+
+`toReport` (`npm/src/report.ts`) writes a run as one JSON object; `Report` in `npm/src/types.ts` is its schema. It holds no typed arrays and no NaN: what has no value is null. Names are values, never keys. An estimate has 6 significant digits and a total of the data 12, a channel's label stands beside its numbers wherever they are, and series by region are given as the country's. `schemaVersion` is raised by a change that breaks a reader, not by a new key.
 
 ## Tables written for a spreadsheet
 
@@ -280,11 +292,12 @@ The page compiles the engine wasm once (`Engine.start`, which fetches `engine.wa
 | `op` | Arguments | Value |
 | --- | --- | --- |
 | `readCsv` | `bytes` of the file, `encoding?`, `delimiter?`, `preview?` (the data rows returned as text, by default `CSV_PREVIEW_ROWS` = 20 of the glue) | the file's encoding, delimiter, counts, header and first rows; the worker keeps its rows |
-| `readNumbers`, `readDates` | `column` | the column of the kept file |
+| `readRows` | `bytes` (the rows as text, "Rows"), `preview?` | the header and first rows; the worker keeps the rows as those of a file |
+| `readNumbers`, `readDates` | `column`: here and below its position, or its name in the header, refused (`RangeError`) when no column or several have it | the column of the kept file |
 | `split` | `column`, `days`, `values`, `groups?` (pairs of a value and the channel it goes to) | names, days, one series per name |
 | `splitValues` | `column`, `values` | the distinct values of the column with the total of `values` over each, for grouping them |
 | `dropCsv` | | the kept file is forgotten |
-| `prepare` | `spec` | the prepared table |
+| `prepare` | `spec`; what it leaves out takes the default of `putSpec` in the glue: no channels, controls or intervals, no spend, media, reach or frequency, kind `other`, flags false | the prepared table |
 | `readGeos` | `column` | the distinct geos of the column in the order they appear, and the index of each data row's (`mmm_read_geos`) |
 | `splitGeos` | `column`, `geoColumn`, `days`, `values`, `groups` (as `split`) | names, and per name its rows, one per day and geo: days, geos (as `readGeos` gives them), values (`mmm_split_geos`) |
 | `prepareGeo` | `spec`: that of `prepare`, each source with its `geos` (as `readGeos` gives them, or null), with `population` (`geos`, `values`, one per row of its file), `groups` (pairs of a geo and the geo it is put in) and `country?` | `table`: the prepared table with `geos` and `population` and a row per geo in each series that is not national, or a national one as `prepare` gives it; `ignoredPopulation`, `ignoredPopulationCount` and `absentGeos` ("Geography") |

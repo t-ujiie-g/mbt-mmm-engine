@@ -6,7 +6,7 @@
 [![types](https://img.shields.io/npm/types/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
 [![node](https://img.shields.io/node/v/mbt-mmm)](https://nodejs.org/)
 
-Marketing mix modelling (MMM) on the user's own machine, in the browser or in Node: what advertising did for sales, from CSV files, without the data being sent anywhere.
+Marketing mix modelling (MMM) on the user's own machine, in the browser or in Node: what advertising did for sales, from CSV files or JSON rows, without the data being sent anywhere.
 
 - One Bayesian model after Google's [Meridian](https://github.com/google/meridian): adstock, saturation, seasonality, reach and frequency, ROI priors. National, or one series per region (a geo-level hierarchy), or a full funnel (advertising to a count in between, such as branded searches or visits, to sales).
 - A NUTS sampler in WebAssembly, one worker per chain. The page's thread computes nothing.
@@ -18,36 +18,38 @@ Marketing mix modelling (MMM) on the user's own machine, in the browser or in No
 npm install mbt-mmm
 ```
 
-## From a CSV to the ROI of each channel
+## From a table to the ROI of each channel
 
-A file with a date column and one column per series, by day, week or month. Each numeric column becomes a source with a role.
+A table with a date column and one column per series, by day, week or month: a CSV file, or rows of JSON such as `{ date: "2026-01-05", kpi: 1200, search: 300 }`. Each numeric column becomes a source with a role.
 
 ```ts
 import { Engine, modelOf, type ChannelSpec, type Role, type SampleOptions, type Source } from "mbt-mmm";
 
-async function sourcesOf(engine: Engine, csv: Uint8Array, roles: Record<string, Role>): Promise<Source[]> {
-  const { header } = await engine.readCsv(csv);
-  const { days, granularity } = await engine.readDates(header.indexOf("date"));
+type Data = Uint8Array | object[]; // the bytes of a CSV file, or rows of JSON
+
+const read = (engine: Engine, data: Data) => (data instanceof Uint8Array ? engine.readCsv(data) : engine.readRows(data));
+
+async function sourcesOf(engine: Engine, data: Data, roles: Record<string, Role>): Promise<Source[]> {
+  await read(engine, data);
+  const { days, granularity } = await engine.readDates("date");
   if (granularity === null) throw new Error("the date column has cells that are not dates");
   const sources: Source[] = [];
   for (const [name, role] of Object.entries(roles)) {
-    const { values } = await engine.readNumbers(header.indexOf(name));
+    const { values } = await engine.readNumbers(name);
     sources.push({ name, role, granularity, days, values });
   }
   return sources;
 }
 
-const channel = (name: string): ChannelSpec => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false });
+const channel = (name: string): ChannelSpec => ({ name, spend: [name] });
 
-export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgress = (share: number) => {}) {
+export async function measure(data: Data, sampler: SampleOptions, onProgress = (share: number) => {}) {
   const engine = await Engine.start();
   try {
     const table = await engine.prepare({
-      sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend", video: "spend", promo: "control" }),
+      sources: await sourcesOf(engine, data, { kpi: "kpi", search: "spend", social: "spend", video: "spend", promo: "control" }),
       channels: ["search", "social", "video"].map(channel),
-      controls: [{ source: "promo", mean: false, searchVolume: false }],
-      intervals: [],
-      kpiOutcome: false,
+      controls: [{ source: "promo" }],
     });
     const sampling = engine.sample(modelOf(table), sampler);
     for await (const { done, total } of sampling) onProgress(Math.min(...done) / total);
@@ -65,7 +67,7 @@ export async function measure(csv: Uint8Array, sampler: SampleOptions, onProgres
 }
 ```
 
-In a page, `await measure(new Uint8Array(await file.arrayBuffer()), { seed: 1 })`. In Node, 22 or later, the same function runs in worker threads; the process ends once `engine.close()` has stopped them (Node runs the TypeScript file as it is from 22.18):
+In a page, `await measure(new Uint8Array(await file.arrayBuffer()), { seed: 1 })` for a file and `await measure(rows, { seed: 1 })` for rows. In Node, 22 or later, the same function runs in worker threads; the process ends once `engine.close()` has stopped them (Node runs the TypeScript file as it is from 22.18):
 
 ```js
 import { readFile } from "node:fs/promises";
@@ -80,24 +82,21 @@ The defaults are 4 chains of 1,000 warm-up transitions and 2,000 draws. The same
 
 ## One series per region
 
-Files with a region column give a model with an effect per region, summed to the country in the results. A file without one (a national campaign) can stand beside them.
+Tables with a region column give a model with an effect per region, summed to the country in the results. A table without one (a national campaign) can stand beside them.
 
 ```ts
-export async function measureRegions(sales: Uint8Array, television: Uint8Array, people: Uint8Array, sampler: SampleOptions) {
+export async function measureRegions(sales: Data, television: Data, people: Data, sampler: SampleOptions) {
   const engine = await Engine.start();
   try {
     const regional = await sourcesOf(engine, sales, { kpi: "kpi", search: "spend", social: "spend" });
-    const geos = await engine.readGeos(1); // the column of the regions in the file read last
+    const geos = await engine.readGeos("geo"); // of the table read last
     const national = await sourcesOf(engine, television, { tv: "spend" });
-    await engine.readCsv(people);
-    const { names, index } = await engine.readGeos(0);
-    const { values } = await engine.readNumbers(1);
+    await read(engine, people);
+    const { names, index } = await engine.readGeos("geo");
+    const { values } = await engine.readNumbers("population");
     const { table } = await engine.prepareGeo({
       sources: [...regional.map((source) => ({ ...source, geos })), ...national],
       channels: ["search", "social", "tv"].map(channel),
-      controls: [],
-      intervals: [],
-      kpiOutcome: false,
       population: { geos: index.map((i) => names[i]), values },
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
@@ -113,16 +112,13 @@ export async function measureRegions(sales: Uint8Array, television: Uint8Array, 
 A mediator is a count that advertising moves on its way to sales. Each channel's effect is then its total, split into the direct part and the part through each mediator, each with a label.
 
 ```ts
-export async function measureFunnel(csv: Uint8Array, sampler: SampleOptions) {
+export async function measureFunnel(data: Data, sampler: SampleOptions) {
   const engine = await Engine.start();
   try {
     const table = await engine.prepare({
-      sources: await sourcesOf(engine, csv, { kpi: "kpi", tv: "spend", social: "spend", searches: "mediator" }),
+      sources: await sourcesOf(engine, data, { kpi: "kpi", tv: "spend", social: "spend", searches: "mediator" }),
       channels: ["tv", "social"].map(channel),
-      controls: [],
       mediators: [{ source: "searches", movedBy: ["tv"] }],
-      intervals: [],
-      kpiOutcome: false,
     });
     const { results } = await engine.sample(modelOf(table), sampler).result;
     return results.channels.map(({ name, contribution, parts, reliability }) => ({
@@ -155,7 +151,7 @@ The declarations document the calls and their fields, and an editor shows them.
 | `evaluateEvent` | what a campaign or an event brought, on daily data (national models) |
 | `mediaModel`, `groupModel`, `layered` | answers by group of channels and by channel |
 
-Before a run: `split` and `splitGeos` for long files (one row per campaign), `defaultPriors` and `roiPriorFromRange` for priors, `recurringPeaks` and `controlCorrelations` for what to check in the data. `toCsv` writes a table that a spreadsheet can open safely.
+Before a run: `split` and `splitGeos` for long files (one row per campaign), `defaultPriors` and `roiPriorFromRange` for priors, `recurringPeaks` and `controlCorrelations` for what to check in the data. `toReport` gives a whole run as one JSON object, for a screen, a file or another program, and `toCsv` writes a table that a spreadsheet can open safely.
 
 A file, table or model that cannot be used rejects with an `EngineError`, whose `code` and `detail` say why, and a file that is not text in its encoding with an `EncodingError`. An argument out of range is a `RangeError` or a `TypeError`; `sample` throws it at once. What `cancel()`, a signal or `close()` ends rejects with a `CancelledError`, and a worker that could not run with a `WorkerError`.
 

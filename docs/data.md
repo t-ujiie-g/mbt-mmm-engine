@@ -1,8 +1,9 @@
 # Preparing the data
 
-From files to the table a model is made of. A **source** is one numeric column with the dates of its rows and a role; `engine.prepare` puts the sources on common periods, weeks by default, and checks them.
+From files or JSON rows to the table a model is made of. A **source** is one numeric column with the dates of its rows and a role; `engine.prepare` puts the sources on common periods, weeks by default, and checks them.
 
 - [Reading a file](#reading-a-file)
+- [Rows of JSON, Excel and other formats](#rows-of-json-excel-and-other-formats)
 - [Roles](#roles)
 - [Channels](#channels)
 - [Controls and declared periods](#controls-and-declared-periods)
@@ -14,23 +15,22 @@ From files to the table a model is made of. A **source** is one numeric column w
 
 ## Reading a file
 
-The engine keeps the file read last, and reads its columns by their position. Each file has one date column.
+The engine keeps the file read last, and reads its columns by their name or their position (from 0). A name that stands twice in the header needs the position. Each file has one date column.
 
 ```ts
 import { EncodingError, Engine, EngineError, FileTooLargeError, type PreparedTable, type Role, type Source } from "mbt-mmm";
 
 export async function sourcesOf(engine: Engine, csv: Uint8Array, roles: Record<string, Role>): Promise<Source[]> {
-  const { header } = await engine.readCsv(csv);
-  const column = (name: string) => {
-    const at = header.indexOf(name);
-    if (at < 0) throw new Error(`the file has no column "${name}"`);
-    return at;
-  };
-  const { days, granularity, badRows } = await engine.readDates(column("date"));
+  await engine.readCsv(csv);
+  return sourcesOfColumns(engine, roles);
+}
+
+async function sourcesOfColumns(engine: Engine, roles: Record<string, Role>): Promise<Source[]> {
+  const { days, granularity, badRows } = await engine.readDates("date");
   if (granularity === null) throw new Error(`these rows have no date: ${badRows.join(", ")}`);
   const sources: Source[] = [];
   for (const [name, role] of Object.entries(roles)) {
-    const { values, badCount } = await engine.readNumbers(column(name));
+    const { values, badCount } = await engine.readNumbers(name);
     if (badCount > 0) throw new Error(`"${name}" has ${badCount} cells that are not numbers`);
     sources.push({ name, role, granularity, days, values });
   }
@@ -42,6 +42,30 @@ export async function sourcesOf(engine: Engine, csv: Uint8Array, roles: Record<s
 - **Dates** are days (`2026-01-05`, `2026/1/5`, `20260105`, `2026年1月5日`) or months (`2026-01`). `granularity` is `day`, `week` or `month`, and null when a cell is not a date or the column mixes days and months. Days are counted from 1970-01-01: `new Date(day * 86_400_000)`.
 - **Numbers** may have thousands separators, a currency sign, `%` or `円`. A cell that is not a number is counted in `badCount`, never read as 0; `badRows` has the first 20 of the rows, the first data row being 1. A blank cell is NaN and is not counted.
 - `preview` of `readCsv` gives the first rows as text, for a screen that asks for the role of each column.
+
+## Rows of JSON, Excel and other formats
+
+`readRows` takes rows instead of a file: objects of names and values, as an API or a database gives them. What follows is the same, long tables and regions included.
+
+```ts
+export async function sourcesOfRows(engine: Engine, rows: object[], roles: Record<string, Role>): Promise<Source[]> {
+  await engine.readRows(rows); // [{ date: "2026-01-05", kpi: 1200, search: 300 }, …]
+  return sourcesOfColumns(engine, roles);
+}
+```
+
+- A value is text, read as a cell of a file is, a number, a boolean (1 or 0) or a `Date`. `null`, `undefined`, `NaN` and a name that a row does not have are blank.
+- A `Date` is a day: that of UTC when it is midnight there, else that of the machine's own time zone. A text with a time other than 0:00 is not a date, so convert a time stamp to the day it means first.
+- An object or a list as a value is a `TypeError`: flatten nested JSON first.
+
+**Excel, Parquet and other formats** are not read by this package, which has no dependencies. Any library that gives rows as objects will do. With [SheetJS](https://docs.sheetjs.com/), for instance:
+
+```js
+const book = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+await engine.readRows(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]]));
+```
+
+**Series that are arrays already** need no reading: a source takes `days`, whole days since 1970-01-01, and `values`, numbers with null for a blank.
 
 ## Roles
 
@@ -68,8 +92,6 @@ A channel names the sources it is made of, and those decide how it is modelled.
 | `media` alone, or `reach` and `frequency` alone | the media, or the reach | its share of the KPI: without spend there is no ROI |
 
 ```ts
-const none = { spend: [], media: [], reach: null, frequency: null, kind: "other", outcome: false };
-
 export async function prepareWeekly(engine: Engine, csv: Uint8Array): Promise<PreparedTable> {
   const sources = await sourcesOf(engine, csv, {
     kpi: "kpi",
@@ -85,20 +107,20 @@ export async function prepareWeekly(engine: Engine, csv: Uint8Array): Promise<Pr
   return engine.prepare({
     sources,
     channels: [
-      { ...none, name: "search", spend: ["search"], kind: "search" },
-      { ...none, name: "display", spend: ["display_spend"], media: ["display_impressions"] },
-      { ...none, name: "video", spend: ["video_spend"], reach: "video_reach", frequency: "video_frequency" },
-      { ...none, name: "posts", media: ["posts"] },
+      { name: "search", spend: ["search"], kind: "search" },
+      { name: "display", spend: ["display_spend"], media: ["display_impressions"] },
+      { name: "video", spend: ["video_spend"], reach: "video_reach", frequency: "video_frequency" },
+      { name: "posts", media: ["posts"] },
     ],
-    controls: [{ source: "promo", mean: false, searchVolume: false }],
+    controls: [{ source: "promo" }],
     intervals: [{ name: "store renewal", ranges: [{ first: day("2024-09-02"), last: day("2024-09-15") }] }],
-    kpiOutcome: false,
   });
 }
 
 const day = (date: string) => Date.parse(date) / 86_400_000;
 ```
 
+- Only `sources` is required, and the `name` of a channel: what is left out is empty or false.
 - Several `spend` sources, or several `media` sources, are summed: one medium exported by account or by year.
 - `kind` is any text. Three kinds change a label: `search` without a control of the search volume, `brand_search` and `retargeting` ([the flags](results.md#the-flags)).
 - `outcome: true` says that the channel's media is something the channel reports, such as conversions a platform counts. Its label is then `low`.
@@ -116,14 +138,13 @@ Exports of ad platforms have a row per day and campaign. `split` makes a series 
 
 ```ts
 export async function campaignSources(engine: Engine, csv: Uint8Array, groups: [campaign: string, channel: string][]): Promise<Source[]> {
-  const { header } = await engine.readCsv(csv);
-  const { days, granularity } = await engine.readDates(header.indexOf("date"));
+  await engine.readCsv(csv);
+  const { days, granularity } = await engine.readDates("date");
   if (granularity === null) throw new Error("the date column has cells that are not dates");
-  const { values } = await engine.readNumbers(header.indexOf("cost"));
-  const campaign = header.indexOf("campaign");
-  const listed = await engine.splitValues(campaign, values);
+  const { values } = await engine.readNumbers("cost");
+  const listed = await engine.splitValues("campaign", values);
   console.log(listed.names.map((name, i) => `${name}: ${listed.totals[i]}`));
-  const split = await engine.split(campaign, days, values, groups);
+  const split = await engine.split("campaign", days, values, groups);
   return split.names.map((name, i) => ({ name, role: "spend", granularity, days: split.days, values: split.series[i] }));
 }
 ```

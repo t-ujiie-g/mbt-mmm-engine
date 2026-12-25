@@ -7,6 +7,7 @@ What a run says, how far to trust it, and what to do when a label is low.
 - [The flags](#the-flags)
 - [By month, or any span](#by-month-or-any-span)
 - [A full funnel](#a-full-funnel)
+- [A JSON report](#a-json-report)
 - [A table for a spreadsheet](#a-table-for-a-spreadsheet)
 
 ## The numbers
@@ -14,7 +15,7 @@ What a run says, how far to trust it, and what to do when a label is low.
 Every number is a `Summary`: `q50` is the middle, and `q05` to `q95` the 90% interval. An interval misses the truth about one time in ten even when all is well, so word it as an estimate.
 
 ```ts
-import { type AnyModel, type ChannelResults, Engine, monthSpans, type PreparedTable, type Results, type Run, toCsv } from "mbt-mmm";
+import { type AnyModel, type ChannelResults, Engine, monthSpans, type PreparedTable, type Report, type Results, type Run, type SampleOptions, toCsv, toReport } from "mbt-mmm";
 
 export function sentence({ name, roi, reliability }: ChannelResults): string {
   if (Number.isNaN(roi.q50)) return `${name} has no spend, so no ROI`;
@@ -116,6 +117,43 @@ With mediators, the numbers of a channel are of its **total** effect. `parts` ha
 `run.mediators[j].results` is the model of a mediator by itself: what moves the searches, in searches.
 
 When one mediator moves another, such as searches that bring visits, the split between the two is a rough guide only.
+
+## A JSON report
+
+`toReport` gives a run as one JSON object that is read without the table, the model or this package: to draw charts from, to keep, to send to another program, or to have an AI assistant comment on it.
+
+```ts
+export async function report(engine: Engine, table: PreparedTable, model: AnyModel, run: Run, options: SampleOptions): Promise<Report> {
+  const spans = await engine.spans(model, run, monthSpans(table));
+  const reallocation = await engine.reallocate(model, run);
+  return toReport({ table, model, run, options, spans, reallocation });
+}
+```
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "engineVersion": "0.1.0",
+  "sampler": { "seed": 1, "chains": 4, … },
+  "data": { "period": "week", "periods": 156, "start": "2023-12-04", "end": "2026-11-29", "kpi": 232220, "spend": 27016.5, … },
+  "run": { "dataLevel": "medium", "divergent": 0, "flags": [], … },
+  "total": { "roi": { "mean": 2.00571, "q05": 1.28845, "q50": 1.90859, "q95": 3.07842 }, "label": "low", "baselineShare": { … } },
+  "channels": [{ "name": "search", "label": "low", "flags": ["seasonal_overlap"], "spend": 15855.2, "contribution": { … }, "roi": { … }, "responseCurve": [ … ], … }, … ],
+  "mediators": [],
+  "spans": [{ "name": "2023-12", "start": "2023-12-04", "kpi": 5843.36, "baseline": { … }, "channels": [ … ] }, … ],
+  "periods": [{ "start": "2023-12-04", "kpi": 1444.51, "baseline": { … }, "channels": [ … ] }, … ],
+  "reallocation": { "budget": 27016.5, "uplift": { … }, "channels": [ … ] },
+  "forecast": null,
+  "explanations": [{ "code": "seasonal_overlap", "says": "The channel follows the season of the KPI, so either may have made the sales." }]
+}
+```
+
+- **Every key is always there.** A number there is none of, such as the ROI of a channel without spend, is null. `spans`, `reallocation` and `forecast` are empty or null unless given.
+- **A summary**: `periods: false` leaves out the run period by period, most of the size (about 90 KB for three channels over three years, 6 KB without periods and spans).
+- Estimates are rounded to 6 significant digits. A model of regions gives the numbers of the country, and `data.regions` names the regions.
+- `explanations` says in English what the flags in the report mean. An application in another language maps the codes itself.
+- `schemaVersion` goes up when a change breaks a reader; new keys may come without it.
+- **It holds sales and spend** by period and the names of the channels: treat it as the data itself. The package sends it nowhere.
 
 ## A table for a spreadsheet
 

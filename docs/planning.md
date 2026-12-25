@@ -111,7 +111,7 @@ const day = (date: string) => Date.parse(date) / 86_400_000;
 export async function sale(engine: Engine, csv: Uint8Array, from: string, to: string, options: SampleOptions): Promise<EventEvaluation> {
   const table = await engine.prepare({
     sources: await sourcesOf(engine, csv, { kpi: "kpi", search: "spend", social: "spend" }),
-    channels: ["search", "social"].map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
+    channels: ["search", "social"].map((name) => ({ name, spend: [name] })),
     controls: [],
     intervals: [{ name: "sale", ranges: [{ first: day(from), last: day(to) }] }],
     kpiOutcome: false,
