@@ -48,9 +48,9 @@ The module and the npm package share one version: `moon.mod`, `npm/package.json`
 
 1. In a pull request: the version in the three files and its section `## X.Y.Z` in `CHANGELOG.md`, which becomes the text of the GitHub release. `node bench/checks/release.mjs vX.Y.Z` checks both.
 2. mooncakes, by hand from an up-to-date `main` with the pinned toolchain: `moon publish`. It has no OIDC, and its token has no place in CI.
-3. npm, by the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` runs the checks and `posterior.mjs`, stages the version with `npm stage publish` and creates the GitHub release. The version is public once it is approved with 2FA, on npmjs.com under Staged Packages or with `npm stage approve <stage-id>`.
+3. npm, by the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` runs the checks and `posterior.mjs`, stages the version with `npm stage publish` and creates the GitHub release (about 8 minutes). A `v*` tag cannot be moved or deleted (a ruleset of the repository). The version is public once it is approved with 2FA, on npmjs.com under Staged Packages or with `npm stage approve <stage-id>`.
 
-0.1.0 goes to npm by hand (`npm login`, then `npm publish` in `npm/`), because a trusted publisher can only be set for a package that exists; its tag then finds it on npm and only creates the release. After that, on npmjs.com under the settings of `mbt-mmm`, "Trusted publishing": GitHub Actions, owner `t-ujiie-g`, repository `mbt-mmm-engine`, workflow `release.yml`, no environment, `npm stage publish` only. A publisher that has not published within 2 days expires, so set it just before the next tag.
+0.1.0 went to npm by hand, because a trusted publisher can only be set for a package that exists; its tag found it there and only created the release. Before the next tag, on npmjs.com under the settings of `mbt-mmm`, "Trusted publishing": GitHub Actions, owner `t-ujiie-g`, repository `mbt-mmm-engine`, workflow `release.yml`, no environment, `npm stage publish` only. A publisher that has not published within 2 days expires, so set it just before the tag.
 
 ## The Python reference
 
