@@ -1,10 +1,10 @@
 # Documentation
 
-`mbt-mmm`, the npm package. The [README of the package](../npm/README.md) goes from a CSV file to the ROI of each channel; these pages take it from there.
+`mbt-mmm`, the npm package. The [README of the package](../npm/README.md) goes from a CSV file or JSON rows to the ROI of each channel; these pages take it from there.
 
-1. [Preparing the data](data.md): files, roles, channels, regions, what a refusal means
+1. [Preparing the data](data.md): files, JSON rows, roles, channels, regions, what a refusal means
 2. [Models and priors](model.md): settings, priors, a run, comparing models, groups of channels
-3. [Results and reliability labels](results.md): what the numbers are, every flag and what to do about it
+3. [Results and reliability labels](results.md): what the numbers are, every flag and what to do about it, a JSON report
 4. [Planning](planning.md): budgets, forecasts, the next experiment, the evaluation of an event
 5. [API](api.md): every function, class and constant
 

@@ -95,6 +95,9 @@ const read = (name) => readFile("public/" + name);
 const sampler = ${JSON.stringify(SETTINGS)};
 const engine = await Engine.start();
 const table = await data.prepareWeekly(engine, await read("mixed.csv"));
+const [names, ...lines] = (await read("mixed.csv")).toString().trim().split("\\n").map((line) => line.split(","));
+const rows = lines.map((line) => Object.fromEntries(line.map((cell, i) => [names[i], i === 0 ? cell : cell === "" ? null : Number(cell)])));
+const roles = { kpi: "kpi", search: "spend", video_reach: "reach" };
 const campaigns = await data.campaignSources(engine, await read("campaigns.csv"), [["search brand", "search"], ["search generic", "search"]]);
 const why = await engine.readCsv(new TextEncoder().encode("a,b\\n1,2,3\\n")).then(() => null, data.explain);
 const counted = await models.countModel(engine, table);
@@ -104,6 +107,8 @@ const run = await models.sampled(engine, model, sampler, (share) => progress.pus
 const found = {
   campaigns: campaigns.map((c) => c.name),
   why,
+  rows: [await data.sourcesOfRows(engine, rows, roles), await data.sourcesOf(engine, await read("mixed.csv"), roles)],
+  report: await results.report(engine, table, model, run, sampler),
   warnings: await models.warnings(engine, table),
   counted: counted.channels.map((c) => c.priors?.roiMu ?? null),
   done: progress.at(-1),
@@ -127,6 +132,9 @@ function guides() {
   const found = JSON.parse(run("node", ["guides.mjs"]).trim().split("\n").at(-1));
   assert.deepEqual(found.campaigns, ["search", "social"]);
   assert.equal(found.why, "extra_cells, line 2");
+  assert.deepEqual(found.rows[0], found.rows[1]);
+  const { channels, periods, spans, reallocation } = found.report;
+  assert.deepEqual([channels.length, periods.length, spans.length, reallocation.channels.length], [4, 156, 36, 4]);
   assert.deepEqual(found.counted.map((mu) => mu !== null), [true, true, true, false]);
   assert.deepEqual([found.done, found.layers.groups.length, found.layers.media.length, found.sentences.length], [1, 2, 4, 4]);
   assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);

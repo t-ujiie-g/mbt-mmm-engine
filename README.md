@@ -9,7 +9,7 @@
 Marketing mix modelling (MMM) that runs entirely on the user's machine, in the browser or in Node: an advertiser measures what its advertising did for sales without the sales data leaving its machine.
 
 - **`t-ujiie-g/mbtmmm_engine`**, a [MoonBit](https://www.moonbitlang.com/) module: one Bayesian model after Google's Meridian (national, one series per region, or a full funnel), a NUTS sampler, diagnostics, the numbers derived from the posterior and their reliability labels. It is on this page.
-- **`mbt-mmm`**, the npm package built on it: from CSV files to results in web workers, without UI. **For an application in JavaScript or TypeScript, start from [its README](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/npm/README.md).**
+- **`mbt-mmm`**, the npm package built on it: from CSV files or JSON rows to results in web workers, without UI. **For an application in JavaScript or TypeScript, start from [its README](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/npm/README.md).**
 
 ## Using the MoonBit module
 
