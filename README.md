@@ -121,6 +121,7 @@ Until 1.0, a change that breaks code raises the minor version ([changes](https:/
 
 | | |
 | --- | --- |
+| [docs/](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/README.md) | Guides to the npm package, and its API |
 | [docs/dev/MODEL.md](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/MODEL.md) | The model, the sampler, the reliability labels, the differences from Meridian |
 | [docs/dev/FORMATS.md](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/FORMATS.md) | Input files, the engine's exports and worker messages |
 | [docs/dev/ARCHITECTURE.md](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/docs/dev/ARCHITECTURE.md) | Layers and packages |

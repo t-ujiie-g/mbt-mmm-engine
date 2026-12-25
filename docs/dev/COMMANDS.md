@@ -31,7 +31,7 @@ node bench/checks/consumer.mjs             # the package as a user installs it, 
 
 `size.mjs` adds up `engine.wasm`, `index.js` and `worker.js` of `npm/dist`, gzip at level 9: at most 150,000 bytes (VISION §2).
 
-`consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs the examples of `npm/README.md` there as they stand, from the bytes of synthetic files to the results: under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
+`consumer.mjs` packs the package (`npm pack`), installs it in an empty project outside the repository and runs the examples of `npm/README.md` there as they stand, from the bytes of synthetic files to the results: under the type checker with the module resolution of a bundler and of Node, in Node, and in Chromium from the dev server and from the build of Vite 8. The results must be the same text everywhere, and the Node process must end by itself once the engine is closed. The examples of the guides (`docs/data.md`, `model.md`, `results.md`, `planning.md`) are typed there too, one file each, and every function of them runs in Node on the synthetic files. Vite 7 needs `optimizeDeps: { exclude: ["mbt-mmm"] }` for its dev server, which otherwise moves the package's code away from its worker and wasm (tried by hand, 2026-12-24).
 
 ## Publishing
 
@@ -267,9 +267,9 @@ GitHub Actions, one workflow per concern in `.github/workflows/`, each but the l
 | Workflow | Runs | When |
 | --- | --- | --- |
 | `moon.yml` | `moon check`, the tests on wasm-gc and js, the entry in Node, `moon fmt --check`, `.mbti` up to date, `mooncake.mjs` | MoonBit code, the glue, goldens, datasets, `bench/lib/`, `scripts/`, `README.md`, `.moonignore`, `mooncake.mjs` |
-| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `size.mjs`, `consumer.mjs` | `npm/` with its README, the engine without its tests, the three checks, goldens, datasets |
+| `npm.yml` | `npm audit`, types, unit tests, `chromium.mjs`, `size.mjs`, `consumer.mjs` | `npm/` with its README, the guides (`docs/*.md`), the engine without its tests, the three checks, goldens, datasets |
 | `reference.yml` | the reference tests with NumPy only, installed by its hash | `bench/reference/`, goldens, datasets, `testdata/` |
 | `posterior.yml` | `posterior.mjs` | by `release.yml`, or by hand (Actions, "Run workflow") |
 | `release.yml` | `release.mjs`, the checks of `moon.yml` and `npm.yml` on the packages, `posterior.yml`; then npm and the GitHub release ("Publishing") | a tag `v*` |
 
-A pull request of `docs/`, PROGRESS.md or `bench/results/` alone starts nothing; the two READMEs hold examples that are run. A test that reads a new file adds it to the `paths` of its workflow.
+A pull request of `docs/dev/`, PROGRESS.md or `bench/results/` alone starts nothing; the two READMEs and the guides in `docs/` hold examples that are run. A test that reads a new file adds it to the `paths` of its workflow.

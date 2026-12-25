@@ -31,7 +31,7 @@
 | 2 地域階層モデル | 済み（PR #8〜#25） |
 | 3 フルファネル MMM | 済み（PR #26〜#29、#32、#33 と、完了時のレビュー） |
 | 全体のリファクタリング（2 回目） | 済み（PR #30、#31） |
-| 4 公開の準備 | 済み（PR #35 と、MoonBit の公開範囲・README・変更履歴の PR） |
+| 4 公開の準備 | 済み（PR #35、MoonBit の公開範囲・README・変更履歴の PR、使い方ガイドと API 一覧の PR） |
 | 5 レビューと公開 | 進行中。Meridian との照合とコードのレビュー、開発機での計測、ミューテーションテストは済み。残りは公開作業 |
 
 ## 決めること
@@ -59,7 +59,8 @@ VISION §8 の 0.1.0、ステップ 4・5 で対応する。
 
 - 著作権者は、npm パッケージも t-ujiie-g とする（2026-12-19）。
 - **公開の方法**：npm はタグを打つと GitHub Actions が OIDC でステージングし、2FA で承認すると公開される（mbt-map と pptx-svg と同じ）。mooncakes は OIDC に対応していないのでローカルから公開する（2026-12-25）。`release.yml` は、公開の前に PyMC との比較（`posterior.yml`）も実行する。
-- **ステップ 4 の範囲**（2026-12-24）：Node は 22 以上で、ブラウザと同じ `Engine` が動く。MoonBit は計算の 8 パッケージ（`num`、`transform`、`model`、`sampler`、`diagnostics`、`post`、`reliability`、`table`）を公開し、`engine_worker` と `wasmio` は内部用、`testdata` は配布物から外す。文書は README（npm、MoonBit）と CHANGELOG で、API の一覧ページは作らない。完了条件：`npm pack` したパッケージが、空の Vite プロジェクトと Node で CSV の読み込みから結果の出力まで動く。`moon publish` と `npm publish` の `--dry-run` が通る。README の例が動く。
+- **ステップ 4 の範囲**（2026-12-24）：Node は 22 以上で、ブラウザと同じ `Engine` が動く。MoonBit は計算の 8 パッケージ（`num`、`transform`、`model`、`sampler`、`diagnostics`、`post`、`reliability`、`table`）を公開し、`engine_worker` と `wasmio` は内部用、`testdata` は配布物から外す。文書は README（npm、MoonBit）と CHANGELOG。API の一覧ページは作らないとしていたが、2026-12-25 に変更した（次の項目）。完了条件：`npm pack` したパッケージが、空の Vite プロジェクトと Node で CSV の読み込みから結果の出力まで動く。`moon publish` と `npm publish` の `--dry-run` が通る。README の例が動く。
+- **使い方ガイドと API 一覧**（2026-12-25）：0.1.0 の公開前に `docs/` に英語で置く。データの準備、モデルと事前分布、結果と信頼度ラベル、計画、API 一覧の 5 ページ。ガイドのサンプルコードは `consumer.mjs` が Node で実行する。export、フラグ、エラーの種類がすべて載っていることは npm のテストで確かめる。
 - **開発用の依存に Vite 8.4.6 を追加した**（`bench/` のみ、2026-12-24）。利用者の環境で読み込めることを確認するため。配布物には含まれない。ライセンスは MIT、間接的な依存は MIT、ISC、BSD、Apache-2.0、MPL-2.0（lightningcss）。
 - **ステップ 5 の範囲**（2026-12-24）：コード全体（エンジン、npm、参照実装、計測、文書、ライセンス、公開 API、Git の履歴）をもう一度レビューする。公開前に Meridian を実際に動かして比較する。`bench/results/` はリポジトリに残す。レビュー、開発機での作業、地域モデルの所要時間の目標の決定がすべて済んでから公開する。
 - **npm のフィールド名**はキャメルケースにそろえる。フラグや種類の値（`low_variation`、`brand_search`）とゴールデンはそのまま。期間は配列ではなく、名前付きのフィールド（`{ first, days }` など）で渡す（2026-12-24）。

@@ -62,7 +62,7 @@ Parallel work. Use parallel agents wherever the work splits: research for the ne
 Where things live (`docs/dev/ARCHITECTURE.md` says what each package holds):
 
 - Engine: MoonBit packages at the root, module `t-ujiie-g/mbtmmm_engine`. Pure and tested on every backend: `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`, `table`. For tests only: `testdata` (the goldens and synthetic datasets embedded, and the models built from them). wasm-gc only: `wasmio`, `engine_worker` (the entry, one wasm run in a worker per chain).
-- `npm/`: the package `mbt-mmm`, no UI.
+- `npm/`: the package `mbt-mmm`, no UI. `docs/*.md`: its guides and API list; their code is run (`consumer.mjs`), and a test holds them to every export, flag and refusal.
 - `bench/`: `reference/` (the Python reference and its tests), `fixtures/synthetic/` (generated datasets), `golden/` (expected values), `checks/` (the package in Chromium, the sampler against PyMC), `timing/` and `decisions/` (measurements), `lib/` (what the scripts share), `results/` (measurements' output). `scripts/`: setup and the pinned toolchain.
 
 Dependency direction, never reversed (in full: ARCHITECTURE.md "MoonBit packages"): `num ← transform ← model ← sampler`; `model ← post ← reliability`; `num ← diagnostics ← reliability`; `table` stands alone; `testdata` is imported `for "test"` only; `engine_worker` imports the rest; engine ← `npm/` ← an application.
