@@ -18,6 +18,10 @@ export const SEED = 1;
 const FAR = 0.5;
 const CLOSE = 0.25;
 
+// The lower of two labels, by their rank.
+const RANK = { low: 0, medium: 1, high: 2 };
+export const lower = (a, b) => (RANK[a] <= RANK[b] ? a : b);
+
 export const DEFINITIONS = {
   missed: "the true ROI is outside the 90% interval",
   wrong: `missed, or the median more than ${FAR * 100}% from the true ROI`,

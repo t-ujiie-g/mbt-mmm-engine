@@ -2,7 +2,7 @@
 import { sum } from "./stats.mjs";
 
 // `seasonal_overlap` as the engine of those runs had it, up to 0.1.0: both calendar shares from here on.
-export const SEASON_OVERLAP = 0.4;
+const SEASON_OVERLAP = 0.4;
 
 // The number of geos that count when they are weighed by population.
 export const effectiveGeos = (population) => sum(population) ** 2 / sum(population.map((p) => p * p));
