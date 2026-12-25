@@ -1,6 +1,6 @@
 {
   "name": "mbt-mmm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Marketing mix modelling in the browser and in Node, without UI: data preparation, sampling and results in workers, nothing sent anywhere",
   "keywords": [
     "marketing-mix-modeling",
@@ -25,7 +25,10 @@
     "directory": "npm"
   },
   "type": "module",
-  "sideEffects": ["./dist/worker.js", "./dist/node-worker.js"],
+  "sideEffects": [
+    "./dist/worker.js",
+    "./dist/node-worker.js"
+  ],
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {

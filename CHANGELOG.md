@@ -2,16 +2,27 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
-## Unreleased
+## 0.2.0
 
-- `Engine.readRows` reads rows of JSON in place of a CSV file. Every call that takes a column takes its name as well as its position; what is no column is a `RangeError`, and after a read that failed there is nothing to read.
-- `toReport` gives a run as one JSON object with dates, names, labels and reasons, for charts, storage or other programs. Given what `layered` returned, it has the groups and the labels they lowered; `LayeredGroup` has the `flags` of its group.
-- In `Spec`, what is not used can be left out: only `sources`, and the `name` of a channel, are required. TypeScript code that reads these fields back from a `ChannelSpec`, `ControlSpec`, `MediatorSpec` or `Spec` sees them as optional.
-- `prepare`, `prepareGeo`, `split`, `splitGeos` and `splitValues` refuse text among the values, and days that are not whole numbers, with a `TypeError`. Text was turned into a number or a blank, and a date in text into day 0, unseen. The dates of `intervals` are held to the same.
-- `preview` of `readCsv` may be `Infinity`, for every row.
+JSON in and out: rows of JSON as input, and a run as one JSON report. The same data, settings and seed give the same draws as 0.1.0, but the labels of some channels change.
+
+Changes that may need a change of yours:
+
+- `seasonal_overlap` reads the season of a channel in another way: it is raised by the correlation of the channel in one year with the KPI in the others, or by its calendar share from 0.6 on (0.4 before). Channels whose spend follows the season with much noise were `high` with an overstated ROI.
+- In `LIMITS`, `kpiSeasonShare`, `channelSeasonShare` and `seasonCorrelation` replace `seasonOverlap`; in the MoonBit module, `KPI_SEASON_SHARE`, `CHANNEL_SEASON_SHARE` and `SEASON_CORRELATION` replace `SEASON_OVERLAP`.
+- `prepare`, `prepareGeo`, `split`, `splitGeos` and `splitValues` refuse text among the values, and days that are not whole numbers, the dates of `intervals` included, with a `TypeError`. Text was turned into a number or a blank, and a date in text into day 0, unseen.
+- A column that the file does not have is a `RangeError` (an `EngineError` with the code `input` before), and after a read that failed there is nothing to read.
 - A model with a `period` under 1 is refused with `input`: its season was not checked.
-- `seasonal_overlap` reads the season of a channel in another way, so labels change for the same draws: it is now raised by the correlation of the channel in one year with the KPI in the others, or by its calendar share from 0.6 on (0.4 before). Channels whose spend follows the season with much noise were `high` with an overstated ROI.
-- `Engine.seasonOverlaps` says before a run which channels will have the flag. In `LIMITS`, `kpiSeasonShare`, `channelSeasonShare` and `seasonCorrelation` replace `seasonOverlap`; in the MoonBit module, `KPI_SEASON_SHARE`, `CHANNEL_SEASON_SHARE` and `SEASON_CORRELATION` replace `SEASON_OVERLAP`.
+- The fields of `Spec`, `ChannelSpec`, `ControlSpec` and `MediatorSpec` that can be left out are optional in the types, which TypeScript code that reads them back will notice.
+
+New:
+
+- `Engine.readRows` reads rows of JSON in place of a CSV file.
+- Every call that takes a column takes its name as well as its position.
+- `toReport` gives a run as one JSON object with dates, names, labels and reasons, for charts, storage or other programs. Given what `layered` returned, it has the groups and the labels they lowered.
+- In a `Spec`, only `sources` and the `name` of a channel are required.
+- `Engine.seasonOverlaps` says before a run which channels will have `seasonal_overlap`.
+- `LayeredGroup` has the `flags` of its group, and `preview` of `readCsv` may be `Infinity`, for every row.
 
 ## 0.1.0
 
