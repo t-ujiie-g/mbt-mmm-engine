@@ -16,7 +16,7 @@ A run takes from half a minute to several minutes. These take milliseconds, and 
 
 ```ts
 import {
-  type AnyModel, Engine, groupModel, type Grouping, type Layered, layered, LIMITS, mediaModel, type Model, modelOf, type PreparedTable, type Run, type SampleOptions,
+  type AnyModel, Engine, groupModel, type Grouping, type Layered, layered, mediaModel, type Model, modelOf, type PreparedTable, type Run, type SampleOptions,
 } from "mbt-mmm";
 
 export async function warnings(engine: Engine, table: PreparedTable): Promise<string[]> {
@@ -26,9 +26,9 @@ export async function warnings(engine: Engine, table: PreparedTable): Promise<st
   correlations.forEach(({ kpiLike }, i) => {
     if (kpiLike) found.push(`the control "${table.controls[i].name}" is mostly the KPI again: leave it out`);
   });
-  const [kpi, ...shares] = await engine.calendarShares([table.kpi, ...table.channels.map((c) => c.media)], table.periodsPerYear);
-  shares.forEach((share, i) => {
-    if (kpi >= LIMITS.seasonOverlap && share >= LIMITS.seasonOverlap) found.push(`"${table.channels[i].name}" follows the same season as the KPI`);
+  const seasons = await engine.seasonOverlaps(table.kpi, table.channels.map((c) => c.media), table.periodsPerYear);
+  seasons.forEach(({ overlaps }, i) => {
+    if (overlaps) found.push(`"${table.channels[i].name}" follows the same season as the KPI`);
   });
   for (const { first, length } of await engine.recurringPeaks(table.kpi, table.periodsPerYear)) {
     found.push(`the KPI peaks every year for ${length} periods from period ${first} of the year: a sale to declare?`);

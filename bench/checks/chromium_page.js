@@ -75,6 +75,7 @@ window.runAll = async (bytes, settings) => {
     paid: await engine.paidTotalPrior(kpiTotal, spendTotals),
     peaks: await engine.recurringPeaks(table.kpi, table.periodsPerYear),
     calendar: await engine.calendarShares([table.kpi, ...table.channels.map((c) => c.media)], table.periodsPerYear),
+    seasons: await engine.seasonOverlaps(table.kpi, table.channels.map((c) => c.media), table.periodsPerYear),
     refused: [await engine.roiPriorFromRange(3, 0.5), await engine.roiPriorFromEstimate(1, 0), await engine.roiPriorReading({ roiMu: 0, roiSd: 0 }), await engine.paidTotalPrior(kpiTotal, [])],
   };
   const spans = await engine.spans(model, run, monthSpans(table));

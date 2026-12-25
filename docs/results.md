@@ -58,7 +58,7 @@ Too few periods for the size of the model also give `low`, without a flag of a c
 | Flag | Label | What it says | What to do |
 | --- | --- | --- | --- |
 | `season_unchecked` | low | under two years of data, so nobody can tell the season from the advertising | add older data |
-| `seasonal_overlap` | low | the channel runs in the same season as the KPI, so either may have made the sales | run it for a while outside its season, or pause it within |
+| `seasonal_overlap` | low | the channel follows the KPI's season, or runs in the same weeks every year under a KPI with a season, so either may have made the sales | run it for a while outside its season, or pause it within |
 | `low_variation` | medium at most | its activity hardly changes, and what never changes cannot be measured | vary the spend; [the next experiment](planning.md#the-next-experiment) says by how much it would help |
 | `few_active_periods` | medium at most | active in fewer than 8 periods | wait, or read it with its group |
 | `collinear` | medium at most | it moves with another channel (`maxCorrelationWith`) | move one of the two alone, or read them as a [group](model.md#groups-of-channels) |

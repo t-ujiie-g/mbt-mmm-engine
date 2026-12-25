@@ -53,10 +53,20 @@ pub const MIN_ESS : Double = 400.0
 pub const MAX_DIVERGENT_SHARE : Double = 0.01
 
 ///|
-/// A channel whose variable and the KPI both have a calendar share
-/// (`calendar_share`) of at least this has `seasonal_overlap`. Provisional
-/// (MODEL.md "Reliability labels").
-pub const SEASON_OVERLAP : Double = 0.4
+/// The calendar share (`calendar_share`) of the KPI from which a channel of
+/// `CHANNEL_SEASON_SHARE` has `seasonal_overlap`. Provisional (MODEL.md
+/// "Reliability labels").
+pub const KPI_SEASON_SHARE : Double = 0.4
+
+///|
+/// The calendar share of a channel's variable from which it has
+/// `seasonal_overlap` under a KPI of `KPI_SEASON_SHARE`. Provisional.
+pub const CHANNEL_SEASON_SHARE : Double = 0.6
+
+///|
+/// The season correlation (`season_correlation`) from which a channel has
+/// `seasonal_overlap` whatever the calendar shares. Provisional.
+pub const SEASON_CORRELATION : Double = 0.4
 
 ///|
 /// A channel whose median contribution share is below this has

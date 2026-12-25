@@ -48,6 +48,7 @@ import type {
   Run,
   RunDraws,
   SampleOptions,
+  SeasonOverlap,
   Spec,
   Split,
   SplitValues,
@@ -310,6 +311,14 @@ export class Engine {
    */
   calendarShares(series: number[][], periodsPerYear: number): Promise<number[]> {
     return this.#call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear });
+  }
+
+  /**
+   * How each of `variables` (a channel's `media`) shares the season of the KPI, and whether that
+   * gives it `seasonal_overlap` (MODEL.md "Reliability labels").
+   */
+  seasonOverlaps(kpi: ArrayLike<number>, variables: ArrayLike<number>[], periodsPerYear: number): Promise<SeasonOverlap[]> {
+    return this.#call("seasonOverlaps", { kpi: Array.from(kpi), variables: variables.map((v) => Array.from(v)), periodsPerYear });
   }
 
   /** How far a reallocation lets each channel move from its present spend (a fraction of it), and its steps, by default. */

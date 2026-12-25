@@ -101,10 +101,15 @@ class Reliability(unittest.TestCase):
                 transform.fourier_design(8, 52.0, order)
 
     def test_weekly_3ch_is_flagged_only_for_its_season(self):
-        # Its search and social spend follow the KPI's yearly season; video runs in short bursts.
+        # Its search spend follows the KPI's yearly season, its social spend runs in the same weeks
+        # every year without following it, and video runs in short bursts.
         flags, by_name = self.flags(synthetic.weekly_3ch())
         self.assertEqual(flags["data_level"], "medium")
-        self.assertGreater(flags["kpi_calendar_share"], reliability.SEASON_OVERLAP)
+        self.assertGreater(flags["kpi_calendar_share"], reliability.KPI_SEASON_SHARE)
+        self.assertLess(by_name["search"]["calendar_share"], reliability.CHANNEL_SEASON_SHARE)
+        self.assertGreater(by_name["search"]["season_correlation"], reliability.SEASON_CORRELATION)
+        self.assertGreater(by_name["social"]["calendar_share"], reliability.CHANNEL_SEASON_SHARE)
+        self.assertLess(by_name["social"]["season_correlation"], reliability.SEASON_CORRELATION)
         self.assertEqual(by_name["search"]["flags"], ["seasonal_overlap"])
         self.assertEqual(by_name["social"]["flags"], ["seasonal_overlap"])
         self.assertEqual(by_name["video"]["flags"], [])
@@ -118,7 +123,7 @@ class Reliability(unittest.TestCase):
         self.assertEqual(by_name["video"]["flags"], ["few_active_periods", "season_unchecked"])
         self.assertEqual(by_name["affiliate"]["flags"], ["season_unchecked"])
         self.assertTrue(math.isnan(flags["kpi_calendar_share"]))
-        self.assertTrue(all(math.isnan(ch["calendar_share"]) for ch in by_name.values()))
+        self.assertTrue(all(math.isnan(ch[k]) for ch in by_name.values() for k in ("calendar_share", "season_correlation")))
 
     def test_calendar_share(self):
         rng = np.random.default_rng(12)
@@ -137,6 +142,46 @@ class Reliability(unittest.TestCase):
         sst = sum((x - x.mean()) ** 2)
         self.assertAlmostEqual(reliability.calendar_share(x, 12.0), 1.0 - (ssr / 18) / (sst / 29), places=12)
 
+    def test_season_correlation(self):
+        rng = np.random.default_rng(14)
+        year = np.sin(2.0 * math.pi * np.arange(12) / 12.0)
+        season = np.tile(year, 3)
+        r = lambda x, y, p=12.0: reliability.season_correlation(np.asarray(x), np.asarray(y), p)
+        self.assertAlmostEqual(r(season, 5.0 + 2.0 * season), 1.0, places=12)
+        self.assertAlmostEqual(r(season, -season), -1.0, places=12)
+        # By its definition, the months after the last whole year left out.
+        x, y = rng.normal(size=41), rng.normal(size=41)
+        pairs = [np.corrcoef(x[12 * a : 12 * a + 12], y[12 * b : 12 * b + 12])[0, 1] for a in range(3) for b in range(3) if a != b]
+        self.assertAlmostEqual(r(x, y, 12.9), float(np.mean(pairs)), places=12)
+        # What the two share within a year alone does not count.
+        self.assertLess(abs(np.mean([r(z, z) for z in rng.normal(size=(200, 36))])), 0.05)
+        # A year without spend counts as 0: here 1 of the 2 pairs is left.
+        self.assertAlmostEqual(r(np.concatenate([year, np.zeros(12)]), season[:24]), 0.5, places=12)
+        self.assertTrue(math.isnan(r(season[:23], season[:23])))
+        self.assertTrue(math.isnan(r(np.full(24, 19.99), season[:24])))
+        self.assertTrue(math.isnan(r(season[:24], np.full(24, 19.99))))
+        self.assertTrue(math.isnan(r(season, season, 0.5)))
+
+    def test_season_overlaps_raises_the_flag_by_the_shares_or_by_the_correlation(self):
+        rng = np.random.default_rng(15)
+        week = np.arange(156)
+        season = np.sin(2.0 * math.pi * week / 52.0)
+        kpi = 100.0 + 15.0 * season + rng.normal(size=156)
+        # Follows the season under much noise: a low calendar share, a high season correlation.
+        noisy = (1.0 + 0.5 * season) * rng.lognormal(0.0, 0.3, 156)
+        # The same six weeks of every quarter: a high calendar share, no season correlation.
+        flights = np.where(week % 52 % 13 < 6, 8.0, 0.4) * rng.lognormal(0.0, 0.1, 156)
+        apart = rng.lognormal(0.0, 0.3, 156)
+        a, b, c = reliability.season_overlaps(kpi, [noisy, flights, apart], 52.18)
+        self.assertLess(a["calendar_share"], reliability.CHANNEL_SEASON_SHARE)
+        self.assertGreater(a["season_correlation"], reliability.SEASON_CORRELATION)
+        self.assertGreater(b["calendar_share"], reliability.CHANNEL_SEASON_SHARE)
+        self.assertLess(b["season_correlation"], reliability.SEASON_CORRELATION)
+        self.assertEqual([s["overlaps"] for s in (a, b, c)], [True, True, False])
+        # Flights matter only where the KPI has a season itself.
+        self.assertEqual([s["overlaps"] for s in reliability.season_overlaps(apart, [flights], 52.18)], [False])
+        self.assertEqual([s["overlaps"] for s in reliability.season_overlaps(kpi[:103], [noisy[:103]], 52.18)], [False])
+
     def test_seasonal_overlap_needs_both_series(self):
         t = np.arange(156)
         peaks = (t % 52 < 4).astype(float)
@@ -145,11 +190,11 @@ class Reliability(unittest.TestCase):
         seasonal = 1.0 + 3.0 * peaks + 0.1 * rng.normal(size=156)
         spend = np.column_stack([seasonal, flat])
         with_season = reliability.data_flags(spend, 5, 10.0 + 5.0 * peaks + rng.normal(size=156), 52.18)
-        self.assertGreater(with_season["kpi_calendar_share"], reliability.SEASON_OVERLAP)
+        self.assertGreater(with_season["kpi_calendar_share"], reliability.KPI_SEASON_SHARE)
         self.assertEqual(with_season["channels"][0]["flags"], ["seasonal_overlap"])
         self.assertEqual(with_season["channels"][1]["flags"], [])
         without = reliability.data_flags(spend, 5, 10.0 + rng.normal(size=156), 52.18)
-        self.assertLess(without["kpi_calendar_share"], reliability.SEASON_OVERLAP)
+        self.assertLess(without["kpi_calendar_share"], reliability.KPI_SEASON_SHARE)
         self.assertEqual(without["channels"][0]["flags"], [])
         short = reliability.data_flags(spend[:103], 5, 10.0 + 5.0 * peaks[:103], 52.18)
         self.assertEqual([ch["flags"] for ch in short["channels"]], [["season_unchecked"]] * 2)

@@ -265,6 +265,16 @@ export interface PreparedTable {
   overlapDays: { channel: string; role: "spend" | "media"; days: number }[];
 }
 
+/** How a channel's variable shares the season of the KPI; the numbers are NaN below two years of data or for a constant series. */
+export interface SeasonOverlap {
+  /** How much of the variable repeats every year. */
+  calendarShare: number;
+  /** The mean correlation of the variable in one year with the KPI in another. */
+  correlation: number;
+  /** Whether the channel will have `seasonal_overlap`. */
+  overlaps: boolean;
+}
+
 /** A period of the year in which the KPI rises every year: its first bin (`t mod floor(periodsPerYear)`) and its number of bins; a run across the turn of the year counts on through bin 0. */
 export interface PeakRun {
   first: number;

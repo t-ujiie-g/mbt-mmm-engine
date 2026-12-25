@@ -28,22 +28,54 @@ pub fn calendar_share(periods_per_year : Double) -> Int32 {
 }
 
 ///|
+/// Takes the KPI then the variable of each channel, `n_times` f64s each, and
+/// writes per channel its calendar share, its season correlation with the KPI
+/// and 1 when they raise `seasonal_overlap`, else 0 (`season_overlaps`).
+/// Returns their number, or `ERROR_INPUT`.
+#export_name("mmm_season_overlaps")
+pub fn season_overlaps(n_times : Int32, periods_per_year : Double) -> Int32 {
+  guard is_year(periods_per_year) else { return ERROR_INPUT }
+  guard input_series(n_times) is Some((kpi, variables)) else {
+    return ERROR_INPUT
+  }
+  let out = []
+  for season in @reliability.season_overlaps(kpi, variables, periods_per_year) {
+    out.push(season.calendar_share)
+    out.push(season.correlation)
+    out.push(if season.overlaps { 1.0 } else { 0.0 })
+  }
+  written(FixedArray::from_array(out))
+}
+
+///|
+/// The input as series of `n_times` f64s: the KPI and those after it; none
+/// when it does not divide into them.
+fn input_series(
+  n_times : Int32,
+) -> (FixedArray[Double], Array[FixedArray[Double]])? {
+  let values = @wasmio.input_f64s()
+  guard n_times >= 2 &&
+    values.length() >= n_times &&
+    values.length() % n_times == 0 else {
+    return None
+  }
+  let series = (j : Int32) => {
+    FixedArray::makei(n_times, t => values[j * n_times + t])
+  }
+  Some(
+    (series(0), Array::makei(values.length() / n_times - 1, k => series(k + 1))),
+  )
+}
+
+///|
 /// Takes the KPI then each control, `n_times` f64s each, and writes per control
 /// its correlation with the KPI and 1 when it is mostly the KPI again, else 0
 /// (`kpi_like_controls`). Returns their number, or `ERROR_INPUT`.
 #export_name("mmm_control_correlations")
 pub fn control_correlations(n_times : Int32) -> Int32 {
-  let values = @wasmio.input_f64s()
-  guard n_times >= 2 &&
-    values.length() >= n_times &&
-    values.length() % n_times == 0 else {
+  guard input_series(n_times) is Some((kpi, controls)) else {
     return ERROR_INPUT
   }
-  let series = (j : Int32) => {
-    FixedArray::makei(n_times, t => values[j * n_times + t])
-  }
-  let kpi = series(0)
-  let controls = Array::makei(values.length() / n_times - 1, k => series(k + 1))
   let r = @reliability.control_correlations(kpi, controls)
   let like = @reliability.kpi_like_controls(kpi, controls)
   let out = []

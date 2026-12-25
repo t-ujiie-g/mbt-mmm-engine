@@ -11,6 +11,7 @@ pub struct ChannelData {
   max_correlation : Double
   max_correlation_with : Int32
   calendar_share : Double
+  season_correlation : Double
 }
 
 ///|
@@ -60,6 +61,71 @@ pub fn calendar_share(
   }
   guard sst > 0.0 && !@num.is_constant(x) else { return @double.not_a_number }
   1.0 - ssr / (t - p).to_double() / (sst / (t - 1).to_double())
+}
+
+///|
+/// How far `x` follows the season of `kpi`, of the same length (MODEL.md
+/// "Reliability labels"): the mean correlation of `x` in one whole year with
+/// `kpi` in another, over the ordered pairs of different years. NaN below two
+/// years of data or when either series is constant.
+pub fn season_correlation(
+  x : FixedArray[Double],
+  kpi : FixedArray[Double],
+  periods_per_year : Double,
+) -> Double {
+  let t = x.length()
+  let p = periods_in_year(periods_per_year)
+  guard p >= 1 && t >= 2 * p && !@num.is_constant(x) && !@num.is_constant(kpi) else {
+    return @double.not_a_number
+  }
+  let years = t / p
+  let year_of = (series : FixedArray[Double], year : Int32) => {
+    FixedArray::makei(p, i => series[year * p + i])
+  }
+  let kpi_years = Array::makei(years, b => year_of(kpi, b))
+  let mut total = 0.0
+  for a in 0..<years {
+    let x_year = year_of(x, a)
+    for b in 0..<years {
+      if a != b {
+        let r = correlation(x_year, kpi_years[b])
+        // A year without variation tells nothing.
+        total += if r.is_nan() { 0.0 } else { r }
+      }
+    }
+  }
+  total / (years.to_double() * (years - 1).to_double())
+}
+
+///|
+/// How a channel's variable shares the season of the KPI: its `calendar_share`, its
+/// `season_correlation`, and whether they raise `seasonal_overlap`.
+pub struct SeasonOverlap {
+  calendar_share : Double
+  correlation : Double
+  overlaps : Bool
+}
+
+///|
+/// The `SeasonOverlap` of each of `variables` with `kpi` (MODEL.md
+/// "Reliability labels"). A comparison with NaN raises nothing.
+pub fn season_overlaps(
+  kpi : FixedArray[Double],
+  variables : Array[FixedArray[Double]],
+  periods_per_year : Double,
+) -> Array[SeasonOverlap] {
+  let kpi_share = calendar_share(kpi, periods_per_year)
+  variables.map(x => {
+    let share = calendar_share(x, periods_per_year)
+    let r = season_correlation(x, kpi, periods_per_year)
+    let same_calendar = share >= CHANNEL_SEASON_SHARE &&
+      kpi_share >= KPI_SEASON_SHARE
+    {
+      calendar_share: share,
+      correlation: r,
+      overlaps: same_calendar || r >= SEASON_CORRELATION,
+    }
+  })
 }
 
 ///|
@@ -120,16 +186,9 @@ pub fn data_flags(
   let unchecked = t < 2 * periods_in_year(periods_per_year)
   let ratio = t.to_double() / (c + n_base).to_double()
   let corr = correlations(variable)
+  let seasons = season_overlaps(kpi, variable, periods_per_year)
   let channels = Array::makei(c, i => {
-    channel_data(
-      variable[i],
-      i,
-      corr[i],
-      ratio,
-      kpi_share,
-      unchecked,
-      periods_per_year,
-    )
+    channel_data(variable[i], i, corr[i], ratio, seasons[i], unchecked)
   })
   {
     points_per_effect: ratio,
@@ -146,9 +205,8 @@ fn channel_data(
   i : Int32,
   corr : FixedArray[Double],
   points_per_effect : Double,
-  kpi_share : Double,
+  season : SeasonOverlap,
   unchecked : Bool,
-  periods_per_year : Double,
 ) -> ChannelData {
   let mut active = 0
   for value in x {
@@ -182,8 +240,7 @@ fn channel_data(
   if strongest > MAX_CORRELATION {
     flags.push(Collinear)
   }
-  let share = calendar_share(x, periods_per_year)
-  if share >= SEASON_OVERLAP && kpi_share >= SEASON_OVERLAP {
+  if season.overlaps {
     flags.push(SeasonalOverlap)
   }
   if unchecked {
@@ -197,6 +254,7 @@ fn channel_data(
     variation,
     max_correlation: strongest,
     max_correlation_with: partner,
-    calendar_share: share,
+    calendar_share: season.calendar_share,
+    season_correlation: season.correlation,
   }
 }

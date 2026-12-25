@@ -36,6 +36,7 @@ test("each operation refuses arguments of another shape before they reach the en
   const label = { nTimes: 730, periodsPerYear: 365.25, checks: [{ q05: 0.9, q95: 1.1 }], kpiLike: false };
   // An accepted message of each operation, and the arguments that make it one to refuse.
   const cases: [string, object, object[]][] = [
+    ["seasonOverlaps", { kpi, variables: [spend], periodsPerYear: 52 }, [{ kpi: 1 }, { variables: null }, { variables: [[1, 2]] }]],
     ["controlCorrelations", { kpi, controls: [spend] }, [{ kpi: 1 }, { controls: null }, { controls: [[1, 2]] }]],
     ["nextMoves", { ...run, plans: [plan] }, [{ plans: plan }]],
     ["eventEffect", { ...run, plan }, [{ plan: null }, { plan: { ...plan, segments: 1 } }, { plan: { ...plan, actual: null } }]],

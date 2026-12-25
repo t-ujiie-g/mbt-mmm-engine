@@ -176,11 +176,9 @@ def peaks(args) -> dict:
                     designs = {"R0": None, "R1": np.column_stack([np.ones((t, 1))] + extra), "R2": np.column_stack([base] + extra)}
                     overlap[v] = {}
                     for rule, design in designs.items():
-                        kpi_share = reliability.calendar_share(residual(d["kpi"], design), ppy)
-                        overlap[v][rule] = [
-                            bool(kpi_share >= reliability.SEASON_OVERLAP and reliability.calendar_share(residual(d["spend"][:, i], design), ppy) >= reliability.SEASON_OVERLAP)
-                            for i in range(d["spend"].shape[1])
-                        ]
+                        kpi = residual(d["kpi"], design)
+                        spend = [residual(x, design) for x in d["spend"].T]
+                        overlap[v][rule] = [s["overlaps"] for s in reliability.season_overlaps(kpi, spend, ppy)]
                 d["controls"] = {v: (None if c is None else c.tolist()) for v, c in controls.items()}
                 d["overlap"] = overlap
                 d["found"] = {
@@ -239,6 +237,43 @@ def geo(args) -> list:
     return geo_trials.geo_trials(range(args.first, args.first + args.count), shared_noise=not args.own_noise)
 
 
+def seasons(args) -> dict:
+    """By trial, what `seasonal_overlap` reads (reliability.season_overlaps) of the weekly or of the geo
+    trials of some seeds, the geo ones on the country's series."""
+    seeds = range(args.first, args.first + args.count)
+    if args.trials == "geo":
+        series = [(d["name"], d["national_kpi"], d["national_spend"], d["periods_per_year"]) for d in geo_trials.geo_trials(seeds)]
+    else:
+        series = [(d["name"], d["kpi"], d["spend"].T, d["periods_per_year"]) for d in weekly_raw(seeds)]
+    number = lambda v: None if math.isnan(v) else v
+    return {
+        name: {
+            "kpi_calendar_share": number(reliability.calendar_share(kpi, year)),
+            "channels": [{k: number(s[k]) for k in ("calendar_share", "season_correlation")} for s in reliability.season_overlaps(kpi, spend, year)],
+        }
+        for name, kpi, spend, year in series
+    }
+
+
+def seasons_by_chance(_args) -> list:
+    """How often the season correlation of a channel without a season reaches SEASON_CORRELATION, when
+    it and a seasonal KPI grow by `growth` of their first level a year."""
+    rng = np.random.default_rng(1)
+    rows = []
+    for period, year, years in (("week", 365.25 / 7.0, 2), ("week", 365.25 / 7.0, 3), ("month", 12.0, 2), ("month", 12.0, 3)):
+        p = math.floor(year)
+        t = np.arange(p * years)
+        for growth in (0.0, 0.3, 1.0):
+            trend = 1.0 + growth * t / p
+            season = 100.0 * trend * (1.0 + 0.15 * np.sin(2.0 * math.pi * t / year))
+            found = [
+                reliability.season_correlation(trend * rng.lognormal(0.0, 0.3, len(t)), season + rng.normal(0.0, 4.0, len(t)), year)
+                for _ in range(500)
+            ]
+            rows.append({"period": period, "years": years, "growth": growth, "raised": float(np.mean(np.array(found) >= reliability.SEASON_CORRELATION))})
+    return rows
+
+
 def geo_47_truth(_args) -> list:
     """The true national ROI of each channel of the dataset geo_47."""
     return synthetic_geo.geo_47()["true"]["roi"]
@@ -246,7 +281,7 @@ def geo_47_truth(_args) -> list:
 
 def label_rule(_args) -> dict:
     """What a channel's label is made from (MODEL.md "Reliability labels"), as the reference has it."""
-    names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "SEASON_OVERLAP", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE", "MIN_LOCAL_SHARE", "LOCAL_VARIATION_SHARE")
+    names = ("MIN_ACTIVE_PERIODS", "MIN_VARIATION", "MAX_CORRELATION", "KPI_SEASON_SHARE", "CHANNEL_SEASON_SHARE", "SEASON_CORRELATION", "MIN_CONTRACTION", "INTERVAL_LOW", "INTERVAL_MEDIUM", "MAX_RHAT", "MIN_ESS", "MIN_EFFECT_SHARE", "MAX_DIVERGENT_SHARE", "MIN_LOCAL_SHARE", "LOCAL_VARIATION_SHARE")
     return {"low_flags": list(reliability.LOW_FLAGS), "ratio_low": reliability.RATIO_LOW, "thresholds": {n.lower(): getattr(reliability, n) for n in names}}
 
 
@@ -275,6 +310,8 @@ def main() -> None:
     command("peaks", peaks, **{"--first": {"type": int, "default": 0}, "--count": {"type": int}})
     command("curves", curves, **{"runs": {}, "--multipliers": numbers, "--months": {"nargs": "+", "type": int}})
     command("geo", geo, **{"--first": {"type": int, "default": 0}, "--count": {"type": int, "required": True}, "--own-noise": {"action": "store_true"}})
+    command("seasons", seasons, **{"--trials": {"choices": ("weekly", "geo"), "required": True}, "--first": {"type": int, "required": True}, "--count": {"type": int, "required": True}})
+    command("seasons-by-chance", seasons_by_chance)
     command("geo-47-truth", geo_47_truth)
     command("label-rule", label_rule)
     args = parser.parse_args()

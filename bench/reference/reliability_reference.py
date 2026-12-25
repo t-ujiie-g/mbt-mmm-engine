@@ -29,9 +29,12 @@ LOCAL_VARIATION_SHARE = 0.5
 # Divergent transitions after the warm-up, as a share of the draws kept, from which every channel
 # is labelled low; any divergent transition keeps every channel from high.
 MAX_DIVERGENT_SHARE = 0.01
-# Calendar share (chance-adjusted) from which a channel whose variable and KPI both reach it is
-# labelled low, and the median contribution share below which an effect is too small to read.
-SEASON_OVERLAP = 0.4
+# `seasonal_overlap`: the calendar shares of the KPI and of a channel's variable that raise it
+# together, and the season correlation that raises it alone.
+KPI_SEASON_SHARE = 0.4
+CHANNEL_SEASON_SHARE = 0.6
+SEASON_CORRELATION = 0.4
+# The median contribution share below which an effect is too small to read.
 MIN_EFFECT_SHARE = 0.02
 # Correlation with the KPI from which a control is mostly the KPI again.
 KPI_LIKE_CORRELATION = 0.95
@@ -208,6 +211,37 @@ def calendar_share(x, periods_per_year: float) -> float:
     return 1.0 - (ssr / (t - p)) / (sst / (t - 1))
 
 
+def season_correlation(x, kpi, periods_per_year: float) -> float:
+    """How far `x` follows the season of `kpi` (MODEL.md "Reliability labels"): the mean correlation of
+    `x` in one whole year with `kpi` in another, over the ordered pairs of different years. Not a
+    number below two years of data or when either series is constant."""
+    t = len(x)
+    p = int(math.floor(periods_per_year))
+    if p < 1 or t < 2 * p or is_constant(x) or is_constant(kpi):
+        return math.nan
+    years = t // p
+    total = 0.0
+    for a in range(years):
+        for b in range(years):
+            if a != b:
+                r = correlation(x[a * p : (a + 1) * p], kpi[b * p : (b + 1) * p])
+                total += 0.0 if math.isnan(r) else r
+    return total / (years * (years - 1))
+
+
+def season_overlaps(kpi, variables, periods_per_year: float) -> list[dict]:
+    """Per variable its calendar share, its season correlation with the KPI, and whether they raise
+    `seasonal_overlap`."""
+    kpi_share = calendar_share(kpi, periods_per_year)
+    out = []
+    for x in variables:
+        share = calendar_share(x, periods_per_year)
+        r = season_correlation(x, kpi, periods_per_year)
+        overlaps = (share >= CHANNEL_SEASON_SHARE and kpi_share >= KPI_SEASON_SHARE) or r >= SEASON_CORRELATION
+        out.append({"calendar_share": share, "season_correlation": r, "overlaps": bool(overlaps)})
+    return out
+
+
 def level_of_points(points: float) -> str:
     """The data level the data points per effect give."""
     return "low" if points < RATIO_LOW else ("medium" if points < RATIO_HIGH else "high")
@@ -225,13 +259,14 @@ def correlations(columns: np.ndarray) -> np.ndarray:
 
 def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
     """Flags that depend on the inputs alone (MODEL.md "Reliability labels"), from each channel's
-    variable (T x C) as the data has it; `kpi` and `periods_per_year` give the calendar shares."""
+    variable (T x C) as the data has it; `kpi` and `periods_per_year` give the season."""
     spend = np.asarray(variable, dtype=np.float64)
     t, c = spend.shape
     kpi_share = calendar_share(kpi, periods_per_year)
     unchecked = t < 2 * int(math.floor(periods_per_year))
     ratio = t / (c + n_base)
     corr = correlations(spend)
+    seasons = season_overlaps(kpi, spend.T, periods_per_year)
     channels = []
     for i in range(c):
         x = spend[:, i]
@@ -250,8 +285,7 @@ def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) 
             flags.append("low_variation")
         if strongest > MAX_CORRELATION:
             flags.append("collinear")
-        share = calendar_share(x, periods_per_year)
-        if share >= SEASON_OVERLAP and kpi_share >= SEASON_OVERLAP:
+        if seasons[i]["overlaps"]:
             flags.append("seasonal_overlap")
         if unchecked:
             flags.append("season_unchecked")
@@ -262,7 +296,8 @@ def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) 
                 "variation": variation,
                 "max_correlation": strongest,
                 "max_correlation_with": partner,
-                "calendar_share": share,
+                "calendar_share": seasons[i]["calendar_share"],
+                "season_correlation": seasons[i]["season_correlation"],
             }
         )
     return {

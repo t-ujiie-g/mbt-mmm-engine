@@ -17,25 +17,28 @@ pub let reliability_golden : String =
   #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 156,
   #|     "variation": 0.35816124031945273,
-  #|     "max_correlation": 0.04764511384905514,
+  #|     "max_correlation": 0.047645113849055155,
   #|     "max_correlation_with": 2,
-  #|     "calendar_share": 0.5419403820488078
+  #|     "calendar_share": 0.5419403820488078,
+  #|     "season_correlation": 0.5354838937905739
   #|    },
   #|    {
   #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 156,
   #|     "variation": 0.9646485890511203,
-  #|     "max_correlation": 0.1406686449577807,
+  #|     "max_correlation": 0.1406686449577808,
   #|     "max_correlation_with": 2,
-  #|     "calendar_share": 0.9495337791504915
+  #|     "calendar_share": 0.9495337791504915,
+  #|     "season_correlation": 0.08224670466456067
   #|    },
   #|    {
   #|     "flags": [],
   #|     "active_periods": 16,
   #|     "variation": 2.996157612885252,
-  #|     "max_correlation": 0.1406686449577807,
+  #|     "max_correlation": 0.1406686449577808,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": -0.10427194499770143
+  #|     "calendar_share": -0.10427194499770143,
+  #|     "season_correlation": -0.08340191909358678
   #|    }
   #|   ]
   #|  },
@@ -1112,33 +1115,37 @@ pub let reliability_golden : String =
   #|     "flags": ["collinear", "season_unchecked"],
   #|     "active_periods": 52,
   #|     "variation": 0.39404977433294647,
-  #|     "max_correlation": 0.98897328367715,
+  #|     "max_correlation": 0.9889732836771503,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["collinear", "season_unchecked"],
   #|     "active_periods": 52,
   #|     "variation": 0.39326786755267384,
-  #|     "max_correlation": 0.9889732836771501,
+  #|     "max_correlation": 0.9889732836771504,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["low_variation", "season_unchecked"],
   #|     "active_periods": 52,
   #|     "variation": 0.044295707176581725,
-  #|     "max_correlation": 0.18897297133567095,
+  #|     "max_correlation": 0.18897297133567093,
   #|     "max_correlation_with": 3,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["few_active_periods", "season_unchecked"],
   #|     "active_periods": 5,
   #|     "variation": 3.0755504357592547,
-  #|     "max_correlation": 0.281370309581783,
+  #|     "max_correlation": 0.28137030958178294,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["season_unchecked"],
@@ -1146,7 +1153,8 @@ pub let reliability_golden : String =
   #|     "variation": 0.5578866349291716,
   #|     "max_correlation": 0.19843306417578704,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    }
   #|   ]
   #|  },
@@ -2180,7 +2188,7 @@ pub let reliability_golden : String =
   #|    "contraction": 0.3816137431077802,
   #|    "interval_ratio": 10.244938717760387,
   #|    "rhat": 0.9999778024468065,
-  #|    "ess_bulk": 839.9623076338135
+  #|    "ess_bulk": 839.9623076338132
   #|   },
   #|   {
   #|    "flags": [],
@@ -2241,7 +2249,8 @@ pub let reliability_golden : String =
   #|     "variation": 0.41376610287479637,
   #|     "max_correlation": 0.9907130373284515,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["collinear", "season_unchecked"],
@@ -2249,7 +2258,8 @@ pub let reliability_golden : String =
   #|     "variation": 0.4094573844730868,
   #|     "max_correlation": 0.9907130373284515,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["low_variation", "season_unchecked"],
@@ -2257,7 +2267,8 @@ pub let reliability_golden : String =
   #|     "variation": 0.044355884554730406,
   #|     "max_correlation": 0.2595833068573861,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["few_active_periods", "season_unchecked"],
@@ -2265,7 +2276,8 @@ pub let reliability_golden : String =
   #|     "variation": 2.056576096683386,
   #|     "max_correlation": 0.4144010772227195,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    },
   #|    {
   #|     "flags": ["season_unchecked"],
@@ -2273,7 +2285,8 @@ pub let reliability_golden : String =
   #|     "variation": 0.5111078204099031,
   #|     "max_correlation": 0.11430017559914542,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": null
+  #|     "calendar_share": null,
+  #|     "season_correlation": null
   #|    }
   #|   ]
   #|  },
@@ -3293,7 +3306,7 @@ pub let reliability_golden : String =
   #|    "contraction": 0.41082647846178544,
   #|    "interval_ratio": 9.835942711821417,
   #|    "rhat": 1.0016186803819385,
-  #|    "ess_bulk": 1060.023088054618
+  #|    "ess_bulk": 1060.0230880546185
   #|   },
   #|   {
   #|    "flags": ["wide_interval"],
@@ -3314,14 +3327,14 @@ pub let reliability_golden : String =
   #|    "contraction": 0.9537148636776317,
   #|    "interval_ratio": 1.866168689499112,
   #|    "rhat": 0.9971654940865954,
-  #|    "ess_bulk": 918.5621289488463
+  #|    "ess_bulk": 918.5621289488455
   #|   },
   #|   {
   #|    "flags": ["wide_interval"],
   #|    "contraction": 0.2894152134775676,
   #|    "interval_ratio": 11.723582951340312,
   #|    "rhat": 1.0016525401804817,
-  #|    "ess_bulk": 1065.9780054071985
+  #|    "ess_bulk": 1065.978005407198
   #|   }
   #|  ],
   #|  "share_q50": [0.04290466806795357, 0.03649915268916705, 0.07938167197801962, 0.022931442323481627, 0.02319392179018632],
@@ -3366,33 +3379,37 @@ pub let reliability_golden : String =
   #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 156,
   #|     "variation": 0.336758531549963,
-  #|     "max_correlation": 0.11895346743528104,
+  #|     "max_correlation": 0.11895346743528108,
   #|     "max_correlation_with": 2,
-  #|     "calendar_share": 0.4517082593545909
+  #|     "calendar_share": 0.4517082593545909,
+  #|     "season_correlation": 0.5470984480859936
   #|    },
   #|    {
   #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 156,
   #|     "variation": 0.8520961389794527,
-  #|     "max_correlation": 0.28670408622611,
+  #|     "max_correlation": 0.2867040862261101,
   #|     "max_correlation_with": 2,
-  #|     "calendar_share": 0.87539344348719
+  #|     "calendar_share": 0.87539344348719,
+  #|     "season_correlation": -0.12687276505938225
   #|    },
   #|    {
   #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 30,
   #|     "variation": 2.1025421191022464,
-  #|     "max_correlation": 0.28670408622611004,
+  #|     "max_correlation": 0.28670408622611016,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": 0.9399573838862442
+  #|     "calendar_share": 0.9399573838862442,
+  #|     "season_correlation": 0.3418900284978861
   #|    },
   #|    {
   #|     "flags": [],
   #|     "active_periods": 156,
   #|     "variation": 0.5593717315727308,
-  #|     "max_correlation": 0.05318213541997153,
+  #|     "max_correlation": 0.05318213541997155,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": 0.05571886810390647
+  #|     "calendar_share": 0.05571886810390647,
+  #|     "season_correlation": 0.04943693218398918
   #|    }
   #|   ]
   #|  },
@@ -5474,28 +5491,31 @@ pub let reliability_golden : String =
   #|   "kpi_calendar_share": 0.3151376336083961,
   #|   "channels": [
   #|    {
-  #|     "flags": [],
+  #|     "flags": ["seasonal_overlap"],
   #|     "active_periods": 156,
   #|     "variation": 0.34431167993785505,
-  #|     "max_correlation": 0.14045673533883793,
+  #|     "max_correlation": 0.1404567353388379,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": 0.42840862018334747
+  #|     "calendar_share": 0.42840862018334747,
+  #|     "season_correlation": 0.4459970839862169
   #|    },
   #|    {
   #|     "flags": [],
   #|     "active_periods": 156,
   #|     "variation": 0.9773951450095675,
-  #|     "max_correlation": 0.14045673533883793,
+  #|     "max_correlation": 0.1404567353388379,
   #|     "max_correlation_with": 0,
-  #|     "calendar_share": 0.9346865358791387
+  #|     "calendar_share": 0.9346865358791387,
+  #|     "season_correlation": 0.1971153206654314
   #|    },
   #|    {
   #|     "flags": [],
   #|     "active_periods": 16,
   #|     "variation": 3.01968796447896,
-  #|     "max_correlation": 0.1238732978757708,
+  #|     "max_correlation": 0.12387329787577069,
   #|     "max_correlation_with": 1,
-  #|     "calendar_share": -0.10255372508201521
+  #|     "calendar_share": -0.10255372508201521,
+  #|     "season_correlation": -0.14139006868610401
   #|    }
   #|   ]
   #|  },
@@ -7529,7 +7549,7 @@ pub let reliability_golden : String =
   #|    "contraction": 0.973736436023808,
   #|    "interval_ratio": 1.4228783115131405,
   #|    "rhat": 1.1169662404084915,
-  #|    "ess_bulk": 22.478149622775287
+  #|    "ess_bulk": 22.478149622775284
   #|   }
   #|  ],
   #|  "share_q50": [0.1859643108018883, 0.06396525408411477, 0.06621712515079031],
@@ -7543,13 +7563,13 @@ pub let reliability_golden : String =
   #|    "divergent": 0,
   #|    "draws": 2000,
   #|    "flags": [],
-  #|    "labels": ["high", "low", "low"]
+  #|    "labels": ["low", "low", "low"]
   #|   },
   #|   {
   #|    "divergent": 1,
   #|    "draws": 2000,
   #|    "flags": ["divergent_transitions"],
-  #|    "labels": ["medium", "low", "low"]
+  #|    "labels": ["low", "low", "low"]
   #|   },
   #|   {
   #|    "divergent": 20,

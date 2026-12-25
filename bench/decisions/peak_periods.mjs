@@ -65,9 +65,9 @@ else {
       found: "the periods of the bins recurring_peaks finds in the KPI, when it finds any",
     },
     rules: {
-      R0: "seasonal_overlap as MODEL.md has it: the calendar shares of the raw variable and KPI",
-      R1: "the calendar shares of what remains after a constant and the control",
-      R2: "the calendar shares of what remains after the default baseline (knots and Fourier terms) and the control",
+      R0: "seasonal_overlap as MODEL.md has it, on the raw variable and KPI",
+      R1: "the same on what remains after a constant and the control",
+      R2: "the same on what remains after the default baseline (knots and Fourier terms) and the control",
     },
     definitions: {
       ...DEFINITIONS,

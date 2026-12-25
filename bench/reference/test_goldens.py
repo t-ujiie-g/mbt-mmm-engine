@@ -307,6 +307,8 @@ class Goldens(unittest.TestCase):
             self.assertEqual(effect, entry["effect"])
             for i, channel in enumerate(entry["data"]["channels"]):
                 self.assertEqual(flags["channels"][i]["flags"], channel["flags"])
+                correlation = channel["season_correlation"]
+                np.testing.assert_allclose(flags["channels"][i]["season_correlation"], np.nan if correlation is None else correlation, rtol=0, atol=1e-12)
                 self.assertEqual(posterior[i]["flags"], entry["posterior"][i]["flags"])
                 self.assertAlmostEqual(posterior[i]["interval_ratio"], entry["posterior"][i]["interval_ratio"], places=10)
                 self.assertAlmostEqual(posterior[i]["contraction"], entry["posterior"][i]["contraction"], places=10)

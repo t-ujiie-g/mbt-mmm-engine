@@ -29,8 +29,8 @@ export const LIMITS = {
   minPointsPerEffect: 5,
   /** The most distinct values a column of channel or campaign names may have to be listed for grouping. */
   maxSplitValues: 1000,
-  /** The calendar share of a channel's variable and of the KPI from which both together give `seasonal_overlap`. */
-  seasonOverlap: 0.4,
+  /** The calendar share of the KPI from which a channel of `channelSeasonShare` has `seasonal_overlap`. */
+  kpiSeasonShare: 0.4,
   /** The median contribution share below which a channel has `small_effect`. */
   minEffectShare: 0.02,
   /** The evaluation of an event (MODEL.md "Evaluation of an event"): the days before it whose mean is a channel's pace. */
@@ -51,5 +51,9 @@ export const LIMITS = {
   eventUsualChange: 0.05,
   /** The most geos of a geo model, after the mapping (FORMATS.md "Geography"). */
   maxGeos: 50,
+  /** The calendar share of a channel's variable that gives `seasonal_overlap` under a KPI of `kpiSeasonShare`. */
+  channelSeasonShare: 0.6,
+  /** The season correlation of a channel with the KPI that gives `seasonal_overlap` by itself. */
+  seasonCorrelation: 0.4,
 } as const;
 
