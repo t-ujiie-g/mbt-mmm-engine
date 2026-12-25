@@ -50,7 +50,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "typecheck": "tsc && tsc -p test",
     "test": "node --test test/*.test.ts",
     "prepack": "npm run build"
   },
