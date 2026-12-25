@@ -1,5 +1,11 @@
 # mbt-mmm-engine
 
+[![npm](https://img.shields.io/npm/v/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
+[![mooncakes](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmooncakes.io%2Fapi%2Fv0%2Fmodules%2Ft-ujiie-g%2Fmbtmmm_engine&query=%24.version&prefix=v&label=mooncakes&color=8a2be2)](https://mooncakes.io/docs/t-ujiie-g/mbtmmm_engine)
+[![license](https://img.shields.io/npm/l/mbt-mmm)](https://github.com/t-ujiie-g/mbt-mmm-engine/blob/main/LICENSE)
+[![types](https://img.shields.io/npm/types/mbt-mmm)](https://www.npmjs.com/package/mbt-mmm)
+[![node](https://img.shields.io/node/v/mbt-mmm)](https://nodejs.org/)
+
 Marketing mix modelling (MMM) that runs entirely on the user's machine, in the browser or in Node: an advertiser measures what its advertising did for sales without the sales data leaving its machine.
 
 - **`t-ujiie-g/mbtmmm_engine`**, a [MoonBit](https://www.moonbitlang.com/) module: one Bayesian model after Google's Meridian (national, one series per region, or a full funnel), a NUTS sampler, diagnostics, the numbers derived from the posterior and their reliability labels. It is on this page.
