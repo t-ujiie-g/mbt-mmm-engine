@@ -150,7 +150,7 @@ export async function report(engine: Engine, table: PreparedTable, model: AnyMod
 ```
 
 - **Every key is always there.** A number there is none of, such as the ROI of a channel without spend, is null. `spans`, `groups`, `reallocation` and `forecast` are empty or null unless given.
-- **A summary**: `periods: false` leaves out the run period by period, most of the size (about 90 KB for three channels over three years, 6 KB without periods and spans).
+- **A summary**: `periods: false` leaves out the run period by period, most of the size (about 100 KB for three channels over three years, 6 KB without periods and spans).
 - **An analysis by group** ([Models and priors](model.md#groups-of-channels)): give the run of the channels, and what `layered` returned as `layers`. The channels then have the labels the groups lowered, `groups` has the groups with their reasons, and `total` is that of the run of the groups.
 - Estimates are rounded to 6 significant digits. A model of regions gives the numbers of the country, and `data.regions` names the regions.
 - `explanations` says in English what the flags in the report mean. An application in another language maps the codes itself.
