@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { root } from "../lib/repo.mjs";
-import { MODELLED, buildEntry, buildEntryWith, hex, loadDataset, readDataset, readGolden, run } from "../lib/harness.mjs";
+import { MODELLED, buildEntry, buildEntryWith, hex, loadDataset, readDataset, readGolden, run, timeCalls } from "../lib/harness.mjs";
 
 const HOST_FUNCTIONS = ["sin", "cos", "exp", "log", "log1p", "log10", "pow"];
 
@@ -37,20 +37,11 @@ async function measureLogp(wasmBytes, datasets, weeksPerYear) {
       }
     }
     dataset.points[0].theta.forEach((v, i) => e.bench_set_theta(i, v));
-    const calls = 500;
-    e.bench_logp(calls);
-    const samples = [];
-    for (let i = 0; i < 31; i++) {
-      const start = performance.now();
-      e.bench_logp(calls);
-      samples.push((performance.now() - start) / calls);
-    }
-    samples.sort((a, b) => a - b);
     out.datasets[dataset.name] = {
       n_params: n,
       max_value_error: maxValueError,
       max_grad_error: maxGradError,
-      microseconds_per_call: { median: samples[15] * 1000, min: samples[0] * 1000, max: samples[30] * 1000 },
+      microseconds_per_call: timeCalls(e.bench_logp, 500, 1000),
     };
   }
   return out;

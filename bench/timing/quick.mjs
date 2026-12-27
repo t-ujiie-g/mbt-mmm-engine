@@ -1,6 +1,6 @@
 // The time of the quick estimate on the modelled datasets, and its distance from quick.json.
 //   node bench/timing/quick.mjs [--browsers]
-import { MODELLED, buildEntry, hex, loadDataset, readDataset, readGolden, run } from "../lib/harness.mjs";
+import { MODELLED, buildEntry, hex, loadDataset, readDataset, readGolden, run, timeCalls } from "../lib/harness.mjs";
 
 async function measureQuick(wasmBytes, datasets, weeksPerYear) {
   const { instance } = await WebAssembly.instantiate(wasmBytes, {});
@@ -16,21 +16,12 @@ async function measureQuick(wasmBytes, datasets, weeksPerYear) {
       out.fingerprint += hex(value);
       maxThetaError = Math.max(maxThetaError, Math.abs(value - dataset.quick.theta[i]));
     }
-    const calls = 20;
-    e.bench_quick(calls);
-    const samples = [];
-    for (let i = 0; i < 31; i++) {
-      const start = performance.now();
-      e.bench_quick(calls);
-      samples.push((performance.now() - start) / calls);
-    }
-    samples.sort((a, b) => a - b);
     out.datasets[dataset.name] = {
       n_params: n,
       evaluations: e.bench_quick_evaluations(),
       logp_error: Math.abs(logp - dataset.quick.logp),
       max_theta_error: maxThetaError,
-      milliseconds: { median: samples[15], min: samples[0], max: samples[30] },
+      milliseconds: timeCalls(e.bench_quick, 20),
     };
   }
   return out;

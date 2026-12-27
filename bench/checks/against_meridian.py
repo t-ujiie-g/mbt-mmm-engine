@@ -207,9 +207,9 @@ def main() -> None:
         out[name] = compare(comparable(dataset, n_knots, history), sigma_per_geo)
         print(name, out[name], flush=True)
     write_result("meridian", {"meridian": meridian.__version__, "draws": DRAWS, "seed": SEED, "tolerance": TOLERANCE, "cases": out})
-    worst = max(v for case in out.values() for v in case.values() if isinstance(v, float))
-    if not worst < TOLERANCE:
-        sys.exit(f"the largest difference is {worst:.1e}")
+    far = [f"{name}, {what}: {v:.1e}" for name, case in out.items() for what, v in case.items() if isinstance(v, float) and not v < TOLERANCE]
+    if far:
+        sys.exit("\n".join(["further from Meridian than the tolerance:", *far]))
 
 
 if __name__ == "__main__":

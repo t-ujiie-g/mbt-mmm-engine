@@ -568,6 +568,8 @@ class EventEvaluation(unittest.TestCase):
 class PeriodCurves(unittest.TestCase):
     """Response curves over sets of periods (MODEL.md "Response curves over periods")."""
 
+    PAUSED = 2  # video, the channel of weekly_mixed with weeks without spend
+
     def setUp(self):
         self.d = dataset_files.read_csv(synthetic.weekly_mixed())
         self.data = dataset_models.model_data(self.d)
@@ -642,19 +644,17 @@ class PeriodCurves(unittest.TestCase):
         # A channel with spend in the set but its variable 0 there: its spend seen never ends, and
         # its spend there brings nothing.
         spend = np.asarray(self.d["spend"], dtype=np.float64).copy()
-        media = self.data.media
-        zero = [t for t in range(self.data.n_times) if media[t, 0] == 0.0]
-        if zero:
-            spend[zero[0], 0] = 1.0
-            (got,) = [c for c in post.period_curves(self.draws, self.data, spend, [zero[0]], [0.0, 1.0, 2.0]) if c["channel"] == 0]
-            self.assertEqual(got["boundary"], math.inf)
-            np.testing.assert_array_equal(got["curve"]["mean"], [0.0, 0.0, 0.0])
+        zero = int(np.flatnonzero(self.data.media[:, self.PAUSED] == 0.0)[0])
+        spend[zero, self.PAUSED] = 1.0
+        (got,) = [c for c in post.period_curves(self.draws, self.data, spend, [zero], [0.0, 1.0, 2.0]) if c["channel"] == self.PAUSED]
+        self.assertEqual(got["boundary"], math.inf)
+        np.testing.assert_array_equal(got["curve"]["mean"], [0.0, 0.0, 0.0])
 
     def test_channels_without_spend_in_the_set_are_left_out_and_bad_sets_refused(self):
         spend = np.asarray(self.d["spend"])
-        quiet = [t for t in range(self.data.n_times) if spend[t, 0] == 0.0][:3]
-        if quiet:
-            self.assertNotIn(0, [c["channel"] for c in self.curves(quiet)])
+        quiet = np.flatnonzero(spend[:, self.PAUSED] == 0.0)[:3].tolist()
+        self.assertEqual(len(quiet), 3)
+        self.assertNotIn(self.PAUSED, [c["channel"] for c in self.curves(quiet)])
         for periods in ([], [-1], [self.data.n_times]):
             with self.assertRaises(ValueError):
                 self.curves(periods)
@@ -687,9 +687,8 @@ class PeriodCurves(unittest.TestCase):
         self.assertAlmostEqual(trial["tried"], sum(x["multiplier"] * x["spend"] for x in trial["channels"]), delta=1e-9)
         # A channel without spend in the set is left out whatever its multiplier.
         free = [i for i in range(c) if not self.data.spend_total[i] > 0]
-        if free:
-            other = [5.0 if i in free else 1.0 for i in range(c)]
-            self.assertNotIn(free[0], [x["channel"] for x in post.period_trial(self.draws, self.data, self.d["spend"], periods, other)["channels"]])
+        other = [5.0 if i in free else 1.0 for i in range(c)]
+        self.assertNotIn(free[0], [x["channel"] for x in post.period_trial(self.draws, self.data, self.d["spend"], periods, other)["channels"]])
         # A reach-and-frequency channel's change is a straight line: (m - 1) times its curve at 1.
         for x in trial["channels"]:
             if self.data.is_rf[x["channel"]]:

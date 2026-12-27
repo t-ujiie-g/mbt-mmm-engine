@@ -25,7 +25,7 @@ pub struct PreparedGeo {
 }
 
 ///|
-/// The table of a project with a `geo` column (`prepare_geo` in `prepare_reference.py`, whose order
+/// The table of a project with a `geo` column (`prepare_geo` in `prepare_geo_reference.py`, whose order
 /// of checks it keeps): that of a geo model for two or more geos, at most `max_geos` (`MAX_GEOS` of
 /// `model`), else the national one.
 pub fn prepare_geo(

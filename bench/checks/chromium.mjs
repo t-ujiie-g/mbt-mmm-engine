@@ -3,11 +3,10 @@
 //   [BROWSER=firefox|webkit] node bench/checks/chromium.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { join } from "node:path";
 import * as playwright from "playwright";
-import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
+import { CSP, servePackage } from "../lib/serve.mjs";
 import * as engine from "../../engine_worker/js/engine.mjs";
 import { instantiate } from "../../engine_worker/js/host.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
@@ -20,28 +19,10 @@ const csv = readFileSync(join(root, "bench/fixtures/synthetic/weekly_3ch.csv"));
 // Small enough for CI; the defaults run on the dev machine.
 const SETTINGS = { seed: 20261207, chains: 2, warmup: 40, draws: 20, targetAccept: 0.95, multipliers: [0, 0.5, 1, 1.5, 2] };
 
-const FILES = {
-  "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>loading</title><script type="module" src="/page.js"></script>'],
-  "/page.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_page.js"))],
-  "/geo.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_geo_page.js"))],
-  "/funnel.js": ["text/javascript", readFileSync(join(root, "bench/checks/chromium_funnel_page.js"))],
-  "/dist/index.js": ["text/javascript", readFileSync(join(dist, "index.js"))],
-  "/dist/worker.js": ["text/javascript", readFileSync(join(dist, "worker.js"))],
-  "/dist/engine.wasm": ["application/wasm", readFileSync(join(dist, "engine.wasm"))],
-};
+const SCRIPTS = { "/page.js": "bench/checks/chromium_page.js", "/geo.js": "bench/checks/chromium_geo_page.js", "/funnel.js": "bench/checks/chromium_funnel_page.js" };
+const served = await servePackage(SCRIPTS);
 // The policy itself (VISION §4-1): nothing to connect to. The page is given the engine as bytes.
-const STRICT = CSP.replace("connect-src 'self'", "connect-src 'none'");
-async function serve(policy) {
-  const server = createServer((request, response) => {
-    const file = request.method === "GET" ? FILES[request.url] : undefined;
-    if (!file) return response.writeHead(404).end();
-    response.writeHead(200, { "content-type": file[0], "content-security-policy": policy }).end(file[1]);
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { server, origin: `http://127.0.0.1:${server.address().port}` };
-}
-const { server, origin } = await serve(CSP);
-const strict = await serve(STRICT);
+const strict = await servePackage(SCRIPTS, CSP.replace("connect-src 'self'", "connect-src 'none'"));
 
 // The same steps through the exports, in Node.
 function inNode() {
@@ -158,7 +139,7 @@ try {
   // is refused by the page's policy: that message is the browser's, not a violation by the page.
   page.on("console", (m) => /Content.Security.Policy/i.test(m.text()) && !m.text().includes("resource:///") && violations.push(m.text()));
   page.on("pageerror", (error) => violations.push(String(error)));
-  await page.goto(origin + "/");
+  await page.goto(served.origin + "/");
   await page.waitForFunction(() => document.title === "ready");
 
   const got = await page.evaluate(([bytes, settings]) => window.runAll(bytes, settings), [Array.from(csv), SETTINGS]);
@@ -306,7 +287,7 @@ try {
   console.log("under connect-src 'none', with the engine given as bytes, the same results; a fetch is refused");
 
   assert.deepEqual(violations, []);
-  const allowed = new Set([origin, strict.origin].flatMap((o) => Object.keys(FILES).map((path) => o + path)));
+  const allowed = new Set([...served.urls, ...strict.urls]);
   const outside = requests.filter((r) => r.method !== "GET" || !allowed.has(r.url));
   assert.deepEqual(outside, [], "a request other than the page's own files");
   console.log(`${requests.length} requests, all GETs of the page's own files`);
@@ -315,7 +296,7 @@ try {
   console.error(error);
 } finally {
   await browser.close();
-  server.close();
-  strict.server.close();
+  served.close();
+  strict.close();
 }
 process.exit(failed ? 1 : 0);

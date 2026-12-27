@@ -9,15 +9,13 @@ import unittest
 import numpy as np
 
 import dataset_models
-import geo_post_reference as geo_post
 import geo_reference as geo
 import goldens_funnel
 import model_reference as model
 import post_reference as post
 import synthetic_geo
 import transform_reference as transform
-from reference_testing import assert_quick_estimate, assert_same, golden
-from test_geo_reference import finite_differences
+from reference_testing import assert_quick_estimate, assert_same, finite_differences, golden, national
 
 try:
     import pymc_model
@@ -26,10 +24,6 @@ except ImportError:
 
 NATIONAL = ("weekly_3ch", "weekly_mixed")
 GEO = ("geo_small", "geo_skewed")
-
-
-def build(dataset: dict) -> model.ModelData:
-    return dataset_models.geo_model_data(dataset) if "geos" in dataset else dataset_models.model_data(dataset)
 
 
 def before_the_kpi(dataset: dict, value: float) -> dict:
@@ -57,12 +51,6 @@ def points(data: model.ModelData, n: int, seed: int) -> np.ndarray:
     return geo.quick_start(data) + rng.normal(0.0, 0.3, (n, data.n_params))
 
 
-def national(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
-    if "geos" not in dataset:
-        return dataset["kpi"], dataset["spend"]
-    return geo_post.national_series(dataset["kpi"]), np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
-
-
 class History(unittest.TestCase):
     def test_adstock_with_a_history_is_the_end_of_that_of_the_whole_series(self):
         x = np.random.default_rng(1).uniform(0.0, 3.0, 20)
@@ -78,7 +66,7 @@ class History(unittest.TestCase):
 
     def test_gradient_matches_finite_differences(self):
         for name in (*NATIONAL, *GEO):
-            data = build(goldens_funnel.history_dataset(name))
+            data = dataset_models.model_of(goldens_funnel.history_dataset(name))
             self.assertEqual(data.history, 8)
             for theta in points(data, 2, 17):
                 _, grad = geo.logp_and_grad(theta, data)
@@ -89,7 +77,7 @@ class History(unittest.TestCase):
             plain = {**goldens_funnel.history_dataset(name), "history": 0}
             plain["media"] = [x[..., 10:] for x in plain["media"]] if name in GEO else plain["media"][10:]
             plain["frequency"] = [None if f is None else f[..., 10:] for f in plain["frequency"]] if name in GEO else plain["frequency"][10:]
-            without, zeros = build(plain), build(before_the_kpi(plain, 0.0))
+            without, zeros = dataset_models.model_of(plain), dataset_models.model_of(before_the_kpi(plain, 0.0))
             self.assertEqual((without.history, zeros.history), (0, 8))
             draws = points(without, 3, 19)
             for theta in draws:
@@ -103,13 +91,13 @@ class History(unittest.TestCase):
     def test_media_more_than_max_lag_before_the_kpi_is_not_read(self):
         for name in (*NATIONAL, *GEO):
             dataset = goldens_funnel.history_dataset(name)
-            data, more = build(dataset), build(before_the_kpi(dataset, 1e6))
+            data, more = dataset_models.model_of(dataset), dataset_models.model_of(before_the_kpi(dataset, 1e6))
             np.testing.assert_array_equal(data.media, more.media)
             np.testing.assert_array_equal(data.media_median, more.media_median)
 
     def test_the_shape_is_the_end_of_that_of_the_longer_series(self):
         dataset = goldens_funnel.history_dataset("weekly_mixed")
-        data = build(dataset)
+        data = dataset_models.model_of(dataset)
         theta = points(data, 1, 23)[0]
         p = model.constrain(theta, data)
         _, contributions = post.decompose(theta, data)
@@ -130,18 +118,18 @@ class History(unittest.TestCase):
             else:
                 dataset["media"] = np.where(np.arange(len(dataset["media"])) < 10, 1.0, 0.0)[:, None] * np.ones(3)
             with self.assertRaises(ValueError):
-                build(dataset)
+                dataset_models.model_of(dataset)
 
     def test_the_media_must_be_as_long_as_the_kpi_and_its_history(self):
         for name in ("weekly_3ch", "geo_small"):
             for history in (0, 5, 11, -1):
                 with self.assertRaises(ValueError):
-                    build({**goldens_funnel.history_dataset(name), "history": history})
+                    dataset_models.model_of({**goldens_funnel.history_dataset(name), "history": history})
 
     @unittest.skipIf(pymc_model is None, "pymc is not installed")
     def test_logp_and_gradient_match_pymc(self):
         for name in (*NATIONAL, *GEO):
-            data = build(goldens_funnel.history_dataset(name))
+            data = dataset_models.model_of(goldens_funnel.history_dataset(name))
             pm_model = pymc_model.build_geo(data) if name in GEO else pymc_model.build(data)
             for theta in points(data, 3, 29):
                 lp, grad = geo.logp_and_grad(theta, data)
@@ -153,7 +141,7 @@ class History(unittest.TestCase):
 class Results(unittest.TestCase):
     def test_curves_scale_the_history_with_the_periods(self):
         for name in (*NATIONAL, *GEO):
-            data = build(goldens_funnel.history_dataset(name))
+            data = dataset_models.model_of(goldens_funnel.history_dataset(name))
             theta = points(data, 1, 31)[0]
             total = post.decompose(theta, data)[1].sum(axis=0)
             for c in range(data.n_channels):
@@ -167,7 +155,7 @@ class Results(unittest.TestCase):
 
     def test_a_reallocation_that_moves_nothing_gives_the_present(self):
         for name in ("weekly_3ch", "geo_small"):
-            data = build(goldens_funnel.history_dataset(name))
+            data = dataset_models.model_of(goldens_funnel.history_dataset(name))
             draws = points(data, 2, 37)
             ones = np.ones(data.n_channels)
             got = post.reallocate(draws, data, None, ones, ones)
@@ -178,7 +166,7 @@ class Results(unittest.TestCase):
     def test_the_activity_of_a_span_leaves_out_the_history(self):
         for name in (*NATIONAL, *GEO):
             dataset = goldens_funnel.history_dataset(name)
-            data = build(dataset)
+            data = dataset_models.model_of(dataset)
             draws = points(data, 1, 41)
             kpi, spend = national(dataset)
             whole = post.spans(draws, data, kpi, spend, [(0, data.n_times)])[0]
@@ -199,8 +187,8 @@ class PerCapita(unittest.TestCase):
         dataset = {**synthetic_geo.geo_small(), "per_capita": [True, False]}
         first, *rest = dataset["controls"]
         divided = {first: dataset["controls"][first] / dataset["population"][:, None], **{k: dataset["controls"][k] for k in rest}}
-        asked, by_hand = build(dataset), build({**dataset, "per_capita": None, "controls": divided})
-        plain = build({**dataset, "per_capita": None})
+        asked, by_hand = dataset_models.model_of(dataset), dataset_models.model_of({**dataset, "per_capita": None, "controls": divided})
+        plain = dataset_models.model_of({**dataset, "per_capita": None})
         theta = points(plain, 1, 43)[0]
         got, want = geo.logp_and_grad(theta, asked), geo.logp_and_grad(theta, by_hand)
         self.assertEqual(got[0], want[0])
@@ -209,9 +197,9 @@ class PerCapita(unittest.TestCase):
 
     def test_a_national_control_cannot_be_per_capita(self):
         with self.assertRaisesRegex(ValueError, "national"):
-            build({**synthetic_geo.geo_small(), "per_capita": [False, True]})
+            dataset_models.model_of({**synthetic_geo.geo_small(), "per_capita": [False, True]})
         with self.assertRaises(ValueError):
-            build({**synthetic_geo.geo_small(), "per_capita": [True]})
+            dataset_models.model_of({**synthetic_geo.geo_small(), "per_capita": [True]})
 
 
 class Golden(unittest.TestCase):
@@ -224,7 +212,7 @@ class Golden(unittest.TestCase):
             del got["quick"]
             quick = want.pop("quick")
             assert_same(self, got, want, name)
-            data = build(goldens_funnel.history_dataset(name))
+            data = dataset_models.model_of(goldens_funnel.history_dataset(name))
             if name in GEO:
                 assert_quick_estimate(self, quick, data, geo, theta_tolerance=1e-2, logp_tolerance=1e-5)
             else:

@@ -103,13 +103,8 @@ def summarize(values: np.ndarray) -> dict:
 def baseline_share(baseline, totals) -> float:
     """B / (B + sum_c total[c]) with B the sum of the baseline over the periods, both summed from
     the first (MODEL.md "Results")."""
-    b = 0.0
-    for x in baseline:
-        b += float(x)
-    c = 0.0
-    for x in totals:
-        c += float(x)
-    return b / (b + c)
+    b = sum_from_first(baseline)
+    return b / (b + sum_from_first(totals))
 
 
 def results(draws: np.ndarray, data: ModelData, multipliers: np.ndarray) -> dict:
@@ -152,14 +147,13 @@ def _held_sums(p: dict, data: ModelData, i: int, first: int, end: int) -> tuple[
     x = data.media[:, i].copy()
     x[data.history + first : data.history + end] = 0.0
     hp = channel_shape(data, i, p["alpha"][i], p["ec"][i], p["slope"][i], x)
-    return sum_from_first(list(h)), sum_from_first(list(hp))
+    return sum_from_first(h), sum_from_first(hp)
 
 
 def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int, int]]) -> list[dict]:
     """What the run says about each span (first period, number of periods) of the data (MODEL.md
-    "Results over a span"), summarised over the unconstrained draws: `kpi` and `spend` (T x C)
-    are the data's, unscaled; for a geo model those of the country (geo_post.national_series).
-    The KPI and the share are of the recorded periods."""
+    "Results over a span"), over the unconstrained draws: `kpi` and `spend` (T x C) unscaled, for a
+    geo model those of the country; the KPI and the share are of the recorded periods."""
     draws = np.asarray(draws, dtype=np.float64)
     kpi = np.asarray(kpi, dtype=np.float64)
     spend_all = np.asarray(spend, dtype=np.float64).reshape(data.n_times, data.n_channels)
@@ -174,16 +168,16 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
         total = p["effect"] * data.effect_scale
         for j, (first, periods) in enumerate(ranges):
             end = first + periods
-            within = np.array([sum_from_first(list(contrib[first:end, i])) for i in range(c)])
+            within = np.array([sum_from_first(contrib[first:end, i]) for i in range(c)])
             activity = np.empty(c)
             for i in range(c):
                 big, small = _held_sums(p, data, i, first, end)
                 activity[i] = total[i] * (big - small) / big
-            spent = np.array([sum_from_first(list(spend_all[first:end, i])) for i in range(c)])
+            spent = np.array([sum_from_first(spend_all[first:end, i]) for i in range(c)])
             known = np.flatnonzero(data.recorded[first:end]) + first
-            kpi_span = sum_from_first(list(kpi[known]))
-            shown = np.array([sum_from_first(list(contrib[known, i])) for i in range(c)])
-            per[j]["baseline"].append(sum_from_first(list(baseline[first:end])))
+            kpi_span = sum_from_first(kpi[known])
+            shown = np.array([sum_from_first(contrib[known, i]) for i in range(c)])
+            per[j]["baseline"].append(sum_from_first(baseline[first:end]))
             per[j]["within"].append(within)
             per[j]["activity"].append(activity)
             per[j]["roi"].append(np.where(spent > 0.0, activity * data.kpi_value / np.where(spent > 0.0, spent, 1.0), math.nan))
@@ -195,8 +189,8 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
             {
                 "first": first,
                 "periods": periods,
-                "kpi": sum_from_first(list(kpi[first:end][data.recorded[first:end]])),
-                "spend": [sum_from_first(list(spend_all[first:end, i])) for i in range(c)],
+                "kpi": sum_from_first(kpi[first:end][data.recorded[first:end]]),
+                "spend": [sum_from_first(spend_all[first:end, i]) for i in range(c)],
                 "baseline": summarize(np.array(per[j]["baseline"])),
                 "contribution": summarize(np.array(per[j]["within"]).reshape(len(draws), c)),
                 "activity": summarize(np.array(per[j]["activity"]).reshape(len(draws), c)),
@@ -245,18 +239,18 @@ def _period_draw(theta: np.ndarray, data: ModelData, i: int, inside: np.ndarray,
     alpha, ec = p["alpha"][i], p["ec"][i]
     x = data.media[:, i]
     if data.is_straight[i]:
-        big = sum_from_first(list(channel_shape(data, i, alpha, ec, p["slope"][i])))
-        part = sum_from_first(list(channel_shape(data, i, alpha, ec, p["slope"][i], np.where(inside, x, 0.0))))
+        big = sum_from_first(channel_shape(data, i, alpha, ec, p["slope"][i]))
+        part = sum_from_first(channel_shape(data, i, alpha, ec, p["slope"][i], np.where(inside, x, 0.0)))
         return [total * m * part / big for m in multipliers], [total * part / big * data.kpi_value / spent for _ in multipliers]
-    big = sum_from_first(list(hill(adstock(x, alpha, data.max_lag, data.history), ec)))
+    big = sum_from_first(hill(adstock(x, alpha, data.max_lag, data.history), ec))
     a_out = adstock(np.where(inside, 0.0, x), alpha, data.max_lag, data.history)
     a_in = adstock(np.where(inside, x, 0.0), alpha, data.max_lag, data.history)
-    zero = sum_from_first(list(hill(a_out, ec)))
+    zero = sum_from_first(hill(a_out, ec))
     row, slope_row = [], []
     for m in multipliers:
         a = adstock(np.where(inside, m * x, x), alpha, data.max_lag, data.history)
-        row.append(total * (sum_from_first(list(hill(a, ec))) - zero) / big)
-        slope = sum_from_first(list(ec * a_in / (a + ec) ** 2))
+        row.append(total * (sum_from_first(hill(a, ec)) - zero) / big)
+        slope = sum_from_first(ec * a_in / (a + ec) ** 2)
         slope_row.append(total * slope / big * data.kpi_value / spent)
     return row, slope_row
 
@@ -365,16 +359,11 @@ def pooled_roi(draws: np.ndarray, data: ModelData, members) -> dict:
     paid = [int(c) for c in members if data.spend_total[int(c)] > 0.0]
     if not paid:
         return summarize(np.full(len(draws), np.nan))
-    spend = 0.0
-    for c in paid:
-        spend += float(data.spend_total[c])
+    spend = sum_from_first(data.spend_total[c] for c in paid)
     values = []
     for theta in np.asarray(draws, dtype=np.float64):
         total = constrain(theta, data)["effect"] * data.effect_scale
-        value = 0.0
-        for c in paid:
-            value += float(total[c]) * data.kpi_value
-        values.append(value / spend)
+        values.append(sum_from_first(float(total[c]) * data.kpi_value for c in paid) / spend)
     return summarize(np.array(values))
 
 
@@ -402,10 +391,7 @@ class _Curves:
                 continue
             a = [float(x) for x in adstock(data.media[:, channel], p["alpha"][channel], data.max_lag, data.history)]
             ec = float(p["ec"][channel])
-            saturated = 0.0
-            for x in a:
-                saturated += x / (x + ec)
-            self.parts.append((a, ec, total / saturated))
+            self.parts.append((a, ec, total / sum_from_first(x / (x + ec) for x in a)))
 
     def values(self, m: float) -> list[float]:
         """The curve at multiplier m in each draw."""
@@ -414,19 +400,12 @@ class _Curves:
             if a is None:
                 out.append(beta * m)
                 continue
-            total = 0.0
-            for x in a:
-                scaled = m * x
-                total += scaled / (scaled + ec)
-            out.append(beta * total)
+            out.append(beta * sum_from_first(m * x / (m * x + ec) for x in a))
         return out
 
 
 def _mean(values: list[float]) -> float:
-    total = 0.0
-    for v in values:
-        total += v
-    return total / len(values)
+    return sum_from_first(values) / len(values)
 
 
 def reallocate(
@@ -460,19 +439,14 @@ def reallocate(
     if len(draws) == 0:
         raise ValueError("there are no draws")
     moving = [i for i in range(c) if spend[i] > 0.0]
-    present = 0.0
-    for i in moving:
-        present += spend[i]
+    present = sum_from_first(spend[i] for i in moving)
     asked = present if budget is None else float(budget)
     # The present spend scaled to the budget: each channel's bounds follow it.
     g = asked / present if present > 0.0 else 1.0
     low = [lower[i] * (g * spend[i]) for i in range(c)]
     high = [upper[i] * (g * spend[i]) for i in range(c)]
-    low_total = 0.0
-    high_total = 0.0
-    for i in moving:
-        low_total += low[i]
-        high_total += high[i]
+    low_total = sum_from_first(low[i] for i in moving)
+    high_total = sum_from_first(high[i] for i in moving)
     used = min(max(asked, low_total), high_total)
     step = (used - low_total) / steps
     taken = [0] * c

@@ -12,10 +12,9 @@ import transform_reference as transform
 
 
 def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelData:
-    """The model of a dataset; `specs` replaces the dataset's own description of its channels. Its
-    `group` (one per channel, -1 for none) and its config's `group_rho` give the prior of the
-    groups of media, its `history` the periods of its media before the KPI (with_history),
-    its `recorded` which periods have a KPI (with_gaps)."""
+    """The model of a dataset; `specs` replaces the dataset's own description of its channels.
+    Its `group` (-1 for none) and its config's `group_rho` give the prior of the groups of media, its
+    `history` the periods of media before the KPI, its `recorded` which periods have a KPI."""
     base, _ = base_design(dataset)
     more = {
         "coef_sd": model.coef_sd(dataset["config"], base.shape[1]),

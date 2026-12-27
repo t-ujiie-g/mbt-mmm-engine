@@ -11,6 +11,8 @@ import { DEFAULT_SAMPLER, EVENT_CHECK_SAMPLER } from "../../npm/src/settings.ts"
 export const PERIODS_PER_YEAR = 365.25;
 // A year of days: below it the default baseline has no seasonality (MODEL.md "Defaults").
 export const YEAR = 365;
+// An event whose true multiplier is below this has no uplift to find.
+export const NO_UPLIFT = 1.02;
 export const WINDOW_SAMPLER = EVENT_CHECK_SAMPLER;
 
 // Baselines of a model of `T` days to compare with the default (MODEL.md "Defaults"), as the
@@ -143,12 +145,12 @@ export async function evaluatedTrials(name, script, noisy = false) {
 }
 
 // The rates of a group of events under one rule: the labels, and how often the interval missed
-// the truth or said there was an uplift where there was none (the true multiplier below 1.02).
+// the truth or said there was an uplift where there was none (the true multiplier below NO_UPLIFT).
 export function rates(rows) {
   const count = (keep) => rows.filter(keep).length;
   const high = count((r) => r.label === "high");
   const highOrMedium = count((r) => r.label !== "low");
-  const none = (r) => r.engine.truth < 1.02;
+  const none = (r) => r.engine.truth < NO_UPLIFT;
   return {
     events: rows.length,
     labels: { high, medium: highOrMedium - high, low: rows.length - highOrMedium },

@@ -2,7 +2,7 @@
 //   node bench/decisions/layers.mjs
 import { isMainThread } from "node:worker_threads";
 import { writeResult } from "../lib/results.mjs";
-import { correlation, quantile, round3, sum } from "../lib/stats.mjs";
+import { correlation, quantiles, round3, sum } from "../lib/stats.mjs";
 import { DEFINITIONS, SEED, answerJobs, judged, modelOf, rates, readLayeredTrials, runAll, sample, summarised } from "../lib/trials.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
@@ -27,7 +27,7 @@ function runWithDraws(e, model) {
 function summedRoi(logRoi, totals, members) {
   const spend = sum(members.map((m) => totals[m]));
   const draws = logRoi[0].map((_, d) => sum(members.map((m) => Math.exp(logRoi[m][d]) * totals[m])) / spend).sort((a, b) => a - b);
-  return { q05: quantile(draws, 0.05), q50: quantile(draws, 0.5), q95: quantile(draws, 0.95) };
+  return quantiles(draws);
 }
 
 function runTrial(e, trial) {
@@ -116,15 +116,12 @@ else {
   const of = (layer, keep) => done.filter(keep).flatMap((t) => t.layers[layer].channels);
   const perLayer = (keep) => Object.fromEntries(LAYERS.map((l) => [l, rates(of(l, keep))]));
   // A sum of draws carries no label of its own: only what it got right is counted.
-  const summed = (layer, keep) => {
-    const rows = done.filter(keep).flatMap((t) => t.from_media[layer]);
+  const counted = (rows) => {
     return { channels: rows.length, missed: rows.filter((r) => r.missed).length, wrong: rows.filter((r) => r.wrong).length, right: rows.filter((r) => r.right).length };
   };
   const pairs = done.flatMap((t) => t.pairs);
-  const summedGroups = (keep) => {
-    const rows = done.filter(keep).flatMap((t) => t.from_groups.total);
-    return { channels: rows.length, missed: rows.filter((r) => r.missed).length, wrong: rows.filter((r) => r.wrong).length, right: rows.filter((r) => r.right).length };
-  };
+  const summed = (layer, keep) => counted(done.filter(keep).flatMap((t) => t.from_media[layer]));
+  const summedGroups = (keep) => counted(done.filter(keep).flatMap((t) => t.from_groups.total));
   const out = {
     sampler: { ...DEFAULT_SAMPLER, seed: SEED },
     definitions: DEFINITIONS,

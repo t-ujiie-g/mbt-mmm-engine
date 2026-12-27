@@ -9,12 +9,23 @@ import unittest
 import numpy as np
 
 import dataset_models
+import geo_post_reference as geo_post
 import geo_reference as geo
 import make_fixtures
 import model_reference as model
+import synthetic_geo
 
 # The day of 1970-01-01, from which the package counts days, as datetime numbers it.
 EPOCH = dt.date(1970, 1, 1).toordinal()
+
+
+# Priors of their own, a share without spend and two log ROIs in a group: every path of the
+# channels' priors under the hierarchy.
+OWN_PRIORS = [
+    {"roi_mu": 0.6, "roi_sd": 0.5, "alpha_a": 2.0, "alpha_b": 3.0, "ec_mu": 1.4, "ec_sd": 0.6},
+    {"effect": "share", "share_a": 2.0, "share_b": 40.0},
+    {},
+]
 
 
 def golden(name: str):
@@ -26,6 +37,31 @@ def plain_model_data(dataset: dict) -> model.ModelData:
     groups, unlike dataset_models.model_data, which reads the dataset's config and description."""
     base, _ = dataset_models.base_design(dataset)
     return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"])
+
+
+def own_priors_data() -> geo.GeoData:
+    dataset = synthetic_geo.geo_small()
+    dataset = {**dataset, "group": [0, -1, 0], "config": {**dataset["config"], "group_rho": 0.5}}
+    return dataset_models.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True)
+
+
+def finite_differences(theta: np.ndarray, data: geo.GeoData) -> np.ndarray:
+    """The gradient by the central differences of fourth order, whose error (about 1e-8 here) is
+    far below that of second order at the step the national tests use."""
+    f = lambda x: geo.logp_and_grad(x, data)[0]  # noqa: E731
+    out = np.empty_like(theta)
+    for i in range(theta.size):
+        step = np.zeros_like(theta)
+        step[i] = 1e-4 * max(1.0, abs(theta[i]))
+        out[i] = (8.0 * (f(theta + step) - f(theta - step)) - (f(theta + 2 * step) - f(theta - 2 * step))) / (12.0 * step[i])
+    return out
+
+
+def national(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The KPI (T) and the spend (T x C) of a national dataset, or of the country of a geo one."""
+    if "geos" not in dataset:
+        return dataset["kpi"], dataset["spend"]
+    return geo_post.national_series(dataset["kpi"]), geo_post.national_columns(dataset["spend"])
 
 
 def assert_density(test: unittest.TestCase, points: list[dict], data: model.ModelData) -> None:

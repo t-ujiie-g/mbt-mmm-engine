@@ -1,19 +1,15 @@
 // The page of chromium_funnel.mjs: a file with two mediators from its bytes to the results of the
 // full funnel through the API of mbt-mmm, as an application calls it.
 import { Engine, groupModel, layered, mediaModel, modelOf } from "/dist/index.js";
+import { channelOf, sourcesOf } from "/lib/page.js";
 
 const ROLES = { kpi: "kpi", demand: "control", promo: "control", tv: "spend", video: "spend", video_reach: "reach", video_frequency: "frequency", social: "spend", brand_search: "spend", searches: "mediator", visits: "mediator" };
-const channel = (name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: name, outcome: false });
 
 window.runFunnel = async (bytes, settings) => {
   const engine = await Engine.start();
-  const file = await engine.readCsv(Uint8Array.from(bytes));
-  const { days, granularity } = await engine.readDates(0);
-  const sources = [];
-  for (const [name, role] of Object.entries(ROLES)) sources.push({ name, role, granularity, days, values: (await engine.readNumbers(file.header.indexOf(name))).values });
   const table = await engine.prepare({
-    sources,
-    channels: ["tv", "video", "social", "brand_search"].map((name) => ({ ...channel(name), ...(name === "video" ? { reach: "video_reach", frequency: "video_frequency" } : {}) })),
+    sources: await sourcesOf(engine, bytes, ROLES),
+    channels: ["tv", "video", "social", "brand_search"].map((name) => ({ ...channelOf(name), kind: name, ...(name === "video" ? { reach: "video_reach", frequency: "video_frequency" } : {}) })),
     controls: ["demand", "promo"].map((source) => ({ source, mean: false, searchVolume: false })),
     mediators: [
       { source: "searches", movedBy: ["tv", "video"] },

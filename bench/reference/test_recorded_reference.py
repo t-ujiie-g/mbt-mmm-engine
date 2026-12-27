@@ -16,9 +16,8 @@ import reliability_reference as reliability
 import synthetic
 from dataset_models import geo_model_data, model_data, with_gaps
 from goldens_common import draws_near_start
-from reference_testing import assert_same, golden
+from reference_testing import assert_same, finite_differences, golden
 from synthetic_geo import geo_small
-from test_geo_reference import finite_differences
 
 try:
     import pymc_model

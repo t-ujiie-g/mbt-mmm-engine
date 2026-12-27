@@ -6,7 +6,7 @@ import { option } from "../lib/args.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { median, round3 } from "../lib/stats.mjs";
 import { SEED, answerJobs, runAll } from "../lib/trials.mjs";
-import { engine, judged, readEventTrials, weekdayOf } from "../lib/event.mjs";
+import { NO_UPLIFT, engine, judged, readEventTrials, weekdayOf } from "../lib/event.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 const WAYS = { plan_0: null, single: "single", recurring: "recurring" };
@@ -20,9 +20,9 @@ function runTrial(e, trial) {
 
 // Of a group of evaluations: how often the interval held the truth, the medians of the multiplier
 // over the truth, of the log error and of the width, and the events without an uplift (a true
-// multiplier below 1.02) said to have one.
+// multiplier below NO_UPLIFT) said to have one.
 function rates(rows) {
-  const none = rows.filter((r) => r.truth < 1.02);
+  const none = rows.filter((r) => r.truth < NO_UPLIFT);
   return {
     events: rows.length,
     covered: round3(rows.filter((r) => r.covered).length / rows.length),

@@ -5,6 +5,8 @@ from __future__ import annotations
 import struct
 
 import prepare_cases
+import prepare_geo_cases
+import prepare_geo_reference as prep_geo
 import prepare_reference as prep
 import table_reference as table
 import text_cases
@@ -174,35 +176,35 @@ def prepare_golden() -> dict:
 
 
 def prepare_geo_golden() -> dict:
-    """What prepare_reference.py makes of the sources of prepare_cases.py that have a geo column."""
+    """What prepare_geo_reference.py makes of the sources of prepare_geo_cases.py."""
 
     def refusal(error: prep.PrepareError) -> dict:
         return {"error": error.kind, "source": error.source, "days": error.days, "count": error.count, "geos": error.geos}
 
     def table(spec: dict) -> dict:
         try:
-            return {"spec": spec, "table": nan_to_none(prep.prepare_geo(spec))}
+            return {"spec": spec, "table": nan_to_none(prep_geo.prepare_geo(spec))}
         except prep.PrepareError as error:
             return {"spec": spec, **refusal(error)}
 
     def geo_list(cells: list[str]) -> dict:
         try:
-            names, index = prep.read_geos(cells)
+            names, index = prep_geo.read_geos(cells)
         except prep.PrepareError as error:
             return {"cells": cells, "error": error.kind}
         return {"cells": cells, "names": names, "index": index}
 
     def split(case: dict) -> dict:
         try:
-            names, geos, parts = prep.split_geos(case["days"], prep.group_keys(case["keys"], case.get("groups", [])), case["geos"], case["values"])
+            names, geos, parts = prep_geo.split_geos(case["days"], prep.group_keys(case["keys"], case.get("groups", [])), case["geos"], case["values"])
         except prep.PrepareError as error:
             return {**case, "error": error.kind}
         return {**case, "names": names, "geo_names": geos, "parts": parts}
 
     return {
-        "max_geos": prep.MAX_GEOS,
-        "tables": {name: table(make()) for name, make in prepare_cases.GEO_TABLES.items()},
-        "errors": {name: table(spec) for name, (_, spec) in prepare_cases.geo_errors().items()},
-        "lists": [geo_list(cells) for cells in prepare_cases.geo_lists()],
-        "splits": [split(case) for case in prepare_cases.geo_splits()],
+        "max_geos": prep_geo.MAX_GEOS,
+        "tables": {name: table(make()) for name, make in prepare_geo_cases.GEO_TABLES.items()},
+        "errors": {name: table(spec) for name, (_, spec) in prepare_geo_cases.geo_errors().items()},
+        "lists": [geo_list(cells) for cells in prepare_geo_cases.geo_lists()],
+        "splits": [split(case) for case in prepare_geo_cases.geo_splits()],
     }

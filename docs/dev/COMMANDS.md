@@ -59,7 +59,7 @@ The trusted publisher of `mbt-mmm` on npmjs.com is GitHub Actions, owner `t-ujii
 ```sh
 scripts/setup.sh --python                       # .venv with the pinned versions of requirements.txt
 cd bench/reference
-python3 -m unittest -v                          # about 440 tests, about 4 minutes; some are skipped without PyMC, ArviZ, SciPy
+python3 -m unittest -v                          # about 470 tests, about 4 minutes; some are skipped without PyMC, ArviZ, SciPy
 python3 make_fixtures.py                        # every dataset and every golden except the PyMC draws
 python3 make_fixtures.py --posterior            # also samples with PyMC: about 5 minutes on 2 cores
 ```
@@ -80,12 +80,12 @@ With one or more of these options, `make_fixtures.py` writes only what they name
 
 The modules:
 
-- `<package>_reference.py` for `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`: the reference of the engine package of the same name (MODEL.md). `table_reference.py` (text into cells, numbers and dates) and `prepare_reference.py` (sources into a table) are that of `table` (FORMATS.md).
+- `<package>_reference.py` for `num`, `transform`, `model`, `sampler`, `diagnostics`, `post`, `reliability`: the reference of the engine package of the same name (MODEL.md). `table_reference.py` (text into cells, numbers and dates), `prepare_reference.py` (sources into a table) and `prepare_geo_reference.py` (the same with a geo column) are that of `table` (FORMATS.md).
 - `geo_reference.py` and `geo_post_reference.py` (MODEL.md "Geography"), `funnel_reference.py` (MODEL.md "Full funnel").
 - `pymc_model.py`: the same model stated in PyMC, independent of the hand-written density and gradient.
 - `next_move.py`: the ways of predicting the narrowing of an interval that `next_move_methods.py` compares.
 - `synthetic.py`, `synthetic_geo.py`, `synthetic_funnel.py`: the datasets, from seeded generators with known parameters. `trials.py`: the trials of `bench/decisions/`. `dataset_files.py` writes and reads their files; `dataset_models.py` makes their models.
-- `make_fixtures.py` writes the datasets and the goldens, which `goldens_<subject>.py` compute. `text_cases.py` and `prepare_cases.py` hold the invented inputs of `text.json` and the two `prepare*.json`.
+- `make_fixtures.py` writes the datasets and the goldens, which `goldens_<subject>.py` compute. `text_cases.py`, `prepare_cases.py` and `prepare_geo_cases.py` hold the invented inputs of `text.json`, `prepare.json` and `prepare_geo.json`.
 - `test_<module>.py`: the tests of a module. `test_goldens.py` checks that the committed fixtures, goldens and embedded copies are what the reference computes; `reference_testing.py` holds what the tests share.
 
 Change the model in this order: MODEL.md, the reference and its tests, `make_fixtures.py`, then the MoonBit code. A golden is never edited by hand.
@@ -165,16 +165,18 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 | `weekly_mixed` | 156 weeks | search (spend), display (impressions), video (reach and frequency), posts (no spend, a share); a promotion flag | one channel of each kind, a KPI in currency: 23 parameters |
 | `weekly_count` | 156 weeks | as `weekly_3ch` | a KPI that is a count without a value per unit: 18 parameters |
 | `weekly_10ch` | 156 weeks | 10 channels of spend; a promotion flag | the size of the time target of VISION §2: 40 parameters; only timed |
+| `event_base_large_0` | 758 days | none: the KPI, the spend of all ads and an event of 14 days | the evaluation of an event with a known multiplier; a JSON file |
 | `weekly_10ch_mixed` | 156 weeks | 10 channels of every kind; a promotion flag | the same size with every kind: 42 parameters; only timed |
 | `geo_small` | 5 geos x 104 weeks | search and social per geo, tv national; a temperature per geo, a national holiday flag | a geo model with a national channel: 53 parameters |
 | `geo_skewed` | 10 geos x 104 weeks, the largest geo 36% | as `geo_small`, and video (reach and frequency per geo) | a population as skewed as Japan's broadcast areas: 98 parameters |
 | `geo_47` | 47 geos x 104 weeks | as `geo_skewed` | a population like Japan's prefectures: 357 parameters; only timed |
 | `funnel_weekly` | 156 weeks | tv, video (reach and frequency), social, brand search ads; the mediators brand searches and site visits | a full funnel with a known direct effect, effect through each mediator and part no advertising brings |
+| `funnel_gaps` | 156 weeks | those of `funnel_weekly`, with the searches as the only mediator | a full funnel with weeks without a record of the sales |
 | `funnel_geo` | 5 geos x 104 weeks | the same, the visits national | the same for a geo model, with a national mediator |
 
 - A channel whose variable is its spend has one column with its name. Otherwise it has `<channel>_spend` and `<channel>_<variable>`; a channel without spend has its variable alone.
 - A geo dataset is three files, as FORMATS.md "Geography" reads them: `<name>.csv` (a row per date and geo), `<name>_national.csv` and `<name>_population.csv`. Populations are invented.
-- The datasets of a full funnel have no files: `funnel.json` holds their inputs.
+- `funnel_weekly` and `funnel_geo` have no files: `funnel.json` holds their inputs.
 - A dataset that is only timed is in no golden, so a JSON file beside it (`weekly_10ch_mixed.json`, `geo_47.json`) describes its channels.
 
 ### Against Meridian
@@ -195,7 +197,7 @@ Every script runs from the repository root, with Node 22 and, for Python, the pi
 
 | Folder | Holds |
 | --- | --- |
-| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs`, `size.mjs`, `consumer.mjs` ("npm"), `release.mjs` ("Publishing") |
+| `bench/checks/` | checks of whole runs: `posterior.mjs` ("Goldens"), `against_meridian.py` ("Against Meridian"), `chromium.mjs`, `size.mjs`, `consumer.mjs` ("npm"), `mooncake.mjs`, `release.mjs` ("Publishing") |
 | `bench/timing/` | timings, run alone on the dev machine (AGENTS.md §5) |
 | `bench/decisions/` | the measurements behind a decision (a default, a rule of the labels, a method). They record no time, so they may run in parallel threads and in a cloud session |
 | `bench/lib/` | what the scripts share, one subject a file |
@@ -242,7 +244,7 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `event_noise.mjs [--trials N \| --relabel]` | the same when the days jump | "Reliability labels" | `event_noise.json` |
 | `event_own_period.mjs [--trials N]` | how the event's own declared period stands in the plan | "Evaluation of an event" | `event_own_period.json` |
 | `comoving.mjs` | a control that jumps with the KPI during an event | "Evaluation of an event" | `comoving.json` |
-| `geo_labels.mjs [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR] [--name NAME]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused. `--name` names the result, as `geo_labels_confirm` and `geo_labels_season` for seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels*.json` |
+| `geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR] [--name NAME]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused. `--name` names the result, as `geo_labels_confirm` and `geo_labels_season` for seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels*.json` |
 | `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs, of engines up to 0.1.0 (the rule of `seasonal_overlap` changed after); `--confirm` on seeds no rule was chosen on | the same | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
 | `geo_convergence.mjs --cache DIR [--settings a,b] [--seeds S,…] [--report]` | which coordinates of `geo_47` do not converge, and what helps; `--report` writes the result from the runs kept in DIR | the same | `geo_convergence.json` |
 

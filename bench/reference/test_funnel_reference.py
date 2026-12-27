@@ -246,17 +246,17 @@ def all_cases() -> list[tuple[dict, funnel.Funnel]]:
     return [(d, synthetic_funnel.funnel_models(d)) for d in datasets]
 
 
-def country(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
-    """The KPI of the country (T) and the spend of its channels (T x C)."""
-    return geo_post.national_series(dataset["kpi"]), np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
-
-
 def plan(dataset: dict, horizon: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The baseline columns of the periods after the data, and the last media again, a little more of
     them at the same frequency."""
     base, _ = post.future_base_design(len(dataset["dates"]), dataset["config"], horizon, list(dataset["controls"].values()), [])
     media, frequency = geo_national_plan(dataset, -horizon)
     return base, 1.1 * media, frequency
+
+
+def country(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The KPI of the country (T) and the spend of its channels (T x C)."""
+    return geo_post.national_series(dataset["kpi"]), geo_post.national_columns(dataset["spend"])
 
 
 class Combined(unittest.TestCase):

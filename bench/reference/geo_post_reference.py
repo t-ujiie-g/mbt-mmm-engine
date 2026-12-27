@@ -7,6 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 import geo_reference as geo
+from num_reference import sum_from_first
 from transform_reference import adstock, frequency_hill, hill, standardize_like
 
 
@@ -17,13 +18,18 @@ def national_series(series: np.ndarray) -> np.ndarray:
     return series if series.ndim == 1 else _over_geos(series)
 
 
+def national_columns(series) -> np.ndarray:
+    """The series of each channel for the country, a column each (T x C)."""
+    return np.column_stack([national_series(x) for x in series])
+
+
 def country_control(series: np.ndarray, population: np.ndarray, mean: bool) -> np.ndarray:
     """A control for the country (MODEL.md "Reliability labels of a geo model"): one that is a mean
     (a price, a temperature) averaged over the geos by population, any other their sum."""
     series = np.asarray(series, dtype=np.float64)
     if series.ndim == 1 or not mean:
         return national_series(series)
-    return _over_geos(series * population[:, None]) / geo.sum_in_order(population)
+    return _over_geos(series * population[:, None]) / sum_from_first(population)
 
 
 def _over_geos(values: np.ndarray) -> np.ndarray:
@@ -108,7 +114,7 @@ def _slope(p: dict, data: geo.GeoData, c: int, a: np.ndarray, moving: np.ndarray
     """The derivative of `sum_t hbar[t,c]` when the adstocked variable `a` of each geo (G x T) moves
     along `moving` (G x T): `sum_g pop[g] w[g,c] sum_t ec moving / (a + ec)^2`."""
     ec = p["ec"][c]
-    return geo.sum_in_order(geo_weights(p, data, c) * (ec * moving / (a + ec) ** 2).sum(axis=1))
+    return sum_from_first(geo_weights(p, data, c) * (ec * moving / (a + ec) ** 2).sum(axis=1))
 
 
 def curve_slope(p: dict, data: geo.GeoData, c: int) -> float:
@@ -124,7 +130,7 @@ def held_sums(p: dict, data: geo.GeoData, c: int, first: int, end: int) -> tuple
     the periods `first` to `end` (MODEL.md "Results over a span")."""
     held = data.by_geo(data.media[:, c]).copy()
     held[:, data.history + first : data.history + end] = 0.0
-    return geo.sum_in_order(national_shape(p, data, c)), geo.sum_in_order(national_shape(p, data, c, held))
+    return sum_from_first(national_shape(p, data, c)), sum_from_first(national_shape(p, data, c, held))
 
 
 def period_draw(p: dict, data: geo.GeoData, c: int, inside: np.ndarray, multipliers) -> tuple[list[float], list[float]]:
@@ -133,16 +139,16 @@ def period_draw(p: dict, data: geo.GeoData, c: int, inside: np.ndarray, multipli
     multiplied in the set."""
     total = _total(p, data, c)
     x = data.by_geo(data.media[:, c])
-    big_d = geo.sum_in_order(national_shape(p, data, c))
-    zero = geo.sum_in_order(national_shape(p, data, c, np.where(inside, 0.0, x)))
+    big_d = sum_from_first(national_shape(p, data, c))
+    zero = sum_from_first(national_shape(p, data, c, np.where(inside, 0.0, x)))
     if data.is_straight[c]:
-        part = geo.sum_in_order(national_shape(p, data, c, np.where(inside, x, 0.0)))
+        part = sum_from_first(national_shape(p, data, c, np.where(inside, x, 0.0)))
         return [total * m * part / big_d for m in multipliers], [total * part / big_d for _ in multipliers]
     moving = _adstocked(p, data, c, np.where(inside, x, 0.0))
     curve, slope = [], []
     for m in multipliers:
         changed = np.where(inside, m * x, x)
-        curve.append(total * (geo.sum_in_order(national_shape(p, data, c, changed)) - zero) / big_d)
+        curve.append(total * (sum_from_first(national_shape(p, data, c, changed)) - zero) / big_d)
         slope.append(total * _slope(p, data, c, _adstocked(p, data, c, changed), moving) / big_d)
     return curve, slope
 
@@ -157,7 +163,7 @@ class Curves:
             p = geo.constrain(theta, data)
             a = _adstocked(p, data, c, data.by_geo(data.media[:, c]))
             ec, w = p["ec"][c], geo_weights(p, data, c)
-            beta = _total(p, data, c) / geo.sum_in_order(w * hill(a, ec).sum(axis=1))
+            beta = _total(p, data, c) / sum_from_first(w * hill(a, ec).sum(axis=1))
             self.parts.append((a, ec, w, beta))
         self.totals = [_total(geo.constrain(theta, data), data, c) for theta in draws]
 
@@ -165,14 +171,14 @@ class Curves:
         """The curve at multiplier m in each draw."""
         if self.straight:
             return [total * m for total in self.totals]
-        return [beta * geo.sum_in_order(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta in self.parts]
+        return [beta * sum_from_first(w * hill(m * a, ec).sum(axis=1)) for a, ec, w, beta in self.parts]
 
 
 def geo_shares(data: geo.GeoData, c: int) -> np.ndarray:
     """`s[g,c]`, each geo's share of channel `c`'s variable over the data's periods (MODEL.md "Results
     of a geo model", "Forecast"); the median the scaled variable was divided by cancels."""
     totals = data.population * data.by_geo(data.media[:, c])[:, data.history :].sum(axis=1)
-    return totals / geo.sum_in_order(totals)
+    return totals / sum_from_first(totals)
 
 
 def plan_parts(p: dict, data: geo.GeoData, future_base: np.ndarray, scaled: np.ndarray, frequency: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
@@ -190,7 +196,7 @@ def planned(data: geo.GeoData, future_base: np.ndarray, scaled: np.ndarray, freq
     xs, fs = [], []
     for c in range(data.n_channels):
         if data.national[c]:
-            per_capita = np.full(g, 1.0 / geo.sum_in_order(data.population))
+            per_capita = np.full(g, 1.0 / sum_from_first(data.population))
         else:
             per_capita = geo_shares(data, c) / data.population
         xs.append(per_capita[:, None] * scaled[:, c][None, :])
@@ -235,7 +241,7 @@ def happened(data: geo.GeoData, shared: np.ndarray, controls: list, later: dict,
         xc[:, :, k] = standardize_like(np.asarray(future, dtype=np.float64) / over, past)
     xs, fs = [], []
     for c, (x, f) in enumerate(zip(later["media"], later["frequency"])):
-        people = geo.sum_in_order(pop) if data.national[c] else pop[:, None]
+        people = sum_from_first(pop) if data.national[c] else pop[:, None]
         xs.append(np.broadcast_to(np.asarray(x, dtype=np.float64) / people / data.media_median[c], (g, horizon)))
         fs.append(np.broadcast_to(f, (g, horizon)) if data.is_rf[c] else None)
     return shared, xc, xs, fs

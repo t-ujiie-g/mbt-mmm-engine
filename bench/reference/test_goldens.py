@@ -592,7 +592,7 @@ class GeoGoldens(unittest.TestCase):
             for key in model.PRIOR_KEYS:
                 self.assertEqual([ch["priors"][key] for ch in channels], getattr(data, key).tolist())
             self.assertEqual(entry["kpi_value"], data.kpi_value)
-            np.testing.assert_allclose(entry["total_population"], geo.sum_in_order(data.population), rtol=1e-13)
+            np.testing.assert_allclose(entry["total_population"], num.sum_from_first(data.population), rtol=1e-13)
             for key, want in (
                 ("media_medians", data.media_median),
                 ("spend_total", data.spend_total),

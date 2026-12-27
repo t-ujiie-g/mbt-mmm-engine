@@ -3,7 +3,7 @@
 
 ///|
 /// The distinct geos of a `geo` column in order of appearance and the index of each row's geo
-/// among them (`read_geos` in `prepare_reference.py`). A blank geo and more than
+/// among them (`read_geos` in `prepare_geo_reference.py`). A blank geo and more than
 /// `MAX_SPLIT_VALUES` geos are refused.
 pub fn read_geos(
   cells : Array[String],
@@ -28,7 +28,7 @@ pub struct GeoRows {
 ///|
 /// The long rows of a file with a `split` column (`keys`) and a `geo` column (`cells`) by value
 /// of the split: the names, the geos and each name's rows (`split_geos` in
-/// `prepare_reference.py`). A day of the file without a row is a blank row of the name's first geo.
+/// `prepare_geo_reference.py`). A day of the file without a row is a blank row of the name's first geo.
 pub fn split_geos(
   days : Array[Int32],
   keys : Array[String],

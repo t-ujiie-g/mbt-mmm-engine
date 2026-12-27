@@ -79,11 +79,11 @@ def norm_ppf(p: float) -> float:
     return _horner(_PPF_A, r) * q / _horner(_PPF_B, r)
 
 
-def sum_from_first(values: list[float]) -> float:
+def sum_from_first(values) -> float:
     """The sum of `values` added one by one from the first, as the engine adds them."""
     total = 0.0
     for v in values:
-        total += v
+        total += float(v)
     return total
 
 

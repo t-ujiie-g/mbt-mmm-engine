@@ -80,8 +80,7 @@ def funnel_results_golden(make, weeks: int) -> dict:
     rng = np.random.default_rng(FUNNEL_SEED)
     draws, *mediators = [np.array([geo.quick_start(data) + rng.normal(0.0, 0.4, data.n_params) for _ in range(FUNNEL_DRAWS)]) for data in every]
     run = (draws, mediators, models)
-    country = lambda its, key: np.column_stack([geo_post.national_series(x) for x in its[key]])  # noqa: E731
-    kpi, spend = geo_post.national_series(inputs[0]["kpi"]), country(inputs[0], "spend")[:, :c]
+    kpi, spend = geo_post.national_series(inputs[0]["kpi"]), geo_post.national_columns(inputs[0]["spend"])[:, :c]
     controls = list(inputs[0]["controls"].values())
     base, _ = post.future_base_design(len(kpi), inputs[0]["config"], FUNNEL_HORIZON, controls, [None] * len(controls))
     media, frequency = [x[:, :c] for x in geo_national_plan(inputs[0], -FUNNEL_HORIZON)]
@@ -159,7 +158,7 @@ def history_golden(name: str) -> dict:
     points = density_points(draws_near_start(rng, data, HISTORY_POINTS), data)
     draws = draws_near_start(rng, data, GEO_RESULTS_DRAWS)
     kpi = geo_post.national_series(dataset["kpi"])
-    spend = np.column_stack([geo_post.national_series(x) for x in dataset["spend"]]) if of_geos else dataset["spend"]
+    spend = geo_post.national_columns(dataset["spend"]) if of_geos else dataset["spend"]
     quick = quick_golden(dataset)
     if quick["stop"] == "iterations":  # short of the mode, where it ends depends on the last bits
         quick = {key: quick[key] for key in ("start", "path", "stop")}

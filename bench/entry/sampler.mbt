@@ -157,25 +157,24 @@ pub fn sampler_advance(transitions : Int32) -> Int32 {
         run.deepest[index] = stats.depth
       }
       chain.write_position(run.theta)
-      guard p.model is National(data) && !p.raw else {
+      if p.model is National(data) && !p.raw {
+        let c = data.n_channels()
+        let k = data.n_base()
+        let params = @model.constrain(run.theta, data) catch { _ => break }
+        for i in 0..<c {
+          run.draws[i][index][d] = run.theta[i]
+          run.draws[c + i][index][d] = params.alpha[i]
+          run.draws[2 * c + i][index][d] = params.ec[i]
+        }
+        for i in 0..<k {
+          run.draws[3 * c + i][index][d] = params.b[i]
+        }
+        run.draws[n - 1][index][d] = params.sigma
+      } else {
         for i in 0..<n {
           run.draws[i][index][d] = run.theta[i]
         }
-        run.done += 1
-        continue
       }
-      let c = data.n_channels()
-      let k = data.n_base()
-      let params = @model.constrain(run.theta, data) catch { _ => break }
-      for i in 0..<c {
-        run.draws[i][index][d] = run.theta[i]
-        run.draws[c + i][index][d] = params.alpha[i]
-        run.draws[2 * c + i][index][d] = params.ec[i]
-      }
-      for i in 0..<k {
-        run.draws[3 * c + i][index][d] = params.b[i]
-      }
-      run.draws[n - 1][index][d] = params.sigma
     }
     run.done += 1
   }

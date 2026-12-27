@@ -222,10 +222,9 @@ def build_model_data(
     history: int = 0,
     recorded: np.ndarray | None = None,
 ) -> ModelData:
-    """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). An entry of
-    `channels` has `variable`, `effect` and any of PRIOR_KEYS (default: spend with an ROI). `media`
-    (default: the spend) and `frequency` start `history` periods before the KPI; the KPI is not read
-    in a period that is not `recorded`."""
+    """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). `channels`:
+    `variable`, `effect` and any of PRIOR_KEYS (default: spend with an ROI). `media` (default: the
+    spend) and `frequency` start `history` periods early; the KPI is read where `recorded`."""
     kpi = np.asarray(kpi, dtype=np.float64)
     recorded = check_recorded(recorded, kpi.size)
     spend = np.asarray(spend, dtype=np.float64)

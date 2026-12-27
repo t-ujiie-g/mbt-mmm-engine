@@ -11,7 +11,8 @@ import numpy as np
 import geo_post_reference as geo_post
 import model_reference as model
 import post_reference as post
-from geo_reference import GeoData, constrain, sum_in_order
+from geo_reference import GeoData, constrain
+from num_reference import sum_from_first
 from transform_reference import adstock
 
 
@@ -60,7 +61,7 @@ class Funnel:
             return series / data.media_median[i]
         if data.national[i] != (series.ndim == 1):
             raise ValueError(f"mediator {j} has a series per geo in one model and one for the country in the other")
-        people = sum_in_order(data.population) if data.national[i] else data.population[:, None]
+        people = sum_from_first(data.population) if data.national[i] else data.population[:, None]
         scaled = series / people / data.media_median[i]
         return np.broadcast_to(scaled, (data.n_geos, scaled.shape[-1]))
 

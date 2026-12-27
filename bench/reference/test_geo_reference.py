@@ -15,41 +15,16 @@ import goldens_common
 import model_reference as model
 import synthetic
 import synthetic_geo
+from num_reference import sum_from_first
+from reference_testing import OWN_PRIORS, finite_differences, own_priors_data
 
 try:
     import pymc_model
 except ImportError:
     pymc_model = None
 
-# Priors of their own, a share without spend and two log ROIs in a group: every path of the
-# channels' priors under the hierarchy.
-OWN_PRIORS = [
-    {"roi_mu": 0.6, "roi_sd": 0.5, "alpha_a": 2.0, "alpha_b": 3.0, "ec_mu": 1.4, "ec_sd": 0.6},
-    {"effect": "share", "share_a": 2.0, "share_b": 40.0},
-    {},
-]
-
-
-def own_priors_data() -> geo.GeoData:
-    dataset = synthetic_geo.geo_small()
-    dataset = {**dataset, "group": [0, -1, 0], "config": {**dataset["config"], "group_rho": 0.5}}
-    return dataset_models.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True)
-
-
 def random_point(rng: np.random.Generator, data: geo.GeoData) -> np.ndarray:
     return geo.quick_start(data) + rng.normal(0.0, 0.5, data.n_params)
-
-
-def finite_differences(theta: np.ndarray, data: geo.GeoData) -> np.ndarray:
-    """The gradient by the central differences of fourth order, whose error (about 1e-8 here) is
-    far below that of second order at the step the national tests use."""
-    f = lambda x: geo.logp_and_grad(x, data)[0]  # noqa: E731
-    out = np.empty_like(theta)
-    for i in range(theta.size):
-        step = np.zeros_like(theta)
-        step[i] = 1e-4 * max(1.0, abs(theta[i]))
-        out[i] = (8.0 * (f(theta + step) - f(theta - step)) - (f(theta + 2 * step) - f(theta - 2 * step))) / (12.0 * step[i])
-    return out
 
 
 def one_geo(dataset: dict) -> dict:
@@ -186,7 +161,7 @@ class Geo(unittest.TestCase):
         self.assertEqual(data.kpi_total, float(dataset["kpi"].sum()))
         self.assertEqual(data.baseline_geo, 0)
         self.assertEqual(data.national.tolist(), [False, False, True, False])
-        tv = dataset["media"][2] / geo.sum_in_order(pop)
+        tv = dataset["media"][2] / sum_from_first(pop)
         self.assertEqual(data.media_median[2], np.median(tv[tv > 0.0]))
         for i in range(g):
             np.testing.assert_array_equal(data.media[i * t : (i + 1) * t, 2], tv / data.media_median[2])
