@@ -111,7 +111,7 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
           mediators: results.mediators.map((m, j) => ({ ...mediators[j], own: estimate(m.own[t]) })),
           channels: channels.map((c, i) => ({ ...c, spend: rounded(spend[i][t], TOTAL_DIGITS), contribution: estimate(results.contributions[i][t]) })),
         })),
-    reallocation: reallocation && reallocationOf(reallocation, channels),
+    reallocation: reallocation && reallocationOf(reallocation, table.starts, channels),
     forecast: forecast && forecastOf(forecast, table, channels, mediators),
     explanations: explained(results, layers),
   };
@@ -139,9 +139,10 @@ function partOf({ label, flags, contribution, share, roi }: PartResults) {
   return { label, flags: [...flags], contribution: estimate(contribution), share: estimate(share), roi: estimate(roi) };
 }
 
-function reallocationOf({ budget, uplift, totalBefore, totalAfter, channels }: Reallocation, labelled: Labelled[]): Report["reallocation"] {
+function reallocationOf({ budget, periods, uplift, totalBefore, totalAfter, channels }: Reallocation, starts: number[], labelled: Labelled[]): Report["reallocation"] {
   return {
     budget: rounded(budget, TOTAL_DIGITS),
+    periods: periods?.map((t) => isoDay(starts[t])) ?? null,
     uplift: estimate(uplift),
     totalBefore: estimate(totalBefore),
     totalAfter: estimate(totalAfter),
@@ -149,6 +150,7 @@ function reallocationOf({ budget, uplift, totalBefore, totalAfter, channels }: R
       ...labelled[i],
       spendBefore: rounded(c.spendBefore, TOTAL_DIGITS),
       spendAfter: rounded(c.spendAfter, TOTAL_DIGITS),
+      boundary: rounded(c.boundary, ESTIMATE_DIGITS),
       contributionBefore: estimate(c.contributionBefore),
       contributionAfter: estimate(c.contributionAfter),
       roiAfter: estimate(c.roiAfter),
@@ -197,6 +199,7 @@ function checkTogether({ table, model, spans, reallocation, forecast, layers }: 
     [!sameNames(model.mediators ?? [], mediators), "a model and a run of different mediators"],
     [spans.some((s) => s.channels.length !== C || s.mediators.length !== J || s.span.first + s.span.periods > T), "a run and spans of different channels, mediators or periods"],
     [reallocation !== null && !sameNames(reallocation.channels, channels), "a run and a reallocation of different channels"],
+    [reallocation?.periods?.some((t) => t >= T) ?? false, "a run and a reallocation of different periods"],
     [forecast !== null && (forecast.channelTotals.length !== C || forecast.own.length !== J), "a run and a forecast of different channels or mediators"],
     [layers !== null && !sameNames(layers.media, channels), "a run and layers of different channels"],
   ];

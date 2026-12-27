@@ -104,6 +104,7 @@ function inNode() {
     const reallocations = [
       named(engine.reallocate(e, C)),
       named(engine.reallocate(e, C, { budget: 1e9, lower: new Array(C).fill(0.5), upper: new Array(C).fill(2), steps: 200 })),
+      named(engine.reallocate(e, C, { periods: [4, 5, 6, 30, 31] })),
     ];
     const forecasts = [engine.forecast(e, 1, C, plan), engine.forecast(e, 1, C, { ...plan, controls: [last(model.controls[0])], noiseSeed: 7 })];
     const nextMoves = [engine.nextMove(e, 1, C, { ...plan, seed: 11 }), engine.nextMove(e, 1, C, { ...plan, media: plan.media.map((m, i) => (i === 0 ? m.map(() => 0) : m)), seed: 11 })];

@@ -119,7 +119,7 @@ export function defaultReallocation(e: Exports): { range: number; steps: number 
 export function reallocate(
   e: Exports,
   C: number,
-  options?: { budget?: number | null; lower?: number[] | null; upper?: number[] | null; steps?: number | null },
+  options?: { budget?: number | null; lower?: number[] | null; upper?: number[] | null; steps?: number | null; periods?: number[] | null },
 ): { channels: { name?: string }[] };
 // The plan of a geo model is the country's: one series per channel, a control per geo at null.
 export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }, J?: number): { expected: Summary[] };

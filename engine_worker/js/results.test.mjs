@@ -230,7 +230,33 @@ test("reallocation over the draws of reallocation.json is reallocation.json: ste
   assert.throws(() => glue.reallocate(engine, C, { lower: [1, 1, 1], upper: [0.5, 0.5, 0.5] }), { code: "plan" });
   assert.throws(() => glue.reallocate(engine, C, { lower: [1, 1, 1] }), RangeError);
   writeInput(engine, [1, 1]);
-  assert.equal(engine.mmm_reallocate(NaN, 1000), ERROR_INPUT);
+  assert.equal(engine.mmm_reallocate(NaN, 1000, -1), ERROR_INPUT);
+});
+
+test("reallocation over sets of periods is reallocation_periods.json, and a set it cannot use is refused", () => {
+  const { steps, datasets } = readGolden("reallocation_periods.json");
+  const { draws, cases } = datasets.weekly_3ch;
+  pool(draws[0]);
+  for (const want of cases) {
+    const { periods, budget_asked: budget, lower, upper } = want;
+    const found = glue.reallocate(engine, C, { budget, lower, upper, steps, periods });
+    assert.deepEqual(found.periods, periods);
+    assert.ok(within(found.budget, want.budget, 1e-12));
+    found.channels.forEach((c, i) => {
+      assert.equal(c.steps, want.steps_taken[i]);
+      assert.ok(within(c.spendBefore, want.spend_before[i], 1e-12) && within(c.spendAfter, want.spend_after[i], 1e-12));
+      if (want.boundary[i] === null) assert.ok(Number.isNaN(c.boundary));
+      else assert.ok(within(c.boundary, want.boundary[i], 1e-12));
+      for (const key of ["contributionBefore", "contributionAfter", "roiAfter"]) assert.ok(closeSummary(c[key], want[snake(key)], (v) => v[i], 1e-10), key);
+    });
+    assert.ok(closeSummary(found.totalAfter, want.total_after, (v) => v, 1e-10));
+  }
+  const whole = glue.reallocate(engine, C, { steps });
+  assert.equal(whole.periods, null);
+  assert.ok(whole.channels.every((c) => c.boundary === 1));
+  for (const periods of [[], [T], [4, 4]]) assert.throws(() => glue.reallocate(engine, C, { periods }), { code: "plan" });
+  writeInput(engine, [0.5]);
+  for (const count of [1, 2, -2]) assert.equal(engine.mmm_reallocate(NaN, 10, count), ERROR_INPUT);
 });
 
 test("the fit and the holdout of fit.json, in the sample and on the periods held out, within 1e-10", () => {

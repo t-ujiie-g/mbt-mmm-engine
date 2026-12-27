@@ -393,19 +393,10 @@ priv struct PeriodTotalsEntry {
 
 ///|
 #derive(FromJson)
-priv struct PeriodTotalsDatasets {
-  weekly_3ch : PeriodTotalsEntry
-  weekly_mixed : PeriodTotalsEntry
-  geo_small : PeriodTotalsEntry
-  funnel_weekly : PeriodTotalsEntry
-}
-
-///|
-#derive(FromJson)
 priv struct PeriodTotalsGolden {
   sets : Array[Array[Int32]]
   multipliers : FixedArray[Double]
-  datasets : PeriodTotalsDatasets
+  datasets : Map[String, PeriodTotalsEntry]
 }
 
 ///|
@@ -413,12 +404,13 @@ test "period_totals matches period_totals.json within 1e-10, spend and boundary 
   let { sets, multipliers, datasets, } : PeriodTotalsGolden = @json.from_json(
     @json.parse(@testdata.period_totals_golden),
   )
-  let check = (
-    entry : PeriodTotalsEntry,
-    model : @model.Model,
-    spend : Array[FixedArray[Double]],
-    mediators : Array[@post.Mediator],
-  ) => {
+  assert_eq(datasets.length(), 4)
+  for name, entry in datasets {
+    let (model, spend, mediators) = over_periods_case(
+      name,
+      entry.draws,
+      entry.moved_by,
+    )
     let got = @post.period_totals(
       entry.draws[0],
       model,
@@ -438,29 +430,6 @@ test "period_totals matches period_totals.json within 1e-10, spend and boundary 
       assert_true(summaries_close(found.marginal, want.marginal, 1.0e-10))
     }
   }
-  for
-    case_ in [
-      (@testdata.weekly_3ch_fixture, datasets.weekly_3ch),
-      (@testdata.weekly_mixed_fixture, datasets.weekly_mixed),
-    ] {
-    let dataset = @testdata.Dataset::parse(case_.0)
-    check(case_.1, National(dataset.fixture_model()), dataset.spend, [])
-  }
-  let geo = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
-  check(datasets.geo_small, geo.model(), country_spend(geo), [])
-  let entry = datasets.funnel_weekly
-  let inputs = @testdata.funnel_inputs("funnel_weekly")
-  let mediators : Array[@post.Mediator] = []
-  for j, moved_by in entry.moved_by {
-    mediators.push({
-      model: inputs[1 + j].model(),
-      draws: entry.draws[1 + j],
-      moved_by,
-    })
-  }
-  let spend = country_spend(inputs[0])
-  let of_channels = spend[:spend.length() - mediators.length()].to_owned()
-  check(entry, inputs[0].model(), of_channels, mediators)
 }
 
 ///|

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import itertools
 import math
 import unittest
 
@@ -146,6 +147,80 @@ class Reallocation(unittest.TestCase):
 
         best = max(range(21), key=mean_total)
         self.assertEqual(got["steps_taken"][:2], [best, 20 - best])
+
+
+class ReallocationOverPeriods(unittest.TestCase):
+    """reallocate_periods() (MODEL.md "Budget reallocation", "Over a set of periods")."""
+
+    def setUp(self):
+        self.d = dataset_files.read_csv(synthetic.weekly_mixed())
+        self.data = dataset_models.model_data(self.d)
+        rng = np.random.default_rng(16)
+        self.draws = np.array([goldens_common.theta_near_start(rng, self.data) for _ in range(3)])
+        self.spend = np.asarray(self.d["spend"], dtype=np.float64)
+
+    def over(self, periods, spend=None, **asked) -> dict:
+        return post.reallocate_periods(self.draws, self.data, self.spend if spend is None else spend, periods, **asked)
+
+    def test_every_period_without_history_is_the_whole_data(self):
+        got, whole = self.over(range(self.data.n_times), steps=40), post.reallocate(self.draws, self.data, steps=40)
+        self.assertEqual(got["steps_taken"], whole["steps_taken"])
+        self.assertAlmostEqual(got["budget"], whole["budget"], delta=1e-9 * whole["budget"])
+        np.testing.assert_allclose(got["uplift"]["mean"], whole["uplift"]["mean"], rtol=1e-9)
+        paid = self.data.spend_total > 0.0
+        np.testing.assert_array_equal(got["boundary"][paid], 1.0)
+        self.assertTrue(np.isnan(got["boundary"][~paid]).all())
+
+    def test_the_uplift_is_the_trial_of_the_new_amounts(self):
+        periods = [60, 61, 62, 63, 90]
+        got = self.over(periods, steps=40, budget=1.3 * self.spend[periods].sum())
+        before = got["spend_before"]
+        np.testing.assert_allclose(before, self.spend[periods].sum(axis=0), rtol=1e-12)
+        multipliers = np.divide(got["spend_after"], before, out=np.ones_like(before), where=before > 0.0)
+        trial = post.period_trial(self.draws, self.data, self.spend, periods, multipliers)
+        for key in ("mean", "q05", "q50", "q95"):
+            np.testing.assert_allclose(got["uplift"][key], trial["total"][key], rtol=1e-9)
+        for c in trial["channels"]:
+            self.assertEqual(got["boundary"][c["channel"]], c["boundary"])
+
+    def test_a_channel_without_spend_in_the_set_brings_nothing_and_stays(self):
+        spend = self.spend.copy()
+        spend[20:24, 1] = 0.0
+        got = self.over(range(20, 24), spend, steps=10)
+        self.assertEqual((got["spend_before"][1], got["spend_after"][1], got["steps_taken"][1]), (0.0, 0.0, 0))
+        self.assertEqual((got["contribution_before"]["mean"][1], got["contribution_after"]["mean"][1]), (0.0, 0.0))
+        self.assertTrue(math.isnan(got["boundary"][1]) and math.isnan(got["roi_after"]["mean"][1]))
+        # No channel with spend: nothing to give out.
+        spend[20:24] = 0.0
+        none = self.over(range(20, 24), spend, steps=10)
+        self.assertEqual((none["budget"], none["uplift"]["mean"], none["steps_taken"]), (0.0, 0.0, [0] * self.data.n_channels))
+
+    def test_the_split_is_the_best_of_every_split(self):
+        periods, steps = [60, 61, 62, 63], 12
+        moving = [i for i in range(self.data.n_channels) if self.spend[periods, i].sum() > 0.0]
+        spent = self.spend[periods].sum(axis=0)
+        lower, upper = np.full(len(spent), 0.5), np.full(len(spent), 1.6)
+        got = self.over(periods, steps=steps, lower=lower, upper=upper)
+        step = 0.5 * spent.sum() / steps
+        curves = {
+            i: [np.mean([post._period_draw(t, self.data, i, self.inside(periods), 1.0, [0.5 + k * step / spent[i]])[0][0] for t in self.draws]) if 0.5 * spent[i] + k * step <= 1.6 * spent[i] else -math.inf for k in range(steps + 1)]
+            for i in moving
+        }
+        splits = [ks for ks in itertools.product(range(steps + 1), repeat=len(moving)) if sum(ks) == steps]
+        best = max(splits, key=lambda ks: sum(curves[i][k] for i, k in zip(moving, ks)))
+        self.assertEqual([got["steps_taken"][i] for i in moving], list(best))
+
+    def inside(self, periods) -> np.ndarray:
+        mask = np.zeros(self.data.n_times, dtype=bool)
+        mask[periods] = True
+        return mask
+
+    def test_a_set_it_cannot_use_is_refused(self):
+        for periods in ([], [-1], [self.data.n_times], [4, 5, 4]):
+            with self.assertRaises(ValueError):
+                self.over(periods, steps=1)
+        with self.assertRaises(ValueError):
+            self.over([4], steps=1, budget=-1.0)
 
 
 class ReallocationRefusals(unittest.TestCase):

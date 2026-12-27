@@ -536,3 +536,39 @@ fn metrics_close(
   close(got.mape, number(want.mape), tolerance) &&
   close(got.wmape, number(want.wmape), tolerance)
 }
+
+///|
+/// The model of a dataset of the goldens over sets of periods, the spend of its channels in the
+/// country and its mediators, with the draws of each of its models.
+fn over_periods_case(
+  name : String,
+  draws : Array[Array[FixedArray[Double]]],
+  moved_by : Array[Array[Int32]],
+) -> (@model.Model, Array[FixedArray[Double]], Array[@post.Mediator]) raise {
+  let national = (fixture : String) => {
+    let dataset = @testdata.Dataset::parse(fixture)
+    (@model.Model::National(dataset.fixture_model()), dataset.spend, [])
+  }
+  match name {
+    "weekly_3ch" => national(@testdata.weekly_3ch_fixture)
+    "weekly_mixed" => national(@testdata.weekly_mixed_fixture)
+    "geo_small" => {
+      let geo = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+      (geo.model(), country_spend(geo), [])
+    }
+    _ => {
+      let inputs = @testdata.funnel_inputs(name)
+      let mediators : Array[@post.Mediator] = []
+      for j, channels in moved_by {
+        mediators.push({
+          model: inputs[1 + j].model(),
+          draws: draws[1 + j],
+          moved_by: channels,
+        })
+      }
+      let spend = country_spend(inputs[0])
+      let of_channels = spend[:spend.length() - mediators.length()].to_owned()
+      (inputs[0].model(), of_channels, mediators)
+    }
+  }
+}

@@ -21,12 +21,14 @@ pub suberror ReallocationError {
 ///|
 /// The best spend for a budget and what it is expected to give (MODEL.md "Budget reallocation"):
 /// each channel's spend and contribution before and after, its ROI after (NaN without spend), and
-/// the total contribution before and after and their difference.
+/// the total contribution before and after and their difference. `boundary` is the end of the spend
+/// seen of each channel as in `PeriodCurve`, 1 over the whole data (NaN without spend).
 pub struct Reallocation {
   budget : Double
   spend_before : FixedArray[Double]
   spend_after : FixedArray[Double]
   steps_taken : FixedArray[Int32]
+  boundary : FixedArray[Double]
   contribution_before : Array[Summary]
   contribution_after : Array[Summary]
   roi_after : Array[Summary]
@@ -36,15 +38,58 @@ pub struct Reallocation {
 }
 
 ///|
-/// One path's response curve in every draw, kept in the form a step needs: for a media channel
-/// `beta` and its adstocked variable, but not with a series per geo, which `values` computes again
-/// (too much memory); for a straight line its total (`beta`), the curve being `m total`.
+/// One path's curve in every draw, kept in the form a step needs: for a media channel `beta` and its
+/// adstocked variable, but not with a series per geo, which `add` computes again (too much memory);
+/// for a straight line its value at 1 (`beta`).
 priv struct Curves {
   draws : Array[Draw]
   channel : Int32
   straight : Bool
-  adstocked : Array[Array[FixedArray[Double]]]
+  variable : Variable
+  adstocked : Array[Variable]
   beta : FixedArray[Double]
+}
+
+///|
+/// A channel's series split in what a reallocation multiplies and, over a set of periods, the rest:
+/// None when all of it is multiplied, the media before the KPI too.
+priv struct Variable {
+  moved : Array[FixedArray[Double]]
+  rest : Array[FixedArray[Double]]?
+}
+
+///|
+/// `series`, which start `history` periods before the KPI, for the periods `inside` or all of them.
+fn Variable::new(
+  series : Array[FixedArray[Double]],
+  history : Int32,
+  inside : FixedArray[Bool]?,
+) -> Variable {
+  guard inside is Some(inside) else { return { moved: series, rest: None, } }
+  let kept = (moved : Bool) => {
+    series.map(x => {
+      x.mapi((s, v) => {
+        if (s >= history && inside[s - history]) == moved {
+          v
+        } else {
+          0.0
+        }
+      })
+    })
+  }
+  { moved: kept(true), rest: Some(kept(false)), }
+}
+
+///|
+fn Variable::adstocked(
+  self : Variable,
+  draw : Draw,
+  channel : Int32,
+) -> Variable {
+  {
+    moved: draw.adstocked(channel, self.moved),
+    rest: self.rest.map(rest => draw.adstocked(channel, rest)),
+  }
 }
 
 ///|
@@ -52,25 +97,36 @@ fn Curves::new(
   funnel : Funnel,
   path : Path,
   read : Array[FunnelDraw],
+  inside : FixedArray[Bool]?,
 ) -> Curves {
   let { part, channel, } = path
   let source = funnel.sources[part]
   let draws = read.map(draw => draw.parts[part])
   let straight = source.spec.is_straight(channel)
+  let history = source.spec.history
+  let variable = Variable::new(source.media[channel], history, inside)
   let adstocked = []
   let beta = FixedArray::makei(draws.length(), d => {
     let draw = draws[d]
     if straight {
-      draw.channel_total(channel)
+      guard inside is Some(inside) else { return draw.channel_total(channel) }
+      let w = PeriodScratch::new(inside, history, 1)
+      period_draw(draw, channel, [1.0], w)
+      w.curve[0]
     } else {
-      let a = draw.adstocked(channel)
+      let a = variable.adstocked(draw, channel)
       if source.is_nationwide(channel) {
         adstocked.push(a)
       }
-      draw.beta(channel, a)
+      let whole = if a.rest is None {
+        a.moved
+      } else {
+        draw.adstocked(channel, source.media[channel])
+      }
+      draw.beta(channel, whole)
     }
   })
-  { draws, channel, straight, adstocked, beta, }
+  { draws, channel, straight, variable, adstocked, beta, }
 }
 
 ///|
@@ -90,12 +146,16 @@ fn Curves::add(
     return
   }
   let a = if self.adstocked.is_empty() {
-    draw.adstocked(self.channel)
+    self.variable.adstocked(draw, self.channel)
   } else {
     self.adstocked[d]
   }
   for k, m in multipliers {
-    out[k] += beta * draw.saturated(self.channel, a, m)
+    out[k] += beta *
+      (match a.rest {
+        None => draw.saturated(self.channel, a.moved, m)
+        Some(rest) => draw.saturated_over(self.channel, a.moved, rest, m)
+      })
   }
 }
 
@@ -231,14 +291,70 @@ pub fn reallocate(
   mediators~ : Array[Mediator] = [],
 ) -> Reallocation raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let { spend_total, kpi_value, .. } = funnel.sources[0].spec
+  let { spec, n_times, .. } = funnel.sources[0]
   let c = funnel.n_channels()
-  let spend = FixedArray::makei(c, i => spend_total[i])
-  let n = draws.length()
+  let every = FixedArray::make(n_times, true)
+  let boundary = FixedArray::makei(c, i => {
+    if spec.spend_total[i] > 0.0 {
+      seen_up_to(funnel.sources[0], every, i)
+    } else {
+      @double.not_a_number
+    }
+  })
+  let spend = FixedArray::makei(c, i => spec.spend_total[i])
+  funnel.reallocate(spend, boundary, None, budget, lower, upper, steps)
+}
+
+///|
+/// `reallocate` over the set `periods` alone, the spend outside it as it was (MODEL.md "Budget
+/// reallocation", "Over a set of periods"). `spend` is each channel's in the country, as the data has
+/// it. Raises also `PeriodSet` (-1 for an empty set, else one outside the data or given twice), `SeriesLength`.
+pub fn reallocate_periods(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  spend : Array[FixedArray[Double]],
+  periods : Array[Int32],
+  budget? : Double,
+  lower? : FixedArray[Double],
+  upper? : FixedArray[Double],
+  steps~ : Int32 = REALLOCATION_STEPS,
+  mediators~ : Array[Mediator] = [],
+) -> Reallocation raise {
+  let funnel = Funnel::new(draws, model, mediators)
+  let inside = period_set(funnel.sources[0].n_times, periods, [])
+  let given = FixedArray::make(inside.length(), false)
+  for p in periods {
+    guard !given[p] else { raise PeriodSet(period=p) }
+    given[p] = true
+  }
+  let spent = FixedArray::make(funnel.n_channels(), 0.0)
+  let boundary = FixedArray::make(funnel.n_channels(), @double.not_a_number)
+  for channel in funnel.paid(spend, inside) {
+    spent[channel.0] = channel.1
+    boundary[channel.0] = channel.2
+  }
+  funnel.reallocate(spent, boundary, Some(inside), budget, lower, upper, steps)
+}
+
+///|
+/// The reallocation of the spend `spend` of the channels, in the periods `inside` or the whole data.
+fn Funnel::reallocate(
+  self : Funnel,
+  spend : FixedArray[Double],
+  boundary : FixedArray[Double],
+  inside : FixedArray[Bool]?,
+  budget : Double?,
+  lower : FixedArray[Double]?,
+  upper : FixedArray[Double]?,
+  steps : Int32,
+) -> Reallocation raise {
+  let kpi_value = self.sources[0].spec.kpi_value
+  let c = spend.length()
+  let n = self.draws.length()
   let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
   let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
   check_reallocation(c, lower, upper, budget, steps)
-  let read = funnel.read()
+  let read = self.read()
   let moving = Array::makei(c, i => i).filter(i => spend[i] > 0.0)
   let mut present = 0.0
   for i in moving {
@@ -275,7 +391,9 @@ pub fn reallocate(
     while step > 0.0 && limit < steps && at(i, limit + 1) <= high[i] {
       limit += 1
     }
-    let curves = funnel.paths(i).map(path => Curves::new(funnel, path, read))
+    let curves = self
+      .paths(i)
+      .map(path => Curves::new(self, path, read, inside))
     Some(Climb::new(curves, n, limit, k => at(i, k) / spend[i]))
   })
   for _ in 0..<steps {
@@ -302,16 +420,21 @@ pub fn reallocate(
       0.0
     }
   })
-  let before = Array::makei(c, i => {
-    FixedArray::makei(n, d => read[d].channel_total(i))
+  let at_multiplier = (climb : Climb, m : Double) => {
+    let values = FixedArray::make(n, 0.0)
+    climb.each_draw([m], (d, curve) => values[d] = curve[0])
+    values
+  }
+  let before = climbs.mapi((i, climb) => {
+    match (inside, climb) {
+      (None, _) => FixedArray::makei(n, d => read[d].channel_total(i))
+      (_, Some(climb)) => at_multiplier(climb, 1.0)
+      (_, None) => FixedArray::make(n, 0.0)
+    }
   })
   let after = climbs.mapi((i, climb) => {
     guard climb is Some(climb) else { return before[i] }
-    let values = FixedArray::make(n, 0.0)
-    climb.each_draw([(climb.multiplier)(taken[i])], (d, curve) => {
-      values[d] = curve[0]
-    })
-    values
+    at_multiplier(climb, (climb.multiplier)(taken[i]))
   })
   let roi_after = Array::makei(c, i => {
     returns(after[i], kpi_value, spend_after[i])
@@ -332,6 +455,7 @@ pub fn reallocate(
     spend_before: spend,
     spend_after,
     steps_taken: taken,
+    boundary,
     contribution_before: before.map(summarize),
     contribution_after: after.map(summarize),
     roi_after: roi_after.map(summarize),

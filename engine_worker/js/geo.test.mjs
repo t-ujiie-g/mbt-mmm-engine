@@ -236,7 +236,7 @@ test("the exports after a run refuse a geo model's inputs of the wrong length, a
   assert.throws(() => glue.periodCurves(engine, [T], [1]), { code: "plan" });
   assert.throws(() => glue.periodTrial(engine, [0], new Array(C + 1).fill(1)), { code: "input" });
   writeInput(engine, new Array(2 * C - 1).fill(1));
-  assert.equal(engine.mmm_reallocate(NaN, 10), ERROR_INPUT);
+  assert.equal(engine.mmm_reallocate(NaN, 10, -1), ERROR_INPUT);
   writeInput(engine, new Array(5).fill(0));
   assert.equal(engine.mmm_forecast(1, 0, 0, 0), ERROR_INPUT);
   assert.equal(n, golden.draws[0].length);

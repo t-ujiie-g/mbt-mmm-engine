@@ -95,8 +95,8 @@ test("a report says which periods have a record of the KPI, and totals those", (
 
 test("a report holds the spans, the reallocation and the forecast it is given, a channel a part does not reach left out", () => {
   const spans = [{ span: { name: "2026", first: 1, periods: 2 }, kpi: 55, baseline: s(5), spend: [16, 0], mediators: [{ own: s(2), label: "high" }], channels: [{ contribution: s(11), roi: s(3) }, { contribution: s(17), roi: NONE }] }] as any;
-  const moved = { spendBefore: 21, spendAfter: 20, contributionBefore: s(1), contributionAfter: s(2), roiAfter: s(3) };
-  const reallocation = { budget: 21, uplift: s(1), totalBefore: s(2), totalAfter: s(3), channels: [{ name: "search", ...moved }, { name: "posts", ...moved, roiAfter: NONE }] } as any;
+  const moved = { spendBefore: 21, spendAfter: 20, boundary: 1.23456789, contributionBefore: s(1), contributionAfter: s(2), roiAfter: s(3) };
+  const reallocation = { budget: 21, periods: [0, 2], uplift: s(1), totalBefore: s(2), totalAfter: s(3), channels: [{ name: "search", ...moved }, { name: "posts", ...moved, boundary: NaN, roiAfter: NONE }] } as any;
   const forecast = { expected: [s(1), s(2)], predicted: null, baseline: [s(3), s(4)], contributions: [[s(5), s(6)], [s(7), s(8)]], own: [[s(9), s(10)]], expectedTotal: s(3), predictedTotal: null, uplift: s(1), channelTotals: [s(11), s(15)] } as any;
   const report = toReport({ ...input, spans, reallocation, forecast });
   assert.deepEqual(report.spans, [{
@@ -105,9 +105,13 @@ test("a report holds the spans, the reallocation and the forecast it is given, a
     channels: [{ name: "search", label: "low", spend: 16, contribution: e(11), roi: e(3) }, { name: "posts", label: "medium", spend: 0, contribution: e(17), roi: null }],
   }]);
   const after = { spendBefore: 21, spendAfter: 20, contributionBefore: e(1), contributionAfter: e(2) };
+  const { periods: over, channels: [first] } = report.reallocation!;
+  assert.deepEqual(over, [report.periods[0].start, report.periods[2].start]);
+  assert.ok(Math.abs(first.boundary! - 1.23456789) < 1e-3);
+  assert.equal(toReport({ ...input, reallocation: { ...reallocation, periods: null } }).reallocation!.periods, null);
   assert.deepEqual(report.reallocation, {
-    budget: 21, uplift: e(1), totalBefore: e(2), totalAfter: e(3),
-    channels: [{ name: "search", label: "low", ...after, roiAfter: e(3) }, { name: "posts", label: "medium", ...after, roiAfter: null }],
+    budget: 21, periods: over, uplift: e(1), totalBefore: e(2), totalAfter: e(3),
+    channels: [{ name: "search", label: "low", ...after, boundary: first.boundary, roiAfter: e(3) }, { name: "posts", label: "medium", ...after, boundary: null, roiAfter: null }],
   });
   assert.deepEqual([report.forecast!.expected, report.forecast!.predicted, report.forecast!.uplift], [e(3), null, e(1)]);
   assert.deepEqual(report.forecast!.channels[1], { name: "posts", label: "medium", contribution: e(15) });
@@ -158,6 +162,7 @@ test("a report of what does not belong together is refused", () => {
     [{ spans: [{ ...span, mediators: [] }] as any }, /spans of different/],
     [{ spans: [{ ...span, span: { name: "", first: 2, periods: 2 } }] as any }, /spans of different/],
     [{ reallocation: { channels: [{ name: "posts" }, { name: "search" }] } as any }, /reallocation of different/],
+    [{ reallocation: { periods: [table.starts.length], channels: [{ name: "search" }, { name: "posts" }] } as any }, /reallocation of different periods/],
     [{ forecast: { channelTotals: [s(1)], own: [[]] } as any }, /forecast of different/],
     [{ forecast: { channelTotals: [s(1), s(1)], own: [] } as any }, /forecast of different/],
   ];

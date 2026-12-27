@@ -41,6 +41,7 @@ async function plansOf(engine, model, run, settings) {
     reallocations: [
       await engine.reallocate(model, run),
       await engine.reallocate(model, run, { budget: 1e9, lower: new Array(C).fill(0.5), upper: new Array(C).fill(2), steps: 200 }),
+      await engine.reallocate(model, run, { periods: [4, 5, 6, 30, 31] }),
     ],
     forecasts: [await engine.forecast(model, run, plan), await engine.forecast(model, run, { ...plan, controls: [last(model.controls[0])], noiseSeed: 7 })],
     nextMoves: await engine.nextMoves(model, run, [

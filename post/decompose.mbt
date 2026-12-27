@@ -165,9 +165,13 @@ fn Draw::contribution(self : Draw, channel : Int32) -> FixedArray[Double] {
 }
 
 ///|
-/// The adstocked variable of each series of a media channel in the periods of the KPI.
-fn Draw::adstocked(self : Draw, channel : Int32) -> Array[FixedArray[Double]] {
-  self.source.media[channel].map(x => {
+/// Each series of `variable`, a media channel's, adstocked in the periods of the KPI.
+fn Draw::adstocked(
+  self : Draw,
+  channel : Int32,
+  variable : Array[FixedArray[Double]],
+) -> Array[FixedArray[Double]] {
+  variable.map(x => {
     let a = FixedArray::make(self.source.n_times, 0.0)
     @transform.adstock(x, self.alpha[channel], self.source.spec.max_lag, a)
     a
@@ -186,6 +190,34 @@ fn Draw::saturated(
   let mut sum = 0.0
   for p, weight in self.weights[channel] {
     sum += weight * saturated_sum(a[p], m, self.ec[channel], self.tail)
+  }
+  sum
+}
+
+///|
+/// `sum_t hill(m a[t] + rest[t], ec) - hill(rest[t], ec)` of each series of a media channel, summed
+/// with their weights: what multiplying `a` by `m` adds to `rest` (MODEL.md "Budget reallocation").
+fn Draw::saturated_over(
+  self : Draw,
+  channel : Int32,
+  a : Array[FixedArray[Double]],
+  rest : Array[FixedArray[Double]],
+  m : Double,
+) -> Double {
+  let ec = self.ec[channel]
+  let whole = self.source.n_times - self.tail.length()
+  let mut sum = 0.0
+  for p, weight in self.weights[channel] {
+    let mut added = 0.0
+    for s, reached in a[p] {
+      if reached > 0.0 {
+        let scaled = m * reached
+        let still = rest[p][s] + ec
+        let h = ec * scaled / ((scaled + still) * still)
+        added += if s < whole { h } else { self.tail[s - whole] * h }
+      }
+    }
+    sum += weight * added
   }
   sum
 }
@@ -237,7 +269,7 @@ pub fn Draw::response_curve(
     let total = self.channel_total(channel)
     return FixedArray::makei(multipliers.length(), k => total * multipliers[k])
   }
-  let a = self.adstocked(channel)
+  let a = self.adstocked(channel, self.source.media[channel])
   let beta = self.beta(channel, a)
   FixedArray::makei(multipliers.length(), k => {
     beta * self.saturated(channel, a, multipliers[k])
@@ -271,7 +303,7 @@ fn Draw::curve_slope(self : Draw, channel : Int32) -> Double {
   if self.source.spec.is_straight(channel) {
     return self.channel_total(channel)
   }
-  let series = self.adstocked(channel)
+  let series = self.adstocked(channel, self.source.media[channel])
   let ec = self.ec[channel]
   let mut sum = 0.0
   for p, weight in self.weights[channel] {

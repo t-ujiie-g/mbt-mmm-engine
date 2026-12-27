@@ -660,6 +660,8 @@ export interface ReallocationOptions {
   upper?: number[];
   /** The steps the budget is given out in. */
   steps?: number;
+  /** The periods whose spend is split, each once, from 0: a month, the busy months. The whole data when left out. */
+  periods?: number[];
 }
 
 /** A channel's spend before and after a reallocation, and what each gives. */
@@ -669,6 +671,8 @@ export interface ChannelReallocation {
   spendAfter: number;
   /** The steps of the budget it was given. */
   steps: number;
+  /** `spendAfter / spendBefore` past which a period passes the largest of the data: 1 over the whole data. NaN without spend. */
+  boundary: number;
   contributionBefore: Summary;
   contributionAfter: Summary;
   /** NaN for a channel without spend. */
@@ -679,6 +683,8 @@ export interface ChannelReallocation {
 export interface Reallocation {
   /** The budget used. */
   budget: number;
+  /** The periods asked, which every number is of; null for the whole data. */
+  periods: number[] | null;
   channels: ChannelReallocation[];
   totalBefore: Summary;
   totalAfter: Summary;

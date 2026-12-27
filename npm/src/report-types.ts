@@ -126,12 +126,16 @@ export interface Report {
   }[];
   reallocation: {
     budget: number | null;
+    /** The first day of each period whose spend was split; null for the whole data. */
+    periods: string[] | null;
     uplift: Estimate | null;
     totalBefore: Estimate | null;
     totalAfter: Estimate | null;
     channels: ReportChannel<{
       spendBefore: number | null;
       spendAfter: number | null;
+      /** The new spend over the present one past which the data has not seen it. */
+      boundary: number | null;
       contributionBefore: Estimate | null;
       contributionAfter: Estimate | null;
       roiAfter: Estimate | null;

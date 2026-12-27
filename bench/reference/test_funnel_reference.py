@@ -308,6 +308,25 @@ class Combined(unittest.TestCase):
             np.testing.assert_allclose(got["contribution_after"]["mean"], at(multipliers), rtol=1e-12)
             np.testing.assert_allclose(got["contribution_before"]["mean"], at(np.ones(models.n_channels)), rtol=1e-12)
 
+    def test_a_reallocation_over_periods(self):
+        for dataset, models in all_cases():
+            draws, mediators = draws_of(models, 25, 2)
+            _, spend = country(dataset)
+            asked = (draws, mediators, models, spend)
+            got = funnel.reallocate_periods(*asked, range(20, 30), steps=10)
+            before = got["spend_before"]
+            multipliers = np.divide(got["spend_after"], before, out=np.ones_like(before), where=before > 0.0)
+            trial = funnel.period_trial(*asked, range(20, 30), multipliers)
+            self.assertAlmostEqual(got["uplift"]["mean"], trial["total"]["mean"], delta=1e-9 * abs(got["total_before"]["mean"]))
+            every = funnel.reallocate_periods(*asked, range(models.outcome.n_times), steps=10)
+            whole = funnel.reallocate(draws, mediators, models, steps=10)
+            if models.outcome.history == 0:
+                self.assertEqual(every["steps_taken"], whole["steps_taken"])
+                np.testing.assert_allclose(every["uplift"]["mean"], whole["uplift"]["mean"], rtol=1e-8)
+            else:
+                # The media before the KPI stay, so the periods bring less than the whole did.
+                self.assertTrue(every["total_before"]["mean"] < whole["total_before"]["mean"])
+
     def test_a_forecast_is_that_of_the_outcome_model_given_the_mediators(self):
         horizon = 6
         for dataset, models in all_cases():

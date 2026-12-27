@@ -1,15 +1,18 @@
 // Budget reallocation over the pooled draws (MODEL.md "Budget reallocation").
 
 ///|
-/// Reallocates the budget over the pooled draws (MODEL.md "Budget
-/// reallocation"); `budget` NaN keeps the present total, an empty input the
-/// default bounds. Returns the number of f64s, or a negative `ERROR_*`.
+/// Reallocates the budget over the pooled draws (MODEL.md "Budget reallocation"), over the set of the
+/// first `periods` values of the input, or the whole data when it is -1; `budget` NaN keeps the
+/// present total, no bounds after them the default ones. Returns the number of f64s, or an `ERROR_*`.
 #export_name("mmm_reallocate")
-pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
+pub fn reallocate(budget : Double, steps : Int32, periods : Int32) -> Int32 {
   guard analysis() is Some({ b, draws, mediators, n_channels: c, .. }) else {
     return ERROR_INPUT
   }
-  let bounds = @wasmio.input_f64s()
+  let values = @wasmio.input_f64s()
+  let within = if periods == -1 { 0 } else { periods }
+  guard whole_ints(values, 0, within) is Some(set) else { return ERROR_INPUT }
+  let bounds = values[within:]
   guard bounds.length() == 0 || bounds.length() == 2 * c else {
     return ERROR_INPUT
   }
@@ -21,15 +24,32 @@ pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
       Some(FixedArray::makei(c, i => bounds[c + i])),
     )
   }
-  let found = @post.reallocate(
-    draws,
-    b.model,
-    budget?=if budget.is_nan() { None } else { Some(budget) },
-    lower?,
-    upper?,
-    steps~,
-    mediators~,
-  ) catch {
+  let budget = if budget.is_nan() { None } else { Some(budget) }
+  let found = try {
+    if periods == -1 {
+      @post.reallocate(
+        draws,
+        b.model,
+        budget?,
+        lower?,
+        upper?,
+        steps~,
+        mediators~,
+      )
+    } else {
+      @post.reallocate_periods(
+        draws,
+        b.model,
+        b.spend,
+        set,
+        budget?,
+        lower?,
+        upper?,
+        steps~,
+        mediators~,
+      )
+    }
+  } catch {
     error => return plan_error_code(error)
   }
   let out = [found.budget]
@@ -38,6 +58,7 @@ pub fn reallocate(budget : Double, steps : Int32) -> Int32 {
   for taken in found.steps_taken {
     out.push(taken.to_double())
   }
+  push_all(out, found.boundary)
   for
     summaries in [
       found.contribution_before,
