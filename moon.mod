@@ -1,6 +1,6 @@
 name = "t-ujiie-g/mbtmmm_engine"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 
