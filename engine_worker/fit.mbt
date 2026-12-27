@@ -100,10 +100,10 @@ fn Built::happened(
 /// then of the model of each mediator kept. Returns `horizon`, or a negative `ERROR_*`.
 #export_name("mmm_held_out")
 pub fn held_out(horizon : Int32) -> Int32 {
-  guard analysis() is Some({ b, draws, mediators, n_channels: c, .. }) &&
-    horizon >= 1 else {
+  guard analysis() is Some(run) && horizon >= 1 && run.plan_fits(horizon) else {
     return ERROR_INPUT
   }
+  let { b, draws, mediators, n_channels: c, .. } = run
   let values = @wasmio.input_f64s()
   let models = [(b, c), ..kept.map(m => (m.run.built, m.moved_by.length()))]
   let lengths = models.map(m => m.0.happened_length(m.1, horizon))

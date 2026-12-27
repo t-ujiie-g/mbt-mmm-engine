@@ -13,6 +13,8 @@ pub const EVENT_PACE_DAYS : Int32 = 56
 
 pub const HOLDOUT_DIVISOR : Int32 = 10
 
+pub const MAX_REALLOCATION_STEPS : Int32 = 100_000
+
 pub const NEXT_MOVE_REPLICATIONS : Int32 = 30
 
 pub const REALLOCATION_RANGE : Double = 0.3

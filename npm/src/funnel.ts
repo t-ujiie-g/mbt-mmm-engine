@@ -6,7 +6,7 @@ import { NATIONAL_ONLY } from "./names.ts";
 import type { AnyModel, GeoModelChannel, GeoModelMediator, GeoSeries } from "./types.ts";
 
 /** The models of a run: the outcome model, and each mediator's with the channel of the outcome model each of its own is. */
-export interface FunnelModels {
+interface FunnelModels {
   outcome: glue.ModelValues;
   mediators: { model: glue.ModelValues; movedBy: number[] }[];
 }

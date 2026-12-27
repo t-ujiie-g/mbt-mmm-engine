@@ -5,8 +5,8 @@ import { test } from "node:test";
 import { WEEKS_PER_YEAR, camelKeys, loadDataset, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { call, readOutput } from "./host.mjs";
-import { benchEngine, build, buildDescribed, describedOf, engine } from "./testing.mjs";
+import { readOutput } from "./host.mjs";
+import { benchEngine, build, buildDescribed, call, describedOf, engine } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 

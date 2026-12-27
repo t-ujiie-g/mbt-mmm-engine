@@ -7,6 +7,7 @@ From files or JSON rows to the table a model is made of. A **source** is one num
 - [Roles](#roles)
 - [Channels](#channels)
 - [Controls and declared periods](#controls-and-declared-periods)
+- [Gaps in the sales](#gaps-in-the-sales)
 - [Long files](#long-files)
 - [What to check in the table](#what-to-check-in-the-table)
 - [Regions](#regions)

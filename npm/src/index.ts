@@ -5,7 +5,7 @@ import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { lowest } from "./layers.ts";
-import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
+import { drawsOf, labelledSpan, labelsOf, plain, planMessage, resultsOf, type SpanFound } from "./model.ts";
 import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
 import { bytesOfRows } from "./rows.ts";
@@ -385,12 +385,13 @@ export class Engine {
    * span"), each channel with its label in the run.
    */
   async spans(model: AnyModel, run: RunDraws & Pick<Run, "results">, spans: Span[]): Promise<SpanResults[]> {
+    const results = resultsOf(model, run);
     const found: SpanFound[] = await this.#call("spans", {
       model: plain(model),
       ...drawsOf(run),
       spans: spans.map((s) => ({ first: s.first, periods: s.periods })),
     });
-    return found.map((f, k) => labelledSpan(spans[k], f, run.results));
+    return found.map((f, k) => labelledSpan(spans[k], f, results));
   }
 
   /**
@@ -399,13 +400,13 @@ export class Engine {
    * sets changed at once are one call with both, never two curves added.
    */
   async periodCurves(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodCurve[]> {
+    const labels = labelsOf(model, run);
     const found: Omit<PeriodCurve, "label">[] = await this.#call("periodCurves", {
       model: plain(model),
       ...drawsOf(run),
       periods: [...periods],
       multipliers: [...multipliers],
     });
-    const labels = labelsOf(run);
     return found.map((c) => ({ ...c, label: labels[c.channel] }));
   }
 
@@ -415,13 +416,13 @@ export class Engine {
    * (MODEL.md "Response curves over periods", "Totals"). Each set stands by itself.
    */
   async periodTotals(model: AnyModel, run: RunDraws & Pick<Run, "results">, sets: number[][], multipliers: number[]): Promise<PeriodTotals[]> {
+    const labels = labelsOf(model, run);
     const found: Omit<PeriodTotals, "label">[] = await this.#call("periodTotals", {
       model: plain(model),
       ...drawsOf(run),
       sets: sets.map((periods) => [...periods]),
       multipliers: [...multipliers],
     });
-    const labels = labelsOf(run);
     return found.map((f) => ({ ...f, label: lowest(f.channels.map((c) => labels[c])) }));
   }
 
@@ -431,13 +432,13 @@ export class Engine {
    * over periods", "Trying amounts").
    */
   async periodTrial(model: AnyModel, run: RunDraws & Pick<Run, "results">, periods: number[], multipliers: number[]): Promise<PeriodTrial> {
+    const labels = labelsOf(model, run);
     const found: Omit<PeriodTrial, "channels"> & { channels: Omit<PeriodTrial["channels"][number], "label">[] } = await this.#call("periodTrial", {
       model: plain(model),
       ...drawsOf(run),
       periods: [...periods],
       multipliers: [...multipliers],
     });
-    const labels = labelsOf(run);
     return { ...found, channels: found.channels.map((c) => ({ ...c, label: labels[c.channel] })) };
   }
 

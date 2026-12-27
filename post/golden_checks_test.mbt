@@ -538,6 +538,26 @@ fn metrics_close(
 }
 
 ///|
+/// The mediators of a full funnel of the goldens: `inputs` and `draws` are those of the outcome
+/// model, then of each mediator's, whose channels are the outcome model's `moved_by`.
+fn mediators_of(
+  inputs : Array[@testdata.GeoDataset],
+  draws : Array[Array[FixedArray[Double]]],
+  moved_by : Array[Array[Int32]],
+  config? : @model.Config,
+) -> Array[@post.Mediator] raise {
+  let mediators = []
+  for j, channels in moved_by {
+    mediators.push(@post.Mediator::{
+      model: inputs[1 + j].model(config?),
+      draws: draws[1 + j],
+      moved_by: channels,
+    })
+  }
+  mediators
+}
+
+///|
 /// The model of a dataset of the goldens over sets of periods, the spend of its channels in the
 /// country and its mediators, with the draws of each of its models.
 fn over_periods_case(
@@ -558,14 +578,7 @@ fn over_periods_case(
     }
     _ => {
       let inputs = @testdata.funnel_inputs(name)
-      let mediators : Array[@post.Mediator] = []
-      for j, channels in moved_by {
-        mediators.push({
-          model: inputs[1 + j].model(),
-          draws: draws[1 + j],
-          moved_by: channels,
-        })
-      }
+      let mediators = mediators_of(inputs, draws, moved_by)
       let spend = country_spend(inputs[0])
       let of_channels = spend[:spend.length() - mediators.length()].to_owned()
       (inputs[0].model(), of_channels, mediators)

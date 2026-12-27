@@ -142,6 +142,12 @@ export function withHistory(name) {
   };
 }
 
+// Calls the export `name` with `args` after writing `input`, and returns its output.
+export function call(e, name, input, ...args) {
+  writeInput(e, input);
+  return readOutput(e, e[name](...args));
+}
+
 export const encode = (s) => new TextEncoder().encode(s);
 
 // Reads `textOf` as CSV; returns the six numbers of mmm_read_csv, or throws on a refusal.

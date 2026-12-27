@@ -68,7 +68,7 @@ pub(all) struct MediatorSpec {
 }
 
 ///|
-/// A period entered on a screen: a name and ranges of days, first and last included.
+/// A declared period: a name and ranges of days, first and last included.
 pub(all) struct Interval {
   name : String
   ranges : Array[(Int32, Int32)]
@@ -133,7 +133,7 @@ pub struct PreparedChannel {
 }
 
 ///|
-/// A control of the prepared table: a source, or a period entered on a screen.
+/// A control of the prepared table: a source, or a declared period.
 pub struct PreparedControl {
   name : String
   values : Array[Double]

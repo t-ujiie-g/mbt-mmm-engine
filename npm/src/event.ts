@@ -1,5 +1,6 @@
 // The evaluation of an event (MODEL.md "Evaluation of an event"): a model fitted on the days before
 // the event and on those before each check window, each read on the days that follow it.
+import { CancelledError } from "./client.ts";
 import { GeoModelError, isFullyRecorded, isGeoModel } from "./geo.ts";
 import { LIMITS } from "./limits.ts";
 import { drawsOf, plain, planMessage, sliceModel } from "./model.ts";
@@ -7,7 +8,7 @@ import { EVENT_CHECK_SAMPLER, isWhole } from "./settings.ts";
 import type { DayRange, EventEvaluation, EventOptions, EventSegment, Model, Run, SampleOptions, Summary } from "./types.ts";
 
 /** What evaluating an event needs of the engine: calls to its main worker, and runs of the sampler. */
-export interface EventEngine {
+interface EventEngine {
   call<T>(op: string, args: object): Promise<T>;
   sample(model: Model, options: SampleOptions): Promise<Run>;
 }
@@ -134,6 +135,8 @@ export async function evaluateEvent(engine: EventEngine, { mediators: _, ...mode
     checks: checks.map((c) => c.multiplier),
     kpiLike: kpiLike.length > 0,
   });
+  // The reads after the last run do not end on the signal.
+  if (options.signal?.aborted) throw new CancelledError("mbt-mmm: the evaluation was cancelled");
   return {
     daysFitted: first,
     pace: window.pace,

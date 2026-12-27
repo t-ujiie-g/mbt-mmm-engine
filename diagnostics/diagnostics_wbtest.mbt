@@ -31,7 +31,9 @@ test "rhat_plain of two shifted chains" {
 
 ///|
 test "autocovariance divides every lag by the length" {
-  assert_eq(autocovariance([1.0, 2.0, 3.0, 6.0]), [3.5, 0.5, -0.75, -1.5])
+  let centred : FixedArray[Double] = [-2.0, -1.0, 0.0, 3.0]
+  let lags = Array::makei(4, lag => autocovariance(centred, lag))
+  assert_eq(lags, [3.5, 0.5, -0.75, -1.5])
 }
 
 ///|

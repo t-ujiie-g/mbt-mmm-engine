@@ -4,8 +4,6 @@ package "t-ujiie-g/mbtmmm_engine/transform"
 // Values
 pub const NO_WEEKDAY : Int32 = -1
 
-pub const WEEKDAYS : Int32 = 7
-
 pub fn adstock(FixedArray[Double], Double, Int32, FixedArray[Double]) -> Unit
 
 pub fn adstock_with_dalpha(FixedArray[Double], Double, Int32, FixedArray[Double], FixedArray[Double]) -> Unit

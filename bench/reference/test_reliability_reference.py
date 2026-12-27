@@ -318,7 +318,7 @@ class Reliability(unittest.TestCase):
         self.assertEqual(reliability.label("high", ["divergent_transitions"]), "medium")
         self.assertEqual(reliability.label("high", ["many_divergent_transitions"]), "low")
         self.assertEqual(reliability.label("high", ["seasonal_overlap"]), "low")
-        self.assertEqual([reliability.daily_flags(w) for w in (-1, 0, 6)], [[], ["daily_carryover"], ["daily_carryover"]])
+        self.assertEqual([reliability.daily_flags(p) for p in (12.0, 365.25 / 7.0, 53.0, 260.0, 365.25)], [[], [], [], ["daily_carryover"], ["daily_carryover"]])
         self.assertEqual(reliability.label("high", ["daily_carryover"]), "low")
         self.assertEqual(reliability.label("high", ["season_unchecked"]), "low")
         self.assertEqual(reliability.label("high", ["small_effect"]), "low")

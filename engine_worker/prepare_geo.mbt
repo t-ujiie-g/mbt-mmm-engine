@@ -62,11 +62,6 @@ fn read_geo_column(r : @wasmio.Reader) -> Array[String]?? {
 }
 
 ///|
-fn read_strings(r : @wasmio.Reader) -> Array[String] {
-  Array::makei(r.count(4), _ => r.string())
-}
-
-///|
 /// The packed project of `mmm_prepare_geo`, or None when the packing is malformed.
 fn read_geo_spec(r : @wasmio.Reader) -> @table.GeoSpec? {
   guard read_spec(r) is Some(spec) else { return None }
@@ -88,7 +83,7 @@ fn read_geo_spec(r : @wasmio.Reader) -> @table.GeoSpec? {
 ///|
 /// Makes the table of the packed project of the input, whose files have a `geo`
 /// column, and writes it packed. Returns the number of bytes, `ERROR_PREPARE`,
-/// or `ERROR_INPUT` for a malformed input.
+/// `ERROR_INPUT` for a malformed input, or `ERROR_OUTPUT` for a table too large.
 #export_name("mmm_prepare_geo")
 pub fn prepare_geo() -> Int32 {
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
@@ -96,6 +91,7 @@ pub fn prepare_geo() -> Int32 {
   let prepared = @table.prepare_geo(spec, max_geos=@model.MAX_GEOS) catch {
     error => return refused_prepare(error)
   }
+  guard output_fits(prepared.table) else { return ERROR_OUTPUT }
   let w = @wasmio.Writer::new()
   write_strings(w, prepared.geos)
   w.f64s(prepared.population)

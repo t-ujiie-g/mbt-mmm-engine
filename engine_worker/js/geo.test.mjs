@@ -5,8 +5,8 @@ import { test } from "node:test";
 import { WEEKS_PER_YEAR, loadDataset, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { call, writeInput } from "./host.mjs";
-import { C, FIXTURE, T, benchEngine, closeSummary, dataset, engine, geoSmall, nationalSeries, snake, within, withHistory } from "./testing.mjs";
+import { writeInput } from "./host.mjs";
+import { C, FIXTURE, T, benchEngine, call, closeSummary, dataset, engine, geoSmall, nationalSeries, snake, withHistory, within } from "./testing.mjs";
 
 const { input: ERROR_INPUT, data: ERROR_DATA } = ERRORS;
 

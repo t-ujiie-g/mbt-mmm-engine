@@ -11,7 +11,6 @@ from diagnostics_reference import ess_bulk, rhat
 from geo_reference import GeoData
 from model_reference import ModelData
 from num_reference import is_constant, sigmoid, sum_from_first, trigamma
-from transform_reference import NO_WEEKDAY
 
 
 # The thresholds of MODEL.md "Reliability labels", provisional until tuned on real data.
@@ -37,6 +36,8 @@ CHANNEL_SEASON_SHARE = 0.6
 SEASON_CORRELATION = 0.4
 # The median contribution share below which an effect is too small to read.
 MIN_EFFECT_SHARE = 0.02
+# A model with more periods in a year than this is finer than weeks.
+MAX_WEEKS_IN_YEAR = 53.0
 # Correlation with the KPI from which a control is mostly the KPI again.
 KPI_LIKE_CORRELATION = 0.95
 # Correlation of the effect draws of two media of a group below which they trade off (MODEL.md
@@ -391,9 +392,9 @@ def mediator_flags(kpi, mediators) -> list[str]:
     return ["kpi_like_mediator"] if kpi_like_controls(kpi, mediators) else []
 
 
-def daily_flags(first_weekday: int) -> list[str]:
-    """`daily_carryover`, which every channel takes, for a baseline with weekday columns."""
-    return ["daily_carryover"] if first_weekday != NO_WEEKDAY else []
+def daily_flags(periods_per_year: float) -> list[str]:
+    """`daily_carryover`, which every channel takes, for periods finer than weeks."""
+    return ["daily_carryover"] if periods_per_year > MAX_WEEKS_IN_YEAR else []
 
 
 def own_flags(own_median: float) -> list[str]:

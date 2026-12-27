@@ -8,9 +8,13 @@ pub const REALLOCATION_RANGE : Double = 0.3
 pub const REALLOCATION_STEPS : Int32 = 1000
 
 ///|
+/// The most steps `reallocate` takes: each reads a curve in every draw.
+pub const MAX_REALLOCATION_STEPS : Int32 = 100_000
+
+///|
 /// What `reallocate` cannot use (MODEL.md "Budget reallocation"): bounds that do not have one
 /// value per channel, a channel's bounds that are not `0 <= lower <= upper` and finite, a budget
-/// that is not finite or is below 0, fewer than one step.
+/// that is not finite or is below 0, steps that are not from 1 to `MAX_REALLOCATION_STEPS`.
 pub suberror ReallocationError {
   BoundsLength(expected~ : Int32, got~ : Int32)
   Bounds(channel~ : Int32)
@@ -19,10 +23,9 @@ pub suberror ReallocationError {
 }
 
 ///|
-/// The best spend for a budget and what it is expected to give (MODEL.md "Budget reallocation"):
-/// each channel's spend and contribution before and after, its ROI after (NaN without spend), and
-/// the total contribution before and after and their difference. `boundary` is the end of the spend
-/// seen of each channel as in `PeriodCurve`, 1 over the whole data (NaN without spend).
+/// The best spend for a budget and what it is expected to give (MODEL.md "Budget reallocation"), per
+/// channel and in total. `boundary` is the end of the spend seen as in `PeriodCurve`, 1 over the
+/// whole data. `boundary` and `roi_after` are NaN without spend.
 pub struct Reallocation {
   budget : Double
   spend_before : FixedArray[Double]
@@ -105,12 +108,12 @@ fn Curves::new(
   let straight = source.spec.is_straight(channel)
   let history = source.spec.history
   let variable = Variable::new(source.media[channel], history, inside)
+  let scratch = inside.map(inside => PeriodScratch::new(inside, history, 1))
   let adstocked = []
   let beta = FixedArray::makei(draws.length(), d => {
     let draw = draws[d]
     if straight {
-      guard inside is Some(inside) else { return draw.channel_total(channel) }
-      let w = PeriodScratch::new(inside, history, 1)
+      guard scratch is Some(w) else { return draw.channel_total(channel) }
       period_draw(draw, channel, [1.0], w)
       w.curve[0]
     } else {
@@ -274,13 +277,15 @@ fn check_reallocation(
   if budget is Some(value) && !(value.is_finite() && value >= 0.0) {
     raise Budget
   }
-  guard steps >= 1 else { raise Steps(steps~) }
+  guard steps >= 1 && steps <= MAX_REALLOCATION_STEPS else {
+    raise Steps(steps~)
+  }
 }
 
 ///|
 /// The spend per channel that gives the most KPI for a `budget` (the present total by default), each
 /// within `lower` to `upper` times its present spend scaled to it, in `steps` steps (MODEL.md
-/// "Budget reallocation"). Raises `ReallocationError`, `ParamsError`, `FunnelError`.
+/// "Budget reallocation"). Raises `ReallocationError`, `ParamsError`, `FunnelError` and `NoDraws`.
 pub fn reallocate(
   draws : Array[FixedArray[Double]],
   model : @model.Model,
@@ -291,12 +296,11 @@ pub fn reallocate(
   mediators~ : Array[Mediator] = [],
 ) -> Reallocation raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let { spec, n_times, .. } = funnel.sources[0]
+  let { spec, .. } = funnel.sources[0]
   let c = funnel.n_channels()
-  let every = FixedArray::make(n_times, true)
   let boundary = FixedArray::makei(c, i => {
     if spec.spend_total[i] > 0.0 {
-      seen_up_to(funnel.sources[0], every, i)
+      1.0
     } else {
       @double.not_a_number
     }
@@ -354,6 +358,7 @@ fn Funnel::reallocate(
   let lower = lower.unwrap_or(FixedArray::make(c, 1.0 - REALLOCATION_RANGE))
   let upper = upper.unwrap_or(FixedArray::make(c, 1.0 + REALLOCATION_RANGE))
   check_reallocation(c, lower, upper, budget, steps)
+  guard n > 0 else { raise NoDraws }
   let read = self.read()
   let moving = Array::makei(c, i => i).filter(i => spend[i] > 0.0)
   let mut present = 0.0

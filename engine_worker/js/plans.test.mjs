@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { camelKeys, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { call, readOutput, writeInput } from "./host.mjs";
-import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, pool, within } from "./testing.mjs";
+import { readOutput, writeInput } from "./host.mjs";
+import { C, T, buildDescribed, call, closeSummary, dataset, describedOf, engine, pool, within } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 

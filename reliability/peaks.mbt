@@ -20,6 +20,13 @@ pub struct PeakRun {
 }
 
 ///|
+/// How far the running median of a KPI of `p` periods a year reaches to each side: half of a quarter.
+fn half_window(p : Int32) -> Int32 {
+  let quarter = (p / 4) | 1
+  (if quarter > 3 { quarter } else { 3 }) / 2
+}
+
+///|
 /// The median of `y` over the periods `known` among `t - h` to `t + h`, at
 /// every `t` of `known`, which is in order.
 fn running_median(
@@ -52,11 +59,9 @@ pub fn recurring_peaks(
   let t = kpi.length()
   let p = periods_in_year(periods_per_year)
   guard p >= 1 && t >= 2 * p else { return [] }
-  let quarter = (p / 4) | 1
-  let w = if quarter > 3 { quarter } else { 3 }
   let known = recorded_periods(recorded, t)
   guard !known.is_empty() else { return [] }
-  let m = running_median(kpi, w / 2, known)
+  let m = running_median(kpi, half_window(p), known)
   let rise = FixedArray::makei(known.length(), k => kpi[known[k]] - m[k])
   let centre = @num.median(rise)
   let spread = MAD_SCALE * @num.median(rise.map(r => (r - centre).abs()))

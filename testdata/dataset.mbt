@@ -169,12 +169,22 @@ pub fn Dataset::head(self : Dataset, n : Int32) -> Dataset {
     controls: self.controls.map(first),
     media: self.media.map(first),
     frequency: self.frequency.map(first),
-    recorded: if self.recorded.is_empty() {
-      []
-    } else {
-      FixedArray::makei(n, t => self.recorded[t])
-    },
+    recorded: recorded_until(self.recorded, n),
   }
+}
+
+///|
+/// Which of the first `n` periods have a record; empty when all have one.
+fn recorded_until(recorded : FixedArray[Bool], n : Int32) -> FixedArray[Bool] {
+  let kept = if recorded.is_empty() { 0 } else { n }
+  FixedArray::makei(kept, t => recorded[t])
+}
+
+///|
+/// Which of the periods from `n` on have a record; empty when all have one.
+fn recorded_after(recorded : FixedArray[Bool], n : Int32) -> FixedArray[Bool] {
+  let kept = if recorded.is_empty() { 0 } else { recorded.length() - n }
+  FixedArray::makei(kept, t => recorded[n + t])
 }
 
 ///|
@@ -207,6 +217,7 @@ pub fn Dataset::with_history(self : Dataset, n : Int32) -> Dataset {
     kpi: later(self.kpi),
     spend: self.spend.map(later),
     controls: self.controls.map(later),
+    recorded: recorded_after(self.recorded, n),
     specs: if self.specs.is_empty() {
       self.spend.map(_ => Json::null())
     } else {

@@ -74,7 +74,6 @@ fn build_error_code(error : Error) -> Int32 {
     | @model.MixedChannel(..) => ERROR_CHANNEL
     @transform.ConstantKpi | @transform.NoSpend => ERROR_SCALE
     @model.NationalPerCapita(..) => ERROR_NATIONAL_PER_CAPITA
-    @model.GeoCount(_) | @model.PerCapitaCount(..) => ERROR_INPUT
     _ => ERROR_INPUT
   }
 }

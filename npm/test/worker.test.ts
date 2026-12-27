@@ -93,6 +93,9 @@ test("a holdout leaves out the periods from a recorded one, and its fit is recor
   assert.ok(want.fitted.every((v: number, h: number) => Math.abs(value.fitted[h] - v) <= 1e-9 * Math.abs(v)));
   assert.ok(Math.abs(value.metrics.wmape - want.metrics.wmape) <= 1e-9);
   assert.equal(value.metrics.mapeExcluded, want.metrics.mape_excluded);
+  // A holdout of a model of other periods.
+  const { error } = await call("holdoutFit", { model, holdout: { ...holdout, length: holdout.length - 1 }, chains: [], mediators: [] });
+  assert.equal(error.name, "RangeError");
   // Without a record in the periods left there is no model to compare.
   assert.equal((await call("holdout", { model: { ...model, recorded: recorded.map((_: boolean, t: number) => t === recorded.length - 1) } })).value, null);
 });

@@ -128,8 +128,8 @@ pub(all) enum ScaleFrom {
 
 ///|
 /// What a chain can be told (MODEL.md "Sampler"): warm-up transitions, target
-/// acceptance in (0, 1), the most doublings (1 to `MAX_DEPTH_LIMIT`) and what
-/// the scale is estimated from.
+/// acceptance in (0, 1), which is not checked, the most doublings (1 to
+/// `MAX_DEPTH_LIMIT`) and what the scale is estimated from.
 pub(all) struct Settings {
   warmup : Int32
   target_accept : Double

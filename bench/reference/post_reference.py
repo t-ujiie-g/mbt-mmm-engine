@@ -382,6 +382,7 @@ def pooled_roi(draws: np.ndarray, data: ModelData, members) -> dict:
 # default, as a share of its present spend, and the steps the budget is given out in.
 REALLOCATION_RANGE = 0.3
 REALLOCATION_STEPS = 1000
+MAX_REALLOCATION_STEPS = 100_000
 
 
 class _Curves:
@@ -454,8 +455,10 @@ def reallocate(
             raise ValueError(f"the bounds of channel {i} are not 0 <= lower <= upper, finite")
     if budget is not None and not (math.isfinite(budget) and budget >= 0.0):
         raise ValueError("the budget is not a finite number at or above 0")
-    if steps < 1:
-        raise ValueError("there must be at least one step")
+    if not 1 <= steps <= MAX_REALLOCATION_STEPS:
+        raise ValueError(f"the steps are not from 1 to {MAX_REALLOCATION_STEPS}")
+    if len(draws) == 0:
+        raise ValueError("there are no draws")
     moving = [i for i in range(c) if spend[i] > 0.0]
     present = 0.0
     for i in moving:

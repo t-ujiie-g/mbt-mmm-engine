@@ -5,17 +5,32 @@
 // The most bytes `mmm_input` makes room for (`MAX_INPUT_BYTES` of wasmio/memory.mbt).
 export const MAX_INPUT_BYTES = 256 * 1024 * 1024;
 
+export const MAX_I32 = 2 ** 31 - 1;
+
+const encoder = new TextEncoder();
+// A string can start with a byte-order mark, which is kept as a character.
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 // Instantiates the engine from its bytes. It imports nothing.
 export async function instantiate(bytes) {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   return instance.exports;
 }
 
-// Writes `values` (numbers) as the input of the next export.
+// Writes `values` as the input of the next export. What is not a number, a null or text, is written
+// as NaN, which the engine refuses: a copy of the array as it is would make a null a 0.
 export function writeInput(engine, values) {
   const addr = engine.mmm_input(values.length * 8);
   if (addr < 0) throw new Error(`the engine refused an input of ${values.length} numbers`);
-  new Float64Array(engine.memory.buffer, addr, values.length).set(values);
+  const input = new Float64Array(engine.memory.buffer, addr, values.length);
+  if (ArrayBuffer.isView(values)) input.set(values);
+  else for (let i = 0; i < values.length; i++) input[i] = typeof values[i] === "number" ? values[i] : NaN;
+}
+
+// `value` as it is when it is a whole number an i32 holds: any other would reach the engine as one.
+export function whole(value, name) {
+  if (!Number.isInteger(value) || Math.abs(value) > MAX_I32) throw new RangeError(`engine: ${name} is ${value}, not a whole number`);
+  return value;
 }
 
 // Reads the output of the last export, which returned `count`: a copy of `count` f64s. A
@@ -23,12 +38,6 @@ export function writeInput(engine, values) {
 export function readOutput(engine, count) {
   if (count < 0) throw new Error(`the engine answered with error ${count}`);
   return new Float64Array(engine.memory.buffer, engine.mmm_output(), count).slice();
-}
-
-// Calls `name` with `args` after writing `input`, and returns its output.
-export function call(engine, name, input, ...args) {
-  writeInput(engine, input);
-  return readOutput(engine, engine[name](...args));
 }
 
 // Reads the output of the last export as bytes: a copy of `count` bytes. A negative count is an
@@ -88,7 +97,7 @@ export class Packer {
     return this;
   }
   string(s) {
-    const bytes = new TextEncoder().encode(s);
+    const bytes = encoder.encode(s);
     this.i32(bytes.length);
     const at = this.#take(bytes.length);
     this.#bytes.set(bytes, at);
@@ -148,8 +157,7 @@ export class Unpacker {
     const n = this.i32();
     const bytes = new Uint8Array(this.#view.buffer, this.#view.byteOffset + this.#at, n);
     this.#at += n;
-    // A string can start with a byte-order mark, which is kept as a character.
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return decoder.decode(bytes);
   }
   list(item) {
     return Array.from({ length: this.i32() }, () => item(this));

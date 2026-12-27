@@ -3,6 +3,7 @@
 What a run says about spend that has not happened. Everything here reads the draws of a run with its model, without sampling again, but for the evaluation of an event.
 
 - [Trying amounts](#trying-amounts)
+- [The return of a month](#the-return-of-a-month)
 - [Splitting a budget](#splitting-a-budget)
 - [A forecast](#a-forecast)
 - [The next experiment](#the-next-experiment)

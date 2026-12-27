@@ -230,6 +230,6 @@ pub fn split_values(column : Int32) -> Int32 {
   }
   let w = @wasmio.Writer::new()
   write_strings(w, names)
-  w.f64s(FixedArray::from_array(totals))
+  w.f64s(totals)
   written_bytes(w.to_bytes())
 }

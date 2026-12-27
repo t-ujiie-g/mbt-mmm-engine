@@ -51,7 +51,7 @@ test "every period but a Monday has exactly one weekday" {
 test "no weekday columns without a first weekday" {
   assert_eq(@transform.weekday_design(10, @transform.NO_WEEKDAY).length(), 0)
   assert_eq(@transform.weekday_columns(@transform.NO_WEEKDAY), 0)
-  assert_eq(@transform.weekday_columns(0), @transform.WEEKDAYS - 1)
+  assert_eq(@transform.weekday_columns(0), 6)
 }
 
 ///|

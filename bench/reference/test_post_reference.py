@@ -238,10 +238,13 @@ class ReallocationRefusals(unittest.TestCase):
             {"budget": math.inf},
             {"budget": -1.0},
             {"steps": 0},
+            {"steps": post.MAX_REALLOCATION_STEPS + 1},
         ]
         for kwargs in bad:
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}), self.assertRaises(ValueError):
                 post.reallocate(draws, data, **kwargs)
+        with self.assertRaises(ValueError):
+            post.reallocate(draws[:0], data)
         post.reallocate(draws, data, lower=0.0 * ones, upper=ones, steps=1)
 
 

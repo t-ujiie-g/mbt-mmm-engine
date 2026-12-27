@@ -6,8 +6,8 @@ import { WEEKS_PER_YEAR, camelKeys, readGolden } from "../../bench/lib/harness.m
 import { LIMITS } from "../../npm/src/limits.ts";
 import { ERRORS, PRIOR_KEYS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { MAX_INPUT_BYTES, call, writeInput } from "./host.mjs";
-import { C, FIXTURE, T, build, dataset, describedOf, engine, pool, within, zeros } from "./testing.mjs";
+import { MAX_INPUT_BYTES, writeInput } from "./host.mjs";
+import { C, FIXTURE, T, build, call, dataset, describedOf, engine, pool, within, zeros } from "./testing.mjs";
 
 const { input: ERROR_INPUT, data: ERROR_DATA, channel: ERROR_CHANNEL, scale: ERROR_SCALE, knots: ERROR_KNOTS } = ERRORS;
 
@@ -270,6 +270,7 @@ test("a year, a baseline or a plan too long to compute is refused, not trapped o
   for (const horizon of [2e9, 2 ** 31 - 1]) {
     writeInput(engine, []);
     assert.equal(engine.mmm_forecast(horizon, 0, 0, 0), ERROR_INPUT);
+    assert.equal(engine.mmm_held_out(horizon), ERROR_INPUT);
     assert.equal(engine.mmm_next_move(horizon, 0, 0), ERROR_INPUT);
     writeInput(engine, [0, 1]);
     assert.equal(engine.mmm_event_effect(horizon, 1, 0, 0), ERROR_INPUT);
@@ -292,6 +293,48 @@ test("what the glue fills in for a model that does not say is the engine's defau
   const [{ contribution, roi }] = glue.summarise(engine, [{ draws: mode, divergent: 0 }], [1], T, 1).channels;
   const spend = dataset.spend[0].reduce((a, b) => a + b, 0);
   assert.ok(within(roi.mean, contribution.mean / spend, 1e-12));
+});
+
+test("a series of another length than the KPI is refused, though the lengths make up for each other", () => {
+  const [spend, control] = [dataset.spend[0], dataset.kpi];
+  const channel = { variable: "media", effect: "roi", spend, media: spend, frequency: null };
+  const buildWith = (changed, controls = [control]) => glue.build(engine, { kpi: dataset.kpi, controls, channels: [{ ...channel, ...changed }], periodsPerYear: WEEKS_PER_YEAR });
+  assert.ok(buildWith({}) > 0);
+  assert.throws(() => buildWith({ spend: [...spend, 1], media: spend.slice(1) }), RangeError);
+  assert.throws(() => buildWith({}, [control.slice(1)]), RangeError);
+});
+
+test("a value that is not a number is refused as one that is not known, never read as 0", () => {
+  const spend = dataset.spend[0];
+  const channel = { variable: "media", effect: "roi", spend, media: spend, frequency: null };
+  const buildWith = (changed, kpi = dataset.kpi, controls = [dataset.kpi]) => glue.build(engine, { kpi, controls, channels: [{ ...channel, ...changed }], periodsPerYear: WEEKS_PER_YEAR });
+  for (const value of [null, undefined, "3", "", true]) {
+    const broken = (series) => series.map((v, t) => (t === 5 ? value : v));
+    for (const refused of [
+      () => buildWith({}, broken(dataset.kpi)),
+      () => buildWith({}, dataset.kpi, [broken(dataset.kpi)]),
+      () => buildWith({ spend: broken(spend) }),
+      () => buildWith({ media: broken(spend) }),
+      () => buildWith({ mediaHistory: broken(spend.slice(0, 8)) }),
+    ]) {
+      assert.throws(refused, { name: "EngineError", code: "data" }, String(value));
+    }
+    const p = buildWith({});
+    glue.pool(engine, [{ draws: new Float64Array(p), divergent: 0 }]);
+    const plan = { horizon: 2, controls: [[1, 1]], media: [[1, value]] };
+    assert.throws(() => glue.forecast(engine, 1, 1, plan), { name: "EngineError", code: "plan" }, String(value));
+  }
+});
+
+test("the whole numbers of a config are whole numbers an i32 holds", () => {
+  const spend = dataset.spend[0];
+  const model = { kpi: dataset.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend, media: spend, frequency: null }], periodsPerYear: WEEKS_PER_YEAR };
+  const config = glue.defaultConfig(engine, T, WEEKS_PER_YEAR);
+  for (const key of ["nKnots", "fourierOrder", "maxLag", "firstWeekday"]) {
+    for (const value of [1.5, NaN, 2 ** 32 + 1, "2"]) {
+      assert.throws(() => glue.build(engine, { ...model, config: { ...config, [key]: value } }), { name: "RangeError", message: new RegExp(key) });
+    }
+  }
 });
 
 test("a channel of an unknown variable or effect is refused", () => {

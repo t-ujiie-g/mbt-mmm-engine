@@ -127,9 +127,11 @@ test "effect_flags: small_effect below a median share of 0.02, none from NaN" {
 }
 
 ///|
-test "daily_flags: a baseline with weekday columns makes every label low" {
-  assert_eq(@reliability.daily_flags(@transform.NO_WEEKDAY), [])
-  for weekday in [0, 6] {
-    assert_eq(@reliability.daily_flags(weekday), [DailyCarryover])
+test "daily_flags: periods finer than weeks make every label low" {
+  for months_or_weeks in [12.0, 365.25 / 7.0, @reliability.MAX_WEEKS_IN_YEAR] {
+    assert_eq(@reliability.daily_flags(months_or_weeks), [])
+  }
+  for days in [260.0, 365.25] {
+    assert_eq(@reliability.daily_flags(days), [DailyCarryover])
   }
 }

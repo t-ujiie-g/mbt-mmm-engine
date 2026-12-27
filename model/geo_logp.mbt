@@ -202,9 +202,7 @@ pub fn geo_logp_and_grad(
       big_d += pop[g] * w[g] * big_h[data.piece(i, g)]
     }
     work.big_d[i] = big_d
-    let gain = channel_effect(spec, i, theta[i]) *
-      spec.effect_scale[i] /
-      spec.y_std
+    let gain = channel_gain(spec, i, theta)
     for g in 0..<n_geos {
       let h = work.h[i][data.piece(i, g)]
       let weight = w[g]
@@ -234,9 +232,7 @@ pub fn geo_logp_and_grad(
   }
   let pulls = work.pulls
   for i in 0..<c {
-    let gain = channel_effect(spec, i, theta[i]) *
-      spec.effect_scale[i] /
-      spec.y_std
+    let gain = channel_gain(spec, i, theta)
     let eta = @num.exp(theta[first_eta + i])
     let w = work.w[i]
     let big_d = work.big_d[i]

@@ -22,6 +22,24 @@ test "models with periods without a record match recorded.json: value within 1e-
 }
 
 ///|
+test "the gradient is the slope with periods without a record and media before the KPI" {
+  for case_ in @testdata.recorded_cases() {
+    let want : RecordedModel = @json.from_json(case_.entry("models"))
+    let dataset = case_.dataset.with_history(12)
+    assert_true(!dataset.recorded.iter().all(known => known))
+    let model = @model.Model::National(
+      dataset.model(
+        @testdata.fixture_config(
+          case_.dataset.kpi.length(),
+          @testdata.weeks_per_year,
+        ),
+      ),
+    )
+    assert_gradient_is_slope(model, want.points[0].theta)
+  }
+}
+
+///|
 test "the quick estimate with periods without a record follows recorded.json" {
   for case_ in @testdata.recorded_cases() {
     let want : QuickCase = @json.from_json(case_.entry("quick"))

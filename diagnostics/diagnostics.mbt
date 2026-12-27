@@ -140,18 +140,14 @@ pub fn rhat(chains : Array[FixedArray[Double]]) -> Double {
 }
 
 ///|
-/// Biased autocovariance of one chain at lags `0..n-1`: sums divided by `n`.
-fn autocovariance(x : FixedArray[Double]) -> FixedArray[Double] {
-  let n = x.length()
-  let center = @num.mean(x)
-  let d = FixedArray::makei(n, i => x[i] - center)
-  FixedArray::makei(n, lag => {
-    let mut total = 0.0
-    for i in 0..<(n - lag) {
-      total += d[i] * d[i + lag]
-    }
-    total / n.to_double()
-  })
+/// The biased autocovariance at `lag` of a chain whose draws less their mean are `d`.
+fn autocovariance(d : FixedArray[Double], lag : Int32) -> Double {
+  let n = d.length()
+  let mut total = 0.0
+  for i in 0..<(n - lag) {
+    total += d[i] * d[i + lag]
+  }
+  total / n.to_double()
 }
 
 ///|
@@ -161,30 +157,33 @@ fn autocovariance(x : FixedArray[Double]) -> FixedArray[Double] {
 fn ess(chains : Array[FixedArray[Double]]) -> Double {
   let m = chains.length()
   let n = n_draws(chains)
-  let acov = FixedArray::make(n, 0.0)
-  for chain in chains {
-    let one = autocovariance(chain)
-    for lag in 0..<n {
-      acov[lag] += one[lag]
+  let centred = chains.map(chain => {
+    let center = @num.mean(chain)
+    chain.map(x => x - center)
+  })
+  // Computed at the lags the sequence reads, which stops long before the last.
+  let acov = (lag : Int32) => {
+    let mut total = 0.0
+    for d in centred {
+      total += autocovariance(d, lag)
     }
+    total / m.to_double()
   }
-  for lag in 0..<n {
-    acov[lag] /= m.to_double()
-  }
-  let mean_var = acov[0] * n.to_double() / (n.to_double() - 1.0)
-  let mut var_plus = acov[0]
+  let variance = acov(0)
+  let mean_var = variance * n.to_double() / (n.to_double() - 1.0)
+  let mut var_plus = variance
   if m > 1 {
     var_plus += sample_variance(chain_means(chains))
   }
   let rho = FixedArray::make(n, 0.0)
   let mut rho_even = 1.0
   rho[0] = rho_even
-  let mut rho_odd = 1.0 - (mean_var - acov[1]) / var_plus
+  let mut rho_odd = 1.0 - (mean_var - acov(1)) / var_plus
   rho[1] = rho_odd
   let mut t = 1
   while t < n - 3 && rho_even + rho_odd > 0.0 {
-    rho_even = 1.0 - (mean_var - acov[t + 1]) / var_plus
-    rho_odd = 1.0 - (mean_var - acov[t + 2]) / var_plus
+    rho_even = 1.0 - (mean_var - acov(t + 1)) / var_plus
+    rho_odd = 1.0 - (mean_var - acov(t + 2)) / var_plus
     if rho_even + rho_odd >= 0.0 {
       rho[t + 1] = rho_even
       rho[t + 2] = rho_odd

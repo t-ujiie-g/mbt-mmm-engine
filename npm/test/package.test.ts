@@ -138,7 +138,8 @@ test("the API page names every export and method, and the guides every flag and 
   const declared = [...(index + types + source("npm/src/report-types.ts")).matchAll(/^export (?:interface|type|class|const|function) (\w+)/gm)].map((m) => m[1]);
   const methods = [...index.slice(index.indexOf("export class Engine")).matchAll(/^  (?:async )?(\w+)(?:<[^>]*>)?\(/gm)].map((m) => m[1]);
   assert.ok(listed.length > 30 && declared.length > 60 && methods.length > 30);
-  assert.deepEqual([...listed, ...declared].filter((name) => !new RegExp(`\\b${name}\\b`).test(api)), []);
+  const inCode = new Set([...api.matchAll(/`([^`\n]+)`/g)].flatMap((m) => m[1].match(/\w+/g) ?? []));
+  assert.deepEqual([...listed, ...declared].filter((name) => !inCode.has(name)), []);
   assert.deepEqual(methods.filter((name) => name !== "constructor" && !api.includes(`\`${name}(`)), []);
   const missing = (page: string, names: string[]) => names.filter((name) => !source(page).includes(`\`${name}\``));
   assert.deepEqual(missing("docs/data.md", [...union("CsvErrorKind"), ...union("PrepareErrorKind")]), []);

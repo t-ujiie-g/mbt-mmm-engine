@@ -195,8 +195,7 @@ fn Draw::saturated(
 }
 
 ///|
-/// `sum_t hill(m a[t] + rest[t], ec) - hill(rest[t], ec)` of each series of a media channel, summed
-/// with their weights: what multiplying `a` by `m` adds to `rest` (MODEL.md "Budget reallocation").
+/// `added_sum` of each series of a media channel, summed with their weights.
 fn Draw::saturated_over(
   self : Draw,
   channel : Int32,
@@ -204,20 +203,32 @@ fn Draw::saturated_over(
   rest : Array[FixedArray[Double]],
   m : Double,
 ) -> Double {
-  let ec = self.ec[channel]
-  let whole = self.source.n_times - self.tail.length()
   let mut sum = 0.0
   for p, weight in self.weights[channel] {
-    let mut added = 0.0
-    for s, reached in a[p] {
-      if reached > 0.0 {
-        let scaled = m * reached
-        let still = rest[p][s] + ec
-        let h = ec * scaled / ((scaled + still) * still)
-        added += if s < whole { h } else { self.tail[s - whole] * h }
-      }
+    sum += weight * added_sum(a[p], rest[p], m, self.ec[channel], self.tail)
+  }
+  sum
+}
+
+///|
+/// `sum_t hill(m a[t] + rest[t], ec) - hill(rest[t], ec)`, summed as `saturated_sum`: what
+/// multiplying `a` by `m` adds to `rest` (MODEL.md "Budget reallocation", "Over a set of periods").
+fn added_sum(
+  a : FixedArray[Double],
+  rest : FixedArray[Double],
+  m : Double,
+  ec : Double,
+  tail : FixedArray[Double],
+) -> Double {
+  let whole = a.length() - tail.length()
+  let mut sum = 0.0
+  for s, reached in a {
+    if reached > 0.0 {
+      let scaled = m * reached
+      let still = rest[s] + ec
+      let h = ec * scaled / ((scaled + still) * still)
+      sum += if s < whole { h } else { tail[s - whole] * h }
     }
-    sum += weight * added
   }
   sum
 }

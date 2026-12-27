@@ -668,33 +668,6 @@ test "group_keys puts several values in one channel, the first pair of a value c
 }
 
 ///|
-test "PrepareKind::name gives the name of every kind as prepare_reference.py does" {
-  let kinds : Array[(@table.PrepareKind, String)] = [
-    (MixedDates, "mixed_dates"),
-    (DuplicateDate, "duplicate_date"),
-    (BadInterval, "bad_interval"),
-    (BlankSplitValue, "blank_split_value"),
-    (TooManySplitValues, "too_many_split_values"),
-    (NoKpi, "no_kpi"),
-    (UnknownSource, "unknown_source"),
-    (BadChannel, "bad_channel"),
-    (MissingKpi, "missing_kpi"),
-    (MissingControl, "missing_control"),
-    (Negative, "negative"),
-    (ReachWithoutFrequency, "reach_without_frequency"),
-    (ReachFinerThanPeriod, "reach_finer_than_period"),
-    (ReachOffPeriod, "reach_off_period"),
-    (TooFewPeriods, "too_few_periods"),
-    (SpendAllZero, "spend_all_zero"),
-    (BadSource, "bad_source"),
-    (TooLarge, "too_large"),
-  ]
-  for entry in kinds {
-    assert_eq(entry.0.name(), entry.1)
-  }
-}
-
-///|
 test "prepare makes a table of the KPI alone" {
   let spec = weeks_spec(9, 0, 9)
   let table = @table.prepare({

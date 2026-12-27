@@ -658,7 +658,7 @@ export interface ReallocationOptions {
   /** Per channel, the least and the most it may spend, as multiples of its present spend scaled to the budget (Meridian's bounds); both or neither. */
   lower?: number[];
   upper?: number[];
-  /** The steps the budget is given out in. */
+  /** The steps the budget is given out in, from 1 to 100,000; 1,000 by default. */
   steps?: number;
   /** The periods whose spend is split, each once, from 0: a month, the busy months. The whole data when left out. */
   periods?: number[];

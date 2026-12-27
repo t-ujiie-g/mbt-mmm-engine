@@ -208,6 +208,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   holdoutFit(e, m) {
     const { length, model } = m.holdout;
+    if (periodsOf(model) + length !== periodsOf(m.model)) throw new RangeError("mbt-mmm: the holdout is of a model of other periods");
     pooled(e, model, m);
     const actual = sliceModel(m.model as AnyModel, periodsOf(m.model) - length);
     const mediators = funnelModels(e, actual).mediators.map((one) => one.model);
@@ -239,8 +240,8 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
   }
 }
 
-// The models of `model` (`funnelModels`), national or of geos. The glue checks the rows of a geo model
-// against its geos and periods; the engine checks the rest.
+// The models of `model` (`funnelModels`), national or of geos. The glue checks the periods
+// of each series and the geos; the engine checks the values.
 function funnelOf(e: Exports, model: AnyModel) {
   if (isGeoModel(model) && !(Array.isArray(model.population) && model.population.every((p) => typeof p === "number"))) {
     throw new TypeError("a geo model has the population of each geo");

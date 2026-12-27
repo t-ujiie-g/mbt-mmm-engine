@@ -7,12 +7,12 @@ pub const MIN_YEAR : Int32 = 1900
 pub const MAX_YEAR : Int32 = 2200
 
 ///|
-/// The first day a source or a period entered on a screen may hold: 1900-01-01
+/// The first day a source or a declared period may hold: 1900-01-01
 /// (`days_from_civil(MIN_YEAR, 1, 1)`).
 const FIRST_DAY : Int32 = -25567
 
 ///|
-/// The last day a source or a period entered on a screen may hold: 2200-12-31
+/// The last day a source or a declared period may hold: 2200-12-31
 /// (`days_from_civil(MAX_YEAR, 12, 31)`).
 const LAST_DAY : Int32 = 84370
 
