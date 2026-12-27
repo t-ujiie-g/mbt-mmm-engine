@@ -133,5 +133,5 @@ export async function checkGeo(page, e) {
   assert.equal(refused.populationTwice.detail.kind, "bad_population");
   assert.deepEqual(refused.populationTwice.detail.geos, ["geo_01"]);
   assert.match(refused.modelWithoutPopulation.message, /population of each geo/);
-  assert.match(refused.shortRow.message, /5 rows of 104 values/);
+  assert.match(refused.shortRow.message, /104 periods of the KPI in each of 5 geos/);
 }

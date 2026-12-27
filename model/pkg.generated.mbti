@@ -241,11 +241,11 @@ pub struct ModelData {
   spec : ModelSpec
   y : FixedArray[Double]
   recorded : FixedArray[Bool]
-  n_recorded : Int32
   media : Array[FixedArray[Double]]
   base : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
   log_frequency : Array[FixedArray[Double]]
+  // private fields
 }
 pub fn ModelData::n_base(Self) -> Int32
 pub fn ModelData::n_channels(Self) -> Int32

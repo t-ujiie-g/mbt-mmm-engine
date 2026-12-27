@@ -6,7 +6,7 @@ pub struct ModelData {
   spec : ModelSpec
   y : FixedArray[Double]
   recorded : FixedArray[Bool]
-  n_recorded : Int32
+  priv n_recorded : Int32
   media : Array[FixedArray[Double]]
   base : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]

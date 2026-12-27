@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { WEEKS_PER_YEAR, camelKeys, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS, FLAGS, INPUT_FLAGS, LEVELS, flagWord } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { call, writeInput } from "./host.mjs";
-import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrder, pool, poolEffects, snake, within } from "./testing.mjs";
+import { writeInput } from "./host.mjs";
+import { C, T, buildDescribed, call, closeSummary, dataset, describedOf, engine, inOrder, pool, poolEffects, snake, within } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 
@@ -228,7 +228,10 @@ test("reallocation over the draws of reallocation.json is reallocation.json: ste
   assert.throws(() => glue.reallocate(engine, C, { steps: 0 }), { name: "EngineError", code: "plan" });
   assert.throws(() => glue.reallocate(engine, C, { budget: -1 }), { name: "EngineError", code: "plan" });
   assert.throws(() => glue.reallocate(engine, C, { lower: [1, 1, 1], upper: [0.5, 0.5, 0.5] }), { code: "plan" });
-  assert.throws(() => glue.reallocate(engine, C, { lower: [1, 1, 1] }), RangeError);
+  for (const refused of [{ lower: [1, 1, 1] }, { lower: [1, 1], upper: [1, 1, 1, 1] }, { lower: [], upper: [] }, { budget: NaN }, { budget: "5" }, { steps: 100.9 }, { steps: 2 ** 32 + 100 }]) {
+    assert.throws(() => glue.reallocate(engine, C, refused), RangeError, JSON.stringify(refused));
+  }
+  assert.throws(() => glue.reallocate(engine, C, { steps: 100_001 }), { code: "plan" });
   writeInput(engine, [1, 1]);
   assert.equal(engine.mmm_reallocate(NaN, 1000, -1), ERROR_INPUT);
 });
@@ -384,20 +387,23 @@ test("the totals over sets of periods match period_totals.json, and bad sets are
   }
 });
 
-test("a model of days makes every channel low, and the same model without its weekday columns does not", () => {
+test("a model of days makes every channel low, with weekday columns or without, and one of weeks does not", () => {
   const { dataset: d } = readGolden("daily.json");
   const config = camelKeys(d.config);
-  const flagsWith = (firstWeekday) => {
-    glue.build(engine, { kpi: d.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend: d.spend, media: d.spend, frequency: null }], periodsPerYear: 365.25, config: { ...config, firstWeekday } });
+  const flagsWith = (changed) => {
+    glue.build(engine, { kpi: d.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend: d.spend, media: d.spend, frequency: null }], periodsPerYear: 365.25, config: { ...config, ...changed } });
     const draws = Float64Array.from(glue.quick(engine));
     const { run, channels } = glue.summarise(engine, [{ draws, divergent: 0 }], [1], d.kpi.length, 1);
     return { run, channels };
   };
-  const days = flagsWith(config.firstWeekday);
-  assert.ok(days.run.flags.includes("daily_carryover"));
-  days.channels.forEach((c) => assert.ok(c.reliability.label === "low" && c.reliability.flags.includes("daily_carryover")));
-  const without = flagsWith(-1);
-  assert.ok([without.run, ...without.channels.map((c) => c.reliability)].every((x) => !x.flags.includes("daily_carryover")));
+  assert.ok(config.firstWeekday >= 0);
+  for (const firstWeekday of [config.firstWeekday, -1]) {
+    const days = flagsWith({ firstWeekday });
+    assert.ok(days.run.flags.includes("daily_carryover"));
+    days.channels.forEach((c) => assert.ok(c.reliability.label === "low" && c.reliability.flags.includes("daily_carryover")));
+  }
+  const weeks = flagsWith({ firstWeekday: -1, period: WEEKS_PER_YEAR });
+  assert.ok([weeks.run, ...weeks.channels.map((c) => c.reliability)].every((x) => !x.flags.includes("daily_carryover")));
 });
 
 test("the models of a full funnel, linear channels included, are read as in funnel.json", () => {

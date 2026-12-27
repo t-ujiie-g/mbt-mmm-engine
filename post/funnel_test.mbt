@@ -94,14 +94,7 @@ fn funnel_runs() -> Array[FunnelRun] raise {
       @testdata.weeks_per_year,
     )
     let inputs = whole.map(x => x.with_history(golden.weeks_before))
-    let mediators : Array[@post.Mediator] = []
-    for j, moved_by in golden.moved_by {
-      mediators.push({
-        model: inputs[1 + j].model(config~),
-        draws: golden.draws[1 + j],
-        moved_by,
-      })
-    }
+    let mediators = mediators_of(inputs, golden.draws, golden.moved_by, config~)
     runs.push({
       golden,
       config,

@@ -19,8 +19,8 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
   }
   let channels = Array::makei(r.count(19), _ => @table.ChannelSpec::{
     name: r.string(),
-    spend: Array::makei(r.count(4), _ => r.string()),
-    media: Array::makei(r.count(4), _ => r.string()),
+    spend: read_strings(r),
+    media: read_strings(r),
     reach: r.option_string(),
     frequency: r.option_string(),
     kind: r.string(),
@@ -60,8 +60,8 @@ fn read_spec(r : @wasmio.Reader) -> @table.Spec? {
 
 ///|
 /// Makes the model's table from the packed `Spec` of the input and writes it
-/// packed. Returns the number of bytes, `ERROR_PREPARE`, or `ERROR_INPUT` for a
-/// malformed input.
+/// packed. Returns the number of bytes, `ERROR_PREPARE`, `ERROR_INPUT` for a
+/// malformed input, or `ERROR_OUTPUT` for a table too large to hand over.
 #export_name("mmm_prepare")
 pub fn prepare() -> Int32 {
   let r = @wasmio.Reader::new(@wasmio.input_bytes())
@@ -69,9 +69,23 @@ pub fn prepare() -> Int32 {
   let table = @table.prepare(spec) catch {
     error => return refused_prepare(error)
   }
+  guard output_fits(table) else { return ERROR_OUTPUT }
   let w = @wasmio.Writer::new()
   write_prepared(w, table)
   written_bytes(w.to_bytes())
+}
+
+///|
+/// Whether the output can hold the series of `p`: a `Writer` that outgrows its buffer traps.
+fn output_fits(p : @table.Prepared) -> Bool {
+  let mut values = 0L
+  let add = (n : Int32) => values += n.to_int64()
+  for c in p.channels {
+    add(2 * c.spend.length() + c.media.length() + 2 * c.media_history.length())
+  }
+  p.controls.each(c => add(c.values.length()))
+  p.mediators.each(m => add(m.values.length() + m.history.length()))
+  values <= MAX_WORKING_VALUES / 4L
 }
 
 ///|

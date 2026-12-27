@@ -53,7 +53,7 @@ fn Sampled::labels(
     ..@reliability.run_flags(self.divergent, n_draws),
     ..@reliability.baseline_flags(baseline_share),
     ..@reliability.control_flags(kpi, controls),
-    ..@reliability.daily_flags(b.config.first_weekday),
+    ..@reliability.daily_flags(b.config.period),
     ..of_mediators,
   ]
   let channels = Array::makei(spec.n_channels(), i => {

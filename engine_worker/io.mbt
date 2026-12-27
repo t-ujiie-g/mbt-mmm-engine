@@ -123,6 +123,12 @@ fn refused_prepare(error : @table.PrepareError) -> Int32 {
 }
 
 ///|
+/// Reads a packed list of strings.
+fn read_strings(r : @wasmio.Reader) -> Array[String] {
+  Array::makei(r.count(4), _ => r.string())
+}
+
+///|
 /// Writes a packed list of strings.
 fn write_strings(w : @wasmio.Writer, strings : Array[String]) -> Unit {
   w.i32(strings.length())

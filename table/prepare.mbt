@@ -54,7 +54,7 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
 
 ///|
 /// The table of the series prepared, with what is reported of the sources `used` (FORMATS.md
-/// "Data preparation", 10); `history` as `with_history` gives it.
+/// "Data preparation", 3 and 4, and "Channels"); `history` as `with_history` gives it.
 fn assembled(
   spec : Spec,
   used : Array[Source],
@@ -344,7 +344,7 @@ fn input_flags(spec : Spec, channel : ChannelSpec) -> Array[InputFlag] {
 }
 
 ///|
-/// The controls on the kept periods: the sources, then the periods entered on a screen.
+/// The controls on the kept periods: the sources, then the declared periods.
 fn prepare_controls(
   spec : Spec,
   starts : Array[Int32],
@@ -374,7 +374,7 @@ fn control_series(
 }
 
 ///|
-/// The periods entered on a screen, as controls.
+/// The declared periods, as controls.
 fn interval_controls(
   spec : Spec,
   starts : Array[Int32],
@@ -392,7 +392,7 @@ fn interval_controls(
 }
 
 ///|
-/// The ranges of a period entered on a screen, in ascending order with overlapping and
+/// The ranges of a declared period, in ascending order with overlapping and
 /// touching ranges merged; a range that ends before it starts, or that reaches outside
 /// `FIRST_DAY` to `LAST_DAY`, is refused (`BadInterval`).
 fn interval_days(
@@ -426,7 +426,7 @@ fn interval_days(
 }
 
 ///|
-/// A period entered on a screen as a control: the share of each period's days its merged
+/// A declared period as a control: the share of each period's days its merged
 /// ranges cover.
 fn interval_variable(
   ranges : Array[(Int32, Int32)],

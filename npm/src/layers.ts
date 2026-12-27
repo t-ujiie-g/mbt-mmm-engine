@@ -1,6 +1,7 @@
 // The layers of an analysis (MODEL.md "Layers"): a run of the media and a run of their groups,
 // read together. The rules are MODEL.md's; nothing here computes over draws.
 import { isGeoModel, isPerGeo, mapRows, rowsOf, sumOfSeries } from "./geo.ts";
+import { sameNames } from "./model.ts";
 import type { AnyModel, Flag, GeoModelChannel, GeoModelMediator, GeoSeries, Level, NextMove, Results, Summary } from "./types.ts";
 import { LEVELS, NATIONAL_ONLY } from "./names.ts";
 
@@ -151,7 +152,8 @@ function groupMediator(m: GeoModelMediator, channels: GeoModelChannel[], inGroup
 export function layered(media: Results, groups: Results, grouping: Grouping): Layered {
   check(grouping, media.channels.length);
   const G = grouping.names.length;
-  if (groups.channels.length !== G + grouping.groupOf.filter((g) => g < 0).length) throw new RangeError("layers: the run of the groups is not of this grouping");
+  const alone = media.channels.filter((_, i) => grouping.groupOf[i] < 0);
+  if (!sameNames(groups.channels, [...grouping.names.map((name) => ({ name })), ...alone])) throw new RangeError("layers: the run of the groups is not of this grouping");
   const mediaLayers = media.layers;
   // The run of the media may be of another grouping than `grouping`.
   if (mediaLayers.groups.length !== G) throw new RangeError("layers: the run of the media has the layers of another grouping");

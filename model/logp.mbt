@@ -156,9 +156,7 @@ pub fn logp_and_grad(
   for i in 0..<c {
     let alpha = @num.sigmoid(theta[c + i])
     let ec = channel_ec(spec, i, theta)
-    let gain = channel_effect(spec, i, theta[i]) *
-      spec.effect_scale[i] /
-      spec.y_std
+    let gain = channel_gain(spec, i, theta)
     let q = work.q[i]
     let dq_dalpha = work.dq_dalpha[i]
     let dq_dec = work.dq_dec[i]
@@ -218,9 +216,7 @@ pub fn logp_and_grad(
   }
   let pulls = work.pulls
   for i in 0..<c {
-    let gain = channel_effect(spec, i, theta[i]) *
-      spec.effect_scale[i] /
-      spec.y_std
+    let gain = channel_gain(spec, i, theta)
     pulls.effect[i] = gain * @num.dot(r, work.q[i])
     pulls.alpha[i] = gain * @num.dot(r, work.dq_dalpha[i])
     pulls.ec[i] = gain * @num.dot(r, work.dq_dec[i])

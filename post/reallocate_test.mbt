@@ -260,6 +260,30 @@ test "reallocate refuses bounds, a budget or steps it cannot use" {
   assert_eq(refused(ones, ones, Some(@double.infinity), 10), "budget")
   assert_eq(refused(ones, ones, Some(-1.0), 10), "budget")
   assert_eq(refused(ones, ones, None, 0), "steps 0")
+  let past = @post.MAX_REALLOCATION_STEPS + 1
+  assert_eq(refused(ones, ones, None, past), "steps \{past}")
+}
+
+///|
+test "reallocate without draws is refused" {
+  let (data, _) = reallocation_cases()[0]
+  let spend = Array::makei(data.n_channels(), _ => {
+    FixedArray::make(data.y.length(), 1.0)
+  })
+  for periods in [None, Some([0, 1])] {
+    let raised = try {
+      let _ = match periods {
+        None => @post.reallocate([], National(data))
+        Some(periods) =>
+          @post.reallocate_periods([], National(data), spend, periods)
+      }
+      false
+    } catch {
+      @post.NoDraws => true
+      _ => false
+    }
+    assert_true(raised)
+  }
 }
 
 ///|

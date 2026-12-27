@@ -143,6 +143,8 @@ test("the layers: all advertising from the groups, each medium held to its group
 });
 
 test("the layers refuse runs of another grouping", () => {
+  const [search, video, pr] = GROUPS.channels;
+  for (const channels of [[video, search, pr], [search, video, { ...pr, name: "radio" }]]) assert.throws(() => layered(MEDIA, { ...GROUPS, channels }, GROUPING), RangeError);
   assert.throws(() => layered(MEDIA, { ...GROUPS, channels: GROUPS.channels.slice(0, 2) }, GROUPING), RangeError);
   assert.throws(() => layered({ ...MEDIA, layers: { ...MEDIA.layers, groups: MEDIA.layers.groups.slice(1) } }, GROUPS, GROUPING), RangeError);
 });

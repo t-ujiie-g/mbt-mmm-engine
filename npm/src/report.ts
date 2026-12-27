@@ -2,6 +2,7 @@
 import { isoDay, startAfter } from "./days.ts";
 import { FLAG_EXPLANATIONS } from "./explanations.ts";
 import { isGeoTable, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
+import { sameNames } from "./model.ts";
 import { samplerSettings } from "./settings.ts";
 import type { Layered } from "./layers.ts";
 import type { Estimate, Report, ReportInput } from "./report-types.ts";
@@ -187,8 +188,6 @@ function explained({ run, channels, mediators }: Results, layers: Layered | null
 }
 
 /** The names of `a` are those of `b`, in the same order. */
-const sameNames = (a: { name: string }[], b: { name: string }[]) => a.length === b.length && a.every((x, i) => x.name === b[i].name);
-
 /** What comes with a run is of that run, as far as names, counts and periods tell. */
 function checkTogether({ table, model, spans, reallocation, forecast, layers }: Required<Omit<ReportInput, "run" | "options" | "periods">>, { baseline, channels, mediators }: Results) {
   const [T, C, J] = [table.starts.length, channels.length, mediators.length];

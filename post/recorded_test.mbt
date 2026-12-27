@@ -86,14 +86,7 @@ test "a full funnel whose sales alone have periods without a record matches reco
   let { moved_by, draws, multipliers, results, spans, } : RecordedFunnel = @json.from_json(
     golden,
   )
-  let mediators : Array[@post.Mediator] = []
-  for j, channels in moved_by {
-    mediators.push({
-      model: inputs[1 + j].model(),
-      draws: draws[1 + j],
-      moved_by: channels,
-    })
-  }
+  let mediators = mediators_of(inputs, draws, moved_by)
   let model = inputs[0].model()
   let got = @post.results(draws[0], model, multipliers, mediators~)
   check_results(got, @json.from_json(results))

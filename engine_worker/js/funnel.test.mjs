@@ -223,7 +223,7 @@ test("a mediator is kept with a channel of the outcome model for each of its own
   writeInput(engine, first.movedBy);
   assert.equal(engine.mmm_keep_mediator(), ERROR_INPUT, "no chain");
   glue.pool(engine, first.chains);
-  for (const movedBy of [[0], [0, 1, 2], [0, 0.5], [0, NaN]]) {
+  for (const movedBy of [[0], [0, 1, 2], [0, 0.5], [0, NaN], [0, -1]]) {
     writeInput(engine, movedBy);
     assert.equal(engine.mmm_keep_mediator(), ERROR_INPUT);
   }

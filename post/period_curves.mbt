@@ -129,8 +129,8 @@ fn seen_up_to(source : Source, inside : FixedArray[Bool], i : Int32) -> Double {
 
 ///|
 /// The set of periods as a mask over a channel's series, which starts before the KPI, and the work
-/// arrays of `period_draw`: `scaled`, `g`, `held` and `part` as long as the series, the rest one
-/// value a period of the KPI. `curve` and `slope` are what it gives, a value per multiplier.
+/// arrays of `period_draw`: `scaled` and `g` as long as the series, the rest one value a period of
+/// the KPI. `curve` and `slope` are what it gives, a value per multiplier.
 priv struct PeriodScratch {
   inside : FixedArray[Bool]
   a : FixedArray[Double]
@@ -138,9 +138,6 @@ priv struct PeriodScratch {
   a_in : FixedArray[Double]
   scaled : FixedArray[Double]
   g : FixedArray[Double]
-  held : FixedArray[Double]
-  part : FixedArray[Double]
-  full : FixedArray[Double]
   curve : FixedArray[Double]
   slope : FixedArray[Double]
 }
@@ -160,9 +157,6 @@ fn PeriodScratch::new(
     a_in: FixedArray::make(t, 0.0),
     scaled: FixedArray::make(n, 0.0),
     g: FixedArray::make(n, 0.0),
-    held: FixedArray::make(n, 0.0),
-    part: FixedArray::make(n, 0.0),
-    full: FixedArray::make(t, 0.0),
     curve: FixedArray::make(n_multipliers, 0.0),
     slope: FixedArray::make(n_multipliers, 0.0),
   }
@@ -218,39 +212,31 @@ fn period_draw(
     }
     return
   }
-  let mut zero = 0.0
   // Until the last loop `w.curve` and `w.slope` hold the sums over the series.
   w.curve.fill(0.0)
   w.slope.fill(0.0)
   for p, weight in draw.weights[i] {
     let x = source.media[i][p]
+    @transform.adstock(x, alpha, max_lag, w.a)
+    big += weight * saturated_sum(w.a, 1.0, ec, draw.tail)
     for s in 0..<n {
-      w.held[s] = if inside[s] { 0.0 } else { x[s] }
-      w.part[s] = if inside[s] { x[s] } else { 0.0 }
+      w.scaled[s] = if inside[s] { 0.0 } else { x[s] }
     }
-    @transform.adstock(x, alpha, max_lag, w.full)
-    @transform.adstock(w.held, alpha, max_lag, w.a_out)
-    @transform.adstock(w.part, alpha, max_lag, w.a_in)
-    let present = saturated_sum(w.full, 1.0, ec, draw.tail)
-    big += weight * present
-    zero += weight * saturated_sum(w.a_out, 1.0, ec, draw.tail)
+    @transform.adstock(w.scaled, alpha, max_lag, w.a_out)
+    for s in 0..<n {
+      w.scaled[s] = if inside[s] { x[s] } else { 0.0 }
+    }
+    @transform.adstock(w.scaled, alpha, max_lag, w.a_in)
     for j, m in multipliers {
-      let a = if m == 1.0 {
-        w.full
-      } else {
-        for s in 0..<n {
-          w.scaled[s] = if inside[s] { m * x[s] } else { x[s] }
-        }
-        @transform.adstock(w.scaled, alpha, max_lag, w.a)
-        w.a
+      w.curve[j] += weight * added_sum(w.a_in, w.a_out, m, ec, draw.tail)
+      for t, still in w.a_out {
+        w.a[t] = m * w.a_in[t] + still
       }
-      w.curve[j] += weight *
-        (if m == 1.0 { present } else { saturated_sum(a, 1.0, ec, draw.tail) })
-      w.slope[j] += weight * draw.slope_sum(a, w.a_in, ec)
+      w.slope[j] += weight * draw.slope_sum(w.a, w.a_in, ec)
     }
   }
   for j in 0..<multipliers.length() {
-    w.curve[j] = total * (w.curve[j] - zero) / big
+    w.curve[j] = total * w.curve[j] / big
     w.slope[j] = total * w.slope[j] / big
   }
 }

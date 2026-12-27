@@ -46,6 +46,17 @@ fn channel_effect(spec : ModelSpec, i : Int32, raw : Double) -> Double {
 }
 
 ///|
+/// What turns the shape of channel `i`, its mean over the periods 1 or its sum, into the scaled KPI:
+/// its total contribution over `y_std`.
+fn channel_gain(
+  spec : ModelSpec,
+  i : Int32,
+  theta : FixedArray[Double],
+) -> Double {
+  channel_effect(spec, i, theta[i]) * spec.effect_scale[i] / spec.y_std
+}
+
+///|
 /// The `ec` of channel `i` from its coordinate in `theta` (MODEL.md "Priors"),
 /// NaN for a linear channel, which has none.
 fn channel_ec(

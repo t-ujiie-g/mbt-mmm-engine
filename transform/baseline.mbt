@@ -1,7 +1,7 @@
 ///|
 /// The days of a week: a model of days has `WEEKDAYS - 1` weekday columns
 /// (MODEL.md "Baseline").
-pub const WEEKDAYS : Int32 = 7
+const WEEKDAYS : Int32 = 7
 
 ///|
 /// The `first_weekday` of a model without weekday columns (MODEL.md "Defaults").

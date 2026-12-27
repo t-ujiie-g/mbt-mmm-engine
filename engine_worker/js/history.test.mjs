@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
-import { call, writeInput } from "./host.mjs";
-import { C, T, closeSummary, dataset, engine, nationalSeries, snake, withHistory } from "./testing.mjs";
+import { writeInput } from "./host.mjs";
+import { C, T, call, closeSummary, dataset, engine, nationalSeries, snake, withHistory } from "./testing.mjs";
 
 const { input: ERROR_INPUT } = ERRORS;
 

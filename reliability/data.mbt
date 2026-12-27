@@ -158,7 +158,24 @@ pub fn season_overlaps(
   periods_per_year : Double,
   recorded~ : FixedArray[Bool] = [],
 ) -> Array[SeasonOverlap] {
-  let kpi_share = calendar_share(kpi, periods_per_year, recorded~)
+  overlaps_with(
+    kpi,
+    calendar_share(kpi, periods_per_year, recorded~),
+    variables,
+    periods_per_year,
+    recorded,
+  )
+}
+
+///|
+/// `season_overlaps` for a KPI whose calendar share is `kpi_share`.
+fn overlaps_with(
+  kpi : FixedArray[Double],
+  kpi_share : Double,
+  variables : Array[FixedArray[Double]],
+  periods_per_year : Double,
+  recorded : FixedArray[Bool],
+) -> Array[SeasonOverlap] {
   variables.map(x => {
     let share = calendar_share(x, periods_per_year, recorded~)
     let r = season_correlation(x, kpi, periods_per_year, recorded~)
@@ -231,7 +248,9 @@ pub fn data_flags(
   let kpi_share = calendar_share(kpi, periods_per_year, recorded~)
   let unchecked = !season_readable(known, t, periods_in_year(periods_per_year))
   let ratio = known.length().to_double() / (c + n_base).to_double()
-  let seasons = season_overlaps(kpi, variable, periods_per_year, recorded~)
+  let seasons = overlaps_with(
+    kpi, kpi_share, variable, periods_per_year, recorded,
+  )
   let variable = variable.map(x => @num.select(x, recorded))
   let corr = correlations(variable)
   let channels = Array::makei(c, i => {

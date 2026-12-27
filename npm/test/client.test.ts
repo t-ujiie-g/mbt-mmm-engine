@@ -2,7 +2,8 @@
 // closing the engine end.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CancelledError, EncodingError, Engine, EngineError, WorkerError } from "../src/index.ts";
+import { CancelledError, EncodingError, Engine, EngineError, LIMITS, WorkerError } from "../src/index.ts";
+import { evaluateEvent } from "../src/event.ts";
 
 // A worker that answers a call with what `answers` has for its operation, and leaves the others waiting.
 const answers = new Map<string, object>();
@@ -87,4 +88,24 @@ test("a run cancelled by a caller who does not wait for its result is not an unh
   engine.sample(MODEL, { seed: 1, chains: 1 }).cancel();
   await new Promise((resolve) => setTimeout(resolve, 5));
   engine.close();
+});
+
+test("an event whose signal aborts while its runs are read is cancelled", async () => {
+  const days = Array.from({ length: 40 }, (_, t) => 1 + (t % 3));
+  const model = { kpi: days, controls: [], channels: [], periodsPerYear: LIMITS.daysPerYear };
+  const summary = { mean: 1, q05: 1, q50: 1, q95: 1 };
+  const evaluated = (abortAt: string | null) => {
+    const controller = new AbortController();
+    const values: Record<string, unknown> = { eventPace: [], eventEffect: [{ first: 0, days: 2, actual: 1, baseline: summary, multiplier: summary, uplift: summary }], checkWindows: [], eventLabel: { label: "low", flags: [], off: 0 } };
+    const engine = {
+      call: async (op: string) => {
+        if (op === abortAt) controller.abort();
+        return values[op];
+      },
+      sample: async () => ({ chains: [], mediators: [], results: { run: { kpiLikeControls: [] } } }),
+    };
+    return evaluateEvent(engine as unknown as Parameters<typeof evaluateEvent>[0], model, { first: 30, days: 2 }, { seed: 1, signal: controller.signal });
+  };
+  assert.equal((await evaluated(null)).daysFitted, 30);
+  for (const op of ["eventEffect", "eventLabel"]) assert.ok((await rejection(evaluated(op))) instanceof CancelledError, op);
 });

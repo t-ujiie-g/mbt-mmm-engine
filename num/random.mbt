@@ -1,5 +1,5 @@
 ///|
-const TWO_PI : Double = 6.283185307179586
+const TWO_PI : Double = 2.0 * @math.PI
 
 ///|
 /// 2^-53: what turns the top 53 bits of an output into a number in [0, 1).

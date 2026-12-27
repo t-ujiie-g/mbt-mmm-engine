@@ -2,7 +2,7 @@
 // exports"): the layouts each export reads and writes, in one place for the worker and the tests.
 // Uses nothing but the web platform. The exports on files and tables are in table.mjs.
 import { EFFECTS, ERRORS, EVENT_FLAGS, FLAGS, LEVELS, NATIONAL_ONLY, NEXT_MOVE_FLAGS, PRIOR_KEYS, VARIABLES, check, cursor, f64s, flagWord, flagsOf } from "./codes.mjs";
-import { writeInput } from "./host.mjs";
+import { whole, writeInput } from "./host.mjs";
 
 // The `firstWeekday` of a baseline without weekday columns (MODEL.md "Defaults").
 const NO_WEEKDAY = -1;
@@ -72,8 +72,8 @@ export function defaultConfig(e, nTimes, periodsPerYear) {
 export const configOf = (e, model, T) => model.config ?? { ...defaultConfig(e, T, model.periodsPerYear), firstWeekday: model.firstWeekday ?? NO_WEEKDAY };
 
 // `series` with NaN, which the checks of the data read as no record, in the periods that are not
-// `recorded` (null for all) or have no value. A null would become a 0 on the wire.
-const onRecord = (series, recorded) => Array.from(series, (value, t) => (recorded && !recorded[t] ? NaN : (value ?? NaN)));
+// `recorded` (null for all).
+const onRecord = (series, recorded) => Array.from(series, (value, t) => (recorded && !recorded[t] ? NaN : value));
 
 // The periods of the year in which the KPI rises every year: [{ first, length }] in bins
 // (t mod floor(periodsPerYear)).
@@ -133,9 +133,8 @@ function buildBeside(e, model) {
   const perGeo = isPerGeo(model.kpi);
   const G = perGeo ? model.kpi.length : 1;
   const T = rowsOf(model.kpi)[0].length;
-  // The engine checks the length of a national model's series.
-  const rows = (series) => (perGeo ? checkedRows(series, G, T) : rowsOf(series));
-  writeInput(e, joined(rows(model.kpi).map((row) => onRecord(row, null))));
+  const rows = (series) => checkedRows(series, G, T);
+  writeInput(e, joined(rows(model.kpi)));
   check(e, e.mmm_set_kpi(G));
   if (model.recorded) {
     writeInput(e, flagsOfPeriods(model.recorded));
@@ -192,11 +191,12 @@ function withHistory(rows, history, H) {
   return rows.flatMap((row, g) => [...new Float64Array(H - past[g].length), ...past[g], ...row]);
 }
 
-// The rows of `series` in a model of `G` geos, each checked to have `T` values.
+// The rows of `series` in a model of `G` geos, each checked to have `T` values: the engine sees them
+// end to end.
 function checkedRows(series, G, T) {
   const rows = rowsOf(series);
   if (rows.length !== (isPerGeo(series) ? G : 1) || rows.some((row) => row.length !== T)) {
-    throw new RangeError(`engine: a geo series has ${G} rows of ${T} values, or one row of ${T}`);
+    throw new RangeError(`engine: a series does not have the ${T} periods of the KPI${isPerGeo(series) ? ` in each of ${G} geos` : ""}`);
   }
   return rows;
 }
@@ -217,14 +217,14 @@ function buildPushed(e, model, T) {
   return check(
     e,
     e.mmm_build(
-      config.nKnots,
-      config.fourierOrder,
+      whole(config.nKnots, "nKnots"),
+      whole(config.fourierOrder, "fourierOrder"),
       config.period,
-      config.maxLag,
+      whole(config.maxLag, "maxLag"),
       config.seasonSd ?? NaN,
       config.seasonPower ?? NaN,
       config.groupRho ?? NaN,
-      config.firstWeekday ?? model.firstWeekday ?? NO_WEEKDAY,
+      whole(config.firstWeekday ?? model.firstWeekday ?? NO_WEEKDAY, "firstWeekday"),
       model.kpiValue ?? CURRENCY_KPI_VALUE,
     ),
   );
@@ -372,8 +372,10 @@ export function defaultReallocation(e) {
 // neither), `steps`, and `periods` for a set of them in place of the whole data.
 export function reallocate(e, C, { budget = null, lower = null, upper = null, steps = null, periods = null } = {}) {
   if ((lower === null) !== (upper === null)) throw new RangeError("engine: lower and upper bounds go together");
+  if (lower !== null && (lower.length !== C || upper.length !== C)) throw new RangeError(`engine: the bounds are not one per channel, ${C}`);
+  if (budget !== null && !Number.isFinite(budget)) throw new RangeError(`engine: the budget is ${budget}, not a number`);
   writeInput(e, [...(periods ?? []), ...(lower ?? []), ...(upper ?? [])]);
-  const r = cursor(f64s(e, e.mmm_reallocate(budget ?? NaN, steps ?? defaultReallocation(e).steps, periods?.length ?? -1)));
+  const r = cursor(f64s(e, e.mmm_reallocate(budget ?? NaN, whole(steps ?? defaultReallocation(e).steps, "steps"), periods?.length ?? -1)));
   const used = r.one();
   const before = r.take(C);
   const after = r.take(C);

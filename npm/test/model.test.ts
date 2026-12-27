@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isoDay, isoMonth, weekdayOf } from "../src/days.ts";
 import { modelOf, monthSpans, movedWithEvent } from "../src/index.ts";
-import { plain, sliceModel } from "../src/model.ts";
-import type { PreparedTable } from "../src/types.ts";
+import { labelsOf, plain, resultsOf, sliceModel } from "../src/model.ts";
+import type { Model, PreparedTable, Results } from "../src/types.ts";
 
 // A table of `period`s from day `first` (days since 1970-01-01) with one channel.
 const table = (period: "day" | "week", first: number): PreparedTable => {
@@ -82,4 +82,14 @@ test("days since 1970-01-01 read as dates, months and days of the week", () => {
   assert.equal(isoDay(20635), "2026-07-01");
   assert.equal(isoMonth(20635), "2026-07");
   assert.deepEqual([0, 4, -1, -4].map(weekdayOf), [3, 0, 2, 6]);
+});
+
+test("the results of a run are read with the model of its channels and mediators only", () => {
+  const named = (names: string[]) => names.map((name) => ({ name }));
+  const model = { channels: named(["a", "b"]), mediators: named(["m"]) } as unknown as Model;
+  const run = (channels: string[], mediators: string[]) => ({ results: { channels: channels.map((name) => ({ name, reliability: { label: name === "a" ? "high" : "low" } })), mediators: named(mediators) } as unknown as Results });
+  const its = run(["a", "b"], ["m"]);
+  assert.equal(resultsOf(model, its), its.results);
+  assert.deepEqual(labelsOf(model, its), ["high", "low"]);
+  for (const other of [run(["b", "a"], ["m"]), run(["a"], ["m"]), run(["a", "b"], []), run(["a", "b"], ["n"])]) assert.throws(() => labelsOf(model, other), RangeError);
 });

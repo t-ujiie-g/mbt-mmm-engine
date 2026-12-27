@@ -164,6 +164,7 @@ pub fn GeoDataset::head(self : GeoDataset, n : Int32) -> GeoDataset {
     media: self.media.map(cut),
     frequency: self.frequency.map(series => series.map(cut)),
     controls: self.controls.map(cut),
+    recorded: recorded_until(self.recorded, n),
   }
 }
 
@@ -179,6 +180,7 @@ pub fn GeoDataset::with_history(self : GeoDataset, n : Int32) -> GeoDataset {
     kpi: self.kpi.map(later),
     spend: self.spend.map(series => each_row(series, later)),
     controls: self.controls.map(series => each_row(series, later)),
+    recorded: recorded_after(self.recorded, n),
     history: n,
   }
 }

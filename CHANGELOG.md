@@ -9,8 +9,14 @@ The same data, settings and seed give the same draws as 0.2.0.
 Changes that may need a change of yours:
 
 - A blank or missing KPI for 14 days in a row or more is a gap in the record, where `prepare` refused it with `missing_kpi`. `PreparedTable.kpi` is NaN there: show `gaps`, and skip those periods in a chart or a sum.
-- A model of days (`daily`) makes every channel `low`, with the new flag `daily_carryover`: effects are followed for 8 days only, and labels that said `high` were mostly wrong. The label of `evaluateEvent` does not change.
-- In TypeScript, `Flag` has a new value, which a complete record of the flags needs too; `PreparedTable` and `Reallocation`, `ChannelReallocation` and the `data`, `periods` and `reallocation` of `Report` have new required fields. In the MoonBit module, `holdout_length` takes which periods have a record in place of their number.
+- A model of days (one of more than 53 periods in a year) makes every channel `low`, with the new flag `daily_carryover`: effects are followed for 8 days only, and labels that said `high` were mostly wrong. The label of `evaluateEvent` does not change.
+- In TypeScript, `Flag` has a new value, which a complete record of the flags needs too; `PreparedTable` and `Reallocation`, `ChannelReallocation` and the `data`, `periods` and `reallocation` of `Report` have new required fields. In the MoonBit module, `Flag` has `DailyCarryover`, `holdout_length` takes which periods have a record in place of their number, and `@transform.WEEKDAYS` is no longer public.
+- Inputs that were read as something else are refused:
+  - a null or text in a control, a spend, a variable, media before the KPI or a plan, which was read as 0 (`EngineError`, `data` or `plan`);
+  - a national series longer or shorter than the KPI, which passed when another made up for it, and a number of knots, `fourierOrder`, `maxLag` or `firstWeekday` that is not a whole number (`RangeError`);
+  - in `reallocate`, bounds that are not one per channel, a budget that is not a number, and steps that are not a whole number (`RangeError`), more than 100,000 steps, and no draws (`EngineError`, `plan`);
+  - in `spans`, `periodCurves`, `periodTotals`, `periodTrial`, `holdoutFit` and `layered`, a run of another model (`RangeError`).
+- `evaluateEvent` rejects with `CancelledError` when its signal aborts after its last run too.
 
 New:
 
@@ -19,7 +25,7 @@ New:
 - `Engine.reallocate` takes `periods`, to split the budget of a month or of any periods (`reallocate_periods` in the MoonBit module). Its result says in `periods` which they were, and per channel in `boundary` how far the data has seen such spend; `toReport` keeps both.
 - `controlCorrelations`, `calendarShares`, `seasonOverlaps` and `recurringPeaks` take `recorded`, and read a KPI that is NaN or null as one without a record.
 - `toReport` gives `data.gaps`, and `recorded` in each period.
-- `LIMITS.minGapDays`, and in the MoonBit module `recorded` of the functions that build a model and of the checks of the data, and `MIN_GAP_DAYS`.
+- `LIMITS.minGapDays`, and in the MoonBit module `recorded` of the functions that build a model and of the checks of the data, `MIN_GAP_DAYS`, `@reliability.daily_flags` and `@post.MAX_REALLOCATION_STEPS`.
 
 ## 0.2.0
 

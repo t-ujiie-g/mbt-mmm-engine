@@ -37,6 +37,8 @@ pub const MAX_DIVERGENT_SHARE : Double = 0.01
 
 pub const MAX_RHAT : Double = 1.01
 
+pub const MAX_WEEKS_IN_YEAR : Double = 53.0
+
 pub const MIN_ACTIVE_PERIODS : Int32 = 8
 
 pub const MIN_CONTRACTION : Double = 0.2
@@ -69,7 +71,7 @@ pub fn control_correlations(FixedArray[Double], Array[FixedArray[Double]]) -> Fi
 
 pub fn control_flags(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Flag]
 
-pub fn daily_flags(Int32) -> Array[Flag]
+pub fn daily_flags(Double) -> Array[Flag]
 
 pub fn data_flags(Array[FixedArray[Double]], Int32, FixedArray[Double], Double, recorded? : FixedArray[Bool]) -> DataFlags
 

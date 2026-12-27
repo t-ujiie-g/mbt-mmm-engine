@@ -26,9 +26,11 @@ test "recurring_peaks and running_median match peaks.json: runs identical, media
   for case_ in golden.cases {
     let kpi = FixedArray::from_array(case_.kpi)
     let p = case_.periods_per_year.floor().to_int()
-    let quarter = (p / 4) | 1
-    let w = if quarter > 3 { quarter } else { 3 }
-    let m = running_median(kpi, w / 2, recorded_periods([], kpi.length()))
+    let m = running_median(
+      kpi,
+      half_window(p),
+      recorded_periods([], kpi.length()),
+    )
     assert_eq(m.length(), case_.running_median.length())
     for i, want in case_.running_median {
       assert_true(@num.within(m[i], want, 1.0e-12))

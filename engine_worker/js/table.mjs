@@ -2,11 +2,10 @@
 // through the engine's exports (docs/dev/FORMATS.md "Engine exports"): the packed layouts written
 // and read in one place.
 import { GRANULARITIES, INPUT_FLAGS, NATIONAL_ONLY, ROLES, bytes, cursor, f64s } from "./codes.mjs";
-import { Packer, Unpacker, writeBytes } from "./host.mjs";
+import { MAX_I32, Packer, Unpacker, writeBytes } from "./host.mjs";
 
 // The data rows `readCsv` returns as text when it is not told.
 export const CSV_PREVIEW_ROWS = 20;
-const MAX_I32 = 2 ** 31 - 1;
 
 // `preview` as a count of rows an export takes, Infinity being every row.
 function rowsShown(preview) {

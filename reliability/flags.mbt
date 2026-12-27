@@ -84,6 +84,10 @@ pub const MIN_LOCAL_SHARE : Double = 0.05
 pub const LOCAL_VARIATION_SHARE : Double = 0.5
 
 ///|
+/// A model with more periods in a year than this is finer than weeks, and has `daily_carryover`.
+pub const MAX_WEEKS_IN_YEAR : Double = 53.0
+
+///|
 /// A reliability label, and the level of the data.
 #derive(Eq, Debug)
 pub(all) enum Level {
@@ -233,13 +237,13 @@ pub fn baseline_flags(share_median : Double) -> Array[Flag] {
 }
 
 ///|
-/// The flag every channel takes from a baseline with weekday columns, that of a model of days:
-/// its effects are followed for `max_lag` days only.
-pub fn daily_flags(first_weekday : Int32) -> Array[Flag] {
-  if first_weekday == @transform.NO_WEEKDAY {
-    []
-  } else {
+/// The flag every channel takes from a model finer than weeks, whose effects are followed for
+/// `max_lag` days only: `DailyCarryover` above `MAX_WEEKS_IN_YEAR` periods in a year.
+pub fn daily_flags(periods_per_year : Double) -> Array[Flag] {
+  if periods_per_year > MAX_WEEKS_IN_YEAR {
     [DailyCarryover]
+  } else {
+    []
   }
 }
 

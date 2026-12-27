@@ -12,7 +12,7 @@ pub(all) enum Series {
 ///|
 /// Inputs no model can be built from (MODEL.md "Input errors"). `CoefSd` is for
 /// prior widths that are not one positive number per baseline column, `Recorded`
-/// for flags that are not one per period or that leave no period.
+/// for flags not one per period, that leave no period, or given for several geos.
 pub suberror DataError {
   SeriesLength(Series)
   NotFinite(Series)

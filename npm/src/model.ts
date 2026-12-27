@@ -99,8 +99,19 @@ export function drawsOf(run: RunDraws) {
   return { chains: plainChains(run.chains), mediators: (run.mediators ?? []).map((m) => plainChains(m.chains)) };
 }
 
-/** Each channel's label in `run`. */
-export const labelsOf = (run: Pick<Run, "results">): Level[] => run.results.channels.map((c) => c.reliability.label);
+/** Whether `a` and `b`, channels or mediators, have the same names in the same order. */
+export const sameNames = (a: { name: string }[], b: { name: string }[]): boolean => a.length === b.length && a.every((x, i) => x.name === b[i].name);
+
+/** The results of `run`, checked to be of the channels and mediators of `model`. */
+export function resultsOf(model: AnyModel, { results }: Pick<Run, "results">): Results {
+  if (!sameNames(model.channels as { name: string }[], results.channels) || !sameNames(model.mediators ?? [], results.mediators)) {
+    throw new RangeError("mbt-mmm: the run is of other channels or mediators than the model");
+  }
+  return results;
+}
+
+/** Each channel's label in `run`, a run of `model`. */
+export const labelsOf = (model: AnyModel, run: Pick<Run, "results">): Level[] => resultsOf(model, run).channels.map((c) => c.reliability.label);
 
 type Unlabelled = Omit<SpanPart, "label">;
 
