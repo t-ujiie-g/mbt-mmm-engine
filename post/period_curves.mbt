@@ -103,6 +103,13 @@ fn period_channel(
     }
   }
   guard spent > 0.0 && source.spec.spend_total[i] > 0.0 else { return None }
+  Some((spent, seen_up_to(source, inside, i)))
+}
+
+///|
+/// The end of the spend seen of channel `i` in the set: the multiplier that brings its largest
+/// variable there to the largest of the data, infinite when its variable is 0 throughout the set.
+fn seen_up_to(source : Source, inside : FixedArray[Bool], i : Int32) -> Double {
   let mut largest = 0.0
   let mut seen = 0.0
   for s, v in source.variable(i) {
@@ -113,7 +120,11 @@ fn period_channel(
       seen = v
     }
   }
-  Some((spent, if seen > 0.0 { largest / seen } else { @double.infinity }))
+  if seen > 0.0 {
+    largest / seen
+  } else {
+    @double.infinity
+  }
 }
 
 ///|

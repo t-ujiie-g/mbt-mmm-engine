@@ -144,7 +144,7 @@ export async function report(engine: Engine, table: PreparedTable, model: AnyMod
   "mediators": [],
   "spans": [{ "name": "2023-12", "start": "2023-12-04", "kpi": 5843.36, "baseline": { … }, "channels": [ … ] }, … ],
   "periods": [{ "start": "2023-12-04", "recorded": true, "kpi": 1444.51, "baseline": { … }, "channels": [ … ] }, … ],
-  "reallocation": { "budget": 27016.5, "uplift": { … }, "channels": [ … ] },
+  "reallocation": { "budget": 27016.5, "periods": null, "uplift": { … }, "channels": [ … ] },
   "forecast": null,
   "explanations": [{ "code": "seasonal_overlap", "says": "The channel follows the season of the KPI, or runs in the same weeks every year, so the season may have made the sales." }]
 }

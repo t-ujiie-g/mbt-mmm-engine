@@ -123,6 +123,7 @@ const found = {
   more: await planning.moreSearch(engine, model, run, [0, 1, 2, 3]),
   returns: await planning.returns(engine, table, model, run),
   split: await planning.split(engine, model, run),
+  month: await planning.splitMonth(engine, table, model, run, (await results.monthly(engine, table, model, run))[3].month),
   forecast: await planning.sameAgain(engine, model, run, 13),
   moves: await planning.testOnSearch(engine, model, run),
   sale: await planning.sale(engine, await read("daily.csv"), "2026-10-19", "2026-10-25", sampler),
@@ -162,6 +163,7 @@ function guides() {
   assert.deepEqual(found.counted.map((mu) => mu !== null), [true, true, true, false]);
   assert.deepEqual([found.done, found.layers.groups.length, found.layers.media.length, found.sentences.length], [1, 2, 4, 4]);
   assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);
+  assert.ok(found.month.periods.length >= 4 && found.month.budget < found.split.budget / 10 && found.month.channels.every((c) => c.spendBefore === 0 || c.boundary >= 1));
   assert.ok(found.returns.length === 36 && found.returns.every((m) => m.spend > 0 && m.more.mean > m.brought.mean && m.label !== null));
   assert.ok(found.split.channels.every((c) => c.name !== "video" || c.spendAfter <= c.spendBefore * 1.0001));
   assert.deepEqual([found.moves.length, found.sale.event.days, found.sale.checks.length], [2, 7, 2]);

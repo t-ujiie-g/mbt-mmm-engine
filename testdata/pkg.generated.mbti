@@ -81,6 +81,8 @@ pub let random_golden : String
 
 pub let reallocation_golden : String
 
+pub let reallocation_periods_golden : String
+
 pub fn recorded_cases() -> Array[RecordedCase] raise
 
 pub fn recorded_funnel() -> (Array[GeoDataset], @json.Json) raise

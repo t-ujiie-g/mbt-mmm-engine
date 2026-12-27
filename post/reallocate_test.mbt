@@ -261,3 +261,216 @@ test "reallocate refuses bounds, a budget or steps it cannot use" {
   assert_eq(refused(ones, ones, Some(-1.0), 10), "budget")
   assert_eq(refused(ones, ones, None, 0), "steps 0")
 }
+
+///|
+/// Each of `cases` is a `ReallocationSet` and a `GoldenReallocation`.
+#derive(FromJson)
+priv struct ReallocationPeriodsEntry {
+  draws : Array[Array[FixedArray[Double]]]
+  moved_by : Array[Array[Int32]]
+  cases : Array[Json]
+}
+
+///|
+#derive(FromJson)
+priv struct ReallocationSet {
+  periods : Array[Int32]
+  boundary : Array[Json]
+}
+
+///|
+#derive(FromJson)
+priv struct ReallocationPeriodsGolden {
+  steps : Int32
+  datasets : Map[String, ReallocationPeriodsEntry]
+}
+
+///|
+/// The spend after of each channel over its spend before, 1 without spend.
+fn new_multipliers(got : @post.Reallocation) -> FixedArray[Double] {
+  got.spend_before.mapi((i, before) => {
+    if before > 0.0 {
+      got.spend_after[i] / before
+    } else {
+      1.0
+    }
+  })
+}
+
+///|
+test "reallocate_periods matches reallocation_periods.json, and its uplift is the trial of the new amounts" {
+  let { steps, datasets, } : ReallocationPeriodsGolden = @json.from_json(
+    @json.parse(@testdata.reallocation_periods_golden),
+  )
+  assert_eq(datasets.length(), 4)
+  for name, entry in datasets {
+    let (model, spend, mediators) = over_periods_case(
+      name,
+      entry.draws,
+      entry.moved_by,
+    )
+    let draws = entry.draws[0]
+    for case_ in entry.cases {
+      let { periods, boundary, } : ReallocationSet = @json.from_json(case_)
+      let want : GoldenReallocation = @json.from_json(case_)
+      let got = @post.reallocate_periods(
+        draws,
+        model,
+        spend,
+        periods,
+        budget?=want.budget_asked,
+        lower?=want.lower,
+        upper?=want.upper,
+        steps~,
+        mediators~,
+      )
+      check_all_but_uplift(got, want)
+      for i, end in boundary {
+        assert_true(close(got.boundary[i], number(end), 1.0e-12))
+      }
+      // The uplift is a difference of two close totals: its tolerance is relative to them.
+      let within = 1.0e-10 * number(want.total_before.mean).abs()
+      assert_true((got.uplift.mean - number(want.uplift.mean)).abs() <= within)
+      let trial = @post.period_trial(
+        draws,
+        model,
+        spend,
+        periods,
+        new_multipliers(got),
+        mediators~,
+      )
+      assert_true((got.uplift.mean - trial.total.mean).abs() <= within)
+      assert_true((got.uplift.q05 - trial.total.q05).abs() <= within)
+      assert_true((got.uplift.q95 - trial.total.q95).abs() <= within)
+    }
+  }
+}
+
+///|
+/// Checks that `every`, over every period, gives what `whole`, over the whole data, does.
+fn check_same_split(
+  every : @post.Reallocation,
+  whole : @post.Reallocation,
+) -> Unit raise {
+  assert_eq(every.steps_taken, whole.steps_taken)
+  assert_true(@num.within(every.budget, whole.budget, 1.0e-12))
+  for i, before in whole.spend_before {
+    if before > 0.0 {
+      let (got, want) = (
+        every.contribution_after[i],
+        whole.contribution_after[i],
+      )
+      assert_true(@num.within(got.mean, want.mean, 1.0e-10))
+    }
+  }
+  assert_true(
+    (every.uplift.mean - whole.uplift.mean).abs() <=
+    1.0e-10 * whole.total_before.mean.abs(),
+  )
+}
+
+///|
+test "over every period the reallocation is that of the whole data, with media before the KPI only over the rest" {
+  let (_, entry) = reallocation_cases()[1]
+  let dataset = @testdata.Dataset::parse(@testdata.weekly_mixed_fixture)
+  let split = (dataset : @testdata.Dataset) => {
+    let model = @model.Model::National(dataset.model(to_config(entry.config)))
+    let periods = Array::makei(dataset.kpi.length(), t => t)
+    let draws = entry.draws
+    let spend = dataset.spend
+    (
+      @post.reallocate_periods(draws, model, spend, periods, steps=100),
+      @post.reallocate(draws, model, steps=100),
+    )
+  }
+  let (every, whole) = split(dataset)
+  check_same_split(every, whole)
+  for i, end in whole.boundary {
+    if whole.spend_before[i] > 0.0 {
+      assert_eq(end, 1.0)
+      assert_eq(every.boundary[i], 1.0)
+    } else {
+      assert_true(end.is_nan() && every.boundary[i].is_nan())
+    }
+  }
+  let (later, with_history) = split(dataset.with_history(10))
+  assert_true(
+    later.contribution_before[0].mean < with_history.contribution_before[0].mean,
+  )
+  let runs = funnel_runs().filter(run => run.golden.weeks_before == 0)
+  assert_true(runs.length() > 0)
+  for run in runs {
+    let draws = run.golden.draws[0]
+    let mediators = run.mediators
+    let spend = run.spend()
+    let periods = Array::makei(spend[0].length(), t => t)
+    check_same_split(
+      @post.reallocate_periods(
+        draws,
+        run.model,
+        spend,
+        periods,
+        steps=100,
+        mediators~,
+      ),
+      @post.reallocate(draws, run.model, steps=100, mediators~),
+    )
+  }
+}
+
+///|
+test "a set in which nothing or one channel was spent moves nothing or that channel alone" {
+  let (data, entry) = reallocation_cases()[0]
+  let spend = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture).spend.mapi((
+      i,
+      series,
+    ) => series.mapi((t, v) => if t < 3 || (t < 6 && i > 0) { 0.0 } else { v }),
+  )
+  let over = (periods : Array[Int32]) => {
+    @post.reallocate_periods(
+      entry.draws,
+      National(data),
+      spend,
+      periods,
+      steps=10,
+    )
+  }
+  let none = over([0, 1])
+  assert_eq(none.budget, 0.0)
+  assert_eq(none.spend_after, [0.0, 0.0, 0.0])
+  assert_eq(none.total_after.mean, 0.0)
+  assert_eq(none.uplift.mean, 0.0)
+  assert_true(none.boundary.iter().all(end => end.is_nan()))
+  let one = over([4, 5])
+  assert_true(one.contribution_before[0].mean > 0.0)
+  assert_eq(one.contribution_before[1].mean, 0.0)
+  assert_eq(one.contribution_after[2].mean, 0.0)
+  assert_true(@num.within(one.spend_after[0], one.budget, 1.0e-12))
+  assert_true(one.roi_after[1].mean.is_nan())
+}
+
+///|
+test "reallocate_periods refuses an empty set, a period outside the data or given twice, and a bad budget" {
+  let (data, entry) = reallocation_cases()[0]
+  let spend = @testdata.Dataset::parse(@testdata.weekly_3ch_fixture).spend
+  let refusal = (periods : Array[Int32], budget : Double) => {
+    Ok(
+      @post.reallocate_periods(
+        entry.draws,
+        National(data),
+        spend,
+        periods,
+        budget~,
+      ),
+    ) catch {
+      e => Err(e)
+    }
+  }
+  let t = data.n_times()
+  for case_ in [([], -1), ([-1], -1), ([t], t), ([4, 5, 4], 4)] {
+    assert_true(
+      refusal(case_.0, 1.0) is Err(@post.PeriodSet(period=p)) && p == case_.1,
+    )
+  }
+  assert_true(refusal([4], -1.0) is Err(@post.Budget))
+}

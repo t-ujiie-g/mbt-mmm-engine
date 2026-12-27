@@ -369,22 +369,25 @@ export function defaultReallocation(e) {
 
 // Reallocates the budget over the pooled draws of a model of `C` channels: `budget` (by default
 // the present total), `lower` and `upper` (multiples of each channel's present spend, both or
-// neither), `steps`.
-export function reallocate(e, C, { budget = null, lower = null, upper = null, steps = null } = {}) {
+// neither), `steps`, and `periods` for a set of them in place of the whole data.
+export function reallocate(e, C, { budget = null, lower = null, upper = null, steps = null, periods = null } = {}) {
   if ((lower === null) !== (upper === null)) throw new RangeError("engine: lower and upper bounds go together");
-  writeInput(e, lower === null ? [] : [...lower, ...upper]);
-  const r = cursor(f64s(e, e.mmm_reallocate(budget ?? NaN, steps ?? defaultReallocation(e).steps)));
+  writeInput(e, [...(periods ?? []), ...(lower ?? []), ...(upper ?? [])]);
+  const r = cursor(f64s(e, e.mmm_reallocate(budget ?? NaN, steps ?? defaultReallocation(e).steps, periods?.length ?? -1)));
   const used = r.one();
   const before = r.take(C);
   const after = r.take(C);
   const taken = r.take(C);
+  const boundary = r.take(C);
   const [contributionBefore, contributionAfter, roiAfter] = [r.summaries(C), r.summaries(C), r.summaries(C)];
   const found = {
     budget: used,
+    periods: periods && [...periods],
     channels: Array.from({ length: C }, (_, i) => ({
       spendBefore: before[i],
       spendAfter: after[i],
       steps: taken[i],
+      boundary: boundary[i],
       contributionBefore: contributionBefore[i],
       contributionAfter: contributionAfter[i],
       roiAfter: roiAfter[i],

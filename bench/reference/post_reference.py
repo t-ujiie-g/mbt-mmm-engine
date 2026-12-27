@@ -437,13 +437,14 @@ def reallocate(
     steps: int = REALLOCATION_STEPS,
     curves_of=None,
     n_channels: int | None = None,
+    spend=None,
 ) -> dict:
     """The spend of each channel that gives the most KPI for a budget, each within `lower` to `upper`
     times its present share of it, and what it gives over the draws (MODEL.md "Budget reallocation").
-    `curves_of` replaces the curves of _Curves, for the first `n_channels` channels."""
+    `curves_of` replaces the curves of _Curves, for the first `n_channels` channels; `spend` theirs."""
     draws = np.asarray(draws, dtype=np.float64)
     c = data.n_channels if n_channels is None else n_channels
-    spend = data.spend_total[:c]
+    spend = data.spend_total[:c] if spend is None else spend
     lower = np.full(c, 1.0 - REALLOCATION_RANGE) if lower is None else np.asarray(lower, dtype=np.float64)
     upper = np.full(c, 1.0 + REALLOCATION_RANGE) if upper is None else np.asarray(upper, dtype=np.float64)
     if lower.shape != (c,) or upper.shape != (c,):
@@ -521,6 +522,28 @@ def reallocate(
         "total_after": summarize(total_after),
         "uplift": summarize(total_after - total_before),
     }
+
+
+class _PeriodCurves:
+    """_Curves over the set of periods `inside`, read from period_curves()'s `at_draw`."""
+
+    def __init__(self, at_draw, n_draws: int, channel: int, inside: np.ndarray, paid: bool) -> None:
+        self.values = lambda m: [at_draw(d, channel, inside, 1.0, [m])[0][0] for d in range(n_draws)]
+        self.totals = self.values(1.0) if paid else [0.0] * n_draws
+
+
+def reallocate_periods(draws: np.ndarray, data: ModelData, spend, periods, at_draw=None, n_channels: int | None = None, **asked) -> dict:
+    """reallocate() over the set of periods `periods` (MODEL.md "Budget reallocation", "Over a set of
+    periods"), with the end of the spend seen of each channel; `at_draw` as period_curves() takes it."""
+    at_draw = at_draw or (lambda d, *rest: _period_draw(draws[d], data, *rest))
+    spend_all, inside, _ = _period_set(data, spend, periods, [])
+    if len(set(periods)) != len(periods):
+        raise ValueError("a period is given twice")
+    found = [_period_channel(data, spend_all, inside, i) for i in range(data.n_channels if n_channels is None else n_channels)]
+    curves_of = lambda i: _PeriodCurves(at_draw, len(draws), i, inside, found[i] is not None)  # noqa: E731
+    spent = np.array([0.0 if f is None else f[0] for f in found])
+    got = reallocate(draws, data, **asked, curves_of=curves_of, n_channels=len(found), spend=spent)
+    return {**got, "boundary": np.array([math.nan if f is None else f[1] for f in found])}
 
 
 def future_base_design(

@@ -124,7 +124,7 @@ test("inputs it cannot use are refused with an error code, and nothing is comput
   assert.ok(Number.isNaN(engine.mmm_chain_step()));
   writeInput(engine, [1]);
   assert.equal(engine.mmm_summarise(), ERROR_INPUT);
-  assert.equal(engine.mmm_reallocate(NaN, 1000), ERROR_INPUT);
+  assert.equal(engine.mmm_reallocate(NaN, 1000, -1), ERROR_INPUT);
   assert.equal(engine.mmm_forecast(1, 0, 0, 0), ERROR_INPUT);
   assert.equal(engine.mmm_fit(), ERROR_INPUT);
   assert.equal(engine.mmm_pool_chain(0), ERROR_INPUT);
@@ -166,7 +166,7 @@ test("inputs it cannot use are refused with an error code, and nothing is comput
   writeInput(engine, [1]);
   assert.equal(engine.mmm_summarise(), ERROR_INPUT);
   writeInput(engine, []);
-  assert.equal(engine.mmm_reallocate(NaN, 1000), ERROR_INPUT);
+  assert.equal(engine.mmm_reallocate(NaN, 1000, -1), ERROR_INPUT);
   writeInput(engine, [0, 0, ...new Array(2 * C).fill(0)]);
   assert.equal(engine.mmm_forecast(1, 0, 0, 0), ERROR_INPUT);
   assert.equal(engine.mmm_fit(), ERROR_INPUT);

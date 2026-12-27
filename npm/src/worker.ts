@@ -134,6 +134,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   paidTotalPrior: (e, m) => [engine.paidTotalPrior(e, m.kpiTotal, m.spendTotals), []],
   reallocate(e, m) {
     pooled(e, m.model, m);
+    if (m.options.periods != null) periodSet("reallocate", m.options.periods, [], periodsOf(m.model));
     const found = engine.reallocate(e, m.model.channels.length, m.options);
     found.channels.forEach((c, i) => (c.name = m.model.channels[i].name));
     return [found, []];

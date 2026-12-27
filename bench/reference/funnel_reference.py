@@ -336,6 +336,12 @@ def reallocate(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, *
     return post.reallocate(draws, funnel.outcome, curves_of=lambda c: _Curves(pairs, funnel, c), n_channels=funnel.n_channels, **asked)
 
 
+def reallocate_periods(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, spend: np.ndarray, periods, **asked) -> dict:
+    """post_reference.reallocate_periods() of the total effect of each channel."""
+    at_draw = _period_draw(draws, mediators, funnel)
+    return post.reallocate_periods(draws, funnel.outcome, _of_all(funnel, spend), periods, at_draw, funnel.n_channels, **asked)
+
+
 def pooled_roi(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, members: list[int]) -> dict:
     """post_reference.pooled_roi() of the total effect of the channels `members`."""
     outcome = funnel.outcome

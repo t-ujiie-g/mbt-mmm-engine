@@ -49,6 +49,8 @@ pub fn pooled_roi(Array[FixedArray[Double]], @model.Model, Array[Int32], mediato
 
 pub fn reallocate(Array[FixedArray[Double]], @model.Model, budget? : Double, lower? : FixedArray[Double], upper? : FixedArray[Double], steps? : Int32, mediators? : Array[Mediator]) -> Reallocation raise
 
+pub fn reallocate_periods(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Int32], budget? : Double, lower? : FixedArray[Double], upper? : FixedArray[Double], steps? : Int32, mediators? : Array[Mediator]) -> Reallocation raise
+
 pub fn results(Array[FixedArray[Double]], @model.Model, FixedArray[Double], mediators? : Array[Mediator]) -> Results raise
 
 pub fn spans(Array[FixedArray[Double]], @model.Model, FixedArray[Double], Array[FixedArray[Double]], Array[(Int32, Int32)], mediators? : Array[Mediator]) -> Array[SpanResults] raise
@@ -216,6 +218,7 @@ pub struct Reallocation {
   spend_before : FixedArray[Double]
   spend_after : FixedArray[Double]
   steps_taken : FixedArray[Int32]
+  boundary : FixedArray[Double]
   contribution_before : Array[Summary]
   contribution_after : Array[Summary]
   roi_after : Array[Summary]

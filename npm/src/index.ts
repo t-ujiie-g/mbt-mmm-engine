@@ -347,7 +347,7 @@ export class Engine {
 
   /**
    * The spend of each channel that gives the most KPI for a budget, over the draws of `run` of
-   * `model` (MODEL.md "Budget reallocation").
+   * `model`, in the whole data or in `periods` alone (MODEL.md "Budget reallocation").
    */
   reallocate(model: AnyModel, run: RunDraws, options: ReallocationOptions = {}): Promise<Reallocation> {
     return this.#call("reallocate", { model: plain(model), ...drawsOf(run), options });

@@ -51,7 +51,7 @@ export async function returns(engine: Engine, table: PreparedTable, model: AnyMo
 
 ## Splitting a budget
 
-`reallocate` gives the split that brings the most KPI for a total, over the length of the data.
+`reallocate` gives the split that brings the most KPI for a total, over the length of the data or over the `periods` you give.
 
 ```ts
 export async function split(engine: Engine, model: AnyModel, run: Run): Promise<Reallocation> {
@@ -65,6 +65,19 @@ export async function split(engine: Engine, model: AnyModel, run: Run): Promise<
 - **Keep the bounds near what was done.** The best split often sits at a bound: read it as a direction, move some of the way, and measure again.
 - `uplift` is what the new split brings over the present one. An interval that holds 0 says that the data does not show a gain.
 - The spend keeps its pattern over time; only its size changes.
+- Where `spendAfter / spendBefore` passes a channel's `boundary`, the data has not seen such spend: say so, as for [amounts tried](#trying-amounts). Over the whole data `boundary` is 1.
+
+For the budget of a month, or of the busy months together, give their periods. Only that spend moves, and every number, the uplift and the carryover it leaves included, is of those periods:
+
+```ts
+export async function splitMonth(engine: Engine, table: PreparedTable, model: AnyModel, run: Run, month: string): Promise<Reallocation> {
+  const { first, periods } = monthSpans(table).find((m) => m.name === month)!;
+  return engine.reallocate(model, run, { periods: Array.from({ length: periods }, (_, k) => first + k) });
+}
+```
+
+- `periods` are places in the table, from 0, each once. A channel without spend in them stays at 0.
+- The advertising before the first period of the KPI (`mediaHistory`) moves with the whole data, but not with `periods`, so giving every period is not quite the same as giving none when there is some.
 
 ## A forecast
 
