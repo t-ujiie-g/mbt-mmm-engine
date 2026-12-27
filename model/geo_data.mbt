@@ -162,7 +162,7 @@ fn GeoData::first_dev(self : GeoData) -> Int32 {
 
 ///|
 /// The length of the parameter vector: `3 C + R + K + S + C + G C + (G - 1) +
-/// Kc + G Kc`, `S` the entries of `log_sigma`.
+/// Kc + G Kc` less the linear channels, `S` the entries of `log_sigma`.
 pub fn GeoData::n_params(self : GeoData) -> Int32 {
   self.first_dev() + self.n_geos() * self.n_controls()
 }

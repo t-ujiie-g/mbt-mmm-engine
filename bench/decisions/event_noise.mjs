@@ -6,8 +6,9 @@ import { readResult, writeResult } from "../lib/results.mjs";
 import { median, round3 } from "../lib/stats.mjs";
 import { answerJobs } from "../lib/trials.mjs";
 import { EVALUATION_SAMPLERS, YEAR, evaluated, evaluatedTrials, ratesByRule } from "../lib/event.mjs";
+import { LIMITS } from "../../npm/src/limits.ts";
 
-const BAND = 0.1; // EVENT_CHECK_BAND
+const BAND = LIMITS.eventCheckBand;
 // A check window is off when its interval leaves out 1 ± BAND, or is not a number.
 const off = (c) => !(c.q05 <= 1 + BAND && c.q95 >= 1 - BAND);
 // Or when its median is further than `m` from 1, as a ratio.

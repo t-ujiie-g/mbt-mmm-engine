@@ -1,6 +1,5 @@
-// The npm package packed and installed in an empty project: the examples of its README and of the guides in docs/
-// typed and run in Node, those of the README from Vite's dev server and build in Chromium too, all alike;
-// exits with 1 when a check fails (CI).
+// The npm package packed and installed in an empty project: the examples of its README and guides typed
+// and run in Node, those of the README in Chromium too (Vite); exits with 1 when a check fails (CI).
 //   node bench/checks/consumer.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

@@ -19,7 +19,7 @@ import reliability_reference as reliability
 import synthetic
 import synthetic_geo
 from num_reference import Rng
-from test_geo_reference import own_priors_data
+from reference_testing import national, own_priors_data
 
 DATASETS = (synthetic_geo.geo_small, synthetic_geo.geo_skewed)
 
@@ -33,11 +33,6 @@ def cases(seed: int, n: int = 3) -> list[tuple[dict, geo.GeoData, np.ndarray]]:
         data = dataset_models.geo_model_data(dataset, sigma_per_geo=make is synthetic_geo.geo_skewed)
         out.append((dataset, data, np.array([goldens_common.theta_near_start(rng, data) for _ in range(n)])))
     return out
-
-
-def national(dataset: dict) -> tuple[np.ndarray, np.ndarray]:
-    """The KPI (T) and the spend (T x C) of the country."""
-    return geo_post.national_series(dataset["kpi"]), np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
 
 
 class GeoResults(unittest.TestCase):

@@ -10,7 +10,6 @@ import funnel_reference as funnel
 import geo_reference as geo
 import goldens_model
 import goldens_results
-import post_reference as post
 import reliability_reference as reliability
 import synthetic
 import synthetic_funnel

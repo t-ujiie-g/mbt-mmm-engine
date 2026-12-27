@@ -229,10 +229,9 @@ def calendar_share(x, periods_per_year: float, recorded=None) -> float:
 
 
 def season_correlation(x, kpi, periods_per_year: float, recorded=None) -> float:
-    """How far `x` follows the season of `kpi` (MODEL.md "Reliability labels"): the mean correlation of
-    `x` in one whole year with `kpi` in another, over the ordered pairs of different years, each over
-    the periods recorded in both. Not a number below two years, when either series is constant or
-    when no pair has two such periods."""
+    """How far `x` follows the season of `kpi` (MODEL.md "Reliability labels"). Not a
+    number below two years, when either series is constant or when no pair of years has two periods
+    recorded in both."""
     t = len(x)
     p = int(math.floor(periods_per_year))
     known = recorded_periods(recorded, t)

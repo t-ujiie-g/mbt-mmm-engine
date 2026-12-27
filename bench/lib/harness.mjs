@@ -225,11 +225,24 @@ export function hex(x) {
   return bits[0].toString(16).padStart(16, "0");
 }
 
+// The time of one of `calls` calls of `call`, measured 31 times after a first pass, in units of
+// 1/`perMillisecond` ms.
+export function timeCalls(call, calls, perMillisecond = 1) {
+  call(calls);
+  const samples = Array.from({ length: 31 }, () => {
+    const start = performance.now();
+    call(calls);
+    return ((performance.now() - start) / calls) * perMillisecond;
+  }).sort((a, b) => a - b);
+  return { median: samples[15], min: samples[0], max: samples[30] };
+}
+
 function page(variantNames, measure, token) {
   return `<!doctype html><meta charset="utf-8"><title>mbt-mmm bench</title><pre id="log">measuring…</pre>
 <script type="module">
 ${loadDataset.toString()}
 ${hex.toString()}
+${timeCalls.toString()}
 ${measure.toString()}
 const datasets = await (await fetch("/datasets.json")).json();
 const result = { user_agent: navigator.userAgent, variants: {} };
@@ -285,7 +298,7 @@ function serve(variants, datasets, measure, onReport) {
 
 // Measures every variant (name -> wasm bytes) in Node, and with --browsers in each browser that
 // opens the page. `measure(wasmBytes, datasets, weeksPerYear)` returns { datasets, fingerprint }
-// and may only use loadDataset, hex and the web platform. `describe` adds facts about a variant.
+// and may only use loadDataset, hex, timeCalls and the web platform. `describe` adds facts about a variant.
 export async function run({ name, variants, datasets, measure, describe = () => ({}) }) {
   const results = {
     machine: machine(),

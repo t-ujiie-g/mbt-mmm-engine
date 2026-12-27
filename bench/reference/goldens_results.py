@@ -39,7 +39,6 @@ def decompose_golden(dataset: dict) -> dict:
     }
 
 
-# Every golden here but decompose.json reads RESULTS_DRAWS points around the centre of the priors.
 RESULTS_SEED = 7
 
 
@@ -164,17 +163,16 @@ def _over_periods(seed: int, nationals: list[dict], geo_dataset: dict, funnel_da
     """What `of_model(draws, data, spend)` or, of a full funnel, `of_funnel(draws, mediators, models,
     spend)` gives for each dataset, with the draws of each of its models."""
     rng = np.random.default_rng(seed)
-    country = lambda spend: np.column_stack([geo_post.national_series(x) for x in spend])  # noqa: E731
     out = {}
     for dataset in (*nationals, geo_dataset):
         of_geos = dataset is geo_dataset
         data = geo_model_data(dataset) if of_geos else model_data(dataset)
-        spend = country(dataset["spend"]) if of_geos else dataset["spend"]
+        spend = geo_post.national_columns(dataset["spend"]) if of_geos else dataset["spend"]
         draws = draws_near_start(rng, data, PERIOD_TOTALS_DRAWS)
         out[dataset["name"]] = {"draws": [draws], "moved_by": [], **of_model(draws, data, spend)}
     models = synthetic_funnel.funnel_models(funnel_dataset)
     draws, *of_mediators = [draws_near_start(rng, data, PERIOD_TOTALS_DRAWS) for data in (models.outcome, *(m.data for m in models.mediators))]
-    found = of_funnel(draws, of_mediators, models, country(funnel_dataset["spend"]))
+    found = of_funnel(draws, of_mediators, models, geo_post.national_columns(funnel_dataset["spend"]))
     out[funnel_dataset["name"]] = {"draws": [draws, *of_mediators], "moved_by": [m.moved_by for m in models.mediators], **found}
     return nan_to_none(out)
 

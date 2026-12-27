@@ -6,10 +6,11 @@ import { option } from "../lib/args.mjs";
 import { writeResult } from "../lib/results.mjs";
 import { DEFINITIONS, SEED, answerJobs, fullRun, judged, lower, modelOf, rates, runAll, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
+import { LIMITS } from "../../npm/src/limits.ts";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 
 // The width of a span's interval as the labels read an ROI's (MODEL.md "Reliability labels").
-const width = (roi) => (roi.q95 / roi.q05 > 6 ? "low" : roi.q95 / roi.q05 > 3 ? "medium" : "high");
+const width = (roi) => (roi.q95 / roi.q05 > LIMITS.intervalLow ? "low" : roi.q95 / roi.q05 > LIMITS.intervalMedium ? "medium" : "high");
 const RULES = {
   own: (r) => r.label,
   own_short_medium: (r) => (r.length === "month" ? lower(r.label, "medium") : r.label),

@@ -3,25 +3,7 @@
 import "/funnel.js";
 import "/geo.js";
 import { CancelledError, Engine, FileTooLargeError, MAX_FILE_BYTES, modelOf, monthSpans } from "/dist/index.js";
-
-function specOf(header, days, columns) {
-  const roles = ["kpi", "spend", "spend", "spend", "control"];
-  return {
-    sources: roles.map((role, i) => ({ name: header[i + 1], role, granularity: "week", days, values: columns[i] })),
-    channels: header.slice(2, 5).map((name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false })),
-    controls: [{ source: header[5], mean: false, searchVolume: false }],
-    intervals: [],
-  };
-}
-
-async function tableOf(engine, bytes) {
-  const file = await engine.readCsv(Uint8Array.from(bytes));
-  const dates = await engine.readDates(0);
-  const columns = [];
-  for (let c = 1; c < file.columns; c++) columns.push(Array.from((await engine.readNumbers(c)).values));
-  const table = await engine.prepare(specOf(file.header, dates.days, columns));
-  return { file, dates, table };
-}
+import { channelOf, nationalTable } from "/lib/page.js";
 
 const plainFit = (fit) => ({ fitted: Array.from(fit.fitted), metrics: fit.metrics });
 
@@ -56,7 +38,7 @@ async function plansOf(engine, model, run, settings) {
 
 window.runAll = async (bytes, settings) => {
   const engine = await Engine.start();
-  const { file, dates, table } = await tableOf(engine, bytes);
+  const { file, granularity, table } = await nationalTable(engine, bytes);
   const model = modelOf(table);
   const mode = await engine.quick(model);
   const quick = await engine.quickResults(model);
@@ -99,7 +81,7 @@ window.runAll = async (bytes, settings) => {
     priors,
     quick: { mode: Array.from(quick.mode), channels: quick.channels },
     file,
-    granularity: dates.granularity,
+    granularity,
     table,
     mode: Array.from(mode),
     progress,
@@ -111,7 +93,7 @@ window.runAll = async (bytes, settings) => {
 window.cancelRun = async (bytes, settings) => {
   // The wasm given as bytes, as a page that may not fetch it gives it.
   const engine = await Engine.start({ wasm: await (await fetch("/dist/engine.wasm")).arrayBuffer() });
-  const { table } = await tableOf(engine, bytes);
+  const { table } = await nationalTable(engine, bytes);
   const controller = new AbortController();
   const sampling = engine.sample(modelOf(table), { ...settings, signal: controller.signal });
   let seen = 0;
@@ -140,7 +122,7 @@ window.refusals = async (bytes) => {
   } catch (error) {
     out.csv = { name: error.name, code: error.code, detail: error.detail };
   }
-  const { table } = await tableOf(engine, bytes);
+  const { table } = await nationalTable(engine, bytes);
   // Split by the promo column, as long rows are; then the file forgotten, and one too large.
   const file = await engine.readCsv(Uint8Array.from(bytes));
   const days = (await engine.readDates(0)).days;
@@ -188,7 +170,7 @@ window.evaluateEvent = async (trial, settings) => {
         { name: "sales", role: "kpi", granularity: "day", days, values: trial.kpi },
         { name: "ads", role: "spend", granularity: "day", days, values: trial.spend },
       ],
-      channels: [{ name: "ads", spend: ["ads"], media: [], reach: null, frequency: null, kind: "other", outcome: false }],
+      channels: [channelOf("ads")],
       controls: [],
       intervals,
       kpiOutcome: false,
@@ -279,7 +261,7 @@ window.strictRun = async (bytes, wasmBytes, settings) => {
     fetchRefused = true;
   }
   const engine = await Engine.start({ wasm: Uint8Array.from(wasmBytes) });
-  const { table } = await tableOf(engine, bytes);
+  const { table } = await nationalTable(engine, bytes);
   const run = await engine.sample(modelOf(table), settings).result;
   engine.close();
   return { fetchRefused, results: run.results };

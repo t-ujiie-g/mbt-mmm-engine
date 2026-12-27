@@ -12,7 +12,7 @@ pub const MIN_GAP_DAYS : Int32 = 14
 priv struct MissingRun(Array[(Int32, Int32)])
 
 ///|
-/// The days inside a source without a value (`_missing_runs` in `prepare_reference.py`), from its
+/// The days inside a source without a value (`missing_runs` in `prepare_reference.py`), from its
 /// rows in ascending order; blank rows and missing dates that touch are one run.
 fn missing_runs(
   days : Array[Int32],

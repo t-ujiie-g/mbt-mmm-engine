@@ -35,6 +35,9 @@ export function quantile(sorted, q) {
   return sorted[lo] + (at - lo) * (sorted[hi] - sorted[lo]);
 }
 
+// The 5%, 50% and 95% points of the sorted values.
+export const quantiles = (sorted) => ({ q05: quantile(sorted, 0.05), q50: quantile(sorted, 0.5), q95: quantile(sorted, 0.95) });
+
 export const median = (values) => quantile([...values].sort((a, b) => a - b), 0.5);
 
 // The value at rank floor(q n) of the sorted values, without interpolation.

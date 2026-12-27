@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import math
 import sys
 import time
 from multiprocessing import Pool
@@ -21,6 +20,7 @@ import prior_options as po  # noqa: E402
 import pymc_model  # noqa: E402
 import reliability_reference as reliability  # noqa: E402
 import synthetic  # noqa: E402
+from num_reference import norm_cdf  # noqa: E402
 from results import write_result  # noqa: E402
 
 DEFAULT = "default"
@@ -88,10 +88,6 @@ def truncated_normal(rng: np.random.Generator, mu: float, sd: float, n: int) -> 
         draws = rng.normal(mu, sd, 2 * n)
         out = np.concatenate([out, draws[(draws >= model.EC_LO) & (draws <= model.EC_HI)]])
     return out[:n]
-
-
-def norm_cdf(z: float) -> float:
-    return 0.5 * math.erfc(-z / math.sqrt(2.0))
 
 
 def prior_implied(parameter: str, candidate: dict) -> dict:

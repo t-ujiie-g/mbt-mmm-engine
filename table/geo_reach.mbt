@@ -34,7 +34,7 @@ fn frequency_rows(
 }
 
 ///|
-/// The frequency of several geos as one source (`_join_frequency` in `prepare_reference.py`): on
+/// The frequency of several geos as one source (`_join_frequency` in `prepare_geo_reference.py`): on
 /// each day their exposures, the sum of reach times frequency, over their reach.
 fn join_frequency(
   frequency : GeoSource,

@@ -9,7 +9,7 @@ priv struct KeptChannel {
 
 ///|
 /// The channels and mediators with their values before the kept periods (FORMATS.md "Data
-/// preparation", 11) and the first day used of each source these are read from (`_add_history` in
+/// preparation", 11) and the first day used of each source these are read from (`add_history` in
 /// `prepare_reference.py`). Each has as many periods of them as the longest, zeros in front.
 fn with_history(
   spec : Spec,

@@ -12,6 +12,7 @@ import reliability_reference as reliability
 from dataset_files import GEO_COLUMNS
 from dataset_models import base_design, geo_coordinate_names, geo_head, geo_model_data, geo_national_plan
 from goldens_common import FORECAST_SCALE, MULTIPLIERS, N_POINTS, POINT_SEED, all_finite, channel_descriptions, constrained_json, density_points, draws_near_start, nan_to_none
+from num_reference import sum_from_first
 
 GEO_PARAMETER_ORDER = (
     "effect[C], logit_alpha[C], ec_raw[C], log_slope[R], b[K], log_sigma, log_eta[C], z[G*C], tau[G-1], log_xi[Kc], dev[G*Kc]"
@@ -34,7 +35,7 @@ def geo_golden(dataset: dict) -> dict:
         "config": dataset["config"],
         "geos": dataset["geos"],
         "population": dataset["population"].tolist(),
-        "total_population": geo.sum_in_order(dataset["population"]),
+        "total_population": sum_from_first(dataset["population"]),
         "baseline_geo": data.baseline_geo,
         "base_columns": shared,
         "control_names": list(dataset["controls"]),
@@ -197,7 +198,7 @@ def geo_results_golden(dataset: dict) -> dict:
     c = data.n_channels
     draws = draws_near_start(rng, data, GEO_RESULTS_DRAWS)
     kpi = geo_post.national_series(dataset["kpi"])
-    spend = np.column_stack([geo_post.national_series(x) for x in dataset["spend"]])
+    spend = geo_post.national_columns(dataset["spend"])
     present = float(data.spend_total.sum())
     controls = [np.asarray(v) for v in dataset["controls"].values()]
     planned = [v[-GEO_HORIZON:] if v.ndim == 1 else None for v in controls]

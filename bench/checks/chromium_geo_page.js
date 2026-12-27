@@ -1,28 +1,7 @@
 // The page of chromium_geo.mjs: the three files of geo_small from their bytes to the results of the
 // country through the API of mbt-mmm, as an application calls it.
 import { Engine, groupModel, isGeoModel, isGeoTable, layered, mediaModel, modelOf, monthSpans, nationalSeries } from "/dist/index.js";
-
-const channel = (name) => ({ name, spend: [name], media: [], reach: null, frequency: null, kind: "other", outcome: false });
-
-// The sources of a file by the role of each column, with the geo of each row when it has the column.
-async function sourcesOf(engine, bytes, roles) {
-  const file = await engine.readCsv(Uint8Array.from(bytes));
-  const { days, granularity } = await engine.readDates(0);
-  const geos = file.header.includes("geo") ? await engine.readGeos(file.header.indexOf("geo")) : null;
-  const sources = [];
-  for (const [name, role] of Object.entries(roles)) {
-    const { values } = await engine.readNumbers(file.header.indexOf(name));
-    sources.push({ name, role, granularity, days, values, geos });
-  }
-  return sources;
-}
-
-// The geo and the population of each row of the population file.
-async function populationOf(engine, bytes) {
-  await engine.readCsv(Uint8Array.from(bytes));
-  const { names, index } = await engine.readGeos(0);
-  return { geos: index.map((i) => names[i]), values: (await engine.readNumbers(1)).values };
-}
+import { channelOf, populationOf, sourcesOf } from "/lib/page.js";
 
 const refusal = (promise) => promise.then(() => null, ({ name, code, call, detail, message }) => ({ name, code, call, detail, message }));
 
@@ -33,7 +12,7 @@ window.runGeo = async (files, settings) => {
       ...(await sourcesOf(engine, files.local, { kpi: "kpi", search: "spend", social: "spend", temperature: "control" })),
       ...(await sourcesOf(engine, files.national, { tv: "spend", holiday: "control" })),
     ],
-    channels: ["search", "social", "tv"].map(channel),
+    channels: ["search", "social", "tv"].map(channelOf),
     controls: [
       { source: "temperature", mean: true, searchVolume: false },
       { source: "holiday", mean: false, searchVolume: false },
@@ -66,7 +45,7 @@ window.runGeo = async (files, settings) => {
   const kept = social.days.map((_, row) => row).filter((row) => social.geos.names[social.geos.index[row]] !== "geo_05");
   const pick = (values) => kept.map((row) => values[row]);
   const impressions = { ...social, name: "impressions", role: "media", days: pick(social.days), values: pick(social.values), geos: { names: social.geos.names, index: pick(social.geos.index) } };
-  const allocated = await engine.prepareGeo({ ...spec, sources: [...spec.sources, impressions], channels: [{ ...channel("tv"), media: ["impressions"] }] });
+  const allocated = await engine.prepareGeo({ ...spec, sources: [...spec.sources, impressions], channels: [{ ...channelOf("tv"), media: ["impressions"] }] });
   // The files with the KPI from its eleventh week on: the media of ten weeks comes before it.
   const from = [...new Set(spec.sources[0].days)][10];
   const lateSources = spec.sources.map((s) => {

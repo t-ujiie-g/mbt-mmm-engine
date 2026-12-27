@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import model_reference as model
+from num_reference import sum_from_first
 from transform_reference import finite_media, scale_kpi, standardize
 
 # At most this many geos (FORMATS.md "Geography"; provisional).
@@ -70,14 +71,6 @@ class GeoData(model.ModelData):
         return 2 * c + self.n_ec + self.n_rf + self.n_base + self.n_sigma + c + g * c + (g - 1) + kc + g * kc
 
 
-def sum_in_order(values: np.ndarray) -> float:
-    """The sum from the first value to the last, one addition at a time ("summed from the first geo")."""
-    out = 0.0
-    for v in values:
-        out += float(v)
-    return out
-
-
 def build_geo_data(
     kpi: np.ndarray,
     population: np.ndarray,
@@ -97,10 +90,9 @@ def build_geo_data(
     per_capita: list[bool] | None = None,
     recorded: np.ndarray | None = None,
 ) -> model.ModelData:
-    """The model of `kpi` (G x T). Each channel's spend, variable (`media`, default the spend) and
-    frequency, and each control, is G x T, or of length T when national; `media` and `frequency`
-    start `history` periods before the KPI. `base` holds the shared columns. Only one geo may have
-    periods without a record."""
+    """The model of `kpi` (G x T). The channels' series (`media`, default the spend, and
+    `frequency` start `history` periods before the KPI) and the controls are G x T, or T when national;
+    `base` holds the shared columns. Only one geo may have periods without a record."""
     kpi = np.asarray(kpi, dtype=np.float64)
     if kpi.ndim != 2 or kpi.shape[0] < 1:
         raise ValueError("the KPI must be one series per geo")
@@ -157,7 +149,7 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
     media = [cut(x) for x in (spend if media is None else media)]
     frequency = [None if f is None else cut(f) for f in ([None] * len(spend) if frequency is None else frequency)]
     _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, used)
-    total_pop = sum_in_order(pop)
+    total_pop = sum_from_first(pop)
 
     yp = kpi / pop[:, None]
     y, y_mean, y_std = scale_kpi(yp.reshape(-1))
@@ -343,15 +335,15 @@ def channel_shapes(data: GeoData, c: int, alpha: float, ec: float, slope: float)
 def _spread(data: GeoData, h: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, float]:
     """`H[g]` and `D = sum_g pop[g] w[g] H[g]` of a channel (MODEL.md "Mean and likelihood")."""
     big_h = h.sum(axis=1)
-    return big_h, sum_in_order(data.population * w * big_h)
+    return big_h, sum_from_first(data.population * w * big_h)
 
 
 def _shape_pull(data: GeoData, r: np.ndarray, h: np.ndarray, dh: np.ndarray, w: np.ndarray, big_d: float) -> float:
     """`sum_g sum_t r dq/dtheta` of a shape parameter whose derivative of `h` is `dh`: `A1 / D -
     A0 dD / D^2` (MODEL.md "Geography", "Log density and gradient")."""
-    a1 = sum_in_order(w * (r * dh).sum(axis=1))
-    a0 = sum_in_order(w * (r * h).sum(axis=1))
-    d_big_d = sum_in_order(data.population * w * dh.sum(axis=1))
+    a1 = sum_from_first(w * (r * dh).sum(axis=1))
+    a0 = sum_from_first(w * (r * h).sum(axis=1))
+    d_big_d = sum_from_first(data.population * w * dh.sum(axis=1))
     return model.ieee_divide(a1, big_d) - model.ieee_divide(a0 * d_big_d, big_d * big_d)
 
 
@@ -396,13 +388,13 @@ def logp_and_grad(theta: np.ndarray, data: model.ModelData) -> tuple[float, np.n
     for i, (shapes, w, big_h, big_d, q) in enumerate(channels):
         h = shapes[0]
         pull_geo = gain[i] * (r * q).sum(axis=1)
-        pull = sum_in_order(pull_geo)
+        pull = sum_from_first(pull_geo)
         with np.errstate(invalid="ignore"):
             part = data.population * w * big_h / big_d
         excess = pull_geo - part * pull
         pulls["effect"][i] = pull
         grad_z[:, i] = eta[i] * excess - z[:, i]
-        grad_log_eta[i] = eta[i] * sum_in_order(z[:, i] * excess) - eta[i] ** 2 / ETA_SD**2 + 1.0
+        grad_log_eta[i] = eta[i] * sum_from_first(z[:, i] * excess) - eta[i] ** 2 / ETA_SD**2 + 1.0
         pulls["alpha"][i] = gain[i] * _shape_pull(data, r, h, shapes[1], w, big_d)
         pulls["ec"][i] = 0.0 if shapes[2] is None else gain[i] * _shape_pull(data, r, h, shapes[2], w, big_d)
         if data.is_rf[i]:

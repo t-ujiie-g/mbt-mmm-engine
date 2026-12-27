@@ -186,19 +186,16 @@ pub fn build(periods_per_year : Double) -> Int32 {
 }
 
 ///|
-/// The described channels, or `None` unless each has
-/// `@model.PRIORS_PER_CHANNEL` prior parameters.
+/// The described channels, their priors in the order `loadDataset`
+/// (bench/lib/harness.mjs) pushes them, or `None` unless each has
+/// `@model.PRIORS_PER_CHANNEL` of them.
 fn described_channels() -> Array[@model.Channel]? {
   guard priors.length() == kinds.length() &&
     priors.all(values => values.length() == @model.PRIORS_PER_CHANNEL) else {
     return None
   }
   Some(
-    kinds.mapi((
-      i,
-      kind,
-      // The order of the keys `loadDataset` pushes (bench/lib/harness.mjs).
-    ) => {
+    kinds.mapi((i, kind) => {
       variable: if kind.0 {
         ReachFrequency
       } else {

@@ -49,7 +49,7 @@ fn GeoSource::members(self : GeoSource, target : String?) -> Array[Int32] {
 
 ///|
 /// The rows of the geos `members` as one source, one row a day (`_join_rows` in
-/// `prepare_reference.py`): summed in file order, or for a mean of several geos averaged with their
+/// `prepare_geo_reference.py`): summed in file order, or for a mean of several geos averaged with their
 /// populations. `people` is needed for such a mean only; `gaps` is as in `check_source`.
 fn GeoSource::join(
   self : GeoSource,

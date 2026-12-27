@@ -1,6 +1,6 @@
-//   node bench/decisions/geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K]
-//   node bench/decisions/geo_labels.mjs --seeds N --eta-sd X --out DIR   (eta ~ HalfNormal(X); its wasm goes to DIR)
-//   node bench/decisions/geo_labels.mjs --seeds N --noise shared|own
+// The runs behind the labels of a geo model, each trial as a national and as a geo model; --eta-sd X
+// builds an engine with eta ~ HalfNormal(X) into DIR. The other options: COMMANDS.md "Decisions".
+//   node bench/decisions/geo_labels.mjs --seeds N [--eta-sd X --out DIR]
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
@@ -8,7 +8,7 @@ import { flag, option } from "../lib/args.mjs";
 import { checkDiagnostics, essBulk, rhat } from "../lib/diagnostics.mjs";
 import { buildEntryWith, replaced } from "../lib/harness.mjs";
 import { engineCommit, readResult, resultFile, stringify } from "../lib/results.mjs";
-import { quantile, short, sum } from "../lib/stats.mjs";
+import { quantiles, short, sum } from "../lib/stats.mjs";
 import { SEED, answerJobs, chainOptions, modelOf, runAll, sample, summarised, trialData } from "../lib/trials.mjs";
 import * as glue from "../../engine_worker/js/engine.mjs";
 import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
@@ -16,9 +16,9 @@ import { DEFAULT_SAMPLER } from "../../npm/src/settings.ts";
 // Half the default warm-up and draws; --default-sampler checks on some trials that the labels hold.
 const SHORT_SAMPLER = { ...DEFAULT_SAMPLER, warmup: 500, draws: 1000 };
 const ENGINE = "_build/wasm-gc/release/build/engine_worker/engine_worker.wasm";
-const quantiles = (values) => {
-  const sorted = Float64Array.from(values).sort();
-  return { q05: short(quantile(sorted, 0.05)), q50: short(quantile(sorted, 0.5)), q95: short(quantile(sorted, 0.95)) };
+const shortQuantiles = (values) => {
+  const { q05, q50, q95 } = quantiles(Float64Array.from(values).sort());
+  return { q05: short(q05), q50: short(q50), q95: short(q95) };
 };
 
 // What the labels read of a run, from the draws alone: the effect coordinate of a channel is its
@@ -32,14 +32,14 @@ function measured(chains, params, C, kpiTotal, spendTotals, roiSd) {
   const channels = roi.map((r, c) => {
     const logs = pooled(c);
     const mean = sum(logs) / logs.length;
-    const q = quantiles(r);
+    const q = shortQuantiles(r);
     return {
       roi: q,
       contraction: short(1 - logs.reduce((a, v) => a + (v - mean) ** 2, 0) / logs.length / roiSd[c] ** 2),
       interval_ratio: short(q.q95 / q.q05),
       rhat: short(rhat(series(c))),
       ess_bulk: short(essBulk(series(c))),
-      share_median: quantiles(shares[c]).q50,
+      share_median: shortQuantiles(shares[c]).q50,
     };
   });
   let maxRhat = 0;
@@ -53,7 +53,7 @@ function measured(chains, params, C, kpiTotal, spendTotals, roiSd) {
     divergent: sum(chains.map((c) => c.divergent)),
     max_rhat: short(maxRhat),
     min_ess_bulk: short(minEss),
-    baseline_share_median: quantiles(shares[0].map((_, d) => 1 - sum(shares.map((s) => s[d])))).q50,
+    baseline_share_median: shortQuantiles(shares[0].map((_, d) => 1 - sum(shares.map((s) => s[d])))).q50,
   };
   return { run, channels, pooled };
 }
@@ -78,7 +78,7 @@ function runTrial(e, trial) {
   const chains = Array.from({ length: sampler.chains }, (_, c) => glue.chain(e, chainOptions(sampler, c)));
   const geo = measured(chains, params, C, kpiTotal, spendTotals, roiSd);
   // log_eta follows the national vector (MODEL.md "Parameter vector").
-  geo.channels.forEach((c, i) => (c.eta = quantiles(geo.pooled(3 * C + columns + 1 + i).map(Math.exp))));
+  geo.channels.forEach((c, i) => (c.eta = shortQuantiles(geo.pooled(3 * C + columns + 1 + i).map(Math.exp))));
   const { name, kind, effect, geos, weeks, seed, population, inputs } = trial;
   return { name, kind, effect, geos, weeks, seed, population, channels: trial.channels, base_columns: columns, true: trial.true, inputs, national: { run: whole.run, channels: whole.channels }, geo: { run: geo.run, channels: geo.channels } };
 }

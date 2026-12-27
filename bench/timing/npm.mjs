@@ -1,17 +1,14 @@
-// The npm package in Chromium at the size of the time target: weekly_10ch.csv from its bytes to a
-// run and the plans on it, the same of the 10 geos of geo_skewed; and the sizes of what npm/dist ships.
-// Dev machine only, alone.
-//   node bench/timing/npm.mjs
-//   node bench/timing/npm.mjs --warmup W --draws D   (checks the script; writes nothing)
+// The npm package in Chromium at the size of the time target, and the sizes of what npm/dist ships.
+// Dev machine only, alone; with the options it checks the script and writes nothing.
+//   node bench/timing/npm.mjs [--warmup W --draws D]
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { option } from "../lib/args.mjs";
-import { CSP } from "../lib/policy.mjs";
 import { buildPackage, root } from "../lib/repo.mjs";
 import { machine, writeResult } from "../lib/results.mjs";
+import { servePackage } from "../lib/serve.mjs";
 import { sizes } from "../lib/sizes.mjs";
 import { SEED } from "../lib/trials.mjs";
 
@@ -24,20 +21,7 @@ const draws = option("--draws", null);
 const checking = warmup !== null || draws !== null;
 const settings = checking ? { seed: SEED, warmup: warmup ?? 1000, draws: draws ?? 2000 } : { seed: SEED };
 
-const FILES = {
-  "/": ["text/html", '<!doctype html><meta charset="utf-8"><title>timing</title><script type="module" src="/timing.js"></script>'],
-  "/timing.js": ["text/javascript", readFileSync(join(root, "bench/timing/npm_page.js"))],
-  "/dist/index.js": ["text/javascript", readFileSync(join(dist, "index.js"))],
-  "/dist/worker.js": ["text/javascript", readFileSync(join(dist, "worker.js"))],
-  "/dist/engine.wasm": ["application/wasm", readFileSync(join(dist, "engine.wasm"))],
-};
-const server = createServer((request, response) => {
-  const file = request.method === "GET" ? FILES[request.url] : undefined;
-  if (!file) return response.writeHead(404).end();
-  response.writeHead(200, { "content-type": file[0], "content-security-policy": CSP }).end(file[1]);
-});
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const { origin, close } = await servePackage({ "/timing.js": "bench/timing/npm_page.js" });
 
 const browser = await chromium.launch();
 try {
@@ -64,5 +48,5 @@ try {
   });
 } finally {
   await browser.close();
-  server.close();
+  close();
 }

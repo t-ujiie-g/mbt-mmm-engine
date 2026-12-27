@@ -2,7 +2,7 @@
 // spend given to the geos (FORMATS.md "Geography").
 
 ///|
-/// The table of a geo model on the kept periods (`_geo_table` in `prepare_reference.py`): the series
+/// The table of a geo model on the kept periods (`_geo_table` in `prepare_geo_reference.py`): the series
 /// of `geos`, the project of each geo, one geo after the other, and the national ones once; and the
 /// positions of the channels without a series per geo.
 fn geo_table(
@@ -132,7 +132,7 @@ fn media_units(series : ChannelSeries) -> Array[Double] {
 }
 
 ///|
-/// A national spend given to the geos, in layout order (`_allocated` in `prepare_reference.py`):
+/// A national spend given to the geos, in layout order (`_allocated` in `prepare_geo_reference.py`):
 /// that of each period in proportion to the geos' media `units` in it, or in a period of none by
 /// their shares of the units of all periods.
 fn allocated(
