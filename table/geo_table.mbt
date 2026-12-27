@@ -71,6 +71,8 @@ fn geo_table(
     period,
     history,
     kpi~,
+    recorded=Array::make(starts.length(), true),
+    gaps=[],
     channels~,
     controls~,
     mediators~,

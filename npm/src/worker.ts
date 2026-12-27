@@ -6,7 +6,7 @@ import * as engine from "../../engine_worker/js/engine.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
 import { decode } from "./decode.ts";
 import { funnelModels } from "./funnel.ts";
-import { isGeoModel, nationalSeries, periodsOf } from "./geo.ts";
+import { isFullyRecorded, isGeoModel, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
 import type { AnyModel, Encoding } from "./types.ts";
@@ -116,15 +116,15 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     return [found, []];
   },
   defaultReallocation: (e) => [engine.defaultReallocation(e), []],
-  recurringPeaks: (e, m) => [engine.recurringPeaks(e, m.kpi, m.periodsPerYear), []],
-  calendarShares: (e, m) => [m.series.map((s: number[]) => engine.calendarShare(e, s, m.periodsPerYear)), []],
+  recurringPeaks: (e, m) => [engine.recurringPeaks(e, m.kpi, m.periodsPerYear, recordedIn(m, m.kpi)), []],
+  calendarShares: (e, m) => [m.series.map((s: number[]) => engine.calendarShare(e, s, m.periodsPerYear, recordedIn(m, s))), []],
   seasonOverlaps(e, m) {
     if (!seriesLike(m.kpi, m.variables)) throw new TypeError("seasonOverlaps: the variables are not series as long as the KPI");
-    return [engine.seasonOverlaps(e, m.kpi, m.variables, m.periodsPerYear), []];
+    return [engine.seasonOverlaps(e, m.kpi, m.variables, m.periodsPerYear, recordedIn(m, m.kpi)), []];
   },
   controlCorrelations(e, m) {
     if (!seriesLike(m.kpi, m.controls)) throw new TypeError("controlCorrelations: the controls are not series as long as the KPI");
-    return [engine.controlCorrelations(e, m.kpi, m.controls), []];
+    return [engine.controlCorrelations(e, m.kpi, m.controls, recordedIn(m, m.kpi)), []];
   },
   defaultPriors: (e, m) => [engine.defaultPriors(e, m.variable), []],
   priorSteps: (e) => [engine.priorSteps(e), []],
@@ -188,7 +188,7 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   },
   holdout(e, m) {
     const T = periodsOf(m.model);
-    const length = engine.holdoutLength(e, T);
+    const length = engine.holdoutLength(e, recordedOf(m.model));
     const model = { ...sliceModel(m.model, 0, T - length), config: engine.configOf(e, m.model, T) };
     try {
       for (const one of modelsOf(e, model)) engine.build(e, one);
@@ -205,9 +205,17 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     const actual = sliceModel(m.model as AnyModel, periodsOf(m.model) - length);
     const mediators = funnelModels(e, actual).mediators.map((one) => one.model);
     const fitted = engine.heldOut(e, actual, mediators);
-    return [{ fitted, metrics: engine.fitMetrics(e, nationalSeries(actual.kpi), fitted) }, [fitted.buffer]];
+    const recorded = recordedOf(actual);
+    const onRecord = (series: ArrayLike<number>) => Array.from(series).filter((_, t) => recorded[t]);
+    return [{ fitted, metrics: engine.fitMetrics(e, onRecord(nationalSeries(actual.kpi)), onRecord(fitted)) }, [fitted.buffer]];
   },
 };
+
+// Which periods of `series` have a record, as a check of the data was told; null for all of them.
+function recordedIn({ recorded }: { recorded: boolean[] | null }, series: number[]): boolean[] | null {
+  if (recorded !== null && recorded.length !== series.length) throw new RangeError("mbt-mmm: `recorded` does not have one value per period");
+  return recorded;
+}
 
 // The engine's codes for data that cannot make a model (MODEL.md "Input errors").
 const UNMODELLABLE = new Set(["data", "channel", "scale", "knots"]);
@@ -229,6 +237,9 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
 function funnelOf(e: Exports, model: AnyModel) {
   if (isGeoModel(model) && !(Array.isArray(model.population) && model.population.every((p) => typeof p === "number"))) {
     throw new TypeError("a geo model has the population of each geo");
+  }
+  if (isGeoModel(model) && !isFullyRecorded(model)) {
+    throw new RangeError("mbt-mmm: a model of geos has a KPI in every period: prepare the files summed to the country (`country`)");
   }
   return funnelModels(e, model);
 }

@@ -254,7 +254,7 @@ class Goldens(unittest.TestCase):
             got = post.fitted(np.array(entry["draws"]), data)
             np.testing.assert_allclose(got, entry["fitted"], rtol=1e-11)
             self.assertEqual(post.fit_metrics(kpi, got)["mape_excluded"], entry["in_sample"]["mape_excluded"])
-            h = post.holdout_length(data.n_times)
+            h = post.holdout_length(data.recorded)
             self.assertEqual(h, entry["holdout"]["length"])
             n = data.n_times - h
             train = dataset_models.model_data(dataset_models.head(dataset, n))

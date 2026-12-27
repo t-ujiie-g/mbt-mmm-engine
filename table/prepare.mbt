@@ -5,18 +5,20 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
   let kpi = the_kpi(spec.sources)
   let (used, covered) = used_sources(spec, kpi)
   for source in used {
-    check_source(source)
+    check_source(source, gaps=true)
   }
   let period = period_of(spec, used)
   let starts = covered_starts(covered, period)
-  if starts.length() < MIN_PERIODS {
+  let gaps = kpi_gaps(kpi, starts, period)
+  let recorded = recorded_periods(gaps, starts, period)
+  if recorded.iter().filter(known => known).count() < MIN_PERIODS {
     raise refuse(TooFewPeriods)
   }
   let kpi_values = finite(
     kpi.name,
     starts,
     to_periods(kpi, starts, period, false),
-  )
+  ).mapi((t, value) => if recorded[t] { value } else { @double.not_a_number })
   let projects = [Project::{ geo: None, spec, }]
   let kept = []
   let left_out = []
@@ -41,6 +43,8 @@ pub fn prepare(spec : Spec) -> Prepared raise PrepareError {
     period,
     history,
     kpi=kpi_values,
+    recorded~,
+    gaps~,
     channels~,
     controls~,
     mediators~,
@@ -58,6 +62,8 @@ fn assembled(
   period : Granularity,
   history : Array[(String, Int32)],
   kpi~ : Array[Double],
+  recorded~ : Array[Bool],
+  gaps~ : Array[(Int32, Int32)],
   channels~ : Array[PreparedChannel],
   controls~ : Array[PreparedControl],
   mediators~ : Array[PreparedMediator],
@@ -68,6 +74,8 @@ fn assembled(
     periods_per_year: period.periods_per_year(),
     starts,
     kpi,
+    recorded,
+    gaps,
     channels,
     controls,
     mediators,

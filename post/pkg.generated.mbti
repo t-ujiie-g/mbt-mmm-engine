@@ -35,7 +35,7 @@ pub fn future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], 
 
 pub fn held_out(Array[FixedArray[Double]], @model.Model, @model.Config, Array[@model.GeoSeries], Actual, Int32, per_capita? : Array[Bool], mediators? : Array[(Mediator, MediatorActual)]) -> FixedArray[Double] raise
 
-pub fn holdout_length(Int32) -> Int32
+pub fn holdout_length(FixedArray[Bool]) -> Int32
 
 pub fn next_move(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[Double]], Array[FixedArray[Double]], frequency? : Array[FixedArray[Double]], seed~ : UInt64, replications? : Int32, mediators? : Array[Mediator]) -> NextMove raise
 

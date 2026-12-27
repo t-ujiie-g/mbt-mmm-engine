@@ -15,7 +15,8 @@ pub struct SpanResults {
 
 ///|
 /// What a channel, or a part of its effect, did in a span: its contribution in it, the contribution
-/// of its activity there, the ROI of that (NaN without spend) and its share of the span's KPI.
+/// of its activity there, the ROI of that (NaN without spend) and its share of the span's KPI, both
+/// over the recorded periods (NaN without one).
 pub struct SpanChannel {
   contribution : Summary
   activity : Summary
@@ -39,6 +40,7 @@ pub fn spans(
   let outcome = funnel.sources[0]
   let kpi_value = outcome.spec.kpi_value
   let t = outcome.n_times
+  let recorded = outcome.recorded
   let c = funnel.n_channels()
   let j_all = mediators.length()
   check_segments(ranges, t)
@@ -50,6 +52,7 @@ pub fn spans(
     baseline: make(),
     own: Array::makei(j_all, _ => make()),
     within: Array::makei(c, _ => Array::makei(1 + j_all, _ => make())),
+    shown: Array::makei(c, _ => Array::makei(1 + j_all, _ => make())),
     activity: Array::makei(c, _ => Array::makei(1 + j_all, _ => make())),
   })
   // Each path's variable with each span's periods at 0, the same in every draw.
@@ -74,6 +77,7 @@ pub fn spans(
       for i in 0..<c {
         for part, series in split.parts[i] {
           kept.within[i][part][d] = sum_over(series, span)
+          kept.shown[i][part][d] = sum_over(series, span, among=recorded)
         }
       }
     }
@@ -94,18 +98,21 @@ pub fn spans(
   }
   ranges.mapi((j, span) => {
     let (first, days) = span
-    let { baseline, own, within, activity, } = per_span[j]
-    let kpi_span = sum_over(kpi, span)
+    let { baseline, own, within, shown, activity, } = per_span[j]
+    let kpi_span = sum_over(kpi, span, among=recorded)
+    let any_recorded = recorded[first:first + days].iter().any(known => known)
+    let kpi_shared = if any_recorded { kpi_span } else { @double.not_a_number }
     let spent = FixedArray::makei(c, i => sum_over(spend[i], span))
     let channel = (
       i : Int32,
       within : FixedArray[Double],
+      shown : FixedArray[Double],
       activity : FixedArray[Double],
     ) => {
       contribution: summarize(within),
       activity: summarize(activity),
       roi: summarize(returns(activity, kpi_value, spent[i])),
-      share: summarize(within.map(x => x / kpi_span)),
+      share: summarize(shown.map(x => x / kpi_shared)),
     }
     {
       first,
@@ -115,13 +122,15 @@ pub fn spans(
       baseline: summarize(baseline),
       own: own.map(summarize),
       channels: Array::makei(c, i => {
-        channel(i, sum_of(within[i]), sum_of(activity[i]))
+        channel(i, sum_of(within[i]), sum_of(shown[i]), sum_of(activity[i]))
       }),
       parts: if j_all == 0 {
         []
       } else {
         Array::makei(c, i => {
-          within[i].mapi((part, series) => channel(i, series, activity[i][part]))
+          within[i].mapi((part, series) => {
+            channel(i, series, shown[i][part], activity[i][part])
+          })
         })
       },
     }
@@ -129,11 +138,13 @@ pub fn spans(
 }
 
 ///|
-/// What a span keeps of every draw: `within` and `activity` channel by part.
+/// What a span keeps of every draw: `within`, `shown` (of it, what the recorded periods have) and
+/// `activity` channel by part.
 priv struct SpanDraws {
   baseline : FixedArray[Double]
   own : Array[FixedArray[Double]]
   within : Array[Array[FixedArray[Double]]]
+  shown : Array[Array[FixedArray[Double]]]
   activity : Array[Array[FixedArray[Double]]]
 }
 
@@ -170,12 +181,19 @@ fn check_series(
 }
 
 ///|
-/// The sum of `x` over the periods of `span` (first period, number of periods).
-fn sum_over(x : FixedArray[Double], span : (Int32, Int32)) -> Double {
+/// The sum of `x` over the periods of `span` (first period, number of periods), or over those of them
+/// `among` says when it is given.
+fn sum_over(
+  x : FixedArray[Double],
+  span : (Int32, Int32),
+  among~ : FixedArray[Bool] = [],
+) -> Double {
   let (first, days) = span
   let mut total = 0.0
   for s in first..<(first + days) {
-    total += x[s]
+    if among.is_empty() || among[s] {
+      total += x[s]
+    }
   }
   total
 }

@@ -108,7 +108,7 @@ def build(data: ModelData) -> pm.Model:
             f = data.frequency[:, i] if data.is_rf[i] else None
             h = _shape(v, i, data.media[:, i], f, lags, data.history)
             mean = mean + _effect(v, data, i) * gain_unit[i] * h / h.sum()
-        pm.Normal("y", mean, sigma, observed=data.y)
+        pm.Normal("y", mean[data.recorded], sigma, observed=data.y[data.recorded])
     return model
 
 

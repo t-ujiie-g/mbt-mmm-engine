@@ -62,7 +62,7 @@ function inNode(e, d, spans) {
   };
   // The holdout: the earlier periods of every geo with the baseline of the whole, then what
   // happened in each geo.
-  const h = engine.holdoutLength(e, T);
+  const h = engine.holdoutLength(e, new Array(T).fill(true));
   const head = (series) => (isRows(series) ? series.map((row) => row.slice(0, T - h)) : series.slice(0, T - h));
   const early = {
     ...model,

@@ -144,9 +144,9 @@ class Parts:
         """Each channel's total effect in each period (T x C)."""
         return self.direct + self.indirect.sum(axis=0)
 
-    def sums(self, first: int, end: int) -> np.ndarray:
-        """Each channel's parts over the periods `first` to `end`, direct then indirect (C x (1 + J))."""
-        return np.column_stack([part[first:end].sum(axis=0) for part in (self.direct, *self.indirect)])
+    def sums(self, periods: slice | np.ndarray) -> np.ndarray:
+        """Each channel's parts over `periods`, direct then indirect (C x (1 + J))."""
+        return np.column_stack([part[periods].sum(axis=0) for part in (self.direct, *self.indirect)])
 
 
 def decompose(theta: np.ndarray, mediators: list[np.ndarray], funnel: Funnel) -> Parts:
@@ -205,14 +205,16 @@ def _paired(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel) -> l
     return [(theta, [m[d] for m in mediators]) for d, theta in enumerate(draws)]
 
 
-def _split(parts: np.ndarray, spend: np.ndarray, kpi_value: float, kpi: float, returned: np.ndarray | None = None) -> dict:
+def _split(parts: np.ndarray, spend: np.ndarray, kpi_value: float, kpi: float, returned: np.ndarray | None = None, shown: np.ndarray | None = None) -> dict:
     """The contribution, ROI and share of the total effect and of its parts (C x (1 + J): direct, then
-    through each mediator); the ROI is of `returned` when given, NaN without spend."""
+    through each mediator); the ROI is of `returned` when given, NaN without spend, and the share of
+    `shown`."""
     returned = parts if returned is None else returned
+    shown = parts if shown is None else shown
     spend = np.where(spend > 0.0, spend, np.nan)
     total = {"contribution": parts.sum(axis=1), "roi": returned.sum(axis=1) * kpi_value / spend}
-    each = {"contribution_parts": parts, "roi_parts": returned * kpi_value / spend[:, None], "share_parts": parts / kpi}
-    return {**total, "share": total["contribution"] / kpi, **each}
+    each = {"contribution_parts": parts, "roi_parts": returned * kpi_value / spend[:, None], "share_parts": shown / kpi}
+    return {**total, "share": shown.sum(axis=1) / kpi, **each}
 
 
 def results(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, multipliers: np.ndarray) -> dict:
@@ -222,7 +224,7 @@ def results(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, mult
     kept = []
     for theta, at in _paired(draws, mediators, funnel):
         parts = decompose(theta, at, funnel)
-        split = _split(parts.sums(0, outcome.n_times), outcome.spend_total[:c], outcome.kpi_value, outcome.kpi_total)
+        split = _split(parts.sums(slice(None)), outcome.spend_total[:c], outcome.kpi_value, outcome.kpi_total)
         own = parts.own.sum(axis=0)
         kept.append(
             {
@@ -254,7 +256,8 @@ def spans(
     for first, periods in ranges:
         inside = slice(first, first + periods)
         held = slice(outcome.history + first, outcome.history + first + periods)
-        kpi_sum, spent = float(np.sum(kpi[inside])), spend[inside].sum(axis=0)
+        known = np.flatnonzero(outcome.recorded[inside]) + first
+        kpi_sum, spent = float(np.sum(kpi[known])), spend[inside].sum(axis=0)
 
         def lost(p: dict, data: model.ModelData, k: int) -> np.ndarray:
             x = _variable(data, k).copy()
@@ -265,7 +268,7 @@ def spans(
         for theta, at in _paired(draws, mediators, funnel):
             parts = decompose(theta, at, funnel)
             activity = np.array([by_part(funnel, theta, at, i, lost) for i in range(c)])
-            split = _split(parts.sums(first, first + periods), spent, outcome.kpi_value, kpi_sum, activity)
+            split = _split(parts.sums(inside), spent, outcome.kpi_value, kpi_sum if known.size else math.nan, activity, parts.sums(known))
             kept.append(
                 {
                     "baseline": parts.baseline[inside].sum(),

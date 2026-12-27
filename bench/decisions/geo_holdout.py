@@ -25,7 +25,7 @@ def trial(dataset: dict) -> dict:
     plan of the country, allocated by past shares, with the controls at their mean; `media` each
     geo's media; `actual` its controls too."""
     kpi = geo_post.national_series(dataset["kpi"])
-    h = post.holdout_length(kpi.size)
+    h = post.holdout_length([True] * kpi.size)
     n = kpi.size - h
     train = dataset_models.geo_model_data(dataset_models.geo_head(dataset, n))
     draws = geo.quick_estimate(train)["theta"][None, :]

@@ -17,7 +17,7 @@ priv struct GeoInputs {
 ///|
 /// Scales the inputs of a model of geos (MODEL.md "Geography"); `base` holds the shared columns,
 /// `media` and `frequency` start `history` periods before the KPI, `per_capita` says which controls
-/// are. Raises `GeoError` and what `build_channel_model_data` does.
+/// are; `recorded` is for one geo. Raises `GeoError` and what `build_channel_model_data` does.
 pub fn build_geo_model(
   kpi : Array[FixedArray[Double]],
   population : FixedArray[Double],
@@ -35,6 +35,7 @@ pub fn build_geo_model(
   group~ : FixedArray[Int32] = [],
   group_rho~ : Double = 0.0,
   sigma_per_geo~ : Bool = false,
+  recorded~ : FixedArray[Bool] = [],
 ) -> Model raise {
   let n_geos = kpi.length()
   if n_geos == 0 || n_geos > MAX_GEOS {
@@ -75,8 +76,9 @@ pub fn build_geo_model(
   }
   let settings = { channels, max_lag, kpi_value, coef_sd, group, group_rho, }
   if n_geos == 1 {
-    National(one_geo(inputs, settings))
+    National(one_geo(inputs, settings, recorded))
   } else {
+    guard recorded.is_empty() else { raise Recorded }
     Geo(several_geos(inputs, settings, sigma_per_geo~))
   }
 }
@@ -101,7 +103,11 @@ fn only_series(
 ///|
 /// The national model of the inputs of one geo (MODEL.md "Geography": `G = 1`
 /// is the national model), its controls standardized after the shared columns.
-fn one_geo(inputs : GeoInputs, settings : Settings) -> ModelData raise {
+fn one_geo(
+  inputs : GeoInputs,
+  settings : Settings,
+  recorded : FixedArray[Bool],
+) -> ModelData raise {
   let columns = inputs.base.copy()
   for k, control in inputs.controls {
     let which = Base(inputs.base.length() + k)
@@ -133,6 +139,7 @@ fn one_geo(inputs : GeoInputs, settings : Settings) -> ModelData raise {
     coef_sd=settings.coef_sd,
     group=settings.group,
     group_rho=settings.group_rho,
+    recorded~,
   )
 }
 

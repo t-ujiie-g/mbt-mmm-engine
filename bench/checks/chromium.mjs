@@ -110,7 +110,7 @@ function inNode() {
     const fit = plainFit(engine.fit(e, table.kpi.length));
     // The holdout: the earlier periods with the baseline of the whole, sampled as the run was.
     const T = table.kpi.length;
-    const length = engine.holdoutLength(e, T);
+    const length = engine.holdoutLength(e, new Array(T).fill(true));
     const n = T - length;
     const head = (series) => series.slice(0, n);
     const tail = (series) => series.slice(n);

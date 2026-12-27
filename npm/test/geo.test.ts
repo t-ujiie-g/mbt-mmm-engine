@@ -17,6 +17,8 @@ const TABLE: PreparedGeoTable = {
     [10, 20, 30],
     [1, 2, 3],
   ],
+  recorded: [true, true, true],
+  gaps: [],
   channels: [
     { name: "search", variable: "media", effect: "roi", spend: [[1, 2, 3], [4, 5, 6]], media: [[1, 2, 3], [4, 5, 6]], mediaHistory: [], frequency: null, frequencyHistory: null, flags: ["no_search_volume"], deliveryWithoutSpend: [], spendWithoutDelivery: [] },
     { name: "video", variable: "reach_frequency", effect: "roi", spend: [[1, 1, 0], [1, 1, 0]], media: [[10, 30, 0], [30, 10, 0]], mediaHistory: [], frequency: [[1, 2, 0], [3, 4, 0]], frequencyHistory: [], flags: [], deliveryWithoutSpend: [], spendWithoutDelivery: [] },
@@ -96,8 +98,10 @@ test("the media before the KPI of a geo table reaches the model, its first perio
   assert.deepEqual(history([-1, -1, 0]), [8, 0]);
 });
 
-test("the evaluation of an event refuses a geo model by name, before any run", async () => {
+test("the evaluation of an event refuses a geo model by name and one with periods without a record, before any run", async () => {
   const engine = { call: () => assert.fail("called"), sample: () => assert.fail("sampled") };
   const refused = evaluateEvent(engine as never, MODEL as never, { first: 8, days: 1 }, { seed: 1 });
   await assert.rejects(refused, (e: unknown) => e instanceof GeoModelError && e.name === "GeoModelError" && e.call === "evaluateEvent" && /country/.test(e.message));
+  const gapped = { ...MODEL, kpi: new Array(20).fill(1), periodsPerYear: 365.25, recorded: Array.from({ length: 20 }, (_, t) => t !== 2) };
+  await assert.rejects(evaluateEvent(engine as never, gapped as never, { first: 8, days: 1 }, { seed: 1 }), { name: "RangeError", message: /periods without a record/ });
 });

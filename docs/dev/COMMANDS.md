@@ -72,6 +72,7 @@ With one or more of these options, `make_fixtures.py` writes only what they name
 | `--geo` | the geo datasets, `geo.json`, `quick_geo.json`, `geo_results.json`, and the timed `geo_47`; with `--posterior`, `posterior_geo.json` |
 | `--funnel` | the datasets of a full funnel, `funnel.json`, `funnel_results.json` and `funnel_labels.json` |
 | `--history` | `history.json` |
+| `--recorded` | `recorded.json` and `funnel_gaps.csv`; with `--posterior`, `posterior_recorded.json` |
 | `--season`, `--daily`, `--group`, `--spans`, `--period-curves`, `--next-move`, `--controls` | the golden of that name |
 | `--event` | `event.json` and the daily trial `event_base_large_0.json` |
 | `--text`, `--prepare`, `--prepare-geo` | `text.json`, `prepare.json`, `prepare_geo.json` |
@@ -130,7 +131,8 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 | `diagnostics.json` | `num`, `diagnostics` | `norm_ppf` at 8 points; `rhat` and `ess_bulk` of four small sets of chains | `norm_ppf` within 1e-13, `rhat` within 1e-10, `ess_bulk` within 1e-8 |
 | `random.json` | `num` | for 5 seeds and 4 chains each: raw outputs, uniform and normal numbers | outputs and uniform numbers identical; normal numbers within 1e-14, absolute |
 | `sampler.json` | `sampler` | three chains of the reference sampler, 50 warm-up transitions and 10 after, transition by transition | below |
-| `posterior.json`, `posterior_channels.json`, `posterior_geo.json` | `sampler`, by `node bench/checks/posterior.mjs` | PyMC's posterior of the datasets: statistics per parameter, and the true parameters | below |
+| `recorded.json` | `model`, `post`, `reliability`, `engine_worker` | `weekly_3ch` and `weekly_mixed` with gaps in the record of the KPI: the log density and gradient, quick estimate, results, spans, fit, holdout and data checks; `funnel_weekly` whose sales alone have the gaps | as the goldens of the same numbers without gaps |
+| `posterior.json`, `posterior_channels.json`, `posterior_geo.json`, `posterior_recorded.json` | `sampler`, by `node bench/checks/posterior.mjs` | PyMC's posterior of the datasets: statistics per parameter, and the true parameters | below |
 | `text.json` | `table` | cells read as numbers and dates, CSV texts, typed columns, cells written for a spreadsheet, the limits | everything identical, numbers by their bits |
 | `prepare.json` | `table` | the tables `prepare` makes of sources, with mediators too, and the refusals it gives, splits, granularities | periods, names, flags, reported days and refusals identical; values within 1e-12 |
 | `prepare_geo.json` | `table` | the same of `prepare_geo`, with lists of geos | as `prepare.json`; geos (those a source lacks too) and populations identical |

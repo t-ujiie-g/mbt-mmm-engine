@@ -72,7 +72,7 @@ await engine.readRows(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]]))
 
 | Role | What the column is | Blank cells and missing dates |
 | --- | --- | --- |
-| `kpi` | sales, or a count such as orders: exactly one source | refused |
+| `kpi` | sales, or a count such as orders: exactly one source | refused, or a gap from 14 days on ([below](#gaps-in-the-sales)) |
 | `spend` | what a channel cost | no activity |
 | `media` | another measure of a channel: impressions, clicks, posts | no activity |
 | `reach`, `frequency` | the people reached in a period, and how often on average | no activity |
@@ -133,6 +133,16 @@ A control is summed over a period, or averaged with `mean: true`, as a price or 
 
 `intervals` are periods entered by hand, such as a sale or a closure. Each name becomes a control whose value is the share of the period's days it covers, first and last day included. Give the same name several ranges when it comes back every year.
 
+## Gaps in the sales
+
+A system change or a closed branch can leave weeks without a figure of the sales. A run of at least `LIMITS.minGapDays` (14) days in a row without one is a gap; a shorter one is refused, since it is more likely a mistake in the file.
+
+- The periods a gap touches stay in the table with `recorded` false and a `kpi` of NaN, and `gaps` has the first and last day of each. Show them: a file cut short looks the same.
+- `modelOf` gives the flags to the model. It learns from the periods with a record alone, while the advertising in the gap still counts: its carryover reaches the weeks after, its spend is in the ROI, and the results estimate what it brought.
+- **0 is a figure, blank is none.** Weeks written as 0 because nothing was recorded are read as weeks without sales: blank them first.
+- A control or a mediator needs a value in the gap too.
+- Not for a model of regions, nor for the evaluation of an event: sum the regions to the country (`country: true`), and evaluate an event on dates with every day recorded.
+
 ## Long files
 
 Exports of ad platforms have a row per day and campaign. `split` makes a series of each value of a column, and `groups` puts several campaigns in one channel. `splitValues` lists the values with their totals, for a screen that asks for the groups.
@@ -159,6 +169,7 @@ A value that `groups` does not name is a channel of its own. The sources go into
 | Field | What it says |
 | --- | --- |
 | `period`, `starts` | the periods: the coarsest granularity among the sources, never finer than a week unless `daily` is set |
+| `gaps`, `recorded` | the dates without the KPI, and per period whether it has one |
 | `droppedDays` | days of a source outside the periods that every source covers |
 | `leftOut` | channels without any activity in those periods; they are not in the table |
 | `spread` | sources whose weeks or months were spread evenly over their days |
@@ -219,10 +230,10 @@ export function explain(error: unknown): string {
 | `kind` | Why, and what to do |
 | --- | --- |
 | `no_kpi` | there is not exactly one `kpi` source |
-| `missing_kpi`, `missing_control`, `missing_mediator` | blank cells or missing dates, which are never guessed: fill them in the file, or leave the control out |
+| `missing_kpi`, `missing_control`, `missing_mediator` | blank cells or missing dates, which are never guessed: fill them in the file, or leave the control out. For the KPI of a national model, only runs under 14 days |
 | `duplicate_date` | two rows for one period: a long file needs `split`, or `readGeos` |
 | `mixed_dates` | days and months in one column |
-| `too_few_periods` | the sources have fewer than `LIMITS.minPeriods` (8) periods in common |
+| `too_few_periods` | the sources have fewer than `LIMITS.minPeriods` (8) periods in common with a KPI |
 | `negative` | a spend, a measure of media or a mediator below 0, often a refund |
 | `spend_all_zero` | a channel with activity whose spend is 0 throughout: remove its spend column |
 | `reach_finer_than_period`, `reach_off_period` | reach does not add up over days: export it per week (Monday to Sunday) or month, or use the impressions as `media` |

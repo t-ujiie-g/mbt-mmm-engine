@@ -66,6 +66,17 @@ test("a model cut to periods keeps every series of those periods, as plain array
   assert.equal(sliceModel(past, 2, 5).channels[0].mediaHistory, undefined);
 });
 
+test("a table with a gap in the record tells its model, and a cut model keeps the flags of its periods while one is false", () => {
+  const gapped = table("week", 20636);
+  assert.equal("recorded" in modelOf(gapped), false);
+  assert.equal("recorded" in modelOf({ ...gapped, recorded: gapped.starts.map(() => true) }), false);
+  const recorded = gapped.starts.map((_, t) => t !== 3);
+  const m = modelOf({ ...gapped, recorded });
+  assert.deepEqual(plain(m).recorded, recorded);
+  assert.deepEqual(sliceModel(m, 2, 5).recorded, [true, false, true]);
+  assert.equal("recorded" in sliceModel(m, 4), false);
+});
+
 test("days since 1970-01-01 read as dates, months and days of the week", () => {
   assert.equal(isoDay(0), "1970-01-01");
   assert.equal(isoDay(20635), "2026-07-01");

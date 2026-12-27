@@ -91,6 +91,8 @@ export interface Sampling extends AsyncIterable<Progress> {
 
 const CLOSED = "the engine was closed";
 
+const listed = (recorded?: readonly boolean[]) => (recorded ? Array.from(recorded) : null);
+
 /**
  * The engine: one worker for files, tables and summaries, and one per chain while a run lasts.
  * Every call returns a promise; nothing numerical runs on the page's thread.
@@ -296,8 +298,8 @@ export class Engine {
 
   /**
    * The ROI prior of every channel with spend when the KPI is a count without a value per unit
-   * (MODEL.md "Channels"), in KPI per currency, from the KPI total and the spend totals of those
-   * channels; null unless every total is positive.
+   * (MODEL.md "Channels"), from the KPI total (scaled to all periods when some have no record) and
+   * the spend totals of those channels; null unless every total is positive.
    */
   paidTotalPrior(kpiTotal: number, spendTotals: number[]): Promise<RoiPrior | null> {
     return this.#call("paidTotalPrior", { kpiTotal, spendTotals });
@@ -306,34 +308,34 @@ export class Engine {
   /**
    * The periods of the year in which the KPI rises every year (MODEL.md "Recurring peaks of the
    * KPI"): runs of bins, `t mod floor(periodsPerYear)`, to offer as periods to enter. None below
-   * two years of data.
+   * two years of data. `recorded` as in `Model`, here and in the checks below.
    */
-  recurringPeaks(kpi: number[], periodsPerYear: number): Promise<PeakRun[]> {
-    return this.#call("recurringPeaks", { kpi: Array.from(kpi), periodsPerYear });
+  recurringPeaks(kpi: ArrayLike<number>, periodsPerYear: number, recorded?: readonly boolean[]): Promise<PeakRun[]> {
+    return this.#call("recurringPeaks", { kpi: Array.from(kpi), periodsPerYear, recorded: listed(recorded) });
   }
 
   /**
    * The correlation of each of `controls` with `kpi` as the model reads them, and whether the
    * control is mostly the KPI again (MODEL.md "Reliability labels", `kpi_like_control`).
    */
-  controlCorrelations(kpi: ArrayLike<number>, controls: ArrayLike<number>[]): Promise<{ correlation: number; kpiLike: boolean }[]> {
-    return this.#call("controlCorrelations", { kpi: Array.from(kpi), controls: controls.map((c) => Array.from(c)) });
+  controlCorrelations(kpi: ArrayLike<number>, controls: ArrayLike<number>[], recorded?: readonly boolean[]): Promise<{ correlation: number; kpiLike: boolean }[]> {
+    return this.#call("controlCorrelations", { kpi: Array.from(kpi), controls: controls.map((c) => Array.from(c)), recorded: listed(recorded) });
   }
 
   /**
    * How much of each series (one value a period) repeats with the calendar (MODEL.md "Reliability
    * labels", `calendar_share`); NaN below two years of data or for a constant series.
    */
-  calendarShares(series: number[][], periodsPerYear: number): Promise<number[]> {
-    return this.#call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear });
+  calendarShares(series: ArrayLike<number>[], periodsPerYear: number, recorded?: readonly boolean[]): Promise<number[]> {
+    return this.#call("calendarShares", { series: series.map((s) => Array.from(s)), periodsPerYear, recorded: listed(recorded) });
   }
 
   /**
    * How each of `variables` (a channel's `media`) shares the season of the KPI, and whether that
    * gives it `seasonal_overlap` (MODEL.md "Reliability labels").
    */
-  seasonOverlaps(kpi: ArrayLike<number>, variables: ArrayLike<number>[], periodsPerYear: number): Promise<SeasonOverlap[]> {
-    return this.#call("seasonOverlaps", { kpi: Array.from(kpi), variables: variables.map((v) => Array.from(v)), periodsPerYear });
+  seasonOverlaps(kpi: ArrayLike<number>, variables: ArrayLike<number>[], periodsPerYear: number, recorded?: readonly boolean[]): Promise<SeasonOverlap[]> {
+    return this.#call("seasonOverlaps", { kpi: Array.from(kpi), variables: variables.map((v) => Array.from(v)), periodsPerYear, recorded: listed(recorded) });
   }
 
   /** How far a reallocation lets each channel move from its present spend (a fraction of it), and its steps, by default. */
@@ -368,8 +370,8 @@ export class Engine {
 
   /**
    * What an event of a model of days brought against a fit on the days before it, with a label from its check
-   * windows (MODEL.md "Evaluation of an event"). Each fit is a full run, so this takes a few times as long as one.
-   * Rejects with `GeoModelError` for a geo model: sum its files to the country (`GeoSpec.country`, `daily`).
+   * windows, each a full run. Rejects with `GeoModelError` for a geo model: sum its files to the country
+   * (`GeoSpec.country`, `daily`), and with `RangeError` for periods without a record.
    */
   evaluateEvent(model: Model, event: DayRange, options: EventOptions): Promise<EventEvaluation> {
     const engine = { call: <T>(op: string, args: object) => this.#call<T>(op, args), sample: (m: Model, o: SampleOptions) => this.sample(m, o).result };

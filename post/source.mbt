@@ -1,11 +1,12 @@
 ///|
-/// A model as its results read it, in one form for the national model and a model of geos (MODEL.md
-/// "Results of a geo model"): each channel as its series, one per geo or one for the country, from
-/// `history` periods before the KPI. The national model reads as one geo of population 1.
+/// A model as its results read it, national or of geos (MODEL.md "Results of a geo model"): each
+/// channel as its series, per geo or one for the country, from `history` periods before the KPI. The
+/// national model is one geo of population 1; only it has periods without a record.
 struct Source {
   model : @model.Model
   spec : @model.ModelSpec
   n_times : Int32
+  recorded : FixedArray[Bool]
   population : FixedArray[Double]
   shared : Array[FixedArray[Double]]
   controls : Array[Array[FixedArray[Double]]]
@@ -24,6 +25,7 @@ pub fn Source::new(model : @model.Model) -> Source {
         model,
         spec: data.spec,
         n_times: data.n_times(),
+        recorded: data.recorded,
         population: [1.0],
         shared: data.base,
         controls: [],
@@ -37,6 +39,7 @@ pub fn Source::new(model : @model.Model) -> Source {
         model,
         spec: data.spec,
         n_times: data.n_times(),
+        recorded: FixedArray::make(data.n_times(), true),
         population: data.population,
         shared: data.shared,
         controls: data.controls,

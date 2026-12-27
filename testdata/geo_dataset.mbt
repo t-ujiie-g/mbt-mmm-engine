@@ -15,6 +15,7 @@ pub(all) struct GeoDataset {
   controls : Array[@model.GeoSeries]
   history : Int32
   per_capita : Array[Bool]
+  recorded : FixedArray[Bool]
 }
 
 ///|
@@ -86,6 +87,7 @@ fn GeoDataset::of(fixture : Json) -> GeoDataset raise {
     controls: present("controls"),
     history: 0,
     per_capita: [],
+    recorded: [],
   }
 }
 
@@ -124,7 +126,18 @@ pub fn GeoDataset::model(
     coef_sd=@model.coef_sd(config, base.length() + self.controls.length()),
     group_rho=config.group_rho,
     sigma_per_geo~,
+    recorded=self.recorded,
   )
+}
+
+///|
+/// The dataset without the KPI of the periods that are not `recorded`, which a
+/// model of one geo may have.
+pub fn GeoDataset::with_gaps(
+  self : GeoDataset,
+  recorded : FixedArray[Bool],
+) -> GeoDataset {
+  { ..self, recorded, kpi: self.kpi.map(row => only_recorded(row, recorded)), }
 }
 
 ///|

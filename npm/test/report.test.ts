@@ -55,7 +55,7 @@ test("a report names, dates and labels what a run gives, with the country's seri
   assert.deepEqual(JSON.parse(JSON.stringify(report)), report);
   assert.deepEqual([report.schemaVersion, report.engineVersion], [1, ENGINE_VERSION]);
   assert.deepEqual(report.sampler, { seed: 7, chains: 4, warmup: 1000, draws: 4, targetAccept: 0.99 });
-  assert.deepEqual(report.data, { period: "month", periods: 3, start: "2025-12-01", end: "2026-02-28", kpi: 55.3, kpiValue: 5, spend: 21, regions: ["東京", "大阪"], controls: ["price"] });
+  assert.deepEqual(report.data, { period: "month", periods: 3, start: "2025-12-01", end: "2026-02-28", gaps: [], kpi: 55.3, kpiValue: 5, spend: 21, regions: ["東京", "大阪"], controls: ["price"] });
   assert.deepEqual(report.run, { dataLevel: "medium", pointsPerEffect: 6.54322, divergent: 1, draws: 8, flags: ["season_unchecked"], kpiLikeControls: ["price"] });
   assert.deepEqual(report.total, { roi: { mean: 1.5, q05: 0.5, q50: 1.5, q95: 2.5 }, label: "low", baselineShare: { mean: 0.25, q05: -0.75, q50: 0.25, q95: 1.25 } });
   const [search, posts] = report.channels;
@@ -68,6 +68,7 @@ test("a report names, dates and labels what a run gives, with the country's seri
   assert.deepEqual(report.mediators, [{ name: "visits", label: "high", flags: [], own: e(3) }]);
   assert.deepEqual(report.periods[1], {
     start: "2026-01-01",
+    recorded: true,
     kpi: 22,
     baseline: e(2),
     mediators: [{ name: "visits", label: "high", own: e(1) }],
@@ -77,6 +78,19 @@ test("a report names, dates and labels what a run gives, with the country's seri
   assert.deepEqual([report.spans, report.reallocation, report.forecast, toReport({ ...input, periods: false }).periods], [[], null, null, []]);
   assert.deepEqual(report.explanations.map((x) => x.code), ["season_unchecked", "wide_interval", "small_effect"]);
   assert.ok(report.explanations.every((x) => x.says === FLAG_EXPLANATIONS[x.code]));
+});
+
+test("a report says which periods have a record of the KPI, and totals those", () => {
+  const national = { ...table, geos: undefined, kpi: [1, NaN, 3], recorded: [true, false, true], gaps: [{ first: DAY + 31, last: DAY + 61 }] } as any;
+  delete national.geos;
+  const stored = JSON.parse(JSON.stringify(national));
+  for (const gapped of [national, stored]) {
+    const report = toReport({ ...input, table: gapped, model: modelOf(gapped) });
+    assert.deepEqual(report.data.gaps, [{ start: "2026-01-01", end: "2026-01-31" }]);
+    assert.equal(report.data.kpi, 4);
+    assert.deepEqual(report.periods.map((p) => [p.recorded, p.kpi]), [[true, 1], [false, null], [true, 3]]);
+    assert.deepEqual(JSON.parse(JSON.stringify(report)), report);
+  }
 });
 
 test("a report holds the spans, the reallocation and the forecast it is given, a channel a part does not reach left out", () => {

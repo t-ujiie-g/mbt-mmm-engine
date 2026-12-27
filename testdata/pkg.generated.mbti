@@ -79,6 +79,12 @@ pub let random_golden : String
 
 pub let reallocation_golden : String
 
+pub fn recorded_cases() -> Array[RecordedCase] raise
+
+pub fn recorded_funnel() -> (Array[GeoDataset], @json.Json) raise
+
+pub let recorded_golden : String
+
 pub let reliability_golden : String
 
 pub let results_golden : String
@@ -117,6 +123,7 @@ pub(all) struct Dataset {
   media : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
   history : Int32
+  recorded : FixedArray[Bool]
   kpi_value : Double?
 }
 pub fn Dataset::channels(Self) -> Array[@model.Channel]
@@ -124,6 +131,7 @@ pub fn Dataset::fixture_model(Self) -> @model.ModelData raise
 pub fn Dataset::head(Self, Int32) -> Self
 pub fn Dataset::model(Self, @model.Config, channels? : Array[@model.Channel], group? : FixedArray[Int32]) -> @model.ModelData raise
 pub fn Dataset::parse(String) -> Self raise
+pub fn Dataset::with_gaps(Self, FixedArray[Bool]) -> Self
 pub fn Dataset::with_history(Self, Int32) -> Self
 
 pub struct FunnelCase {
@@ -144,11 +152,13 @@ pub(all) struct GeoDataset {
   controls : Array[@model.GeoSeries]
   history : Int32
   per_capita : Array[Bool]
+  recorded : FixedArray[Bool]
 }
 pub fn GeoDataset::channels(Self) -> Array[@model.Channel]
 pub fn GeoDataset::head(Self, Int32) -> Self
 pub fn GeoDataset::model(Self, config? : @model.Config, channels? : Array[@model.Channel], sigma_per_geo? : Bool) -> @model.Model raise
 pub fn GeoDataset::parse(String) -> Self raise
+pub fn GeoDataset::with_gaps(Self, FixedArray[Bool]) -> Self
 pub fn GeoDataset::with_history(Self, Int32) -> Self
 
 pub struct HistoryCase {
@@ -159,6 +169,13 @@ pub struct HistoryCase {
   controls : Array[@model.GeoSeries]
   golden : @json.Json
 }
+
+pub struct RecordedCase {
+  dataset : Dataset
+  model : @model.Model
+  golden : @json.Json
+}
+pub fn RecordedCase::entry(Self, String) -> @json.Json raise
 
 // Type aliases
 

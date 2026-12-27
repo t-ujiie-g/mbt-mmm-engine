@@ -207,7 +207,32 @@ def searches_and_visits() -> dict:
     return {**spec, "mediators": [mediator("searches", ["video", "press", "tv"]), mediator("visits")]}
 
 
+def gaps() -> dict:
+    """Thirty weeks from daily sales kept for part of them: a gap of 14 blank days across three
+    weeks, rows absent and blank in one gap, and a blank month before the last weeks. The first
+    gap starts before the kept weeks."""
+    first = D(2026, 1, 7)
+    n = 210
+    blank = {*range(20), *range(60, 74), *range(100, 110), *range(116, 130)}
+    absent = set(range(110, 116))
+    rows = [i for i in range(n) if i not in absent]
+    days = [first + i for i in range(n)]
+    return {
+        "sources": [
+            source("sales", "kpi", prep.DAY, [first + i for i in rows], [None if i in blank else wave(i, 1000.0, 37, 211) for i in rows]),
+            source("search_spend", "spend", prep.DAY, days, [wave(i, 50.0, 17, 41) for i in range(n)]),
+            source("price", "control", prep.DAY, days, [wave(i, 980.0, 7, 5) for i in range(n)]),
+        ],
+        "channels": [channel("search", spend="search_spend", kind="search")],
+        "controls": [control("price", mean=True)],
+        "intervals": [],
+        "kpi_outcome": False,
+        "daily": False,
+    }
+
+
 TABLES = {
+    "gaps": gaps,
     "daily_to_weeks": daily_to_weeks,
     "weekly_sources": weekly_sources,
     "months": months,
@@ -268,6 +293,13 @@ def errors() -> dict:
         for row in range(10, 40):
             named(spec, "sales")["values"][row] = None
 
+    def blank_days(rows):
+        def change(spec: dict) -> None:
+            for row in rows:
+                named(spec, "sales")["values"][row] = None
+
+        return change
+
     def huge_sales(spec: dict) -> None:
         for row in (12, 13):
             named(spec, "sales")["values"][row] = 1.7e308
@@ -322,7 +354,10 @@ def errors() -> dict:
         "a spend that is always 0 beside impressions": ("spend_all_zero", changed(daily_to_weeks, zero_spend)),
         "a period that ends before it starts": ("bad_interval", changed(daily_to_weeks, backwards)),
         "a period that ends after 2200": ("bad_interval", changed(daily_to_weeks, out_of_range)),
-        "thirty blanks in the sales": ("missing_kpi", changed(daily_to_weeks, many_blanks)),
+        "a gap that leaves too few weeks": ("too_few_periods", changed(daily_to_weeks, many_blanks)),
+        "blanks beside a gap of the sales": ("missing_kpi", changed(gaps, blank_days([5, 31, 32, 80]))),
+        "thirteen blanks in the sales": ("missing_kpi", changed(gaps, blank_days(range(30, 43)))),
+        "more blanks than are named": ("missing_kpi", changed(gaps, blank_days([*range(21, 33), *range(40, 52)]))),
         "a week of sales past the largest double": ("too_large", changed(daily_to_weeks, huge_sales)),
         "a source of no rows": ("bad_source", changed(daily_to_weeks, no_rows)),
         "a source with a value short": ("bad_source", changed(daily_to_weeks, one_value_short)),
@@ -662,7 +697,21 @@ def named(spec: dict, name: str) -> dict:
     return next(s for s in spec["sources"] if s["name"] == name)
 
 
+def country_with_a_gap() -> dict:
+    """The regions summed to the country, whose sales lack a region for a week and have a blank in
+    another the week after: two weeks without a record."""
+    spec = country()
+    sales = named(spec, "sales")
+    monday = sales["days"][0]
+    sales["values"][next(i for i, (day, geo) in enumerate(zip(sales["days"], sales["geos"])) if (day, geo) == (monday + 28, "南"))] = None
+    row = next(i for i, (day, geo) in enumerate(zip(sales["days"], sales["geos"])) if (day, geo) == (monday + 21, "北"))
+    for field in ("days", "values", "geos"):
+        del sales[field][row]
+    return spec
+
+
 GEO_TABLES = {
+    "country_with_a_gap": country_with_a_gap,
     "regions": regions,
     "prefectures_to_areas": prefectures_to_areas,
     "country": country,
@@ -808,6 +857,8 @@ def geo_errors() -> dict:
         "a mean over geos without populations": ("missing_population", changed(country, set_key("population", population(["北", "南"], [1500.0, 2600.0])))),
         "a region that starts later": ("geo_periods_differ", changed(regions, keep_rows("sales", lambda day, geo: geo != "北" or day > monday))),
         "a region whose price ends earlier": ("geo_periods_differ", changed(regions, keep_rows("price", lambda day, geo: geo != "南" or day < last))),
+        "two weeks missing in the sales of a region": ("missing_kpi", changed(regions, keep_rows("sales", lambda day, geo: geo != "北" or day not in (monday + 21, monday + 28)))),
+        "a week a region lacks beside a gap of the country": ("missing_kpi", changed(country_with_a_gap, keep_rows("sales", lambda day, geo: geo != "北" or day != last))),
         "a week missing in the sales of a region": ("missing_kpi", changed(regions, keep_rows("sales", lambda day, geo: geo != "北" or day != monday + 21))),
         "a blank in the sales of a region": ("missing_kpi", changed(regions, set_cell("sales", "values", 7, None))),
         "a blank in one shop of a prefecture": ("missing_kpi", changed(prefectures_to_areas, set_cell("sales", "values", 300, None))),

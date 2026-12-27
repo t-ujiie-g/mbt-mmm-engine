@@ -187,6 +187,8 @@ function takePrepared(u) {
     periodsPerYear: u.f64(),
     starts: u.i32s(),
     kpi: u.f64s(),
+    recorded: u.list((r) => r.flag()),
+    gaps: u.list((g) => ({ first: g.i32(), last: g.i32() })),
     channels: u.list((c) => ({
       name: c.string(),
       variable: c.u8() === 1 ? "reach_frequency" : "media",

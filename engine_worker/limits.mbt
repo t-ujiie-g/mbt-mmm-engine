@@ -1,9 +1,9 @@
 // The limits the engine holds inputs and runs to, for the messages of a page.
 
 ///|
-/// Writes the limits the engine holds inputs and runs to, as 28 f64s in the
+/// Writes the limits the engine holds inputs and runs to, as 29 f64s in the
 /// order of FORMATS.md "Engine exports" (`npm/src/limits.ts` holds a copy).
-/// Returns 28.
+/// Returns 29.
 #export_name("mmm_limits")
 pub fn limits() -> Int32 {
   written([
@@ -35,5 +35,6 @@ pub fn limits() -> Int32 {
     @model.MAX_GEOS.to_double(),
     @reliability.CHANNEL_SEASON_SHARE,
     @reliability.SEASON_CORRELATION,
+    @table.MIN_GAP_DAYS.to_double(),
   ])
 }

@@ -31,69 +31,113 @@ fn periods_in_year(periods_per_year : Double) -> Int32 {
 }
 
 ///|
+/// The recorded periods of `n_times`, all of them when `recorded` is empty.
+fn recorded_periods(
+  recorded : FixedArray[Bool],
+  n_times : Int32,
+) -> Array[Int32] {
+  Array::makei(n_times, t => t).filter(t => recorded.is_empty() || recorded[t])
+}
+
+///|
+/// The number of bins of the year (`t mod p`) with one of the periods `known`, `P_R`.
+fn bins_of(known : Array[Int32], p : Int32) -> Int32 {
+  let seen = FixedArray::make(p, 0)
+  for t in known {
+    seen[t % p] = 1
+  }
+  seen.fold(init=0, (sum, one) => sum + one)
+}
+
+///|
+/// Whether `n_times` periods, `known` those recorded, are enough to read a season: two years of
+/// data (`T >= 2P`) and two recorded periods per bin of the year that has any (`T_R >= 2 P_R`).
+fn season_readable(known : Array[Int32], n_times : Int32, p : Int32) -> Bool {
+  p >= 1 && n_times >= 2 * p && known.length() >= 2 * bins_of(known, p)
+}
+
+///|
 /// How much of `x` repeats with the calendar, net of what noise gives (MODEL.md "Reliability
-/// labels"): `1 - (SSR / (T - P)) / (SST / (T - 1))` over bins `t mod P`, sums from the first
-/// period. NaN below two years of data (`T < 2P`) or for a constant series.
+/// labels"): `1 - (SSR / (T_R - P_R)) / (SST / (T_R - 1))` over the recorded periods in bins `t mod P`.
+/// NaN when `season_readable` is false or for a constant series.
 pub fn calendar_share(
   x : FixedArray[Double],
   periods_per_year : Double,
+  recorded~ : FixedArray[Bool] = [],
 ) -> Double {
-  let t = x.length()
   let p = periods_in_year(periods_per_year)
-  guard p >= 1 && t >= 2 * p else { return @double.not_a_number }
-  let profile = FixedArray::makei(p, b => {
-    let mut total = 0.0
-    let mut count = 0
-    for i = b; i < t; i = i + p {
-      total += x[i]
-      count += 1
-    }
-    total / count.to_double()
-  })
-  let m = @num.mean(x)
+  let known = recorded_periods(recorded, x.length())
+  guard season_readable(known, x.length(), p) else {
+    return @double.not_a_number
+  }
+  let profile = FixedArray::make(p, 0.0)
+  let counts = FixedArray::make(p, 0)
+  for t in known {
+    profile[t % p] += x[t]
+    counts[t % p] += 1
+  }
+  for b in 0..<p {
+    profile[b] /= counts[b].to_double()
+  }
+  let values = @num.select(x, recorded)
+  let m = @num.mean(values)
   let mut ssr = 0.0
   let mut sst = 0.0
-  for i, value in x {
-    let d = value - profile[i % p]
+  for t in known {
+    let d = x[t] - profile[t % p]
     ssr += d * d
-    let e = value - m
+    let e = x[t] - m
     sst += e * e
   }
-  guard sst > 0.0 && !@num.is_constant(x) else { return @double.not_a_number }
-  1.0 - ssr / (t - p).to_double() / (sst / (t - 1).to_double())
+  guard sst > 0.0 && !@num.is_constant(values) else {
+    return @double.not_a_number
+  }
+  let n = known.length()
+  1.0 - ssr / (n - bins_of(known, p)).to_double() / (sst / (n - 1).to_double())
 }
 
 ///|
 /// How far `x` follows the season of `kpi`, of the same length (MODEL.md "Reliability labels"): the mean
-/// correlation of `x` in one whole year with `kpi` in another, over the ordered pairs of different years.
-/// NaN below two years of data or when either series is constant.
+/// correlation of `x` in one whole year with `kpi` in another, over the ordered pairs of different years,
+/// each where both are recorded. NaN below two years, for a constant series or without such a pair.
 pub fn season_correlation(
   x : FixedArray[Double],
   kpi : FixedArray[Double],
   periods_per_year : Double,
+  recorded~ : FixedArray[Bool] = [],
 ) -> Double {
   let t = x.length()
   let p = periods_in_year(periods_per_year)
-  guard p >= 1 && t >= 2 * p && !@num.is_constant(x) && !@num.is_constant(kpi) else {
+  guard p >= 1 &&
+    t >= 2 * p &&
+    !@num.is_constant(@num.select(x, recorded)) &&
+    !@num.is_constant(@num.select(kpi, recorded)) else {
     return @double.not_a_number
   }
   let years = t / p
-  let year_of = (series : FixedArray[Double], year : Int32) => {
-    FixedArray::makei(p, i => series[year * p + i])
-  }
-  let kpi_years = Array::makei(years, b => year_of(kpi, b))
+  let known = (at : Int32) => recorded.is_empty() || recorded[at]
   let mut total = 0.0
+  let mut pairs = 0
   for a in 0..<years {
-    let x_year = year_of(x, a)
     for b in 0..<years {
-      if a != b {
-        let r = correlation(x_year, kpi_years[b])
+      let both = FixedArray::makei(p, i => known(a * p + i) && known(b * p + i))
+      let year_of = (series : FixedArray[Double], year : Int32) => {
+        @num.select(FixedArray::makei(p, i => series[year * p + i]), both)
+      }
+      let x_year = year_of(x, a)
+      if a != b && x_year.length() >= 2 {
+        let r = correlation(x_year, year_of(kpi, b))
         // A year without variation tells nothing.
         total += if r.is_nan() { 0.0 } else { r }
+        pairs += 1
       }
     }
   }
-  total / (years.to_double() * (years - 1).to_double())
+  if pairs > 0 {
+    total / pairs.to_double()
+  } else {
+    @double.not_a_number
+  }
 }
 
 ///|
@@ -112,11 +156,12 @@ pub fn season_overlaps(
   kpi : FixedArray[Double],
   variables : Array[FixedArray[Double]],
   periods_per_year : Double,
+  recorded~ : FixedArray[Bool] = [],
 ) -> Array[SeasonOverlap] {
-  let kpi_share = calendar_share(kpi, periods_per_year)
+  let kpi_share = calendar_share(kpi, periods_per_year, recorded~)
   variables.map(x => {
-    let share = calendar_share(x, periods_per_year)
-    let r = season_correlation(x, kpi, periods_per_year)
+    let share = calendar_share(x, periods_per_year, recorded~)
+    let r = season_correlation(x, kpi, periods_per_year, recorded~)
     let same_calendar = share >= CHANNEL_SEASON_SHARE &&
       kpi_share >= KPI_SEASON_SHARE
     {
@@ -172,20 +217,23 @@ fn level_of_points(points : Double) -> Level {
 ///|
 /// The flags that depend on the inputs alone (MODEL.md "Reliability labels"): `variable` is each
 /// channel's variable as the data has it, `n_base` the baseline's columns, `kpi` and
-/// `periods_per_year` the calendar. A comparison with NaN raises no flag.
+/// `periods_per_year` the calendar, all read in the recorded periods. A comparison with NaN raises no flag.
 pub fn data_flags(
   variable : Array[FixedArray[Double]],
   n_base : Int32,
   kpi : FixedArray[Double],
   periods_per_year : Double,
+  recorded~ : FixedArray[Bool] = [],
 ) -> DataFlags {
   let c = variable.length()
   let t = if c > 0 { variable[0].length() } else { 0 }
-  let kpi_share = calendar_share(kpi, periods_per_year)
-  let unchecked = t < 2 * periods_in_year(periods_per_year)
-  let ratio = t.to_double() / (c + n_base).to_double()
+  let known = recorded_periods(recorded, t)
+  let kpi_share = calendar_share(kpi, periods_per_year, recorded~)
+  let unchecked = !season_readable(known, t, periods_in_year(periods_per_year))
+  let ratio = known.length().to_double() / (c + n_base).to_double()
+  let seasons = season_overlaps(kpi, variable, periods_per_year, recorded~)
+  let variable = variable.map(x => @num.select(x, recorded))
   let corr = correlations(variable)
-  let seasons = season_overlaps(kpi, variable, periods_per_year)
   let channels = Array::makei(c, i => {
     channel_data(variable[i], i, corr[i], ratio, seasons[i], unchecked)
   })

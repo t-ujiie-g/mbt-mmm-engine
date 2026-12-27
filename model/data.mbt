@@ -1,10 +1,12 @@
 ///|
 /// A national model: `spec` and its scaled series, one per channel or baseline
 /// column. `media` and `frequency` start `spec.history` periods before the KPI;
-/// `frequency` is empty but for reach and frequency.
+/// `frequency` is empty but for reach and frequency, and `y` 0 in a period without a record.
 pub struct ModelData {
   spec : ModelSpec
   y : FixedArray[Double]
+  recorded : FixedArray[Bool]
+  n_recorded : Int32
   media : Array[FixedArray[Double]]
   base : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
@@ -13,9 +15,10 @@ pub struct ModelData {
 
 ///|
 /// The series of `build_channel_model_data`; `media` and `frequency` start
-/// `history` periods before the KPI.
+/// `history` periods before the KPI, and `recorded` says which periods have one.
 priv struct ModelInputs {
   kpi : FixedArray[Double]
+  recorded : FixedArray[Bool]
   spend : Array[FixedArray[Double]]
   media : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
@@ -118,6 +121,7 @@ pub fn build_model_data(
   coef_sd~ : FixedArray[Double] = [],
   group~ : FixedArray[Int32] = [],
   group_rho~ : Double = 0.0,
+  recorded~ : FixedArray[Bool] = [],
 ) -> ModelData raise {
   build_channel_model_data(
     kpi,
@@ -129,13 +133,14 @@ pub fn build_model_data(
     coef_sd~,
     group~,
     group_rho~,
+    recorded~,
   )
 }
 
 ///|
 /// Scales a model whose channels are described one by one (MODEL.md "Channels"): `media` is each
-/// one's variable, it and `frequency` from `history` periods before the KPI, `kpi_value` the value
-/// of a unit of a count KPI. Raises `DataError`, `ChannelError` and `ScaleError`.
+/// one's variable, it and `frequency` from `history` periods before the KPI, `recorded` which periods
+/// have a KPI (empty for all). Raises `DataError`, `ChannelError` and `ScaleError`.
 pub fn build_channel_model_data(
   kpi : FixedArray[Double],
   spend : Array[FixedArray[Double]],
@@ -149,11 +154,17 @@ pub fn build_channel_model_data(
   coef_sd~ : FixedArray[Double] = [],
   group~ : FixedArray[Int32] = [],
   group_rho~ : Double = 0.0,
+  recorded~ : FixedArray[Bool] = [],
 ) -> ModelData raise {
   check_channel_counts(channels, media=media.length(), spend=spend.length())
   let used = used_history(history, max_lag)
   let inputs : ModelInputs = {
     kpi,
+    recorded: if recorded.is_empty() {
+      FixedArray::make(kpi.length(), true)
+    } else {
+      recorded.copy()
+    },
     spend,
     media: media.map(x => without_first(x, history - used)),
     frequency: frequency.map(x => without_first(x, history - used)),
@@ -225,8 +236,17 @@ fn scale_channel(
 ///|
 /// The national model of inputs that have been checked.
 fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
-  let { kpi, spend, history, base, .. } = inputs
-  let (y, y_mean, y_std) = scaled_kpi(kpi)
+  let { recorded, spend, history, base, .. } = inputs
+  let kpi = @num.select(inputs.kpi, recorded)
+  let (scaled, y_mean, y_std) = scaled_kpi(kpi)
+  let y = FixedArray::make(recorded.length(), 0.0)
+  let mut place = 0
+  for t in 0..<y.length() {
+    if recorded[t] {
+      y[t] = scaled[place]
+      place += 1
+    }
+  }
   let media = []
   let media_median = FixedArray::make(inputs.media.length(), 0.0)
   for i, series in inputs.media {
@@ -240,7 +260,7 @@ fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
     media_median,
     history,
     spend_total: FixedArray::makei(spend.length(), i => @num.sum(spend[i])),
-    kpi_total: @num.sum(kpi),
+    kpi_total: y.length().to_double() / kpi.length().to_double() * @num.sum(kpi),
   }
   let spec = describe(scales, settings, n_base=base.length())
   let frequency : Array[FixedArray[Double]] = Array::makei(media.length(), i => {
@@ -253,6 +273,8 @@ fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
   {
     spec,
     y,
+    recorded,
+    n_recorded: kpi.length(),
     media,
     base,
     frequency,

@@ -172,7 +172,7 @@ test "the fit of a geo model and its holdout match geo_results.json within 1e-10
     )
     let want = golden.fit.holdout
     let t = kpi.length()
-    let h = @post.holdout_length(t)
+    let h = @post.holdout_length(FixedArray::make(t, true))
     assert_eq(h, want.length)
     let train = dataset.head(t - h)
     let config = to_config(golden.config)

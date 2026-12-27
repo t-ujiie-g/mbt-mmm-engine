@@ -17,9 +17,9 @@ priv struct Fixture {
 }
 
 ///|
-/// A synthetic dataset, each series by column. One of spend alone has its spend
-/// as its `media` and no `specs`, `frequency` or `kpi_value`; `media` and
-/// `frequency` start `history` periods before the KPI (`with_history`).
+/// A synthetic dataset, each series by column. One of spend alone has it as its
+/// `media`; `media` and `frequency` start `history` periods before the KPI, and
+/// `recorded` is empty or says which periods have a KPI.
 pub(all) struct Dataset {
   name : String
   kpi : FixedArray[Double]
@@ -29,6 +29,7 @@ pub(all) struct Dataset {
   media : Array[FixedArray[Double]]
   frequency : Array[FixedArray[Double]]
   history : Int32
+  recorded : FixedArray[Bool]
   kpi_value : Double?
 }
 
@@ -45,6 +46,7 @@ pub fn Dataset::parse(text : String) -> Dataset raise {
     media: fixture.media.unwrap_or(fixture.spend),
     frequency: fixture.frequency.unwrap_or([]),
     history: 0,
+    recorded: [],
     kpi_value: fixture.kpi_value,
   }
 }
@@ -105,6 +107,7 @@ pub fn Dataset::model(
         coef_sd~,
         group~,
         group_rho=config.group_rho,
+        recorded=self.recorded,
       )
     None =>
       @model.build_model_data(
@@ -115,6 +118,7 @@ pub fn Dataset::model(
         coef_sd~,
         group~,
         group_rho=config.group_rho,
+        recorded=self.recorded,
       )
   }
 }
@@ -165,7 +169,30 @@ pub fn Dataset::head(self : Dataset, n : Int32) -> Dataset {
     controls: self.controls.map(first),
     media: self.media.map(first),
     frequency: self.frequency.map(first),
+    recorded: if self.recorded.is_empty() {
+      []
+    } else {
+      FixedArray::makei(n, t => self.recorded[t])
+    },
   }
+}
+
+///|
+/// The dataset without the KPI of the periods that are not `recorded`: not a
+/// number there (`with_gaps` of the reference).
+pub fn Dataset::with_gaps(
+  self : Dataset,
+  recorded : FixedArray[Bool],
+) -> Dataset {
+  { ..self, recorded, kpi: only_recorded(self.kpi, recorded), }
+}
+
+///|
+fn only_recorded(
+  kpi : FixedArray[Double],
+  recorded : FixedArray[Bool],
+) -> FixedArray[Double] {
+  kpi.mapi((t, y) => if recorded[t] { y } else { @double.not_a_number })
 }
 
 ///|

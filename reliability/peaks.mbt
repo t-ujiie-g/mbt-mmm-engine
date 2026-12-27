@@ -20,45 +20,56 @@ pub struct PeakRun {
 }
 
 ///|
-/// The median of `y` over the periods `t - h` to `t + h` that exist, at
-/// every `t`.
-fn running_median(y : FixedArray[Double], h : Int32) -> FixedArray[Double] {
-  let n = y.length()
-  FixedArray::makei(n, t => {
-    let first = if t - h > 0 { t - h } else { 0 }
-    let last = if t + h + 1 < n { t + h + 1 } else { n }
-    @num.median(FixedArray::makei(last - first, i => y[first + i]))
+/// The median of `y` over the periods `known` among `t - h` to `t + h`, at
+/// every `t` of `known`, which is in order.
+fn running_median(
+  y : FixedArray[Double],
+  h : Int32,
+  known : Array[Int32],
+) -> FixedArray[Double] {
+  let mut first = 0
+  let mut last = 0
+  FixedArray::makei(known.length(), k => {
+    while known[first] < known[k] - h {
+      first += 1
+    }
+    while last < known.length() && known[last] <= known[k] + h {
+      last += 1
+    }
+    @num.median(FixedArray::makei(last - first, i => y[known[first + i]]))
   })
 }
 
 ///|
-/// The bins of the year in which the KPI stands above its running median by more than `PEAK_RISE`
-/// robust spreads every year (MODEL.md "Recurring peaks of the KPI"), as runs of consecutive bins
-/// in order. None below two years of data or when the KPI has no spread.
+/// The runs of bins of the year in which the KPI stands more than `PEAK_RISE` robust spreads above its
+/// running median in every recorded period, two at least (MODEL.md "Recurring peaks of the KPI").
+/// None below two years of data or when the KPI has no spread.
 pub fn recurring_peaks(
   kpi : FixedArray[Double],
   periods_per_year : Double,
+  recorded~ : FixedArray[Bool] = [],
 ) -> Array[PeakRun] {
   let t = kpi.length()
   let p = periods_in_year(periods_per_year)
   guard p >= 1 && t >= 2 * p else { return [] }
   let quarter = (p / 4) | 1
   let w = if quarter > 3 { quarter } else { 3 }
-  let m = running_median(kpi, w / 2)
-  let rise = FixedArray::makei(t, i => kpi[i] - m[i])
+  let known = recorded_periods(recorded, t)
+  guard !known.is_empty() else { return [] }
+  let m = running_median(kpi, w / 2, known)
+  let rise = FixedArray::makei(known.length(), k => kpi[known[k]] - m[k])
   let centre = @num.median(rise)
-  let spread = MAD_SCALE *
-    @num.median(FixedArray::makei(t, i => (rise[i] - centre).abs()))
+  let spread = MAD_SCALE * @num.median(rise.map(r => (r - centre).abs()))
   guard spread > 0.0 else { return [] }
-  let peak = FixedArray::makei(p, b => {
-    let mut every = true
-    for i = b; i < t; i = i + p {
-      if !(rise[i] > PEAK_RISE * spread) {
-        every = false
-      }
+  let of_bin = FixedArray::make(p, 0)
+  let rising = FixedArray::make(p, 0)
+  for k, at in known {
+    of_bin[at % p] += 1
+    if rise[k] > PEAK_RISE * spread {
+      rising[at % p] += 1
     }
-    every
-  })
+  }
+  let peak = FixedArray::makei(p, b => of_bin[b] >= 2 && rising[b] == of_bin[b])
   let runs : Array[PeakRun] = []
   let mut b = 0
   while b < p {

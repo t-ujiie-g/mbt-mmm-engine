@@ -34,6 +34,8 @@ pub fn norm_ppf(Double) -> Double
 
 pub fn pow(Double, Double) -> Double
 
+pub fn select(FixedArray[Double], FixedArray[Bool]) -> FixedArray[Double]
+
 pub fn sigmoid(Double) -> Double
 
 pub fn sin(Double) -> Double

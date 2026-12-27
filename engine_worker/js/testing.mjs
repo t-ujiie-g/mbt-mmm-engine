@@ -23,7 +23,7 @@ export const zeros = new Array(T).fill(0);
 export const FIXTURE = fixtureConfig(T, WEEKS_PER_YEAR);
 
 // A dataset of the harness, national or of geos, as the glue takes it.
-const modelOf = (d, config) => ({
+export const modelOf = (d, config) => ({
   kpi: d.kpi,
   population: d.population,
   controls: d.controls,
@@ -175,7 +175,11 @@ export function assertTable(name, got, want) {
   assert.equal(got.period, want.period, name);
   assert.equal(got.periodsPerYear, want.periods_per_year);
   assert.deepEqual(got.starts, want.starts);
-  assert.ok(closeSeries(got.kpi, want.kpi), `${name} kpi`);
+  // A period without a record of the KPI is NaN, and null in a golden.
+  const known = (_, t) => got.recorded[t % got.starts.length];
+  assert.deepEqual([got.recorded, got.gaps], [want.recorded, want.gaps.map(([first, last]) => ({ first, last }))], name);
+  assert.ok(got.kpi.every((v, t) => Number.isNaN(v) === (want.kpi[t] === null)), `${name} kpi`);
+  assert.ok(closeSeries(got.kpi.filter(known), want.kpi.filter(known)), `${name} kpi`);
   assert.equal(got.channels.length, want.channels.length);
   got.channels.forEach((ch, i) => {
     const w = want.channels[i];

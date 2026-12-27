@@ -71,7 +71,7 @@ test("what the channels share of the KPI's season is reliability.json's within 1
 });
 
 test("the limits are the engine's constants, and npm's copy of them is the same", () => {
-  assert.equal(engine.mmm_limits(), 28);
+  assert.equal(engine.mmm_limits(), 29);
   assert.deepEqual(glue.limits(engine), { ...LIMITS });
 });
 
@@ -361,7 +361,7 @@ test("the smallest arguments an export accepts are accepted, one less is refused
   writeInput(engine, []);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
   assert.throws(() => glue.fitMetrics(engine, [1, 2], [1]), RangeError);
-  assert.equal(engine.mmm_holdout_length(1), 1);
+  assert.equal(glue.holdoutLength(engine, [true]), 1);
   // A horizon of 0 periods, its plan as long as the controls' flags.
   pool([new Array(n).fill(0)]);
   writeInput(engine, new Array(dataset.controls.length).fill(0));

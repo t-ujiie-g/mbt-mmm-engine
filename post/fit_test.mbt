@@ -44,7 +44,7 @@ fn fit_cases() -> Array[(Split, FitEntry)] raise {
   let golden : FitGolden = @json.from_json(@json.parse(@testdata.fit_golden))
   let n = (entry : FitEntry) => {
     let t = entry.fitted.length()
-    t - @post.holdout_length(t)
+    t - @post.holdout_length(FixedArray::make(t, true))
   }
   [
     (
@@ -82,7 +82,7 @@ test "the holdout, refitted on the earlier periods and given what happened in th
   for case_ in fit_cases() {
     let (split, want) = case_
     let t = split.dataset.kpi.length()
-    let h = @post.holdout_length(t)
+    let h = @post.holdout_length(FixedArray::make(t, true))
     assert_eq(h, want.holdout.length)
     let n = t - h
     let config = to_config(want.config)
@@ -109,7 +109,9 @@ test "the holdout, refitted on the earlier periods and given what happened in th
 
 ///|
 test "holdout_length is a tenth of the periods, rounded up" {
-  let lengths = [1, 9, 10, 11, 104, 130, 156].map(@post.holdout_length)
+  let lengths = [1, 9, 10, 11, 104, 130, 156].map(n => {
+    @post.holdout_length(FixedArray::make(n, true))
+  })
   assert_eq(lengths, [1, 1, 1, 2, 11, 13, 16])
 }
 

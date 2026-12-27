@@ -215,9 +215,9 @@ fn described_channels() -> Array[@model.Channel]? {
 }
 
 ///|
-/// Builds the model of the pushed dataset and description of its channels
-/// (each with spend, variable and frequency series, zeros where it has none).
-/// Returns the number of parameters, or -1 when they cannot be modelled.
+/// Builds the model of the pushed dataset and channels (zeros for a series a
+/// channel has not, a KPI of NaN for a period without a record). Returns the
+/// number of parameters, or -1 when they cannot be modelled.
 #export_name("bench_build_channels")
 pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
   guard periods_per_year >= 1.0 && described_channels() is Some(channels) else {
@@ -235,6 +235,7 @@ pub fn build_channels(periods_per_year : Double, kpi_value : Double) -> Int32 {
       media=columns(media),
       frequency=columns(frequency),
       kpi_value~,
+      recorded=FixedArray::makei(kpi.length(), t => !kpi[t].is_nan()),
     )
   } catch {
     _ => return -1

@@ -14,13 +14,15 @@ import transform_reference as transform
 def model_data(dataset: dict, specs: list[dict] | None = None) -> model.ModelData:
     """The model of a dataset; `specs` replaces the dataset's own description of its channels. Its
     `group` (one per channel, -1 for none) and its config's `group_rho` give the prior of the
-    groups of media, its `history` the periods of its media before the KPI (with_history)."""
+    groups of media, its `history` the periods of its media before the KPI (with_history),
+    its `recorded` which periods have a KPI (with_gaps)."""
     base, _ = base_design(dataset)
     more = {
         "coef_sd": model.coef_sd(dataset["config"], base.shape[1]),
         "group": dataset.get("group"),
         "group_rho": dataset["config"].get("group_rho", model.GROUP_RHO),
         "history": dataset.get("history", 0),
+        "recorded": dataset.get("recorded"),
     }
     if "specs" not in dataset:
         return model.build_model_data(dataset["kpi"], dataset["spend"], base, dataset["config"]["max_lag"], media=dataset.get("media"), **more)
@@ -64,6 +66,7 @@ def geo_model_data(dataset: dict, specs: list[dict] | None = None, sigma_per_geo
         sigma_per_geo,
         dataset.get("history", 0),
         dataset.get("per_capita"),
+        dataset.get("recorded"),
     )
 
 
@@ -123,13 +126,22 @@ def with_history(dataset: dict, n: int) -> dict:
     return {**out, "kpi": dataset["kpi"][n:], "spend": dataset["spend"][n:], "media": media, "frequency": dataset.get("frequency", np.zeros_like(media))}
 
 
+def with_gaps(dataset: dict, runs: list[tuple[int, int]]) -> dict:
+    """A national dataset without the KPI of each of `runs` (first period, number of periods)
+    (MODEL.md "Periods without a record")."""
+    recorded = np.ones(len(dataset["dates"]), dtype=bool)
+    for first, periods in runs:
+        recorded[first : first + periods] = False
+    return {**dataset, "recorded": recorded, "kpi": np.where(recorded, dataset["kpi"], np.nan)}
+
+
 def head(dataset: dict, n: int) -> dict:
     """The dataset cut to its first n periods: every series along time, the rest as it is."""
     out = dict(dataset)
     out["dates"] = dataset["dates"][:n]
     out["kpi"] = np.asarray(dataset["kpi"])[:n]
     out["controls"] = {k: np.asarray(v)[:n] for k, v in dataset["controls"].items()}
-    for key in ("spend", "media", "frequency"):
+    for key in ("spend", "media", "frequency", "recorded"):
         if key in dataset:
             out[key] = np.asarray(dataset[key])[:n]
     return out

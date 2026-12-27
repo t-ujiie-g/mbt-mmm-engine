@@ -3,14 +3,15 @@
 
 ///|
 /// Writes the mean expected KPI (the country's) of the pooled draws in each period, then the
-/// fit metrics (MODEL.md "Model comparison"). Returns their number, or
+/// fit metrics over those with a record (MODEL.md "Model comparison"). Returns their number, or
 /// `ERROR_INPUT`.
 #export_name("mmm_fit")
 pub fn fit() -> Int32 {
   guard sampled() is Some(run) else { return ERROR_INPUT }
   let found = try {
-    let fitted = @post.fitted(run.draws(), run.built.model)
-    (fitted, @post.fit_metrics(run.built.kpi, fitted))
+    let b = run.built
+    let fitted = @post.fitted(run.draws(), b.model)
+    (fitted, @post.fit_metrics(b.on_record(b.kpi), b.on_record(fitted)))
   } catch {
     _ => return ERROR_INPUT
   }
@@ -45,12 +46,12 @@ pub fn fit_metrics() -> Int32 {
 }
 
 ///|
-/// The number of last periods of `n_times` held out to compare models
-/// (MODEL.md "Model comparison"), or `ERROR_INPUT` for fewer than 1.
+/// The number of last periods held out to compare models (MODEL.md "Model comparison"), from the
+/// input of `mmm_set_recorded`, or `ERROR_INPUT` for another.
 #export_name("mmm_holdout_length")
-pub fn holdout_length(n_times : Int32) -> Int32 {
-  guard n_times >= 1 else { return ERROR_INPUT }
-  @post.holdout_length(n_times)
+pub fn holdout_length() -> Int32 {
+  guard input_flags_of_periods() is Some(recorded) else { return ERROR_INPUT }
+  @post.holdout_length(recorded)
 }
 
 ///|

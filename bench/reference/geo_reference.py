@@ -95,10 +95,12 @@ def build_geo_data(
     sigma_per_geo: bool = False,
     history: int = 0,
     per_capita: list[bool] | None = None,
+    recorded: np.ndarray | None = None,
 ) -> model.ModelData:
     """The model of `kpi` (G x T). Each channel's spend, variable (`media`, default the spend) and
     frequency, and each control, is G x T, or of length T when national; `media` and `frequency`
-    start `history` periods before the KPI. `base` holds the shared columns."""
+    start `history` periods before the KPI. `base` holds the shared columns. Only one geo may have
+    periods without a record."""
     kpi = np.asarray(kpi, dtype=np.float64)
     if kpi.ndim != 2 or kpi.shape[0] < 1:
         raise ValueError("the KPI must be one series per geo")
@@ -109,7 +111,9 @@ def build_geo_data(
         if per_capita[k] and np.asarray(x).ndim == 1:
             raise ValueError(f"control {k} is national: it cannot be per capita")
     if kpi.shape[0] == 1:
-        return _national(kpi[0], spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history)
+        return _national(kpi[0], spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history, recorded)
+    if recorded is not None:
+        raise ValueError("a model of several geos has a KPI in every period")
     return _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita)
 
 
@@ -118,7 +122,7 @@ def _one_geo(x: np.ndarray) -> np.ndarray:
     return x if x.ndim == 1 else x[0]
 
 
-def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history) -> model.ModelData:
+def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history, recorded) -> model.ModelData:
     media = spend if media is None else media
     columns = [np.asarray(base, dtype=np.float64)] + [standardize(_one_geo(x))[:, None] for x in controls]
     t = kpi.size
@@ -139,6 +143,7 @@ def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, k
         group,
         group_rho,
         history,
+        recorded,
     )
 
 

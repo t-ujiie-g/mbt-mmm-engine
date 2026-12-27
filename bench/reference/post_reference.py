@@ -158,7 +158,8 @@ def _held_sums(p: dict, data: ModelData, i: int, first: int, end: int) -> tuple[
 def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int, int]]) -> list[dict]:
     """What the run says about each span (first period, number of periods) of the data (MODEL.md
     "Results over a span"), summarised over the unconstrained draws: `kpi` and `spend` (T x C)
-    are the data's, unscaled; for a geo model those of the country (geo_post.national_series)."""
+    are the data's, unscaled; for a geo model those of the country (geo_post.national_series).
+    The KPI and the share are of the recorded periods."""
     draws = np.asarray(draws, dtype=np.float64)
     kpi = np.asarray(kpi, dtype=np.float64)
     spend_all = np.asarray(spend, dtype=np.float64).reshape(data.n_times, data.n_channels)
@@ -179,12 +180,14 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
                 big, small = _held_sums(p, data, i, first, end)
                 activity[i] = total[i] * (big - small) / big
             spent = np.array([sum_from_first(list(spend_all[first:end, i])) for i in range(c)])
-            kpi_span = sum_from_first(list(kpi[first:end]))
+            known = np.flatnonzero(data.recorded[first:end]) + first
+            kpi_span = sum_from_first(list(kpi[known]))
+            shown = np.array([sum_from_first(list(contrib[known, i])) for i in range(c)])
             per[j]["baseline"].append(sum_from_first(list(baseline[first:end])))
             per[j]["within"].append(within)
             per[j]["activity"].append(activity)
             per[j]["roi"].append(np.where(spent > 0.0, activity * data.kpi_value / np.where(spent > 0.0, spent, 1.0), math.nan))
-            per[j]["share"].append(within / kpi_span)
+            per[j]["share"].append(shown / kpi_span if known.size else np.full(c, math.nan))
     out = []
     for j, (first, periods) in enumerate(ranges):
         end = first + periods
@@ -192,7 +195,7 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
             {
                 "first": first,
                 "periods": periods,
-                "kpi": sum_from_first(list(kpi[first:end])),
+                "kpi": sum_from_first(list(kpi[first:end][data.recorded[first:end]])),
                 "spend": [sum_from_first(list(spend_all[first:end, i])) for i in range(c)],
                 "baseline": summarize(np.array(per[j]["baseline"])),
                 "contribution": summarize(np.array(per[j]["within"]).reshape(len(draws), c)),
@@ -832,9 +835,11 @@ def next_move(
 HOLDOUT_DIVISOR = 10
 
 
-def holdout_length(n_times: int) -> int:
-    """The number of last periods held out: ceil(n_times / HOLDOUT_DIVISOR), in integers."""
-    return (n_times + HOLDOUT_DIVISOR - 1) // HOLDOUT_DIVISOR
+def holdout_length(recorded) -> int:
+    """The number of last periods held out, which hold ceil(T_R / HOLDOUT_DIVISOR) of the T_R periods
+    `recorded` and start with one of them."""
+    known = np.flatnonzero(recorded)
+    return len(recorded) - int(known[-((known.size + HOLDOUT_DIVISOR - 1) // HOLDOUT_DIVISOR)])
 
 
 def fitted(draws: np.ndarray, data: ModelData) -> np.ndarray:

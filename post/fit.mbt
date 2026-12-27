@@ -22,10 +22,19 @@ pub struct FitMetrics {
 }
 
 ///|
-/// The number of last periods held out of `n_times`:
-/// `ceil(n_times / HOLDOUT_DIVISOR)`.
-pub fn holdout_length(n_times : Int32) -> Int32 {
-  (n_times + HOLDOUT_DIVISOR - 1) / HOLDOUT_DIVISOR
+/// The number of last periods held out: they hold `ceil(T_R / HOLDOUT_DIVISOR)` of the `T_R` periods
+/// `recorded`, and start with one of them. 0 without any.
+pub fn holdout_length(recorded : FixedArray[Bool]) -> Int32 {
+  let n_recorded = recorded.iter().filter(known => known).count()
+  let mut left = (n_recorded + HOLDOUT_DIVISOR - 1) / HOLDOUT_DIVISOR
+  let mut length = 0
+  while left > 0 {
+    length += 1
+    if recorded[recorded.length() - length] {
+      left -= 1
+    }
+  }
+  length
 }
 
 ///|
