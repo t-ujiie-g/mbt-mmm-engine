@@ -212,7 +212,7 @@ pub fn logp_and_grad(
   let r = work.r
   let mut ss = 0.0
   for s in 0..<t {
-    let resid = data.y[s] - mean[s]
+    let resid = if data.recorded[s] { data.y[s] - mean[s] } else { 0.0 }
     ss += resid * resid
     r[s] = resid / variance
   }
@@ -233,7 +233,14 @@ pub fn logp_and_grad(
     pulls.base[j] = @num.dot(data.base[j], r)
   }
   let lp = prior_terms(theta, spec, pulls, grad)
-  add_sigma_terms(lp, theta, spec.first_sigma(), ss, t.to_double(), grad)
+  add_sigma_terms(
+    lp,
+    theta,
+    spec.first_sigma(),
+    ss,
+    data.n_recorded.to_double(),
+    grad,
+  )
 }
 
 ///|

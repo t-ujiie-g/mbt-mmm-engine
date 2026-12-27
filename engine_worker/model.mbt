@@ -1,13 +1,14 @@
 // The model built from the dataset pushed, national or of geos (MODEL.md "Baseline", "Geography").
 
 ///|
-/// The model `mmm_build` made, with what the exports after it read of the dataset. `kpi`, `spend`,
-/// `media` (in the periods of the KPI) and `country_controls` are the country's, `controls` as they
-/// were pushed; `media_rows` is the number of rows each channel was pushed with.
+/// The model `mmm_build` made, with what the exports after it read of the dataset: `recorded` empty
+/// for a KPI in every period, the country's `kpi`, `spend`, `media` and `country_controls`, the
+/// `controls` as pushed, and in `media_rows` the number of rows each channel was pushed with.
 priv struct Built {
   model : @model.Model
   config : @model.Config
   kpi : FixedArray[Double]
+  recorded : FixedArray[Bool]
   spend : Array[FixedArray[Double]]
   media : Array[FixedArray[Double]]
   media_rows : Array[Int32]
@@ -31,6 +32,15 @@ fn Built::national(self : Built) -> @model.ModelData? {
 }
 
 ///|
+/// The values of a series of `T` in the periods with a record of the KPI.
+fn Built::on_record(
+  self : Built,
+  series : FixedArray[Double],
+) -> FixedArray[Double] {
+  @num.select(series, self.recorded)
+}
+
+///|
 /// Drops the model and its runs: a series pushed after `mmm_build` would
 /// otherwise sit beside a model without it.
 fn forget_model() -> Unit {
@@ -44,6 +54,7 @@ fn forget_model() -> Unit {
 fn build_error_code(error : Error) -> Int32 {
   match error {
     @model.SeriesLength(_)
+    | @model.Recorded
     | @model.NotFinite(_)
     | @model.Negative(_)
     | @model.MaxLag(_)
@@ -145,6 +156,7 @@ pub fn build(
     coef_sd~,
     group=inputs.group,
     group_rho=config.group_rho,
+    recorded=inputs.recorded,
   ) catch {
     error => return build_error_code(error)
   }
@@ -152,6 +164,7 @@ pub fn build(
     model,
     config,
     kpi: country_kpi(),
+    recorded: inputs.recorded,
     spend: inputs.spend.map(series => series.national()),
     media: inputs.media.map(series => after_history(series.national())),
     media_rows: inputs.media.map(n_rows),

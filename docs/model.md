@@ -37,7 +37,7 @@ export async function warnings(engine: Engine, table: PreparedTable): Promise<st
 }
 ```
 
-`recurringPeaks` counts the periods of the year from the first period of the table.
+`recurringPeaks` counts the periods of the year from the first period of the table. With [gaps in the sales](data.md#gaps-in-the-sales) these checks read the periods with a record: a `kpi` that is NaN there says so by itself, and `calendarShares` of a channel takes `table.recorded` as its last argument.
 
 ## The KPI is a count
 
@@ -49,8 +49,10 @@ Without a value, the ROI is units per currency and `1 / roi` is the cost per uni
 export async function countModel(engine: Engine, table: PreparedTable): Promise<Model> {
   const model = modelOf(table);
   const total = (series: ArrayLike<number>) => Array.from(series).reduce((a, b) => a + b, 0);
+  const known = Array.from(table.kpi).filter((_, t) => table.recorded[t]);
+  const kpiTotal = (total(known) / known.length) * table.kpi.length; // a period without a record counts as the average
   const paid = model.channels.filter((c) => c.effect === "roi");
-  const prior = await engine.paidTotalPrior(total(model.kpi), paid.map((c) => total(c.spend)));
+  const prior = await engine.paidTotalPrior(kpiTotal, paid.map((c) => total(c.spend)));
   if (prior === null) return model;
   const channels = model.channels.map(async (c) => (c.effect === "roi" ? { ...c, priors: { ...(await engine.defaultPriors(c.variable)), ...prior } } : c));
   return { ...model, channels: await Promise.all(channels) };
@@ -120,7 +122,7 @@ export async function sampled(engine: Engine, model: AnyModel, options: SampleOp
 
 ## Comparing models
 
-`fit` says how well a run follows the KPI. A model with more in it always follows better, so compare how well each predicts periods it has not seen. `holdout` leaves out the last tenth:
+`fit` says how well a run follows the KPI. A model with more in it always follows better, so compare how well each predicts periods it has not seen. `holdout` leaves out the last tenth, counted in periods with a KPI:
 
 ```ts
 export async function errors(engine: Engine, model: Model, run: Run, options: SampleOptions) {

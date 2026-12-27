@@ -243,7 +243,7 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
   golden.fitted.forEach((v, t) => assert.ok(within(found.fitted[t], v, 1e-10)));
   metrics(found.metrics, golden.in_sample);
   // The holdout: refit on the earlier periods, given what happened in the rest.
-  const H = glue.holdoutLength(engine, T);
+  const H = glue.holdoutLength(engine, new Array(T).fill(true));
   assert.equal(H, golden.holdout.length);
   const n = T - H;
   pool(golden.holdout.draws, n);
@@ -259,7 +259,7 @@ test("the fit and the holdout of fit.json, in the sample and on the periods held
   assert.throws(() => glue.heldOut(engine, { ...actual, controls: [] }), { code: "input" });
   assert.throws(() => glue.heldOut(engine, { ...actual, channels: actual.channels.map(() => ({ media: tail(dataset.kpi).map(() => -1) })) }), { code: "plan" });
   assert.equal(engine.mmm_held_out(0), ERROR_INPUT);
-  assert.throws(() => glue.holdoutLength(engine, 0), { code: "input" });
+  assert.throws(() => glue.holdoutLength(engine, []), { code: "input" });
   writeInput(engine, [1, 2, 3]);
   assert.equal(engine.mmm_fit_metrics(), ERROR_INPUT);
 });

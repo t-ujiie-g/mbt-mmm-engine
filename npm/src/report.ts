@@ -1,7 +1,7 @@
 // A run as one JSON object that is read without its table and model (docs/results.md "A JSON report").
 import { isoDay, startAfter } from "./days.ts";
 import { FLAG_EXPLANATIONS } from "./explanations.ts";
-import { isGeoTable, nationalSeries, periodsOf } from "./geo.ts";
+import { isGeoTable, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
 import { samplerSettings } from "./settings.ts";
 import type { Layered } from "./layers.ts";
 import type { Estimate, Report, ReportInput } from "./report-types.ts";
@@ -40,6 +40,7 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
   const mediators: Labelled[] = results.mediators.map(({ name, reliability }) => ({ name, label: reliability.label }));
   const spend = model.channels.map((c) => nationalSeries(c.spend));
   const kpi = nationalSeries(model.kpi);
+  const recorded = recordedOf(model);
   const controls = table.controls.map((c) => c.name);
   const { multipliers: _, ...sampler } = samplerSettings(options);
   const { run: whole } = results;
@@ -53,7 +54,8 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
       periods: kpi.length,
       start: isoDay(table.starts[0]),
       end: isoDay(startAfter(table.starts.at(-1)!, table.period) - 1),
-      kpi: total(kpi),
+      gaps: gapsOf(table),
+      kpi: total(kpi.filter((_, t) => recorded[t])),
       kpiValue: model.kpiValue ?? 1,
       spend: total(spend.map((s) => total(s) ?? NaN)),
       regions: isGeoTable(table) ? [...table.geos] : [],
@@ -103,7 +105,8 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
       ? []
       : table.starts.map((start, t) => ({
           start: isoDay(start),
-          kpi: rounded(kpi[t], TOTAL_DIGITS),
+          recorded: recorded[t],
+          kpi: recorded[t] ? rounded(kpi[t], TOTAL_DIGITS) : null,
           baseline: estimate(results.baseline[t]),
           mediators: results.mediators.map((m, j) => ({ ...mediators[j], own: estimate(m.own[t]) })),
           channels: channels.map((c, i) => ({ ...c, spend: rounded(spend[i][t], TOTAL_DIGITS), contribution: estimate(results.contributions[i][t]) })),
@@ -113,6 +116,9 @@ export function toReport({ table, model, run, options, spans = [], reallocation 
     explanations: explained(results, layers),
   };
 }
+
+// A table stored by an earlier version has no `gaps`.
+const gapsOf = ({ gaps = [] }: Pick<PreparedTable, "gaps">) => gaps.map(({ first, last }) => ({ start: isoDay(first), end: isoDay(last) }));
 
 function groupsOf({ groups, media }: Layered, spend: number[][]): Report["groups"] {
   return groups.map(({ name, label, flags, roi, mediaRoi }, g) => {

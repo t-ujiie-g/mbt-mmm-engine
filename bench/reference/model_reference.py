@@ -85,7 +85,7 @@ def coef_sd(config: dict, n_base: int) -> np.ndarray:
 class ModelData:
     """Scaled inputs of one model (MODEL.md "Inputs and scaling"). `media` ((history + T) x C) holds
     the channels' variables, the reach for reach and frequency, from `history` periods before the
-    KPI. The fields after `max_lag` default to a model of spend alone."""
+    KPI. The fields after `max_lag` default to a model of spend alone, every period `recorded`."""
 
     y: np.ndarray
     media: np.ndarray
@@ -115,9 +115,12 @@ class ModelData:
     group: np.ndarray | None = None
     group_rho: float = 0.0
     history: int = 0
+    recorded: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         c = self.media.shape[1]
+        if self.recorded is None:
+            self.recorded = np.ones(self.n_times, dtype=bool)
         if self.group is None:
             self.group = np.full(c, -1, dtype=np.int64)
         if self.coef_sd is None:
@@ -151,6 +154,10 @@ class ModelData:
     @property
     def n_times(self) -> int:
         return self.y.size
+
+    @property
+    def n_recorded(self) -> int:
+        return int(self.recorded.sum())
 
     @property
     def n_channels(self) -> int:
@@ -213,20 +220,25 @@ def build_model_data(
     group: list[int] | None = None,
     group_rho: float = 0.0,
     history: int = 0,
+    recorded: np.ndarray | None = None,
 ) -> ModelData:
     """Scales raw inputs onto the built `base` (MODEL.md "Channels", "Priors"). An entry of
     `channels` has `variable`, `effect` and any of PRIOR_KEYS (default: spend with an ROI). `media`
-    (default: the spend) and `frequency` start `history` periods before the KPI."""
+    (default: the spend) and `frequency` start `history` periods before the KPI; the KPI is not read
+    in a period that is not `recorded`."""
     kpi = np.asarray(kpi, dtype=np.float64)
+    recorded = check_recorded(recorded, kpi.size)
     spend = np.asarray(spend, dtype=np.float64)
     base = np.asarray(base, dtype=np.float64)
     media = spend if media is None else np.asarray(media, dtype=np.float64)
     used = used_history(history, max_lag)
     media = media[history - used :]
     frequency = None if frequency is None else np.asarray(frequency, dtype=np.float64)[history - used :]
-    _check_inputs(kpi, spend, base, max_lag, media, kpi_value, used)
+    known = kpi[recorded]
+    _check_inputs(kpi, known, spend, base, max_lag, media, kpi_value, used)
     coef_sd, group = check_settings(coef_sd, base.shape[1], group, spend.shape[1], group_rho)
-    y, y_mean, y_std = scale_kpi(kpi)
+    y = np.zeros(kpi.size)
+    y[recorded], y_mean, y_std = scale_kpi(known)
     scaled, medians = scale_media(media, used)
     data = ModelData(
         y=y,
@@ -237,14 +249,23 @@ def build_model_data(
         y_mean=y_mean,
         y_std=y_std,
         max_lag=max_lag,
-        kpi_total=float(kpi.sum()),
+        kpi_total=kpi.size / known.size * float(known.sum()),
         kpi_value=kpi_value,
         coef_sd=coef_sd,
         group=group,
         group_rho=group_rho,
         history=used,
+        recorded=recorded,
     )
     return describe_channels(data, channels, media, frequency)
+
+
+def check_recorded(recorded: np.ndarray | None, n_times: int) -> np.ndarray:
+    """Which periods have a KPI (MODEL.md "Periods without a record"), every one when not given."""
+    recorded = np.ones(n_times, dtype=bool) if recorded is None else np.asarray(recorded, dtype=bool)
+    if recorded.shape != (n_times,) or (n_times > 0 and not recorded.any()):
+        raise ValueError("recorded must say yes or no for each period, and yes for one")
+    return recorded
 
 
 def used_history(history: int, max_lag: int) -> int:
@@ -331,10 +352,10 @@ def check_settings(
     return coef_sd, group
 
 
-def _check_inputs(kpi: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float, history: int) -> None:
-    """The inputs no model can be built from (MODEL.md "Input errors")."""
+def _check_inputs(kpi: np.ndarray, known: np.ndarray, spend: np.ndarray, base: np.ndarray, max_lag: int, media: np.ndarray, kpi_value: float, history: int) -> None:
+    """The inputs no model can be built from (MODEL.md "Input errors"); `known` is the KPI recorded."""
     n = kpi.shape[0]
-    if kpi.ndim != 1 or n == 0 or not np.all(np.isfinite(kpi)):
+    if kpi.ndim != 1 or n == 0 or not np.all(np.isfinite(known)):
         raise ValueError("the KPI must be a series of finite numbers")
     for name, series, length in (("spend", spend, n), ("media", media, history + n)):
         if series.ndim != 2 or series.shape[0] != length or not np.all(np.isfinite(series)) or bool(np.any(series < 0.0)):
@@ -626,7 +647,7 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
             j += 1
         mean = mean + gain[i] * q[:, i]
 
-    resid = data.y - mean
+    resid = np.where(data.recorded, data.y - mean, 0.0)
     ss = float(resid @ resid)
     r = resid / (sigma * sigma)
     pulls = {
@@ -636,7 +657,7 @@ def logp_and_grad(theta: np.ndarray, data: ModelData) -> tuple[float, np.ndarray
         "slope": gain[data.is_rf] * (r @ dq_dslope),
         "base": data.base.T @ r,
     }
-    return assemble(p, v, data, pulls, [ss], [t])
+    return assemble(p, v, data, pulls, [ss], [data.n_recorded])
 
 
 def assemble(

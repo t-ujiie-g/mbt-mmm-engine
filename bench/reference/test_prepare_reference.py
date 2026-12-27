@@ -349,7 +349,7 @@ class Tables(unittest.TestCase):
             config = model.default_config(n, table["periods_per_year"])
             controls = {c["name"]: np.array(c["values"]) for c in table["controls"]}
             base, _ = dataset_models.base_design({"config": config, "dates": table["starts"], "controls": controls})
-            data = model.build_model_data(np.array(table["kpi"]), spend, base, min(config["max_lag"], n), specs, media, frequency)
+            data = model.build_model_data(np.array(table["kpi"]), spend, base, min(config["max_lag"], n), specs, media, frequency, recorded=np.array(table["recorded"]))
             value, grad = model.logp_and_grad(model.quick_start(data), data)
             self.assertTrue(np.isfinite(value) and np.all(np.isfinite(grad)), name)
 
@@ -392,8 +392,8 @@ class Tables(unittest.TestCase):
         self.assertEqual(refusal("a frequency where the reach is blank").days, [D(2026, 3, 2) + 63])
         self.assertEqual(refusal("a spend that is always 0 beside impressions").source, "search")
         self.assertEqual(refusal("a reach whose weeks start on Wednesday").days[0], D(2026, 3, 4))
-        many = refusal("thirty blanks in the sales")
-        self.assertEqual((many.days, many.count), ([first + row for row in range(10, 30)], 30))
+        many = refusal("more blanks than are named")
+        self.assertEqual((many.days, many.count), ([first + row for row in [*range(21, 33), *range(40, 48)]], 24))
         self.assertEqual((refusal("a week of sales past the largest double").source, refusal("a week of sales past the largest double").days), ("sales", [D(2026, 1, 19)]))
         self.assertEqual((refusal("a source of no rows").source, refusal("a source with a value short").source), ("price", "tv_spend"))
         self.assertEqual(refusal("a source with a day before 1900").days, [prep.FIRST_DAY - 1])

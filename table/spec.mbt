@@ -150,14 +150,16 @@ pub struct PreparedMediator {
 }
 
 ///|
-/// The model's table (FORMATS.md "Data preparation"), with what is reported: the channels left
-/// out, each source's days outside the kept periods, the sources spread over days, and per
-/// channel and role the days two or more summed sources cover (only those above 0).
+/// The model's table (FORMATS.md "Data preparation"), the KPI NaN where `recorded` is false and `gaps`
+/// the first and last day of each gap. Reported: the channels left out, each source's days outside the
+/// kept periods, the sources spread, and the days two or more summed sources cover.
 pub struct Prepared {
   period : Granularity
   periods_per_year : Double
   starts : Array[Int32]
   kpi : Array[Double]
+  recorded : Array[Bool]
+  gaps : Array[(Int32, Int32)]
   channels : Array[PreparedChannel]
   controls : Array[PreparedControl]
   mediators : Array[PreparedMediator]

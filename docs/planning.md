@@ -103,7 +103,7 @@ export async function testOnSearch(engine: Engine, model: Model, run: Run) {
 
 ## The evaluation of an event
 
-What did a sale bring? `evaluateEvent` fits a model on the days before the event and compares the event's days with what that model expects without it. It needs daily data, a year of it before the event for a label above `low`.
+What did a sale bring? `evaluateEvent` fits a model on the days before the event and compares the event's days with what that model expects without it. It needs daily data, a year of it before the event for a label above `low`, and no [gap](data.md#gaps-in-the-sales) in the sales.
 
 ```ts
 const day = (date: string) => Date.parse(date) / 86_400_000;

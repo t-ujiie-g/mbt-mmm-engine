@@ -3,6 +3,7 @@
 // worker per chain (FORMATS.md "Worker messages", "Engine exports").
 
 import {
+  "t-ujiie-g/mbtmmm_engine/num",
   "t-ujiie-g/mbtmmm_engine/transform",
   "t-ujiie-g/mbtmmm_engine/model",
   "t-ujiie-g/mbtmmm_engine/sampler",

@@ -81,6 +81,13 @@ fn write_prepared(w : @wasmio.Writer, p : @table.Prepared) -> Unit {
   w.f64(p.periods_per_year)
   w.i32s(p.starts)
   w.f64s(p.kpi)
+  w.i32(p.recorded.length())
+  p.recorded.each(known => w.flag(known))
+  w.i32(p.gaps.length())
+  for gap in p.gaps {
+    w.i32(gap.0)
+    w.i32(gap.1)
+  }
   w.i32(p.channels.length())
   for c in p.channels {
     w.string(c.name)

@@ -271,7 +271,12 @@ fn with_sources(
     let joined = if source.role is Frequency {
       frequency_rows(spec, files, file, target)
     } else {
-      file.join(file.members(target), means.contains(source.name), people)
+      file.join(
+        file.members(target),
+        means.contains(source.name),
+        people,
+        gaps=target is None,
+      )
     }
     if target is Some(_) {
       check_source(joined)

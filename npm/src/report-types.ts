@@ -57,6 +57,8 @@ export interface Report {
     /** The first day of the first period and the last day of the last. */
     start: string;
     end: string;
+    /** The first and last day of each gap in the record of the KPI, whose total leaves them out; empty without any. */
+    gaps: { start: string; end: string }[];
     kpi: number | null;
     /** The value of one unit of the KPI, 1 for a KPI in currency. */
     kpiValue: number;
@@ -115,6 +117,8 @@ export interface Report {
   /** Empty when left out. */
   periods: {
     start: string;
+    /** Whether the period has a record of the KPI; without one `kpi` is null. */
+    recorded: boolean;
     kpi: number | null;
     baseline: Estimate | null;
     mediators: ReportOwn[];

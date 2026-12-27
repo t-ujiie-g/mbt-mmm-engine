@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildEntry } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, buildEntry, fixtureConfig, readDescribed, readGolden } from "../../bench/lib/harness.mjs";
 import { bytesOfRows } from "../src/rows.ts";
 import { MAX_MULTIPLIERS } from "../src/settings.ts";
 
@@ -37,8 +37,8 @@ test("each operation refuses arguments of another shape before they reach the en
   const label = { nTimes: 730, periodsPerYear: 365.25, checks: [{ q05: 0.9, q95: 1.1 }], kpiLike: false };
   // An accepted message of each operation, and the arguments that make it one to refuse.
   const cases: [string, object, object[]][] = [
-    ["seasonOverlaps", { kpi, variables: [spend], periodsPerYear: 52 }, [{ kpi: 1 }, { variables: null }, { variables: [[1, 2]] }]],
-    ["controlCorrelations", { kpi, controls: [spend] }, [{ kpi: 1 }, { controls: null }, { controls: [[1, 2]] }]],
+    ["seasonOverlaps", { kpi, variables: [spend], periodsPerYear: 52, recorded: null }, [{ kpi: 1 }, { variables: null }, { variables: [[1, 2]] }]],
+    ["controlCorrelations", { kpi, controls: [spend], recorded: null }, [{ kpi: 1 }, { controls: null }, { controls: [[1, 2]] }]],
     ["nextMoves", { ...run, plans: [plan] }, [{ plans: plan }]],
     ["eventEffect", { ...run, plan }, [{ plan: null }, { plan: { ...plan, segments: 1 } }, { plan: { ...plan, actual: null } }]],
     ["spans", { ...run, spans: [{ first: 0, periods: 2 }] }, [{ spans: 3 }, { spans: [[0, 2]] }]],
@@ -64,6 +64,35 @@ test("a geo model without the population of each geo is refused", async () => {
     const { error } = await call("quick", { model: { ...geo, population } });
     assert.deepEqual([error.name, error.message], ["TypeError", "a geo model has the population of each geo"]);
   }
+});
+
+test("a geo model with periods without a record of the KPI is refused, and flags of another length", async () => {
+  const geo = { kpi: [[1, 2], [3, 4]], population: [1, 2], controls: [], channels: [], periodsPerYear: 52, recorded: [true, false] };
+  const { error } = await call("quick", { model: geo });
+  assert.equal(error.name, "RangeError");
+  assert.match(error.message, /a KPI in every period.*summed to the country/);
+  const kpi = [3, 5, 4, 6];
+  for (const [op, series] of [["recurringPeaks", { kpi }], ["calendarShares", { series: [kpi] }], ["seasonOverlaps", { kpi, variables: [kpi] }], ["controlCorrelations", { kpi, controls: [kpi] }]] as const) {
+    assert.equal((await call(op, { ...series, periodsPerYear: 2, recorded: [true, true, false, true] })).error, undefined, op);
+    assert.equal((await call(op, { ...series, periodsPerYear: 2, recorded: [true] })).error.name, "RangeError", op);
+  }
+});
+
+test("a holdout leaves out the periods from a recorded one, and its fit is recorded.json's over those with a record", async () => {
+  const { recorded, fit } = readGolden("recorded.json");
+  const { holdout: want } = fit.weekly_mixed;
+  const d = readDescribed("weekly_mixed", readGolden("channels.json").weekly_mixed);
+  const channels = d.channels.map((c: object, i: number) => ({ ...c, name: `${i}`, spend: d.spend[i], media: d.media[i], frequency: d.frequency[i] }));
+  const model = { kpi: d.kpi, recorded, controls: d.controls, channels, periodsPerYear: WEEKS_PER_YEAR, config: fixtureConfig(d.kpi.length, WEEKS_PER_YEAR), kpiValue: d.kpi_value };
+  const { value: holdout } = await call("holdout", { model });
+  assert.equal(holdout.length, want.length);
+  assert.deepEqual(holdout.model.recorded, recorded.slice(0, -want.length));
+  const { value } = await call("holdoutFit", { model, holdout, chains: [{ draws: Float64Array.from(want.draws.flat()), divergent: 0 }], mediators: [] });
+  assert.ok(want.fitted.every((v: number, h: number) => Math.abs(value.fitted[h] - v) <= 1e-9 * Math.abs(v)));
+  assert.ok(Math.abs(value.metrics.wmape - want.metrics.wmape) <= 1e-9);
+  assert.equal(value.metrics.mapeExcluded, want.metrics.mape_excluded);
+  // Without a record in the periods left there is no model to compare.
+  assert.equal((await call("holdout", { model: { ...model, recorded: recorded.map((_: boolean, t: number) => t === recorded.length - 1) } })).value, null);
 });
 
 test("columns are read by name or position from rows as from a file, and a name none or several have is refused", async () => {

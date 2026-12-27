@@ -1,0 +1,66 @@
+{
+ "measured": "2026-12-27",
+ "engine_commit": "8e3521d with uncommitted changes",
+ "settings": "engine defaults",
+ "seed": 20261205,
+ "bounds": {
+  "meanError": 0.2,
+  "sdRatio": [
+   0.85,
+   1.15
+  ],
+  "quantileError": 0.3,
+  "maxRhat": 1.01,
+  "minEss": 400
+ },
+ "datasets": {
+  "weekly_mixed_recorded": {
+   "n_params": 23,
+   "seed": 20261205,
+   "gradients": 2960878,
+   "gradients_chains": [
+    732730,
+    670964,
+    732464,
+    824720
+   ],
+   "warmup_gradients": 1010990,
+   "divergent": 0,
+   "mean_tree_depth": 7.6475,
+   "mean_tree_depth_chains": [
+    7.6275,
+    7.528,
+    7.6035,
+    7.831
+   ],
+   "max_tree_depth": 9,
+   "gradients_per_draw": 243.736,
+   "ess_per_gradient": 0.0005469804158436304,
+   "step_sizes": [
+    0.018561814465771216,
+    0.021944801151178184,
+    0.017991048053193646,
+    0.015513157185550085
+   ],
+   "max_rhat": 1.0049106023350491,
+   "min_ess_bulk": 1619.5422797022568,
+   "mean_error_sd": 0.04752899561447462,
+   "sd_ratio": [
+    0.9778001416924912,
+    1.0605305574662176
+   ],
+   "quantile_error_sd": 0.14846240594368515,
+   "worst_coordinates": {
+    "rhat": 15,
+    "ess_bulk": 15,
+    "mean": 20,
+    "sd_low": 22,
+    "sd_high": 3,
+    "quantile": 5
+   },
+   "within_bounds": true,
+   "converged": true,
+   "draws_checksum": "684f8b09e07f43c1"
+  }
+ }
+}

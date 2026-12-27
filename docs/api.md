@@ -39,10 +39,10 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 
 | Method | Gives |
 | --- | --- |
-| `controlCorrelations(kpi, controls)` | which controls are mostly the KPI again |
-| `calendarShares(series, periodsPerYear)` | how much of each series repeats every year |
-| `seasonOverlaps(kpi, variables, periodsPerYear)` | which channels follow the season of the KPI or run in the same weeks every year under it, and will have `seasonal_overlap` |
-| `recurringPeaks(kpi, periodsPerYear)` | the periods of the year in which the KPI peaks every year |
+| `controlCorrelations(kpi, controls, recorded?)` | which controls are mostly the KPI again |
+| `calendarShares(series, periodsPerYear, recorded?)` | how much of each series repeats every year |
+| `seasonOverlaps(kpi, variables, periodsPerYear, recorded?)` | which channels follow the season of the KPI or run in the same weeks every year under it, and will have `seasonal_overlap` |
+| `recurringPeaks(kpi, periodsPerYear, recorded?)` | the periods of the year in which the KPI peaks every year |
 | `defaultPriors(variable)` | the default priors of a channel |
 | `priorSteps()` | the steps offered for the carryover and the saturation |
 | `roiPriorFromRange(low, high)` | the ROI prior with that range as its middle 90%, or null |

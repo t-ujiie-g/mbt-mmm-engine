@@ -45,13 +45,15 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
     kpiValue: options.kpiValue,
     ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
   };
-  if (!isGeoTable(table)) return model as Model;
+  // A table stored by an earlier version has no `recorded`.
+  if (!isGeoTable(table)) return (table.recorded?.includes(false) ? { ...model, recorded: table.recorded } : model) as Model;
   return { ...model, population: table.population, controlsMean: table.controls.map((c) => c.mean) } as GeoModel;
 }
 
 /**
  * The periods of `model` from `from` up to `to` (excluded), or to its end without `to`, as plain
- * arrays; the media and the mediators before the KPI stay with the first period.
+ * arrays; the media and the mediators before the KPI stay with the first period, and `recorded` is
+ * left out when all of them have a record.
  */
 export function sliceModel<M extends AnyModel>(model: M, from: number, to?: number): M {
   const slice = (series: GeoSeries) => mapRows(series, (row) => Array.from(row).slice(from, to));
@@ -65,8 +67,11 @@ export function sliceModel<M extends AnyModel>(model: M, from: number, to?: numb
     frequencyHistory: history(c.frequencyHistory),
   });
   const mediator = (m: GeoModelMediator) => ({ ...m, series: slice(m.series), history: history(m.history), movedBy: [...m.movedBy], movers: m.movers?.map(channel) });
+  const { recorded, ...rest } = model as Model;
+  const kept = recorded && Array.from(recorded).slice(from, to);
   return {
-    ...model,
+    ...(rest as M),
+    ...(kept?.includes(false) ? { recorded: kept } : {}),
     kpi: slice(model.kpi),
     controls: model.controls.map(slice),
     channels: model.channels.map(channel),

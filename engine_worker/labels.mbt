@@ -40,16 +40,19 @@ fn Sampled::labels(
     spec.n_base(),
     b.kpi,
     b.config.period,
+    recorded=b.recorded,
   )
   let data = match b.model {
     National(_) => country
     Geo(data) => @reliability.geo_data_flags(country, data)
   }
+  let kpi = b.on_record(b.kpi)
+  let controls = b.country_controls.map(series => b.on_record(series))
   let n_draws = self.chains.length() * self.chains[0].length()
   let run_flags = [
     ..@reliability.run_flags(self.divergent, n_draws),
     ..@reliability.baseline_flags(baseline_share),
-    ..@reliability.control_flags(b.kpi, b.country_controls),
+    ..@reliability.control_flags(kpi, controls),
     ..of_mediators,
   ]
   let channels = Array::makei(spec.n_channels(), i => {
@@ -70,7 +73,7 @@ fn Sampled::labels(
   {
     data,
     flags: run_flags,
-    kpi_like: @reliability.kpi_like_controls(b.kpi, b.country_controls),
+    kpi_like: @reliability.kpi_like_controls(kpi, controls),
     channels,
   }
 }
@@ -105,10 +108,11 @@ fn Analysis::labels(
     return { outcome, totals, paths: [], }
   }
   let alone = @post.results(draws, b.model, [])
+  let values = b.media[c:].iter().map(series => b.on_record(series)).collect()
   let found = run.labels(
     alone,
     baseline_share=results.baseline_share.q50,
-    of_mediators=@reliability.mediator_flags(b.kpi, b.media[c:].to_owned()),
+    of_mediators=@reliability.mediator_flags(b.on_record(b.kpi), values),
   )
   let channels = found.channels.mapi((i, x) => {
     if i < c {

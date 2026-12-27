@@ -38,6 +38,7 @@ function install() {
   write("public/funnel.csv", funnelCsv());
   dataset("weekly_mixed.csv", "public/mixed.csv");
   dataset("daily_2ch.csv", "public/daily.csv");
+  dataset("funnel_gaps.csv", "public/gaps.csv");
   write("public/campaigns.csv", campaignCsv());
   write("measure.ts", examples("npm/README.md", "ts").join("\n"));
   for (const guide of GUIDES) write(`${guide}.ts`, examples(`docs/${guide}.md`, "ts").join("\n"));
@@ -125,6 +126,24 @@ const found = {
   moves: await planning.testOnSearch(engine, model, run),
   sale: await planning.sale(engine, await read("daily.csv"), "2026-10-19", "2026-10-25", sampler),
 };
+// Three years of weeks whose sales have gaps, with one mediator, from the file to the report.
+const gaps = await engine.prepare({
+  sources: await data.sourcesOf(engine, await read("gaps.csv"), { sales: "kpi", tv_spend: "spend", video_spend: "spend", video_reach: "reach", video_frequency: "frequency", social_spend: "spend", searches: "mediator", demand: "control", promo: "control" }),
+  channels: [
+    { name: "tv", spend: ["tv_spend"] },
+    { name: "video", spend: ["video_spend"], reach: "video_reach", frequency: "video_frequency" },
+    { name: "social", spend: ["social_spend"] },
+  ],
+  mediators: [{ source: "searches", movedBy: ["tv", "video"] }],
+  controls: [{ source: "demand", mean: true }, { source: "promo" }],
+});
+const gapped = modelOf(gaps);
+const gappedRun = await engine.sample(gapped, sampler).result;
+found.gaps = {
+  table: { recorded: gaps.recorded, gaps: gaps.gaps.length },
+  report: await results.report(engine, gaps, gapped, gappedRun, sampler),
+  holdout: (await engine.holdout(gapped)).length,
+};
 engine.close();
 process.stdout.write(JSON.stringify(found));
 `;
@@ -144,7 +163,13 @@ function guides() {
   assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);
   assert.ok(found.split.channels.every((c) => c.name !== "video" || c.spendAfter <= c.spendBefore * 1.0001));
   assert.deepEqual([found.moves.length, found.sale.event.days, found.sale.checks.length], [2, 7, 2]);
-  console.log("Node: every function of the guides in docs/");
+  const { table, report, holdout } = found.gaps;
+  const missing = table.recorded.filter((known) => !known).length;
+  assert.deepEqual([table.recorded.length, missing, table.gaps, report.data.gaps.length], [156, 25, 4, 4]);
+  assert.deepEqual(report.periods.map((p) => p.recorded), table.recorded);
+  assert.ok(report.periods.every((p) => (p.kpi === null) === !p.recorded && p.baseline !== null && p.channels.every((c) => c.contribution !== null)));
+  assert.ok(report.channels.every((c) => c.roi.q50 > 0 && c.label) && report.mediators.length === 1 && holdout >= 14);
+  console.log("Node: every function of the guides in docs/, and a KPI with gaps from its file to the report");
 }
 
 // A run cancelled, a worker script and a wasm that are not there: each rejects, and the process ends.

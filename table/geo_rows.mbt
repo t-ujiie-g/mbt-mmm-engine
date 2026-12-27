@@ -50,17 +50,18 @@ fn GeoSource::members(self : GeoSource, target : String?) -> Array[Int32] {
 ///|
 /// The rows of the geos `members` as one source, one row a day (`_join_rows` in
 /// `prepare_reference.py`): summed in file order, or for a mean of several geos averaged with their
-/// populations. `people` is needed for such a mean only.
+/// populations. `people` is needed for such a mean only; `gaps` is as in `check_source`.
 fn GeoSource::join(
   self : GeoSource,
   members : Array[Int32],
   mean : Bool,
   people : People?,
+  gaps~ : Bool = false,
 ) -> Source raise PrepareError {
   let source = self.source
   let names = members.map(geo => self.geos[geo])
   let by_day = self.rows_by_day(members)
-  self.check_days(by_day, members, mean)
+  let lacking = self.check_days(by_day, members, mean, gaps~)
   let weights : Array[Double] = if mean && members.length() > 1 {
     guard people is Some(people) else {
       raise refuse(MissingPopulation, geos=names)
@@ -74,7 +75,13 @@ fn GeoSource::join(
     []
   }
   let days = by_day.map(rows => source.days[rows[0]])
-  let values = by_day.map(rows => self.day_value(rows, weights))
+  let values = by_day.mapi((at, rows) => {
+    if lacking[at] {
+      None
+    } else {
+      self.day_value(rows, weights)
+    }
+  })
   if source.role.missing() is Some(_) {
     return { ..source, days, values, }
   }
@@ -128,20 +135,19 @@ fn GeoSource::rows_by_day(
 
 ///|
 /// Refuses days that cannot be joined: two rows of one geo and day where rows are not summed (a
-/// mean, a reach, a frequency), and where that is not zero activity a day some of the geos lack.
+/// mean, a reach, a frequency), and a day some of the geos lack where that is neither zero activity
+/// nor, with `gaps`, in a gap of the KPI's record. Gives whether some of them lack each day.
 fn GeoSource::check_days(
   self : GeoSource,
   by_day : Array[Array[Int32]],
   members : Array[Int32],
   mean : Bool,
-) -> Unit raise PrepareError {
+  gaps~ : Bool,
+) -> Array[Bool] raise PrepareError {
   let { source, geos, geo_of_row, .. } = self
   // The last day each geo had a row, as an index into `by_day`.
   let seen = Array::make(geos.length(), -1)
-  let absent = Array::make(geos.length(), false)
-  let repeated = []
-  let gaps = []
-  for at, rows in by_day {
+  let present = by_day.mapi((at, rows) => {
     let mut present = 0
     for row in rows {
       if seen[geo_of_row[row]] != at {
@@ -149,25 +155,52 @@ fn GeoSource::check_days(
         present += 1
       }
     }
-    if present < rows.length() {
-      repeated.push(source.days[rows[0]])
-    }
-    if present < members.length() {
-      gaps.push(source.days[rows[0]])
-      for geo in members {
-        if seen[geo] != at {
-          absent[geo] = true
-        }
-      }
+    present
+  })
+  let days = by_day.map(rows => source.days[rows[0]])
+  let repeated = []
+  for at, day in days {
+    if present[at] < by_day[at].length() {
+      repeated.push(day)
     }
   }
   if (mean || source.role is (Reach | Frequency)) && repeated.length() > 0 {
     raise refuse(DuplicateDate, source=source.name, days=repeated)
   }
-  if source.role.missing() is Some(kind) && gaps.length() > 0 {
-    let without = members.filter(geo => absent[geo]).map(geo => geos[geo])
-    raise refuse(kind, source=source.name, days=gaps, geos=without)
+  guard source.role.missing() is Some(kind) else {
+    return Array::make(days.length(), false)
   }
+  let lacking = present.map(n => n < members.length())
+  let values = by_day.mapi((at, rows) => {
+    let blank = rows.iter().any(row => source.values[row] is None)
+    if lacking[at] || blank {
+      None
+    } else {
+      Some(0.0)
+    }
+  })
+  let missing = missing_days(
+    days,
+    values,
+    source.granularity,
+    gaps=gaps && source.role is Kpi,
+  )
+  let refused = []
+  let absent = Array::make(geos.length(), false)
+  for at, day in days {
+    guard lacking[at] && missing.binary_search(day) is Ok(_) else { continue }
+    refused.push(day)
+    for geo in members {
+      if !by_day[at].iter().any(row => geo_of_row[row] == geo) {
+        absent[geo] = true
+      }
+    }
+  }
+  if refused.length() > 0 {
+    let without = members.filter(geo => absent[geo]).map(geo => geos[geo])
+    raise refuse(kind, source=source.name, days=refused, geos=without)
+  }
+  lacking
 }
 
 ///|

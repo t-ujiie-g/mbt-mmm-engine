@@ -8,17 +8,20 @@ import {
   DEFAULTS,
   GEO_MODELLED,
   POSTERIOR_SEED,
+  RECORDED,
   measureSampler,
   readDescribedModelled,
   readGeoModelled,
   readModelled,
+  readRecordedModelled,
 } from "../lib/sampler_measure.mjs";
 
 const settings = [DEFAULTS];
-const DEFAULT_DATASETS = [...MODELLED, ...DESCRIBED, "geo_small"];
+const DEFAULT_DATASETS = [...MODELLED, ...DESCRIBED, RECORDED, "geo_small"];
 const names = option("--datasets", DEFAULT_DATASETS, (text) => text.split(","));
 const out = option("--out", null, String);
 const read = (name) => {
+  if (name === RECORDED) return readRecordedModelled(settings, [POSTERIOR_SEED]);
   const reader = MODELLED.includes(name)
     ? readModelled
     : DESCRIBED.includes(name)

@@ -235,7 +235,7 @@ class Forecast(unittest.TestCase):
 
 class Comparison(unittest.TestCase):
     def test_holdout_length_is_a_tenth_rounded_up(self):
-        got = [post.holdout_length(t) for t in (1, 9, 10, 11, 104, 130, 156)]
+        got = [post.holdout_length([True] * t) for t in (1, 9, 10, 11, 104, 130, 156)]
         self.assertEqual(got, [1, 1, 1, 2, 11, 13, 16])
 
     def test_mape_leaves_out_the_periods_with_no_kpi(self):

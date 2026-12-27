@@ -80,7 +80,7 @@ function inNode(e) {
     nextMoves: [engine.nextMove(e, 2, C, { ...plan, seed: 11 }, 2)],
     fit: Array.from(engine.fit(e, T).fitted),
   };
-  const length = engine.holdoutLength(e, T);
+  const length = engine.holdoutLength(e, new Array(T).fill(true));
   const early = models(e, T - length, engine.defaultConfig(e, T, WEEKS_PER_YEAR));
   const earlyRun = runsOf(e, early);
   engine.poolRun(e, early.outcome, earlyRun.chains, earlyRun.mediators);

@@ -10,9 +10,9 @@ pub(all) enum Series {
 }
 
 ///|
-/// Inputs no model can be built from (MODEL.md "Input errors"). `Series` names
-/// the series at fault and `channel` the channel; `CoefSd` is for prior widths
-/// of the baseline that are not one positive, finite number per column.
+/// Inputs no model can be built from (MODEL.md "Input errors"). `CoefSd` is for
+/// prior widths that are not one positive number per baseline column, `Recorded`
+/// for flags that are not one per period or that leave no period.
 pub suberror DataError {
   SeriesLength(Series)
   NotFinite(Series)
@@ -26,6 +26,7 @@ pub suberror DataError {
   CoefSd
   GroupRho
   Group
+  Recorded
 }
 
 ///|
@@ -95,12 +96,15 @@ fn check_population(
 ///|
 /// What a national model refuses before anything is computed.
 fn check_inputs(inputs : ModelInputs, settings : Settings) -> Unit raise {
-  let { kpi, spend, media, frequency, history, base, } = inputs
+  let { kpi, recorded, spend, media, frequency, history, base, } = inputs
   let n = kpi.length()
   if n == 0 {
     raise SeriesLength(Kpi)
   }
-  check_series(kpi, Kpi, n, negative=true)
+  guard recorded.length() == n else { raise Recorded }
+  let known = @num.select(kpi, recorded)
+  guard !known.is_empty() else { raise Recorded }
+  check_series(known, Kpi, known.length(), negative=true)
   for i, series in spend {
     check_series(series, Spend(i), n, negative=false)
   }

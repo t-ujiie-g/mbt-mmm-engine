@@ -92,7 +92,9 @@ priv struct PreparedJson {
   period : String
   periods_per_year : Double
   starts : Array[Int32]
-  kpi : Array[Double]
+  kpi : Array[Json]
+  recorded : Array[Bool]
+  gaps : Array[(Int32, Int32)]
   channels : Array[PreparedChannelJson]
   controls : Array[PreparedControlJson]
   mediators : Array[PreparedMediatorJson]
@@ -131,6 +133,7 @@ priv struct ErrorCase {
 #derive(FromJson)
 priv struct PrepareGolden {
   min_periods : Int32
+  min_gap_days : Int32
   max_split_channels : Int32
   tables : Map[String, TableCase]
   errors : Map[String, ErrorCase]
@@ -281,7 +284,21 @@ fn check_table(
   assert_eq(got.period, granularity_of(want.period))
   assert_eq(got.periods_per_year, want.periods_per_year)
   assert_eq(got.starts, want.starts)
-  assert_true(close(got.kpi, want.kpi), msg="\{name}: kpi")
+  let known = got.kpi.map(value => {
+    if value.is_nan() {
+      None
+    } else {
+      Some(value)
+    }
+  })
+  let want_kpi = want.kpi.map(number_or_none)
+  assert_eq(known.map(value => value is None), want_kpi.map(v => v is None))
+  assert_true(
+    close(known.filter_map(value => value), want_kpi.filter_map(value => value)),
+    msg="\{name}: kpi",
+  )
+  assert_eq(got.recorded, want.recorded)
+  assert_eq(got.gaps, want.gaps)
   assert_eq(got.left_out, want.left_out)
   assert_eq(got.spread, want.spread)
   assert_eq(got.dropped_days, want.dropped_days.to_array())
@@ -351,7 +368,7 @@ fn check_table(
 ///|
 test "prepare makes the tables of prepare.json" {
   let golden = prepare_cases()
-  assert_eq(golden.tables.length(), 7)
+  assert_eq(golden.tables.length(), 8)
   for name, case in golden.tables {
     check_table(name, @table.prepare(spec_of(case.spec)), case.table)
   }
@@ -360,7 +377,7 @@ test "prepare makes the tables of prepare.json" {
 ///|
 test "prepare refuses every case of prepare.json for its reason, naming the source and days" {
   let golden = prepare_cases()
-  assert_eq(golden.errors.length(), 44)
+  assert_eq(golden.errors.length(), 47)
   for name, case in golden.errors {
     let refused : @table.PrepareError? = try {
       let _ = @table.prepare(spec_of(case.spec))
@@ -451,6 +468,7 @@ test "detect_granularity gives the granularity of prepare.json" {
 test "the constants of prepare.json are the package's" {
   let golden = prepare_cases()
   assert_eq(golden.min_periods, @table.MIN_PERIODS)
+  assert_eq(golden.min_gap_days, @table.MIN_GAP_DAYS)
   assert_eq(golden.max_split_channels, @table.MAX_SPLIT_CHANNELS)
   assert_eq((@table.MIN_PERIODS, @table.MAX_SPLIT_CHANNELS), (8, 50))
   assert_eq(@table.WEEKS_PER_YEAR, 365.25 / 7.0)

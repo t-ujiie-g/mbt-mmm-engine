@@ -34,6 +34,17 @@ export function readDescribedModelled(name, settings, seeds) {
   return readDescribed(name, readGolden("channels.json")[name], { posterior, settings, seeds });
 }
 
+// The dataset of posterior_recorded.json: weekly_mixed without the KPI of some periods.
+export const RECORDED = "weekly_mixed_recorded";
+
+// RECORDED with what PyMC found for each coordinate the sampler draws, its KPI NaN without a record.
+export function readRecordedModelled(settings, seeds) {
+  const { recorded } = readGolden("recorded.json");
+  const posterior = readGolden("posterior_recorded.json").weekly_mixed.unconstrained.map(({ mean, sd, q05, q95 }) => ({ mean, sd, q05, q95 }));
+  const dataset = readDescribed("weekly_mixed", readGolden("channels.json").weekly_mixed, { posterior, settings, seeds });
+  return { ...dataset, name: RECORDED, kpi: dataset.kpi.map((y, t) => (recorded[t] ? y : NaN)) };
+}
+
 // The geo datasets of posterior_geo.json (MODEL.md "Geography").
 export const GEO_MODELLED = ["geo_small", "geo_skewed"];
 

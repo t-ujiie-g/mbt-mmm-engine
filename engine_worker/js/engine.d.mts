@@ -3,6 +3,8 @@
 
 type Exports = WebAssembly.Exports;
 type Series = ArrayLike<number>;
+// Whether each period has a record of the KPI, null for all of them.
+type Recorded = readonly boolean[] | null;
 type Days = { first: number; days: number };
 
 export interface Summary {
@@ -68,6 +70,7 @@ export interface ChannelValues {
 // A model, national or of geos; one of geos has a KPI per geo and `population`.
 export interface ModelValues {
   kpi: GeoSeries;
+  recorded?: readonly boolean[];
   population?: Series;
   controls: GeoSeries[];
   controlsPerCapita?: boolean[];
@@ -87,10 +90,10 @@ export function paidTotalPrior(e: Exports, kpiTotal: number, spendTotals: number
 export function roiPriorReading(e: Exports, prior: { roiMu: number; roiSd: number }, value?: number): unknown;
 export function defaultConfig(e: Exports, nTimes: number, periodsPerYear: number): Config;
 export function configOf(e: Exports, model: ModelValues, T: number): Config;
-export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number): unknown;
-export function controlCorrelations(e: Exports, kpi: number[], controls: number[][]): unknown;
-export function calendarShare(e: Exports, series: Series, periodsPerYear: number): number;
-export function seasonOverlaps(e: Exports, kpi: number[], variables: number[][], periodsPerYear: number): unknown;
+export function recurringPeaks(e: Exports, kpi: Series, periodsPerYear: number, recorded?: Recorded): unknown;
+export function controlCorrelations(e: Exports, kpi: number[], controls: number[][], recorded?: Recorded): unknown;
+export function calendarShare(e: Exports, series: Series, periodsPerYear: number, recorded?: Recorded): number;
+export function seasonOverlaps(e: Exports, kpi: number[], variables: number[][], periodsPerYear: number, recorded?: Recorded): unknown;
 export function isPerGeo(series: GeoSeries): series is Series[];
 export function rowsOf(series: GeoSeries): Series[];
 export function build(e: Exports, model: ModelValues): number;
@@ -133,4 +136,4 @@ export function fit(e: Exports, T: number): { fitted: Float64Array; metrics: unk
 export function fitMetrics(e: Exports, actual: Series, fitted: Series): unknown;
 type Happened = Pick<ModelValues, "kpi" | "controls" | "channels">;
 export function heldOut(e: Exports, actual: Happened, mediators?: Happened[]): Float64Array<ArrayBuffer>;
-export function holdoutLength(e: Exports, nTimes: number): number;
+export function holdoutLength(e: Exports, recorded: readonly boolean[]): number;

@@ -8,6 +8,7 @@ import prepare_cases
 import prepare_reference as prep
 import table_reference as table
 import text_cases
+from goldens_common import nan_to_none
 
 
 def double_bits(value: float) -> str:
@@ -159,9 +160,10 @@ def prepare_golden() -> dict:
 
     return {
         "min_periods": prep.MIN_PERIODS,
+        "min_gap_days": prep.MIN_GAP_DAYS,
         "max_split_channels": prep.MAX_SPLIT_CHANNELS,
         "max_split_values": prep.MAX_SPLIT_VALUES,
-        "tables": {name: {"spec": make(), "table": prep.prepare(make())} for name, make in prepare_cases.TABLES.items()},
+        "tables": {name: {"spec": make(), "table": nan_to_none(prep.prepare(make()))} for name, make in prepare_cases.TABLES.items()},
         "errors": {
             name: {"spec": spec, **refused(lambda spec=spec: prep.prepare(spec))} for name, (_, spec) in prepare_cases.errors().items()
         },
@@ -179,7 +181,7 @@ def prepare_geo_golden() -> dict:
 
     def table(spec: dict) -> dict:
         try:
-            return {"spec": spec, "table": prep.prepare_geo(spec)}
+            return {"spec": spec, "table": nan_to_none(prep.prepare_geo(spec))}
         except prep.PrepareError as error:
             return {"spec": spec, **refusal(error)}
 

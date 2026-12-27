@@ -193,50 +193,70 @@ def next_move_label(channel_label: str, flags: list[str]) -> str:
     return out
 
 
-def calendar_share(x, periods_per_year: float) -> float:
-    """How much of `x` repeats with the calendar, net of what noise gives (MODEL.md "Reliability
-    labels"): with P = floor(periods_per_year) bins, t mod P, 1 - (SSR / (T - P)) / (SST / (T - 1)).
-    Not a number below two years of data or for a constant series. Sums run from the first period."""
-    values = [float(v) for v in x]
-    t = len(values)
+def recorded_periods(recorded, n_times: int) -> list[int]:
+    """The periods with a KPI (MODEL.md "Periods without a record"), all of them for None."""
+    return [t for t in range(n_times) if recorded is None or recorded[t]]
+
+
+def season_readable(recorded, n_times: int, periods_per_year: float) -> bool:
+    """Whether two years of data are there, and as many recorded periods as two in each of the P_R bins
+    of the year that hold one."""
     p = int(math.floor(periods_per_year))
-    if p < 1 or t < 2 * p:
+    known = recorded_periods(recorded, n_times)
+    return p >= 1 and n_times >= 2 * p and len(known) >= 2 * len({t % p for t in known})
+
+
+def calendar_share(x, periods_per_year: float, recorded=None) -> float:
+    """How much of `x` repeats with the calendar, net of what noise gives (MODEL.md "Reliability
+    labels"): over the T_R recorded periods in P_R bins, t mod floor(periods_per_year), 1 - (SSR /
+    (T_R - P_R)) / (SST / (T_R - 1)). Not a number unless season_readable(), or for a constant series."""
+    if not season_readable(recorded, len(x), periods_per_year):
         return math.nan
-    mean = sum_from_first(values) / t
-    profile = [sum_from_first(values[b::p]) / len(values[b::p]) for b in range(p)]
-    ssr = sum_from_first([(v - profile[i % p]) ** 2 for i, v in enumerate(values)])
+    p = int(math.floor(periods_per_year))
+    known = recorded_periods(recorded, len(x))
+    values = [float(x[t]) for t in known]
+    bins = {b: [float(x[t]) for t in known if t % p == b] for b in {t % p for t in known}}
+    mean = sum_from_first(values) / len(values)
+    profile = {b: sum_from_first(of_bin) / len(of_bin) for b, of_bin in bins.items()}
+    ssr = sum_from_first([(v - profile[t % p]) ** 2 for t, v in zip(known, values)])
     sst = sum_from_first([(v - mean) ** 2 for v in values])
     if is_constant(values) or not sst > 0.0:
         return math.nan
-    return 1.0 - (ssr / (t - p)) / (sst / (t - 1))
+    return 1.0 - (ssr / (len(values) - len(bins))) / (sst / (len(values) - 1))
 
 
-def season_correlation(x, kpi, periods_per_year: float) -> float:
+def season_correlation(x, kpi, periods_per_year: float, recorded=None) -> float:
     """How far `x` follows the season of `kpi` (MODEL.md "Reliability labels"): the mean correlation of
-    `x` in one whole year with `kpi` in another, over the ordered pairs of different years. Not a
-    number below two years of data or when either series is constant."""
+    `x` in one whole year with `kpi` in another, over the ordered pairs of different years, each over
+    the periods recorded in both. Not a number below two years, when either series is constant or
+    when no pair has two such periods."""
     t = len(x)
     p = int(math.floor(periods_per_year))
-    if p < 1 or t < 2 * p or is_constant(x) or is_constant(kpi):
+    known = recorded_periods(recorded, t)
+    if p < 1 or t < 2 * p or is_constant([x[i] for i in known]) or is_constant([kpi[i] for i in known]):
         return math.nan
     years = t // p
+    is_known = set(known)
     total = 0.0
+    pairs = 0
     for a in range(years):
         for b in range(years):
-            if a != b:
-                r = correlation(x[a * p : (a + 1) * p], kpi[b * p : (b + 1) * p])
+            both = [i for i in range(p) if a * p + i in is_known and b * p + i in is_known]
+            if a != b and len(both) >= 2:
+                r = correlation([x[a * p + i] for i in both], [kpi[b * p + i] for i in both])
                 total += 0.0 if math.isnan(r) else r
-    return total / (years * (years - 1))
+                pairs += 1
+    return total / pairs if pairs else math.nan
 
 
-def season_overlaps(kpi, variables, periods_per_year: float) -> list[dict]:
+def season_overlaps(kpi, variables, periods_per_year: float, recorded=None) -> list[dict]:
     """Per variable its calendar share, its season correlation with the KPI, and whether they raise
     `seasonal_overlap`."""
-    kpi_share = calendar_share(kpi, periods_per_year)
+    kpi_share = calendar_share(kpi, periods_per_year, recorded)
     out = []
     for x in variables:
-        share = calendar_share(x, periods_per_year)
-        r = season_correlation(x, kpi, periods_per_year)
+        share = calendar_share(x, periods_per_year, recorded)
+        r = season_correlation(x, kpi, periods_per_year, recorded)
         overlaps = (share >= CHANNEL_SEASON_SHARE and kpi_share >= KPI_SEASON_SHARE) or r >= SEASON_CORRELATION
         out.append({"calendar_share": share, "season_correlation": r, "overlaps": bool(overlaps)})
     return out
@@ -257,16 +277,18 @@ def correlations(columns: np.ndarray) -> np.ndarray:
     return out
 
 
-def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float) -> dict:
+def data_flags(variable: np.ndarray, n_base: int, kpi, periods_per_year: float, recorded=None) -> dict:
     """Flags that depend on the inputs alone (MODEL.md "Reliability labels"), from each channel's
-    variable (T x C) as the data has it; `kpi` and `periods_per_year` give the season."""
+    variable (T x C) as the data has it; `kpi` and `periods_per_year` give the season. All of them
+    read the `recorded` periods."""
     spend = np.asarray(variable, dtype=np.float64)
     t, c = spend.shape
-    kpi_share = calendar_share(kpi, periods_per_year)
-    unchecked = t < 2 * int(math.floor(periods_per_year))
-    ratio = t / (c + n_base)
+    kpi_share = calendar_share(kpi, periods_per_year, recorded)
+    unchecked = not season_readable(recorded, t, periods_per_year)
+    seasons = season_overlaps(kpi, spend.T, periods_per_year, recorded)
+    spend = spend[recorded_periods(recorded, t)]
+    ratio = len(spend) / (c + n_base)
     corr = correlations(spend)
-    seasons = season_overlaps(kpi, spend.T, periods_per_year)
     channels = []
     for i in range(c):
         x = spend[:, i]
@@ -341,7 +363,7 @@ def geo_data_flags(flags: dict, data: GeoData) -> dict:
 
 def control_correlations(kpi, controls) -> list[float]:
     """The correlation of each control with the KPI, both as the model reads them (over the periods
-    fitted, before they are centred and scaled), as NumPy's corrcoef gives it: not a number when
+    recorded, before they are centred and scaled), as NumPy's corrcoef gives it: not a number when
     either is constant."""
     y = np.asarray(kpi, dtype=np.float64)
     out = []
@@ -432,30 +454,29 @@ def posterior_flags(effect: np.ndarray, data: ModelData) -> list[dict]:
     return out
 
 
-def running_median(y, h: int) -> list[float]:
-    """The median of y over the periods t - h to t + h that exist, at every t (NumPy's median:
-    the mean of the middle two of an even number)."""
-    values = [float(v) for v in y]
-    n = len(values)
-    return [float(np.median(values[max(0, t - h) : min(n, t + h + 1)])) for t in range(n)]
+def running_median(y, h: int, recorded=None) -> list[float]:
+    """The median of y over the recorded periods among t - h to t + h, at every recorded t (NumPy's
+    median: the mean of the middle two of an even number)."""
+    known = recorded_periods(recorded, len(y))
+    return [float(np.median([float(y[i]) for i in known if abs(i - t) <= h])) for t in known]
 
 
-def recurring_peaks(kpi, periods_per_year: float) -> list[tuple[int, int]]:
+def recurring_peaks(kpi, periods_per_year: float, recorded=None) -> list[tuple[int, int]]:
     """Periods of the year in which the KPI rises above its running median every year, as runs of
     bins (first bin, number of bins) (MODEL.md "Recurring peaks of the KPI")."""
-    y = [float(v) for v in kpi]
-    t = len(y)
+    t = len(kpi)
+    known = recorded_periods(recorded, t)
     p = int(math.floor(periods_per_year))
     if p < 1 or t < 2 * p:
         return []
     w = max(3, (p // 4) | 1)
-    m = running_median(y, w // 2)
-    rise = [a - b for a, b in zip(y, m)]
+    rise = [float(kpi[i]) - m for i, m in zip(known, running_median(kpi, w // 2, recorded))]
     centre = float(np.median(rise))
     spread = MAD_SCALE * float(np.median([abs(r - centre) for r in rise]))
     if not spread > 0.0:
         return []
-    peak = [all(rise[i] > PEAK_RISE * spread for i in range(b, t, p)) for b in range(p)]
+    of_bin = [[r for i, r in zip(known, rise) if i % p == b] for b in range(p)]
+    peak = [len(rises) >= 2 and all(r > PEAK_RISE * spread for r in rises) for rises in of_bin]
     runs = []
     b = 0
     while b < p:

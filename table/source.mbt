@@ -37,10 +37,13 @@ fn check_shape(source : Source) -> Unit raise PrepareError {
 }
 
 ///|
-/// Refuses a source the table cannot use (`check_source` in `prepare_reference.py`): its shape, rows
-/// of overlapping periods, a negative value of an activity or a mediator, and for the KPI, a control
-/// and a mediator a blank cell or a date missing inside the source.
-fn check_source(source : Source) -> Unit raise PrepareError {
+/// Refuses a source the table cannot use (FORMATS.md "Data preparation"): its shape, overlapping rows,
+/// a negative activity or mediator, and a blank or a missing date in the KPI, a control or a mediator.
+/// With `gaps` the KPI may have gaps in its record.
+fn check_source(
+  source : Source,
+  gaps~ : Bool = false,
+) -> Unit raise PrepareError {
   check_shape(source)
   let (days, values) = sorted_rows(source)
   let overlapping = []
@@ -64,20 +67,13 @@ fn check_source(source : Source) -> Unit raise PrepareError {
     }
   }
   guard source.role.missing() is Some(kind) else { return }
-  let missing = []
-  for i, day in days {
-    if values[i] is None {
-      missing.push(day)
-    }
-  }
-  for i in 1..<days.length() {
-    let end = period_end(days[i - 1], source.granularity)
-    if days[i] > end {
-      missing.push(end)
-    }
-  }
+  let missing = missing_days(
+    days,
+    values,
+    source.granularity,
+    gaps=gaps && source.role is Kpi,
+  )
   if missing.length() > 0 {
-    missing.sort()
     raise refuse(kind, source=source.name, days=missing)
   }
 }

@@ -26,5 +26,5 @@ jobs:
           scripts/setup.sh --no-browser
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: The sampler against posterior.json, posterior_channels.json and posterior_geo.json (geo_small) on wasm-gc
+      - name: The sampler against PyMC's posteriors in bench/golden/posterior*.json (geo_small of the geos) on wasm-gc
         run: node bench/checks/posterior.mjs

@@ -132,7 +132,7 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
     periods of every geo, predicted from the media and controls each geo had in them."""
     kpi = geo_post.national_series(dataset["kpi"])
     in_sample = post.fitted(draws, data)
-    h = post.holdout_length(data.n_times)
+    h = post.holdout_length(data.recorded)
     n = data.n_times - h
     train = geo_model_data(geo_head(dataset, n))
     train_draws = draws_near_start(rng, train, GEO_RESULTS_DRAWS)

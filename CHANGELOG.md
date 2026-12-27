@@ -2,6 +2,22 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
+## Unreleased
+
+The same data, settings and seed give the same draws as 0.2.0.
+
+Changes that may need a change of yours:
+
+- A blank or missing KPI for 14 days in a row or more is a gap in the record, where `prepare` refused it with `missing_kpi`. `PreparedTable.kpi` is NaN there: show `gaps`, and skip those periods in a chart or a sum.
+- In TypeScript, `PreparedTable` and the `data` and `periods` of `Report` have new required fields. In the MoonBit module, `holdout_length` takes which periods have a record in place of their number.
+
+New:
+
+- `Model.recorded` says in which periods the KPI has a record. The model learns from those alone, and the advertising of the others still counts. `modelOf` sets it from the table's `recorded`.
+- `controlCorrelations`, `calendarShares`, `seasonOverlaps` and `recurringPeaks` take `recorded`, and read a KPI that is NaN or null as one without a record.
+- `toReport` gives `data.gaps`, and `recorded` in each period.
+- `LIMITS.minGapDays`, and in the MoonBit module `recorded` of the functions that build a model and of the checks of the data, and `MIN_GAP_DAYS`.
+
 ## 0.2.0
 
 JSON in and out: rows of JSON as input, and a run as one JSON report. The same data, settings and seed give the same draws as 0.1.0, but the labels of some channels change.

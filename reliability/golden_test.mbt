@@ -118,42 +118,44 @@ fn inputs_of(
 }
 
 ///|
+/// Checks data flags against a golden: flags, counts and partners identical,
+/// values within 1e-9.
+fn check_data_flags(
+  got : @reliability.DataFlags,
+  want : GoldenData,
+) -> Unit raise {
+  assert_eq(got.data_level.name(), want.data_level)
+  assert_true(
+    same_number(got.kpi_calendar_share, want.kpi_calendar_share, 1.0e-9),
+  )
+  assert_true(
+    @num.within(got.points_per_effect, want.points_per_effect, 1.0e-12),
+  )
+  assert_eq(got.channels.length(), want.channels.length())
+  for i, want in want.channels {
+    let channel = got.channels[i]
+    assert_eq(names(channel.flags), want.flags)
+    assert_eq(channel.active_periods, want.active_periods)
+    assert_eq(channel.max_correlation_with, want.max_correlation_with)
+    assert_true(@num.within(channel.variation, want.variation, 1.0e-9))
+    assert_true(
+      @num.within(channel.max_correlation, want.max_correlation, 1.0e-9),
+    )
+    assert_true(
+      same_number(channel.calendar_share, want.calendar_share, 1.0e-9),
+    )
+    assert_true(
+      same_number(channel.season_correlation, want.season_correlation, 1.0e-9),
+    )
+  }
+}
+
+///|
 test "data_flags match reliability.json: flags, counts and partners identical, values within 1e-9" {
   for case_ in cases() {
     let (dataset, expected) = case_
-    let got = inputs_of(dataset, expected)
-    assert_eq(got.data_level.name(), expected.data.data_level)
-    assert_true(
-      same_number(
-        got.kpi_calendar_share,
-        expected.data.kpi_calendar_share,
-        1.0e-9,
-      ),
-    )
-    assert_true(
-      @num.within(
-        got.points_per_effect,
-        expected.data.points_per_effect,
-        1.0e-12,
-      ),
-    )
-    assert_eq(got.channels.length(), expected.channels.length())
-    for i, want in expected.data.channels {
-      let channel = got.channels[i]
-      assert_eq(names(channel.flags), want.flags)
-      assert_eq(channel.active_periods, want.active_periods)
-      assert_eq(channel.max_correlation_with, want.max_correlation_with)
-      assert_true(@num.within(channel.variation, want.variation, 1.0e-9))
-      assert_true(
-        @num.within(channel.max_correlation, want.max_correlation, 1.0e-9),
-      )
-      assert_true(
-        same_number(channel.calendar_share, want.calendar_share, 1.0e-9),
-      )
-      assert_true(
-        same_number(channel.season_correlation, want.season_correlation, 1.0e-9),
-      )
-    }
+    assert_eq(expected.data.channels.length(), expected.channels.length())
+    check_data_flags(inputs_of(dataset, expected), expected.data)
   }
 }
 

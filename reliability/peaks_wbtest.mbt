@@ -28,7 +28,7 @@ test "recurring_peaks and running_median match peaks.json: runs identical, media
     let p = case_.periods_per_year.floor().to_int()
     let quarter = (p / 4) | 1
     let w = if quarter > 3 { quarter } else { 3 }
-    let m = running_median(kpi, w / 2)
+    let m = running_median(kpi, w / 2, recorded_periods([], kpi.length()))
     assert_eq(m.length(), case_.running_median.length())
     for i, want in case_.running_median {
       assert_true(@num.within(m[i], want, 1.0e-12))
@@ -41,10 +41,10 @@ test "recurring_peaks and running_median match peaks.json: runs identical, media
 }
 
 ///|
-test "running_median takes the periods that exist at either end" {
-  assert_eq(running_median([5.0, 1.0, 3.0, 2.0, 4.0], 1), [
-    3.0, 3.0, 2.0, 3.0, 3.0,
-  ])
-  assert_eq(running_median([4.0, 1.0, 3.0], 2), [3.0, 3.0, 3.0])
-  assert_eq(running_median([], 2), [])
+test "running_median takes the periods that exist at either end, and the known ones alone" {
+  let five : FixedArray[Double] = [5.0, 1.0, 3.0, 2.0, 4.0]
+  assert_eq(running_median(five, 1, [0, 1, 2, 3, 4]), [3.0, 3.0, 2.0, 3.0, 3.0])
+  assert_eq(running_median([4.0, 1.0, 3.0], 2, [0, 1, 2]), [3.0, 3.0, 3.0])
+  assert_eq(running_median([], 2, []), [])
+  assert_eq(running_median(five, 1, [0, 3, 4]), [5.0, 3.0, 3.0])
 }

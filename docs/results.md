@@ -135,14 +135,14 @@ export async function report(engine: Engine, table: PreparedTable, model: AnyMod
   "schemaVersion": 1,
   "engineVersion": "…",
   "sampler": { "seed": 1, "chains": 4, … },
-  "data": { "period": "week", "periods": 156, "start": "2023-12-04", "end": "2026-11-29", "kpi": 232220, "spend": 27016.5, … },
+  "data": { "period": "week", "periods": 156, "start": "2023-12-04", "end": "2026-11-29", "gaps": [], "kpi": 232220, "spend": 27016.5, … },
   "run": { "dataLevel": "medium", "divergent": 0, "flags": [], … },
   "total": { "roi": { "mean": 2.00571, "q05": 1.28845, "q50": 1.90859, "q95": 3.07842 }, "label": "low", "baselineShare": { … } },
   "channels": [{ "name": "search", "label": "low", "flags": ["seasonal_overlap"], "spend": 15855.2, "contribution": { … }, "roi": { … }, "responseCurve": [ … ], … }, … ],
   "groups": [],
   "mediators": [],
   "spans": [{ "name": "2023-12", "start": "2023-12-04", "kpi": 5843.36, "baseline": { … }, "channels": [ … ] }, … ],
-  "periods": [{ "start": "2023-12-04", "kpi": 1444.51, "baseline": { … }, "channels": [ … ] }, … ],
+  "periods": [{ "start": "2023-12-04", "recorded": true, "kpi": 1444.51, "baseline": { … }, "channels": [ … ] }, … ],
   "reallocation": { "budget": 27016.5, "uplift": { … }, "channels": [ … ] },
   "forecast": null,
   "explanations": [{ "code": "seasonal_overlap", "says": "The channel follows the season of the KPI, or runs in the same weeks every year, so the season may have made the sales." }]
@@ -152,6 +152,7 @@ export async function report(engine: Engine, table: PreparedTable, model: AnyMod
 - **Every key is always there.** A number there is none of, such as the ROI of a channel without spend, is null. `spans`, `groups`, `reallocation` and `forecast` are empty or null unless given.
 - **A summary**: `periods: false` leaves out the run period by period, most of the size (about 100 KB for three channels over three years, 6 KB without periods and spans).
 - **An analysis by group** ([Models and priors](model.md#groups-of-channels)): give the run of the channels, and what `layered` returned as `layers`. The channels then have the labels the groups lowered, `groups` has the groups with their reasons, and `total` is that of the run of the groups.
+- **Gaps in the sales**: `data.gaps` has their dates, `recorded` is false in those periods and their `kpi` null, and `data.kpi` is the sum of the periods with a record. A `share` is of the sales of all periods, with the gaps at the average of the others.
 - Estimates are rounded to 6 significant digits. A model of regions gives the numbers of the country, and `data.regions` names the regions.
 - `explanations` says in English what the flags in the report mean. An application in another language maps the codes itself.
 - `schemaVersion` goes up when a change breaks a reader; new keys may come without it.

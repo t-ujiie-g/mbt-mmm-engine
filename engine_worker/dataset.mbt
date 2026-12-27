@@ -2,10 +2,12 @@
 // geos (MODEL.md "Channels", "Geography"); `mmm_build` builds its model.
 
 ///|
-/// The dataset pushed so far: the KPI one row per geo (one row for a national model), `media` and
-/// `frequency` from `history` periods before it, and which controls are per capita and which means.
+/// The dataset pushed so far: the KPI one row per geo (one row for a national model) and which
+/// periods have one (empty for all), `media` and `frequency` from `history` periods before it, and
+/// which controls are per capita and which means.
 priv struct Inputs {
   kpi : Array[FixedArray[Double]]
+  mut recorded : FixedArray[Bool]
   mut population : FixedArray[Double]
   controls : Array[@model.GeoSeries]
   per_capita : Array[Bool]
@@ -22,6 +24,7 @@ priv struct Inputs {
 ///|
 let inputs : Inputs = {
   kpi: [],
+  recorded: [],
   population: [],
   controls: [],
   per_capita: [],
@@ -47,6 +50,7 @@ pub fn reset() -> Unit {
 /// Forgets the dataset, its model and every run on it, but not the mediators kept.
 fn forget_dataset() -> Unit {
   inputs.kpi.clear()
+  inputs.recorded = []
   inputs.population = []
   inputs.controls.clear()
   inputs.per_capita.clear()
@@ -80,6 +84,27 @@ pub fn set_kpi(n_geos : Int32) -> Int32 {
     inputs.kpi.push(FixedArray::makei(t, s => values[g * t + s]))
   }
   t
+}
+
+///|
+/// Takes the input, 1 for each period with a record of the KPI and 0 for each without, which
+/// `mmm_build` checks. Returns their number, or `ERROR_INPUT` for nothing or another number.
+#export_name("mmm_set_recorded")
+pub fn set_recorded() -> Int32 {
+  guard input_flags_of_periods() is Some(recorded) else { return ERROR_INPUT }
+  forget_model()
+  inputs.recorded = recorded
+  recorded.length()
+}
+
+///|
+/// The input as a flag per period, 0 or 1, or `None` for nothing or another number.
+fn input_flags_of_periods() -> FixedArray[Bool]? {
+  let values = @wasmio.input_f64s()
+  guard values.length() > 0 && values.iter().all(v => v == 0.0 || v == 1.0) else {
+    return None
+  }
+  Some(values.map(v => v == 1.0))
 }
 
 ///|

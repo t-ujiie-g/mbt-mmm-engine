@@ -268,8 +268,8 @@ def fit_golden(datasets: list[dict]) -> dict:
         data = model_data(dataset)
         draws = draws_near_start(rng, data)
         kpi = np.asarray(dataset["kpi"], dtype=np.float64)
-        in_sample = post.fitted(draws, data)
-        h = post.holdout_length(data.n_times)
+        in_sample, known = post.fitted(draws, data), data.recorded
+        h = post.holdout_length(data.recorded)
         n = data.n_times - h
         train = head(dataset, n)
         train_data = model_data(train)
@@ -286,12 +286,12 @@ def fit_golden(datasets: list[dict]) -> dict:
                 "config": dataset["config"],
                 "draws": draws.tolist(),
                 "fitted": in_sample.tolist(),
-                "in_sample": post.fit_metrics(kpi, in_sample),
+                "in_sample": post.fit_metrics(kpi[known], in_sample[known]),
                 "holdout": {
                     "length": h,
                     "draws": train_draws.tolist(),
                     "fitted": held.tolist(),
-                    "metrics": post.fit_metrics(kpi[n:], held),
+                    "metrics": post.fit_metrics(kpi[n:][known[n:]], held[known[n:]]),
                 },
             }
         )

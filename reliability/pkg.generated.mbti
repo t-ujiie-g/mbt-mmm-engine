@@ -63,13 +63,13 @@ pub const TRADE_OFF_CORRELATION : Double = -0.5
 
 pub fn baseline_flags(Double) -> Array[Flag]
 
-pub fn calendar_share(FixedArray[Double], Double) -> Double
+pub fn calendar_share(FixedArray[Double], Double, recorded? : FixedArray[Bool]) -> Double
 
 pub fn control_correlations(FixedArray[Double], Array[FixedArray[Double]]) -> FixedArray[Double]
 
 pub fn control_flags(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Flag]
 
-pub fn data_flags(Array[FixedArray[Double]], Int32, FixedArray[Double], Double) -> DataFlags
+pub fn data_flags(Array[FixedArray[Double]], Int32, FixedArray[Double], Double, recorded? : FixedArray[Bool]) -> DataFlags
 
 pub fn effect_flags(Double) -> Array[Flag]
 
@@ -93,13 +93,13 @@ pub fn own_flags(Double) -> Array[Flag]
 
 pub fn posterior_flags(Array[FixedArray[Double]], @model.ModelSpec, Int32) -> PosteriorFlags
 
-pub fn recurring_peaks(FixedArray[Double], Double) -> Array[PeakRun]
+pub fn recurring_peaks(FixedArray[Double], Double, recorded? : FixedArray[Bool]) -> Array[PeakRun]
 
 pub fn run_flags(Int32, Int32) -> Array[Flag]
 
-pub fn season_correlation(FixedArray[Double], FixedArray[Double], Double) -> Double
+pub fn season_correlation(FixedArray[Double], FixedArray[Double], Double, recorded? : FixedArray[Bool]) -> Double
 
-pub fn season_overlaps(FixedArray[Double], Array[FixedArray[Double]], Double) -> Array[SeasonOverlap]
+pub fn season_overlaps(FixedArray[Double], Array[FixedArray[Double]], Double, recorded? : FixedArray[Bool]) -> Array[SeasonOverlap]
 
 pub fn total_flags(Array[Flag], Array[Array[Flag]], Double, Double) -> Array[Flag]
 

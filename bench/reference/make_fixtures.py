@@ -17,6 +17,7 @@ import goldens_funnel
 import goldens_geo
 import goldens_model
 import goldens_posterior
+import goldens_recorded
 import goldens_reliability
 import goldens_results
 import goldens_text
@@ -78,6 +79,7 @@ EMBEDDED = [
     "quick_geo.json",
     "geo_results.json",
     "history.json",
+    "recorded.json",
     "funnel.json",
     "funnel_results.json",
     "funnel_labels.json",
@@ -229,11 +231,13 @@ FIXTURE_WRITERS: dict[str | None, Callable[[], None]] = {
     "--geo": write_geo_datasets,
     "--timed": write_timed_datasets,
     "--event": write_event_fixture,
+    "--recorded": goldens_recorded.write_gapped_funnel,
 }
 # With --posterior, before the goldens. PyMC's.
 POSTERIORS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "posterior.json": (None, posterior_of_spend),
     "posterior_channels.json": ("--channels", lambda: by_dataset(goldens_posterior.channels_posterior_golden, CHANNEL_DATASETS)),
+    "posterior_recorded.json": ("--recorded", lambda: {d["name"]: goldens_posterior.channels_posterior_golden(d) for d in goldens_recorded.gapped_datasets()[1:]}),
     "posterior_geo.json": ("--geo", lambda: by_dataset(goldens_posterior.geo_posterior_golden, GEO_DATASETS, read_geo_csv)),
 }
 GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
@@ -257,6 +261,7 @@ GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "funnel_results.json": ("--funnel", lambda: [goldens_funnel.funnel_results_golden(*case) for case in goldens_funnel.FUNNEL_CASES]),
     "funnel_labels.json": ("--funnel", goldens_reliability.funnel_labels_golden),
     "history.json": ("--history", lambda: {name: goldens_funnel.history_golden(name) for name in goldens_funnel.HISTORY_DATASETS}),
+    "recorded.json": ("--recorded", goldens_recorded.recorded_golden),
     "daily.json": ("--daily", goldens_daily.daily_golden),
     "event.json": ("--event", goldens_daily.event_golden),
     "controls.json": ("--controls", goldens_reliability.controls_golden),

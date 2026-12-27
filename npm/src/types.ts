@@ -263,7 +263,12 @@ export interface PreparedTable {
   periodsPerYear: number;
   /** The first day of each period, in days since 1970-01-01. */
   starts: number[];
+  /** NaN in a period without a record. JSON writes that as null, which a model takes too. */
   kpi: number[];
+  /** Whether each period has a record of the KPI (FORMATS.md "Data preparation", 7). */
+  recorded: boolean[];
+  /** The first and last day of each gap in the record, in days since 1970-01-01. */
+  gaps: { first: number; last: number }[];
   channels: PreparedChannel[];
   controls: { name: string; values: number[] }[];
   mediators: PreparedMediator[];
@@ -423,6 +428,11 @@ export interface ModelMediator {
 /** What a model is built from. */
 export interface Model {
   kpi: ArrayLike<number>;
+  /**
+   * Whether each period has a record of the KPI (MODEL.md "Periods without a record"): the KPI of one
+   * without is not read. All of them when left out, and then every KPI must be a number.
+   */
+  recorded?: readonly boolean[];
   controls: ArrayLike<number>[];
   channels: ModelChannel[];
   /** What advertising moves on its way to the KPI: each adds a model of its own to the run (MODEL.md "Full funnel"). None when left out. */
@@ -700,6 +710,7 @@ export interface Span {
 /** What a run says about a span of its periods (MODEL.md "Results over a span"). */
 export interface SpanResults {
   span: Span;
+  /** Over the periods with a record, as the shares are: NaN in a span without any. */
   kpi: number;
   /** Per channel, its spend in the span. */
   spend: number[];
@@ -910,6 +921,7 @@ export interface FitMetrics {
 export interface Fit {
   /** The mean expected KPI in each period. */
   fitted: Float64Array;
+  /** Of the periods with a record. */
   metrics: FitMetrics;
 }
 
@@ -1023,8 +1035,8 @@ export interface GeoModelMediator extends Omit<ModelMediator, "series" | "histor
   movers?: GeoModelChannel[];
 }
 
-/** What a model of two or more geos is built from. Its results are the country's. */
-export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels" | "mediators"> {
+/** What a model of two or more geos is built from, a KPI in every period. Its results are the country's. */
+export interface GeoModel extends Omit<Model, "kpi" | "recorded" | "controls" | "channels" | "mediators"> {
   /** A row per geo. */
   kpi: ArrayLike<number>[];
   /** The population of each geo, in the order of the rows. */

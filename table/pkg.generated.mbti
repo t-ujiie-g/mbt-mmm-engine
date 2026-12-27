@@ -26,6 +26,8 @@ pub const MAX_SPLIT_VALUES : Int32 = 1000
 
 pub const MAX_YEAR : Int32 = 2200
 
+pub const MIN_GAP_DAYS : Int32 = 14
+
 pub const MIN_PERIODS : Int32 = 8
 
 pub const MIN_YEAR : Int32 = 1900
@@ -248,6 +250,8 @@ pub struct Prepared {
   periods_per_year : Double
   starts : Array[Int32]
   kpi : Array[Double]
+  recorded : Array[Bool]
+  gaps : Array[(Int32, Int32)]
   channels : Array[PreparedChannel]
   controls : Array[PreparedControl]
   mediators : Array[PreparedMediator]

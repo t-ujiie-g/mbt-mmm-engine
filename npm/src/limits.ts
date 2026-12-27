@@ -55,5 +55,7 @@ export const LIMITS = {
   channelSeasonShare: 0.6,
   /** The season correlation of a channel with the KPI that gives `seasonal_overlap` by itself. */
   seasonCorrelation: 0.4,
+  /** The days in a row without a KPI from which its periods have no record; fewer are `missing_kpi` (FORMATS.md "Data preparation", 7). */
+  minGapDays: 14,
 } as const;
 

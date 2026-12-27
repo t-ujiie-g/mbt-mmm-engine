@@ -71,10 +71,14 @@ export function defaultConfig(e, nTimes, periodsPerYear) {
 // The config of `model`, of `T` periods, or its defaults with the weekday columns of a model of days.
 export const configOf = (e, model, T) => model.config ?? { ...defaultConfig(e, T, model.periodsPerYear), firstWeekday: model.firstWeekday ?? NO_WEEKDAY };
 
+// `series` with NaN, which the checks of the data read as no record, in the periods that are not
+// `recorded` (null for all) or have no value. A null would become a 0 on the wire.
+const onRecord = (series, recorded) => Array.from(series, (value, t) => (recorded && !recorded[t] ? NaN : (value ?? NaN)));
+
 // The periods of the year in which the KPI rises every year: [{ first, length }] in bins
 // (t mod floor(periodsPerYear)).
-export function recurringPeaks(e, kpi, periodsPerYear) {
-  writeInput(e, kpi);
+export function recurringPeaks(e, kpi, periodsPerYear, recorded = null) {
+  writeInput(e, onRecord(kpi, recorded));
   const v = f64s(e, e.mmm_recurring_peaks(periodsPerYear));
   return Array.from({ length: v.length / 2 }, (_, i) => ({ first: v[2 * i], length: v[2 * i + 1] }));
 }
@@ -82,25 +86,25 @@ export function recurringPeaks(e, kpi, periodsPerYear) {
 // The correlation of each of `controls` with `kpi`, both as the model reads them, and whether the
 // control is mostly the KPI again (MODEL.md "Reliability labels"): [{ correlation, kpiLike }].
 // A correlation of a constant series is NaN.
-export function controlCorrelations(e, kpi, controls) {
+export function controlCorrelations(e, kpi, controls, recorded = null) {
   if (controls.length === 0) return [];
-  writeInput(e, [...kpi, ...controls.flat()]);
+  writeInput(e, [...onRecord(kpi, recorded), ...controls.flat()]);
   const out = f64s(e, e.mmm_control_correlations(kpi.length));
   return controls.map((_, k) => ({ correlation: out[2 * k], kpiLike: out[2 * k + 1] === 1 }));
 }
 
 // How much of `series` (one value a period) repeats with the calendar (`calendar_share`): NaN
 // below two years or for a constant series.
-export function calendarShare(e, series, periodsPerYear) {
-  writeInput(e, series);
+export function calendarShare(e, series, periodsPerYear, recorded = null) {
+  writeInput(e, onRecord(series, recorded));
   return f64s(e, e.mmm_calendar_share(periodsPerYear))[0];
 }
 
 // How each of `variables` shares the season of `kpi`, all of one length, and whether that raises
 // `seasonal_overlap` (`season_overlaps`). A number that cannot be read is NaN.
-export function seasonOverlaps(e, kpi, variables, periodsPerYear) {
+export function seasonOverlaps(e, kpi, variables, periodsPerYear, recorded = null) {
   if (variables.length === 0) return [];
-  writeInput(e, [...kpi, ...variables.flat()]);
+  writeInput(e, [...onRecord(kpi, recorded), ...variables.flat()]);
   const out = f64s(e, e.mmm_season_overlaps(kpi.length, periodsPerYear));
   return variables.map((_, i) => ({ calendarShare: out[3 * i], correlation: out[3 * i + 1], overlaps: out[3 * i + 2] === 1 }));
 }
@@ -131,8 +135,12 @@ function buildBeside(e, model) {
   const T = rowsOf(model.kpi)[0].length;
   // The engine checks the length of a national model's series.
   const rows = (series) => (perGeo ? checkedRows(series, G, T) : rowsOf(series));
-  writeInput(e, joined(rows(model.kpi)));
+  writeInput(e, joined(rows(model.kpi).map((row) => onRecord(row, null))));
   check(e, e.mmm_set_kpi(G));
+  if (model.recorded) {
+    writeInput(e, flagsOfPeriods(model.recorded));
+    check(e, e.mmm_set_recorded());
+  }
   if (perGeo) {
     writeInput(e, model.population);
     check(e, e.mmm_set_population());
@@ -159,6 +167,9 @@ function buildBeside(e, model) {
   }
   return buildPushed(e, model, T);
 }
+
+// Whether each period has a record of the KPI, as the engine reads it.
+const flagsOfPeriods = (recorded) => recorded.map((known) => (known ? 1 : 0));
 
 // The kind of control `k` of a geo model.
 function controlKind(model, k) {
@@ -344,7 +355,7 @@ export function layers(e, groupOf, C) {
 // The engine's limits (`mmm_limits`), named as npm's LIMITS.
 export function limits(e) {
   const v = f64s(e, e.mmm_limits());
-  const names = ["fileBytes", "rows", "columns", "fieldLength", "cells", "firstYear", "lastYear", "minPeriods", "maxSplitChannels", "minActivePeriods", "intervalMedium", "intervalLow", "maxDivergentShare", "minPointsPerEffect", "maxSplitValues", "kpiSeasonShare", "minEffectShare", "eventPaceDays", "eventChecks", "eventCheckBand", "eventChecksLow", "daysPerYear", "eventCheckWidth", "kpiLikeCorrelation", "eventUsualChange", "maxGeos", "channelSeasonShare", "seasonCorrelation"];
+  const names = ["fileBytes", "rows", "columns", "fieldLength", "cells", "firstYear", "lastYear", "minPeriods", "maxSplitChannels", "minActivePeriods", "intervalMedium", "intervalLow", "maxDivergentShare", "minPointsPerEffect", "maxSplitValues", "kpiSeasonShare", "minEffectShare", "eventPaceDays", "eventChecks", "eventCheckBand", "eventChecksLow", "daysPerYear", "eventCheckWidth", "kpiLikeCorrelation", "eventUsualChange", "maxGeos", "channelSeasonShare", "seasonCorrelation", "minGapDays"];
   if (v.length !== names.length) throw new Error(`mbt-mmm: the engine's limits are not ${names.length} numbers`);
   return Object.fromEntries(names.map((name, i) => [name, v[i]]));
 }
@@ -597,7 +608,8 @@ function happened(actual) {
   ];
 }
 
-// The number of last periods of `nTimes` held out to compare models.
-export function holdoutLength(e, nTimes) {
-  return check(e, e.mmm_holdout_length(nTimes));
+// The number of last periods held out to compare models, from whether each has a record of the KPI.
+export function holdoutLength(e, recorded) {
+  writeInput(e, flagsOfPeriods(recorded));
+  return check(e, e.mmm_holdout_length());
 }

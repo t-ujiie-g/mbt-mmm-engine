@@ -90,6 +90,11 @@ test("the media before the KPI of a group is that of its media whose variable is
   assert.deepEqual(groupModel(MODEL, GROUPING).channels[0].mediaHistory, []);
 });
 
+test("the model of the groups has a record of the KPI where the media's has", () => {
+  const recorded = Array.from(MODEL.kpi, (_, t) => t > 0);
+  assert.deepEqual(groupModel({ ...MODEL, recorded }, GROUPING).recorded, recorded);
+});
+
 test("a mediator of the model of the groups is moved by the groups that have spend on media that move it", () => {
   const mediator: ModelMediator = { name: "searches", series: [5, 6, 7], history: [4], movedBy: [3, 1, 0] };
   const { mediators, channels } = groupModel({ ...MODEL, mediators: [mediator, { ...mediator, name: "visits", movedBy: [1, 2] }] }, GROUPING);

@@ -1,7 +1,7 @@
 // Models of several geos (MODEL.md "Geography") beside the national ones: telling the two apart, and
 // the series of the country from those of the geos. Rows are geos, in the order of the table's.
 import * as glue from "../../engine_worker/js/engine.mjs";
-import type { AnyModel, GeoModel, GeoSeries, PreparedGeoTable, PreparedTable } from "./types.ts";
+import type { AnyModel, GeoModel, GeoSeries, Model, PreparedGeoTable, PreparedTable } from "./types.ts";
 
 /** A call that takes a national model only, given a model of geos (MODEL.md "Results of a geo model"). */
 export class GeoModelError extends Error {
@@ -28,6 +28,12 @@ export const isGeoTable = (table: PreparedTable | PreparedGeoTable): table is Pr
 
 /** The number of periods of `model`. */
 export const periodsOf = (model: AnyModel): number => (isGeoModel(model) ? model.kpi[0].length : model.kpi.length);
+
+/** Whether every period of `model` has a record of the KPI, as a model of geos must. */
+export const isFullyRecorded = (model: AnyModel): boolean => !(model as Model).recorded?.includes(false);
+
+/** Whether each period of `model` has a record of the KPI. */
+export const recordedOf = (model: AnyModel): readonly boolean[] => (model as Model).recorded ?? new Array<boolean>(periodsOf(model)).fill(true);
 
 /** `f` of each geo's row of `series`, or of the one row of a national series. */
 export function mapRows(series: GeoSeries, f: (row: ArrayLike<number>) => number[]): number[] | number[][] {

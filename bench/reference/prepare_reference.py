@@ -12,6 +12,8 @@ from table_reference import MAX_REPORTED_ROWS, MAX_YEAR, MIN_YEAR, civil_from_da
 DAY, WEEK, MONTH = "day", "week", "month"
 # Fewer periods than this after preparation is an input error (MODEL.md "Input errors").
 MIN_PERIODS = 8
+# From this many days in a row without a KPI, its periods have no record; fewer are `missing_kpi`.
+MIN_GAP_DAYS = 14
 # The refusal of a blank or a missing date, by the role of a source that may have neither.
 MISSING = {"kpi": "missing_kpi", "control": "missing_control", "mediator": "missing_mediator"}
 # A `split` column with more distinct values than this is refused as a split.
@@ -240,10 +242,37 @@ def check_shape(source: dict) -> None:
         raise PrepareError("too_large", source["name"], infinite)
 
 
-def check_source(source: dict) -> None:
+def _missing_runs(source: dict) -> list[list[tuple[int, int]]]:
+    """The days inside a source without a value, in ascending order: each blank row and each range of
+    missing dates as its first day and the day after its last, those that touch in one run."""
+    days, values = _sorted_rows(source)
+    ends = [period_end(day, source["granularity"]) for day in days]
+    spans = [(day, end) for day, end, value in zip(days, ends, values) if value is None]
+    spans += [(end, after) for end, after in zip(ends, days[1:]) if after > end]
+    runs: list[list[tuple[int, int]]] = []
+    for span in sorted(spans):
+        if runs and runs[-1][-1][1] == span[0]:
+            runs[-1].append(span)
+        else:
+            runs.append([span])
+    return runs
+
+
+def _is_gap(run: list[tuple[int, int]]) -> bool:
+    """Whether a run of _missing_runs() is long enough for its periods to have no record."""
+    return run[-1][1] - run[0][0] >= MIN_GAP_DAYS
+
+
+def kpi_gaps(kpi: dict) -> list[tuple[int, int]]:
+    """The first and last day of each gap in the record of the KPI."""
+    return [(run[0][0], run[-1][1] - 1) for run in _missing_runs(kpi) if _is_gap(run)]
+
+
+def check_source(source: dict, gaps: bool = False) -> None:
     """Refuses a source the table cannot use (FORMATS.md "Data preparation", 7): its shape, two rows
     of one period or overlapping, a negative value, a blank or a missing date in a role of MISSING.
-    The error names the first day of each blank row and of each gap."""
+    The error names the first day of each blank row and of each range of missing dates. `gaps`: the
+    KPI may have gaps in its record."""
     check_shape(source)
     days, values = _sorted_rows(source)
     role, granularity = source["role"], source["granularity"]
@@ -256,10 +285,9 @@ def check_source(source: dict) -> None:
             raise PrepareError("negative", source["name"], negative)
     if role not in MISSING:
         return
-    missing = [day for day, value in zip(days, values) if value is None]
-    missing += [period_end(before, granularity) for before, after in zip(days, days[1:]) if after > period_end(before, granularity)]
+    missing = [first for run in _missing_runs(source) if not (gaps and role == "kpi" and _is_gap(run)) for first, _ in run]
     if missing:
-        raise PrepareError(MISSING[role], source["name"], sorted(missing))
+        raise PrepareError(MISSING[role], source["name"], missing)
 
 
 def _aligned(source: dict, period: str) -> bool:
@@ -606,12 +634,16 @@ def prepare(spec: dict) -> dict:
     cell `None` and each interval's `ranges` of days."""
     kpi, used, covered = _used_sources(spec)
     for source in used:
-        check_source(source)
+        check_source(source, gaps=True)
     period = _period_of(spec, used)
     starts = _covered_starts(covered, period)
-    if len(starts) < MIN_PERIODS:
+    gaps = [(max(first, starts[0]), min(last, period_end(starts[-1], period) - 1)) for first, last in kpi_gaps(kpi) if starts]
+    gaps = [(first, last) for first, last in gaps if first <= last]
+    recorded = [not any(first < period_end(start, period) and start <= last for first, last in gaps) for start in starts]
+    if sum(recorded) < MIN_PERIODS:
         raise PrepareError("too_few_periods")
     kpi_values = _finite(kpi["name"], starts, to_periods(kpi, starts, period))
+    kpi_values = [value if known else math.nan for value, known in zip(kpi_values, recorded)]
     described = [_described(spec, channel, starts, *_channel_series(spec, channel, starts, period)) for channel in spec["channels"]]
     kept = [(channel, made, [(None, spec)]) for channel, made in zip(spec["channels"], described) if made is not None]
     mediators = [(m, _described_mediator(spec, m, [_mediator_series(spec, m, starts, period)], kept), [(None, spec)]) for m in _mediators(spec)]
@@ -622,6 +654,8 @@ def prepare(spec: dict) -> dict:
         "periods_per_year": PERIODS_PER_YEAR[period],
         "starts": starts,
         "kpi": kpi_values,
+        "recorded": recorded,
+        "gaps": gaps,
         "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
         "mediators": [made for _, made, _ in mediators],
@@ -737,10 +771,11 @@ class _Population:
         return [people[geo] for geo in geos]
 
 
-def _join_rows(source: dict, members: list[str], mean: bool, people: _Population | None) -> dict:
+def _join_rows(source: dict, members: list[str], mean: bool, people: _Population | None, gaps: bool = False) -> dict:
     """The rows of the geos `members` of a source as one source, one row a day: rows of a day are
     summed in file order, or for a mean of several geos averaged with their populations. Two rows
-    of one geo and day are refused in a mean, a reach and a frequency."""
+    of one geo and day are refused in a mean, a reach and a frequency. With `gaps` a day some of them
+    lack is one without a KPI, refused outside a gap of the record."""
     role = source["role"]
     activity = role in ("spend", "media", "reach", "frequency")
     summed = role in ("kpi", "spend", "media", "mediator") or (role == "control" and not mean)
@@ -753,16 +788,20 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
         repeated = [day for day in days if len({geo for geo, _ in rows[day]}) < len(rows[day])]
         if repeated:
             raise PrepareError("duplicate_date", source["name"], repeated)
-    if not activity:
-        gaps = [day for day in days if len({geo for geo, _ in rows[day]}) < len(members)]
-        if gaps:
-            absent = [geo for geo in members if any(geo not in [g for g, _ in rows[day]] for day in gaps)]
-            raise PrepareError(MISSING[role], source["name"], gaps, absent)
+    lacking = [] if activity else [day for day in days if len({geo for geo, _ in rows[day]}) < len(members)]
+    refused = lacking
+    if gaps and role == "kpi":
+        known = {**source, "days": days, "values": [None if day in lacking or None in [v for _, v in rows[day]] else 0.0 for day in days]}
+        short = {first for run in _missing_runs(known) if not _is_gap(run) for first, _ in run}
+        refused = [day for day in lacking if day in short]
+    if refused:
+        absent = [geo for geo in members if any(geo not in [g for g, _ in rows[day]] for day in refused)]
+        raise PrepareError(MISSING[role], source["name"], refused, absent)
     weight = dict(zip(members, people.of_file(members))) if mean and len(members) > 1 else None
     values: list[float | None] = []
     for day in days:
         known = [(geo, value) for geo, value in rows[day] if value is not None]
-        if not known or (not activity and len(known) < len(rows[day])):
+        if not known or day in lacking or (not activity and len(known) < len(rows[day])):
             values.append(None)
         elif weight is not None:
             values.append(_total([weight[geo] * value for geo, value in known]) / _total([weight[geo] for geo, _ in known]))
@@ -874,7 +913,7 @@ def prepare_geo(spec: dict) -> dict:
                     raise PrepareError("bad_source", name)
                 reach = channels[0]["reach"]
                 return _join_frequency(channels[0], source, source_of[reach], members(name), members(reach))
-        return _join_rows(source, members(name), name in means, people)
+        return _join_rows(source, members(name), name in means, people, gaps=target is None)
 
     named = list(dict.fromkeys(geo for geos_of in put_in.values() for geo in geos_of))
 
@@ -1038,6 +1077,8 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         "periods_per_year": PERIODS_PER_YEAR[period],
         "starts": starts,
         "kpi": flat(kpi),
+        "recorded": [True] * len(starts),
+        "gaps": [],
         "channels": [made for _, made, _ in kept],
         "controls": controls + _interval_controls(spec, starts, period),
         "mediators": [made for _, made, _ in mediators],

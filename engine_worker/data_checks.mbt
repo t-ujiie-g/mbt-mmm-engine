@@ -1,5 +1,12 @@
 // Checks of the data before a model is built, for the messages of a page (MODEL.md
-// "Reliability labels", "Recurring peaks of the KPI").
+// "Reliability labels", "Recurring peaks of the KPI"). A value that is not a number is a period
+// without a record of the KPI.
+
+///|
+/// Which periods of a series have a record.
+fn periods_known(series : FixedArray[Double]) -> FixedArray[Bool] {
+  series.map(value => !value.is_nan())
+}
 
 ///|
 /// Takes the KPI and writes the runs of the year in which it rises every year
@@ -10,7 +17,8 @@ pub fn recurring_peaks(periods_per_year : Double) -> Int32 {
   guard is_year(periods_per_year) else { return ERROR_INPUT }
   let kpi = @wasmio.input_f64s()
   let out : Array[Double] = []
-  for run in @reliability.recurring_peaks(kpi, periods_per_year) {
+  let recorded = periods_known(kpi)
+  for run in @reliability.recurring_peaks(kpi, periods_per_year, recorded~) {
     out.push(run.first.to_double())
     out.push(run.length.to_double())
   }
@@ -24,7 +32,8 @@ pub fn recurring_peaks(periods_per_year : Double) -> Int32 {
 pub fn calendar_share(periods_per_year : Double) -> Int32 {
   guard is_year(periods_per_year) else { return ERROR_INPUT }
   let x = @wasmio.input_f64s()
-  written([@reliability.calendar_share(x, periods_per_year)])
+  let recorded = periods_known(x)
+  written([@reliability.calendar_share(x, periods_per_year, recorded~)])
 }
 
 ///|
@@ -38,7 +47,13 @@ pub fn season_overlaps(n_times : Int32, periods_per_year : Double) -> Int32 {
     return ERROR_INPUT
   }
   let out = []
-  for season in @reliability.season_overlaps(kpi, variables, periods_per_year) {
+  let seasons = @reliability.season_overlaps(
+    kpi,
+    variables,
+    periods_per_year,
+    recorded=periods_known(kpi),
+  )
+  for season in seasons {
     out.push(season.calendar_share)
     out.push(season.correlation)
     out.push(if season.overlaps { 1.0 } else { 0.0 })
@@ -75,6 +90,9 @@ pub fn control_correlations(n_times : Int32) -> Int32 {
   guard input_series(n_times) is Some((kpi, controls)) else {
     return ERROR_INPUT
   }
+  let recorded = periods_known(kpi)
+  let controls = controls.map(series => @num.select(series, recorded))
+  let kpi = @num.select(kpi, recorded)
   let r = @reliability.control_correlations(kpi, controls)
   let like = @reliability.kpi_like_controls(kpi, controls)
   let out = []
