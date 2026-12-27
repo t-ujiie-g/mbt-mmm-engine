@@ -2,9 +2,9 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
-## Unreleased
+## 0.3.0
 
-The same data, settings and seed give the same draws as 0.2.0.
+Data with periods without a record of the KPI, a label for models of days, and what the channels bring together, or should spend, over any periods. The same data, settings and seed give the same draws as 0.2.0.
 
 Changes that may need a change of yours:
 
