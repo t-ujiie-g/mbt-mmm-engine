@@ -81,6 +81,7 @@ Too few periods for the size of the model also give `low`, without a flag of a c
 | `small_effect` | low | under 2% of the KPI, which is hard to tell from noise | read it with its group |
 | `negative_baseline` | low | the channels are given more than the whole KPI | look for a missing control, or a prior that is too high |
 | `negative_own` | low | the channels are given more of a mediator than there is | check which channels move it (`movedBy`) |
+| `daily_carryover` | low | a model of days follows an effect for about a week (`maxLag`, 8 days), so what comes later is left out and the effect is understated | read the channels from a weekly table; keep daily ones for [events](planning.md#the-evaluation-of-an-event), whose label it does not touch |
 | `trades_off` | none | the data cannot say which of two channels of a group did it; set by `layered` | read the ROI of the group |
 
 ### On the sampler

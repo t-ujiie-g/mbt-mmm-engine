@@ -41,6 +41,8 @@ pub fn next_move(Array[FixedArray[Double]], @model.ModelData, Array[FixedArray[D
 
 pub fn period_curves(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Int32], FixedArray[Double], mediators? : Array[Mediator]) -> Array[PeriodCurve] raise
 
+pub fn period_totals(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Array[Int32]], FixedArray[Double], mediators? : Array[Mediator]) -> Array[PeriodTotals] raise
+
 pub fn period_trial(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[Int32], FixedArray[Double], mediators? : Array[Mediator]) -> PeriodTrial raise
 
 pub fn pooled_roi(Array[FixedArray[Double]], @model.Model, Array[Int32], mediators? : Array[Mediator]) -> Summary raise
@@ -180,6 +182,15 @@ pub struct PeriodCurve {
   spend : Double
   boundary : Double
   curve : Array[Summary]
+  marginal : Array[Summary]
+}
+
+pub struct PeriodTotals {
+  channels : Array[Int32]
+  spend : Double
+  boundary : Double
+  total : Array[Summary]
+  roas : Array[Summary]
   marginal : Array[Summary]
 }
 

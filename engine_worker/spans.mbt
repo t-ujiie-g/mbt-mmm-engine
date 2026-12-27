@@ -55,7 +55,7 @@ pub fn period_curves(periods : Int32) -> Int32 {
   }
   let values = @wasmio.input_f64s()
   guard periods >= 0 && periods <= values.length() else { return ERROR_INPUT }
-  guard whole_ints(values, periods) is Some(set) else { return ERROR_INPUT }
+  guard whole_ints(values, 0, periods) is Some(set) else { return ERROR_INPUT }
   let multipliers = FixedArray::makei(values.length() - periods, k => {
     values[periods + k]
   })
@@ -83,6 +83,53 @@ pub fn period_curves(periods : Int32) -> Int32 {
 }
 
 ///|
+/// What the channels bring together over each of the `sets` sets of periods the input starts with,
+/// each its number of periods and then the periods, at the multipliers that follow (MODEL.md
+/// "Totals"). Returns the number of f64s, or a negative `ERROR_*`.
+#export_name("mmm_period_totals")
+pub fn period_totals(sets : Int32) -> Int32 {
+  guard analysis() is Some({ b, draws, mediators, .. }) else {
+    return ERROR_INPUT
+  }
+  let values = @wasmio.input_f64s()
+  let mut at = 0
+  let asked = []
+  for _ in 0..<sets {
+    guard whole_ints(values, at, 1) is Some([n]) &&
+      whole_ints(values, at + 1, n) is Some(set) else {
+      return ERROR_INPUT
+    }
+    asked.push(set)
+    at += 1 + n
+  }
+  guard sets > 0 else { return ERROR_INPUT }
+  let multipliers = FixedArray::makei(values.length() - at, k => values[at + k])
+  let found = @post.period_totals(
+    draws,
+    b.model,
+    b.spend,
+    asked,
+    multipliers,
+    mediators~,
+  ) catch {
+    error => return plan_error_code(error)
+  }
+  let out = []
+  for set in found {
+    out.push(set.channels.length().to_double())
+    set.channels.each(channel => out.push(channel.to_double()))
+    out.push(set.spend)
+    out.push(set.boundary)
+    for k in 0..<multipliers.length() {
+      put(out, set.total[k])
+      put(out, set.roas[k])
+      put(out, set.marginal[k])
+    }
+  }
+  written(FixedArray::from_array(out))
+}
+
+///|
 /// New amounts tried over the set of the first `periods` values of the input,
 /// one multiplier per channel following (MODEL.md "Trying amounts"). Returns the
 /// number of f64s, or a negative `ERROR_*`.
@@ -95,7 +142,7 @@ pub fn period_trial(periods : Int32) -> Int32 {
   guard periods >= 0 && values.length() - periods == n_channels else {
     return ERROR_INPUT
   }
-  guard whole_ints(values, periods) is Some(set) else { return ERROR_INPUT }
+  guard whole_ints(values, 0, periods) is Some(set) else { return ERROR_INPUT }
   let multipliers = FixedArray::makei(n_channels, k => values[periods + k])
   let found = @post.period_trial(
     draws,

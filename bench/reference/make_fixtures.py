@@ -22,6 +22,8 @@ import goldens_reliability
 import goldens_results
 import goldens_text
 import synthetic
+import synthetic_funnel
+import synthetic_geo
 import trials
 from dataset_files import (
     CHANNEL_DATASETS,
@@ -75,6 +77,7 @@ EMBEDDED = [
     "spans.json",
     "controls.json",
     "period_curves.json",
+    "period_totals.json",
     "geo.json",
     "quick_geo.json",
     "geo_results.json",
@@ -202,6 +205,11 @@ def by_dataset(golden: Callable[[dict], dict], makers, read=read_csv) -> dict:
     return {make.__name__: golden(read(make())) for make in makers}
 
 
+def period_totals() -> dict:
+    geo_small, funnel_weekly = read_geo_csv(synthetic_geo.geo_small()), synthetic_funnel.funnel_weekly()
+    return goldens_results.period_totals_golden(files_of(ROI_AND_MIXED), geo_small, funnel_weekly)
+
+
 def kept_effect_draws() -> dict[str, np.ndarray]:
     """The effect draws reliability.json holds, by dataset."""
     path = GOLDEN / "reliability.json"
@@ -257,6 +265,7 @@ GOLDENS: dict[str, tuple[str | None, Callable[[], dict]]] = {
     "forecast.json": (None, lambda: goldens_results.forecast_golden(files_of(ROI_AND_MIXED))),
     "spans.json": ("--spans", lambda: goldens_results.spans_golden(files_of(ROI_AND_MIXED))),
     "period_curves.json": ("--period-curves", lambda: goldens_results.period_curves_golden(files_of(ROI_AND_MIXED))),
+    "period_totals.json": ("--period-totals", period_totals),
     "funnel.json": ("--funnel", lambda: {make.__name__: goldens_funnel.funnel_golden(make()) for make in goldens_funnel.FUNNEL_DATASETS}),
     "funnel_results.json": ("--funnel", lambda: [goldens_funnel.funnel_results_golden(*case) for case in goldens_funnel.FUNNEL_CASES]),
     "funnel_labels.json": ("--funnel", goldens_reliability.funnel_labels_golden),

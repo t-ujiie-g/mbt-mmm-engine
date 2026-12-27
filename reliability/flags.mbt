@@ -140,6 +140,7 @@ pub(all) enum Flag {
   NoGeoVariation
   KpiLikeMediator
   NegativeOwn
+  DailyCarryover
 }
 
 ///|
@@ -169,6 +170,7 @@ pub fn Flag::name(self : Flag) -> String {
     NoGeoVariation => "no_geo_variation"
     KpiLikeMediator => "kpi_like_mediator"
     NegativeOwn => "negative_own"
+    DailyCarryover => "daily_carryover"
   }
 }
 
@@ -189,7 +191,8 @@ fn Flag::lowers_to_low(self : Flag) -> Bool {
   | NegativeBaseline
   | KpiLikeControl
   | KpiLikeMediator
-  | NegativeOwn)
+  | NegativeOwn
+  | DailyCarryover)
 }
 
 ///|
@@ -226,6 +229,17 @@ pub fn baseline_flags(share_median : Double) -> Array[Flag] {
     [NegativeBaseline]
   } else {
     []
+  }
+}
+
+///|
+/// The flag every channel takes from a baseline with weekday columns, that of a model of days:
+/// its effects are followed for `max_lag` days only.
+pub fn daily_flags(first_weekday : Int32) -> Array[Flag] {
+  if first_weekday == @transform.NO_WEEKDAY {
+    []
+  } else {
+    [DailyCarryover]
   }
 }
 

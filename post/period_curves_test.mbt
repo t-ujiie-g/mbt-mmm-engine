@@ -370,3 +370,170 @@ test "a period twice counts once, a set without the variable never ends, and a c
   assert_eq(trial.spend, present)
   assert_eq(trial.tried, present)
 }
+
+///|
+#derive(FromJson)
+priv struct GoldenTotals {
+  channels : Array[Int32]
+  spend : Json
+  boundary : Json
+  total : GoldenSummary
+  roas : GoldenSummary
+  marginal : GoldenSummary
+}
+
+///|
+/// The draws of the outcome model, then of each mediator.
+#derive(FromJson)
+priv struct PeriodTotalsEntry {
+  draws : Array[Array[FixedArray[Double]]]
+  moved_by : Array[Array[Int32]]
+  totals : Array[GoldenTotals]
+}
+
+///|
+#derive(FromJson)
+priv struct PeriodTotalsDatasets {
+  weekly_3ch : PeriodTotalsEntry
+  weekly_mixed : PeriodTotalsEntry
+  geo_small : PeriodTotalsEntry
+  funnel_weekly : PeriodTotalsEntry
+}
+
+///|
+#derive(FromJson)
+priv struct PeriodTotalsGolden {
+  sets : Array[Array[Int32]]
+  multipliers : FixedArray[Double]
+  datasets : PeriodTotalsDatasets
+}
+
+///|
+test "period_totals matches period_totals.json within 1e-10, spend and boundary within 1e-12" {
+  let { sets, multipliers, datasets, } : PeriodTotalsGolden = @json.from_json(
+    @json.parse(@testdata.period_totals_golden),
+  )
+  let check = (
+    entry : PeriodTotalsEntry,
+    model : @model.Model,
+    spend : Array[FixedArray[Double]],
+    mediators : Array[@post.Mediator],
+  ) => {
+    let got = @post.period_totals(
+      entry.draws[0],
+      model,
+      spend,
+      sets,
+      multipliers,
+      mediators~,
+    )
+    assert_eq(got.length(), entry.totals.length())
+    for j, want in entry.totals {
+      let found = got[j]
+      assert_eq(found.channels, want.channels)
+      assert_true(close(found.spend, number(want.spend), 1.0e-12))
+      assert_true(close(found.boundary, number(want.boundary), 1.0e-12))
+      assert_true(summaries_close(found.total, want.total, 1.0e-10))
+      assert_true(summaries_close(found.roas, want.roas, 1.0e-10))
+      assert_true(summaries_close(found.marginal, want.marginal, 1.0e-10))
+    }
+  }
+  for
+    case_ in [
+      (@testdata.weekly_3ch_fixture, datasets.weekly_3ch),
+      (@testdata.weekly_mixed_fixture, datasets.weekly_mixed),
+    ] {
+    let dataset = @testdata.Dataset::parse(case_.0)
+    check(case_.1, National(dataset.fixture_model()), dataset.spend, [])
+  }
+  let geo = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+  check(datasets.geo_small, geo.model(), country_spend(geo), [])
+  let entry = datasets.funnel_weekly
+  let inputs = @testdata.funnel_inputs("funnel_weekly")
+  let mediators : Array[@post.Mediator] = []
+  for j, moved_by in entry.moved_by {
+    mediators.push({
+      model: inputs[1 + j].model(),
+      draws: entry.draws[1 + j],
+      moved_by,
+    })
+  }
+  let spend = country_spend(inputs[0])
+  let of_channels = spend[:spend.length() - mediators.length()].to_owned()
+  check(entry, inputs[0].model(), of_channels, mediators)
+}
+
+///|
+test "the totals of one channel are its curve, a set without spend has none, and roas is the total per unit" {
+  let (dataset, data, entry) = period_curves_cases()[0]
+  let spend = dataset.spend.mapi((i, series) => {
+    series.mapi((t, v) => {
+      if t is (30..<34) || (t is (20..<24) && i > 0) {
+        0.0
+      } else {
+        v
+      }
+    })
+  })
+  let one = Array::makei(4, k => 20 + k)
+  let none = Array::makei(4, k => 30 + k)
+  let ms : FixedArray[Double] = [0.0, 1.0, 2.0]
+  let totals = (sets : Array[Array[Int32]]) => {
+    @post.period_totals(entry.draws, National(data), spend, sets, ms)
+  }
+  let got = totals([one, none, [60, 61]])
+  let curve = @post.period_curves(entry.draws, National(data), spend, one, ms)[0]
+  assert_eq(got[0].channels, [0])
+  assert_eq(got[0].spend, curve.spend)
+  assert_eq(got[0].boundary, curve.boundary)
+  for k, m in ms {
+    let { total, roas, marginal, .. } = got[0]
+    assert_eq(total[k].q05, curve.curve[k].q05)
+    assert_eq(total[k].mean, curve.curve[k].mean)
+    assert_eq(marginal[k].q95, curve.marginal[k].q95)
+    if m == 0.0 {
+      assert_true(roas[k].mean.is_nan())
+    } else {
+      let back = roas[k].mean * m * got[0].spend / data.spec.kpi_value
+      assert_true(@num.within(back, total[k].mean, 1.0e-12))
+    }
+    assert_true(got[1].total[k].mean.is_nan())
+    assert_true(got[1].roas[k].mean.is_nan())
+    assert_true(got[1].marginal[k].mean.is_nan())
+  }
+  assert_eq(got[1].channels, [])
+  assert_eq(got[1].spend, 0.0)
+  assert_true(got[1].boundary.is_nan())
+  // Each set stands alone.
+  assert_eq(got[2].total[1].q50, totals([[60, 61]])[0].total[1].q50)
+}
+
+///|
+test "period_totals refuses a bad set wherever it stands, a bad multiplier and a short spend" {
+  let (dataset, data, entry) = period_curves_cases()[0]
+  let refusal = (
+    spend : Array[FixedArray[Double]],
+    sets : Array[Array[Int32]],
+    m : Double,
+  ) => {
+    Ok(@post.period_totals(entry.draws, National(data), spend, sets, [m])) catch {
+      e => Err(e)
+    }
+  }
+  assert_true(
+    refusal(dataset.spend, [[1], []], 1.0) is Err(@post.PeriodSet(..)),
+  )
+  assert_true(
+    refusal(dataset.spend, [[1], [data.n_times()]], 1.0)
+    is Err(@post.PeriodSet(..)),
+  )
+  assert_true(refusal(dataset.spend, [[1]], -1.0) is Err(@post.Multiplier(..)))
+  assert_true(
+    refusal(
+      dataset.spend.map(x => FixedArray::from_array(x[1:].to_owned())),
+      [[1]],
+      1.0,
+    )
+    is Err(@post.SeriesLength(..)),
+  )
+}

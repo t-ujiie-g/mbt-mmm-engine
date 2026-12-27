@@ -42,7 +42,7 @@ pub fn keep_mediator() -> Int32 {
   guard sampled() is Some(run) else { return ERROR_INPUT }
   let values = @wasmio.input_f64s()
   guard values.length() == run.built.media.length() &&
-    whole_ints(values, values.length()) is Some(moved_by) else {
+    whole_ints(values, 0, values.length()) is Some(moved_by) else {
     return ERROR_INPUT
   }
   forget_dataset()

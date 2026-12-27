@@ -291,6 +291,9 @@ class Combined(unittest.TestCase):
                 whole = funnel.period_curves(draws, mediators, models, spend, range(t), [0.5])
                 want = [funnel.response_curve(draws[0], [m[0] for m in mediators], models, c, np.array([0.5]))[0] for c in range(models.n_channels)]
                 np.testing.assert_allclose([c["curve"]["mean"][0] for c in whole], want, rtol=1e-11)
+            (totals,) = funnel.period_totals(draws, mediators, models, spend, [range(20, 40)], [0.0, 2.0])
+            self.assertEqual(totals["channels"], list(range(models.n_channels)))
+            self.assertAlmostEqual(totals["total"]["mean"][1] / sum(c["curve"]["mean"][4] for c in curves), 1.0, places=9)
             trial = funnel.period_trial(draws, mediators, models, spend, range(20, 40), [2.0] * models.n_channels)
             self.assertAlmostEqual(trial["total"]["mean"] / sum(c["curve"]["mean"][4] - c["curve"]["mean"][2] for c in curves), 1.0, places=9)
 

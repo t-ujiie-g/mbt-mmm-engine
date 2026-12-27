@@ -38,6 +38,7 @@ fn flag_bit(flag : @reliability.Flag) -> Int32 {
     NoGeoVariation => 19
     KpiLikeMediator => 20
     NegativeOwn => 21
+    DailyCarryover => 22
   }
 }
 

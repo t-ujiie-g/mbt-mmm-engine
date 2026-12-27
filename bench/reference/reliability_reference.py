@@ -11,6 +11,7 @@ from diagnostics_reference import ess_bulk, rhat
 from geo_reference import GeoData
 from model_reference import ModelData
 from num_reference import is_constant, sigmoid, sum_from_first, trigamma
+from transform_reference import NO_WEEKDAY
 
 
 # The thresholds of MODEL.md "Reliability labels", provisional until tuned on real data.
@@ -59,6 +60,7 @@ LOW_FLAGS = (
     "kpi_like_control",
     "kpi_like_mediator",
     "negative_own",
+    "daily_carryover",
 )
 # What the total effect of a full funnel does not take from the direct part, and what it takes from
 # the paths through the mediators (MODEL.md "Reliability labels of a full funnel").
@@ -387,6 +389,11 @@ def mediator_flags(kpi, mediators) -> list[str]:
     """`kpi_like_mediator`, which every channel of the outcome model takes, when any mediator is
     KPI-like (MODEL.md "Reliability labels of a full funnel")."""
     return ["kpi_like_mediator"] if kpi_like_controls(kpi, mediators) else []
+
+
+def daily_flags(first_weekday: int) -> list[str]:
+    """`daily_carryover`, which every channel takes, for a baseline with weekday columns."""
+    return ["daily_carryover"] if first_weekday != NO_WEEKDAY else []
 
 
 def own_flags(own_median: float) -> list[str]:

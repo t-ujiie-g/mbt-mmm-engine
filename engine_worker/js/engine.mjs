@@ -546,6 +546,22 @@ export function periodCurves(e, periods, multipliers) {
   return found;
 }
 
+// What the channels bring together over each of the `sets` of periods at `multipliers` (MODEL.md
+// "Response curves over periods", "Totals").
+export function periodTotals(e, sets, multipliers) {
+  writeInput(e, [...sets.flatMap((set) => [set.length, ...set]), ...multipliers]);
+  const r = cursor(f64s(e, e.mmm_period_totals(sets.length)));
+  const found = sets.map(() => {
+    const channels = Array.from(r.take(r.take(1)[0]));
+    const [spend, boundary] = r.take(2);
+    const points = multipliers.map(() => ({ total: r.summary(), roas: r.summary(), marginal: r.summary() }));
+    const of = (key) => points.map((p) => p[key]);
+    return { channels, spend, boundary, total: of("total"), roas: of("roas"), marginal: of("marginal") };
+  });
+  if (!r.end()) throw new Error("engine: the totals do not fit their layout");
+  return found;
+}
+
 // The f64s `mmm_period_trial` writes per channel (index, spend, boundary, multiplier and three
 // summaries), and after the channels (the total change and the present and tried spend).
 const TRIAL_CHANNEL = 4 + 3 * SUMMARY_LENGTH;

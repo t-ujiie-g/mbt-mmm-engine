@@ -85,6 +85,7 @@ window.runAll = async (bytes, settings) => {
   const periodCurves = {
     whole: await engine.periodCurves(model, run, Array.from({ length: table.kpi.length }, (_, t) => t), [0, 1, 2]),
     busy: await engine.periodCurves(model, run, busy, [0, 1, 2]),
+    totals: await engine.periodTotals(model, run, [busy, [0]], [0, 1, 2]),
     trial: await engine.periodTrial(model, run, busy, model.channels.map((_, i) => (i === 0 ? 2 : 1))),
     same: await engine.periodTrial(model, run, busy, model.channels.map(() => 1)),
     refused: await engine.periodTrial(model, run, [], model.channels.map(() => 1)).then(() => null, (e) => e.name),

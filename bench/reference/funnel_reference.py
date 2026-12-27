@@ -283,7 +283,7 @@ def spans(
 
 
 def _period_draw(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel):
-    """What post_reference.period_curves() and period_trial() read at a draw, of the total effect."""
+    """What the functions of post_reference over a set of periods read at a draw, of the total effect."""
     pairs, outcome = _paired(draws, mediators, funnel), funnel.outcome
 
     def at_draw(d: int, i: int, inside: np.ndarray, spent: float, multipliers: list[float]) -> tuple[list[float], list[float]]:
@@ -306,6 +306,11 @@ def period_curves(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel
     """post_reference.period_curves() of the total effect of each channel."""
     at_draw = _period_draw(draws, mediators, funnel)
     return post.period_curves(draws, funnel.outcome, _of_all(funnel, spend), periods, multipliers, at_draw)
+
+
+def period_totals(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, spend: np.ndarray, sets, multipliers) -> list[dict]:
+    """post_reference.period_totals() of the total effect of the channels."""
+    return post.period_totals(draws, funnel.outcome, _of_all(funnel, spend), sets, multipliers, _period_draw(draws, mediators, funnel))
 
 
 def period_trial(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, spend: np.ndarray, periods, multipliers) -> dict:

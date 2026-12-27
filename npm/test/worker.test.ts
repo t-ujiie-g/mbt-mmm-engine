@@ -43,6 +43,7 @@ test("each operation refuses arguments of another shape before they reach the en
     ["eventEffect", { ...run, plan }, [{ plan: null }, { plan: { ...plan, segments: 1 } }, { plan: { ...plan, actual: null } }]],
     ["spans", { ...run, spans: [{ first: 0, periods: 2 }] }, [{ spans: 3 }, { spans: [[0, 2]] }]],
     ["periodCurves", curve, [{ periods: 1 }, { periods: [0.5] }, { periods: new Array(kpi.length + 1).fill(0) }, { multipliers: [NaN] }, { multipliers: new Array(MAX_MULTIPLIERS + 1).fill(1) }]],
+    ["periodTotals", { ...run, sets: [[0, 1], [2]], multipliers: [1] }, [{ sets: null }, { sets: [0, 1] }, { sets: [[0], [0.5]] }, { multipliers: [NaN] }]],
     ["periodTrial", curve, [{ periods: null }, { multipliers: ["1"] }]],
     ["eventPace", { series: [spend], start: 5 }, [{ series: spend }, { series: null }]],
     ["checkWindows", window, [{ declared: null }, { declared: [[0, 3]] }]],

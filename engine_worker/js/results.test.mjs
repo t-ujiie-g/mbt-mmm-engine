@@ -3,7 +3,7 @@
 //   node --test engine_worker/js/results.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WEEKS_PER_YEAR, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
+import { WEEKS_PER_YEAR, camelKeys, fixtureConfig, readGolden } from "../../bench/lib/harness.mjs";
 import { ERRORS, FLAGS, INPUT_FLAGS, LEVELS, flagWord } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { call, writeInput } from "./host.mjs";
@@ -12,7 +12,7 @@ import { C, T, buildDescribed, closeSummary, dataset, describedOf, engine, inOrd
 const { input: ERROR_INPUT } = ERRORS;
 
 // MODEL.md "Reliability labels": LOW_FLAGS of the reference.
-const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control", "kpi_like_mediator", "negative_own"];
+const LOW_FLAGS = ["prior_dominated", "wide_interval", "not_converged", "reported_outcome", "reported_kpi", "many_divergent_transitions", "negative_baseline", "seasonal_overlap", "season_unchecked", "small_effect", "kpi_like_control", "kpi_like_mediator", "negative_own", "daily_carryover"];
 const labelOf = (level, flags) => (level === "low" || flags.some((f) => LOW_FLAGS.includes(f)) ? "low" : flags.length > 0 ? "medium" : "high");
 
 test("the summary of the draws of results.json is results.json within 1e-10", () => {
@@ -62,6 +62,7 @@ test("the flags of the engine are MODEL.md's, in the order of their bits", () =>
     "no_geo_variation",
     "kpi_like_mediator",
     "negative_own",
+    "daily_carryover",
   ]);
   assert.deepEqual(INPUT_FLAGS, ["reported_outcome", "no_search_volume", "demand_harvesting", "reported_kpi"]);
   assert.equal(flagWord(["no_search_volume", "reported_kpi"]), (1 << 4) | (1 << 15));
@@ -334,6 +335,43 @@ test("the response curves over periods match period_curves.json, and bad sets ar
   assert.equal(engine.mmm_period_curves(1), ERROR_INPUT);
   assert.equal(engine.mmm_period_curves(3), ERROR_INPUT);
   assert.equal(engine.mmm_period_curves(-1), ERROR_INPUT);
+});
+
+test("the totals over sets of periods match period_totals.json, and bad sets are refused", () => {
+  const { sets, multipliers, datasets } = readGolden("period_totals.json");
+  const { draws, totals } = datasets.weekly_3ch;
+  pool(draws[0]);
+  const found = glue.periodTotals(engine, sets, multipliers);
+  found.forEach((got, j) => {
+    const want = totals[j];
+    assert.deepEqual(got.channels, want.channels);
+    assert.ok(within(got.spend, want.spend, 1e-12) && within(got.boundary, want.boundary, 1e-12));
+    for (const key of ["total", "roas", "marginal"]) got[key].forEach((s, k) => assert.ok(closeSummary(s, want[key], (v) => v[k], 1e-10), `${key} ${j} ${k}`));
+  });
+  // Without a multiplier what the sets are is left.
+  assert.deepEqual(glue.periodTotals(engine, sets, []), found.map((f) => ({ ...f, total: [], roas: [], marginal: [] })));
+  for (const [bad, ms] of [[[[0], []], [1]], [[[0], [T]], [1]], [[[0]], [-1]]]) assert.throws(() => glue.periodTotals(engine, bad, ms), { code: "plan" });
+  assert.throws(() => glue.periodTotals(engine, [], [1]), { code: "input" });
+  for (const [input, count] of [[[1, 0.5], 1], [[3, 0, 1], 1], [[-1, 0], 1], [[0.5, 0], 1], [[1, 0, 1], 3], [[1, 0], -1]]) {
+    writeInput(engine, input);
+    assert.equal(engine.mmm_period_totals(count), ERROR_INPUT);
+  }
+});
+
+test("a model of days makes every channel low, and the same model without its weekday columns does not", () => {
+  const { dataset: d } = readGolden("daily.json");
+  const config = camelKeys(d.config);
+  const flagsWith = (firstWeekday) => {
+    glue.build(engine, { kpi: d.kpi, controls: [], channels: [{ variable: "media", effect: "roi", spend: d.spend, media: d.spend, frequency: null }], periodsPerYear: 365.25, config: { ...config, firstWeekday } });
+    const draws = Float64Array.from(glue.quick(engine));
+    const { run, channels } = glue.summarise(engine, [{ draws, divergent: 0 }], [1], d.kpi.length, 1);
+    return { run, channels };
+  };
+  const days = flagsWith(config.firstWeekday);
+  assert.ok(days.run.flags.includes("daily_carryover"));
+  days.channels.forEach((c) => assert.ok(c.reliability.label === "low" && c.reliability.flags.includes("daily_carryover")));
+  const without = flagsWith(-1);
+  assert.ok([without.run, ...without.channels.map((c) => c.reliability)].every((x) => !x.flags.includes("daily_carryover")));
 });
 
 test("the models of a full funnel, linear channels included, are read as in funnel.json", () => {

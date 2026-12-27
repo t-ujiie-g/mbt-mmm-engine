@@ -11,6 +11,19 @@ pub struct PeriodCurve {
 }
 
 ///|
+/// What the channels with spend in a set of periods bring together (MODEL.md "Response curves over
+/// periods", "Totals"): `S_P`, `b_P` and, per multiplier of that spend, the total over the same at
+/// 0, the total per unit of spend (NaN at 0) and the next unit's return.
+pub struct PeriodTotals {
+  channels : Array[Int32]
+  spend : Double
+  boundary : Double
+  total : Array[Summary]
+  roas : Array[Summary]
+  marginal : Array[Summary]
+}
+
+///|
 /// New amounts tried over a set of periods (MODEL.md "Response curves over periods", "Trying
 /// amounts"): per channel with spend in the set its curve, change and next unit's return, the
 /// total change summed draw by draw, and the present and tried spend of those channels.
@@ -53,6 +66,24 @@ fn period_set(
     guard m.is_finite() && m >= 0.0 else { raise Multiplier(value=m) }
   }
   inside
+}
+
+///|
+/// The channels with spend in the set `inside`, each with that spend and the end of the spend seen.
+fn Funnel::paid(
+  self : Funnel,
+  spend : Array[FixedArray[Double]],
+  inside : FixedArray[Bool],
+) -> Array[(Int32, Double, Double)] raise {
+  let outcome = self.sources[0]
+  check_series(spend, self.n_channels(), outcome.n_times)
+  let found = []
+  for i in 0..<self.n_channels() {
+    if period_channel(outcome, spend, inside, i) is Some((spent, boundary)) {
+      found.push((i, spent, boundary))
+    }
+  }
+  found
 }
 
 ///|
@@ -214,8 +245,8 @@ fn period_draw(
 }
 
 ///|
-/// Channel `i`'s curve over the set `inside` and its next unit's return at each of `multipliers`,
-/// each multiplier by draw, over all its ways to the KPI.
+/// Channel `i`'s curve over the set `inside` and its slope at each of `multipliers` as a return on
+/// `spent`, each multiplier by draw, over all its ways to the KPI.
 fn Funnel::over_set(
   self : Funnel,
   read : Array[FunnelDraw],
@@ -254,15 +285,12 @@ pub fn period_curves(
   mediators~ : Array[Mediator] = [],
 ) -> Array[PeriodCurve] raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let outcome = funnel.sources[0]
-  let inside = period_set(outcome.n_times, periods, multipliers)
-  check_series(spend, funnel.n_channels(), outcome.n_times)
+  let inside = period_set(funnel.sources[0].n_times, periods, multipliers)
+  let paid = funnel.paid(spend, inside)
   let read = funnel.read()
   let out = []
-  for i in 0..<funnel.n_channels() {
-    guard period_channel(outcome, spend, inside, i) is Some((spent, boundary)) else {
-      continue
-    }
+  for channel in paid {
+    let (i, spent, boundary) = channel
     let (curves, marginals) = funnel.over_set(
       read, i, inside, spent, multipliers,
     )
@@ -271,6 +299,72 @@ pub fn period_curves(
       spend: spent,
       boundary,
       curve: curves.map(summarize),
+      marginal: marginals.map(summarize),
+    })
+  }
+  out
+}
+
+///|
+/// The `PeriodTotals` of each of `sets` of periods, each by itself, summed draw by draw (MODEL.md
+/// "Response curves over periods", "Totals"). Raises as `period_curves`.
+pub fn period_totals(
+  draws : Array[FixedArray[Double]],
+  model : @model.Model,
+  spend : Array[FixedArray[Double]],
+  sets : Array[Array[Int32]],
+  multipliers : FixedArray[Double],
+  mediators~ : Array[Mediator] = [],
+) -> Array[PeriodTotals] raise {
+  let funnel = Funnel::new(draws, model, mediators)
+  let { n_times, spec, .. } = funnel.sources[0]
+  let paid_in = sets.map(periods => {
+    let inside = period_set(n_times, periods, multipliers)
+    (inside, funnel.paid(spend, inside))
+  })
+  let read = funnel.read()
+  let out = []
+  for set in paid_in {
+    let (inside, paid) = set
+    let mut spent = 0.0
+    let mut boundary = if paid.is_empty() {
+      @double.not_a_number
+    } else {
+      @double.infinity
+    }
+    for channel in paid {
+      spent += channel.1
+      if channel.2 < boundary {
+        boundary = channel.2
+      }
+    }
+    let start = if paid.is_empty() { @double.not_a_number } else { 0.0 }
+    let none = _ => FixedArray::make(read.length(), start)
+    let totals = Array::makei(multipliers.length(), none)
+    let marginals = Array::makei(multipliers.length(), none)
+    for channel in paid {
+      let (curves, slopes) = funnel.over_set(
+        read,
+        channel.0,
+        inside,
+        spent,
+        multipliers,
+      )
+      for j in 0..<multipliers.length() {
+        for d in 0..<read.length() {
+          totals[j][d] += curves[j][d]
+          marginals[j][d] += slopes[j][d]
+        }
+      }
+    }
+    out.push({
+      channels: paid.map(channel => channel.0),
+      spend: spent,
+      boundary,
+      total: totals.map(summarize),
+      roas: totals.mapi((j, total) => {
+        summarize(returns(total, spec.kpi_value, multipliers[j] * spent))
+      }),
       marginal: marginals.map(summarize),
     })
   }
@@ -290,23 +384,20 @@ pub fn period_trial(
   mediators~ : Array[Mediator] = [],
 ) -> PeriodTrial raise {
   let funnel = Funnel::new(draws, model, mediators)
-  let outcome = funnel.sources[0]
   let c = funnel.n_channels()
   guard multipliers.length() == c else {
     raise MultiplierCount(expected=c, got=multipliers.length())
   }
-  let inside = period_set(outcome.n_times, periods, multipliers)
-  check_series(spend, c, outcome.n_times)
+  let inside = period_set(funnel.sources[0].n_times, periods, multipliers)
+  let paid = funnel.paid(spend, inside)
   let n = draws.length()
   let read = funnel.read()
   let totals = FixedArray::make(n, 0.0)
   let mut present = 0.0
   let mut tried = 0.0
   let channels = []
-  for i in 0..<c {
-    guard period_channel(outcome, spend, inside, i) is Some((spent, boundary)) else {
-      continue
-    }
+  for channel in paid {
+    let (i, spent, boundary) = channel
     let m = multipliers[i]
     present += spent
     tried += m * spent
