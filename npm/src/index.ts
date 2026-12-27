@@ -4,6 +4,7 @@ import { CancelledError, WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
+import { lowest } from "./layers.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, type SpanFound } from "./model.ts";
 import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
@@ -45,6 +46,7 @@ import type {
   Span,
   SpanResults,
   PeriodCurve,
+  PeriodTotals,
   PeriodTrial,
   RoiPriorReading,
   Run,
@@ -405,6 +407,22 @@ export class Engine {
     });
     const labels = labelsOf(run);
     return found.map((c) => ({ ...c, label: labels[c.channel] }));
+  }
+
+  /**
+   * What the channels of `model` with spend in each of `sets` of periods bring together at each of
+   * `multipliers` of that spend, added draw by draw, with the lowest of their labels in `run`
+   * (MODEL.md "Response curves over periods", "Totals"). Each set stands by itself.
+   */
+  async periodTotals(model: AnyModel, run: RunDraws & Pick<Run, "results">, sets: number[][], multipliers: number[]): Promise<PeriodTotals[]> {
+    const found: Omit<PeriodTotals, "label">[] = await this.#call("periodTotals", {
+      model: plain(model),
+      ...drawsOf(run),
+      sets: sets.map((periods) => [...periods]),
+      multipliers: [...multipliers],
+    });
+    const labels = labelsOf(run);
+    return found.map((f) => ({ ...f, label: lowest(f.channels.map((c) => labels[c])) }));
   }
 
   /**

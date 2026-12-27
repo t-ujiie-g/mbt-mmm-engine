@@ -164,6 +164,12 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     periodSet("periodCurves", m.periods, m.multipliers, periodsOf(m.model));
     return [engine.periodCurves(e, m.periods, m.multipliers), []];
   },
+  periodTotals(e, m) {
+    pooled(e, m.model, m);
+    if (!Array.isArray(m.sets)) throw new TypeError("periodTotals: the sets are not a list");
+    for (const periods of m.sets) periodSet("periodTotals", periods, m.multipliers, periodsOf(m.model));
+    return [engine.periodTotals(e, m.sets, m.multipliers), []];
+  },
   periodTrial(e, m) {
     pooled(e, m.model, m);
     periodSet("periodTrial", m.periods, m.multipliers, periodsOf(m.model));

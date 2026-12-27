@@ -287,6 +287,36 @@ def period_curves(draws: np.ndarray, data: ModelData, spend, periods, multiplier
     return out
 
 
+def period_totals(draws: np.ndarray, data: ModelData, spend, sets, multipliers, at_draw=None) -> list[dict]:
+    """What the channels with spend in each of `sets` of periods bring together at one multiplier, as
+    MODEL.md "Response curves over periods", "Totals" reports it; `at_draw` as period_curves() takes it."""
+    at_draw = at_draw or (lambda d, *rest: _period_draw(draws[d], data, *rest))
+    draws = np.asarray(draws, dtype=np.float64)
+    out = []
+    for periods in sets:
+        spend_all, inside, ms = _period_set(data, spend, periods, multipliers)
+        paid = [(i, *found) for i in range(data.n_channels) if (found := _period_channel(data, spend_all, inside, i))]
+        spent = sum_from_first([s for _, s, _ in paid])
+        total, marginal = np.full((2, len(draws), len(ms)), 0.0 if paid else math.nan)
+        for d in range(len(draws)):
+            for i, _, _ in paid:
+                curve, slope = at_draw(d, i, inside, spent, ms)
+                total[d] += curve
+                marginal[d] += slope
+        amounts = np.array([m * spent if m * spent > 0.0 else math.nan for m in ms])
+        out.append(
+            {
+                "channels": [i for i, _, _ in paid],
+                "spend": spent,
+                "boundary": min((b for _, _, b in paid), default=math.nan),
+                "total": summarize(total),
+                "roas": summarize(total * data.kpi_value / amounts),
+                "marginal": summarize(marginal),
+            }
+        )
+    return out
+
+
 def period_trial(draws: np.ndarray, data: ModelData, spend, periods, multipliers, at_draw=None) -> dict:
     """New amounts tried over the set of periods `periods`, one multiplier per channel of the
     model, reported as MODEL.md "Response curves over periods", "Trying amounts" says; `at_draw` as

@@ -45,6 +45,7 @@ test "label: what makes a channel low, medium or high" {
     KpiLikeControl,
     KpiLikeMediator,
     NegativeOwn,
+    DailyCarryover,
   ])
   for flag in lowering {
     assert_eq(label(Medium, [Collinear, flag]), Low)
@@ -77,6 +78,7 @@ fn every_flag() -> Array[@reliability.Flag] {
     NoGeoVariation,
     KpiLikeMediator,
     NegativeOwn,
+    DailyCarryover,
   ]
 }
 
@@ -88,7 +90,7 @@ test "every flag and level has the name MODEL.md gives it" {
     "prior_dominated", "wide_interval", "moderate_interval", "not_converged", "divergent_transitions",
     "many_divergent_transitions", "seasonal_overlap", "season_unchecked", "small_effect",
     "demand_harvesting", "reported_kpi", "negative_baseline", "trades_off", "kpi_like_control",
-    "no_geo_variation", "kpi_like_mediator", "negative_own",
+    "no_geo_variation", "kpi_like_mediator", "negative_own", "daily_carryover",
   ])
   let levels : Array[@reliability.Level] = [High, Medium, Low]
   assert_eq(levels.map(level => level.name()), ["high", "medium", "low"])
@@ -122,4 +124,12 @@ test "effect_flags: small_effect below a median share of 0.02, none from NaN" {
   assert_eq(@reliability.effect_flags(0.5), [])
   assert_eq(@reliability.effect_flags(@double.not_a_number), [])
   assert_eq(@reliability.label(High, @reliability.effect_flags(0.01)), Low)
+}
+
+///|
+test "daily_flags: a baseline with weekday columns makes every label low" {
+  assert_eq(@reliability.daily_flags(@transform.NO_WEEKDAY), [])
+  for weekday in [0, 6] {
+    assert_eq(@reliability.daily_flags(weekday), [DailyCarryover])
+  }
 }

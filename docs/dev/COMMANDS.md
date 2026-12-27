@@ -73,7 +73,7 @@ With one or more of these options, `make_fixtures.py` writes only what they name
 | `--funnel` | the datasets of a full funnel, `funnel.json`, `funnel_results.json` and `funnel_labels.json` |
 | `--history` | `history.json` |
 | `--recorded` | `recorded.json` and `funnel_gaps.csv`; with `--posterior`, `posterior_recorded.json` |
-| `--season`, `--daily`, `--group`, `--spans`, `--period-curves`, `--next-move`, `--controls` | the golden of that name |
+| `--season`, `--daily`, `--group`, `--spans`, `--period-curves`, `--period-totals`, `--next-move`, `--controls` | the golden of that name |
 | `--event` | `event.json` and the daily trial `event_base_large_0.json` |
 | `--text`, `--prepare`, `--prepare-geo` | `text.json`, `prepare.json`, `prepare_geo.json` |
 | `--timed` | the timing-only dataset `weekly_10ch_mixed` and its description |
@@ -118,6 +118,7 @@ A golden compares the engine with the reference. All are under `bench/golden/`, 
 | `forecast.json` | `post` | the median each channel is scaled by; `forecast` over 13 weeks with the controls at their mean, and planned with a noise seed | medians within 1e-15; controls assumed identical; baseline columns within 1e-12; summaries within 1e-10 |
 | `spans.json` | `post` | `spans` over a quarter, a burst of 4 weeks, the last 56 weeks and the whole data | KPI and spend within 1e-12; summaries within 1e-10 |
 | `period_curves.json` | `post` | `period_curves` over four sets of periods and `period_trial` over two | channels identical; spend and the end of the spend seen within 1e-12; summaries within 1e-10 |
+| `period_totals.json` | `post` | `period_totals` over three sets of periods, of two national datasets, one of geos and a full funnel | channels identical; spend and the end of the spend seen within 1e-12; summaries within 1e-10 |
 | `fit.json` | `post` | the fitted KPI and its metrics; the holdout's length, expected KPI and metrics | holdout length and periods left out of MAPE identical; fitted series and metrics within 1e-10 |
 | `geo_results.json` | `post`, `reliability` | for the two geo models, every result above for the country, the correlation of each control with the KPI, and the flags and points per effect of each channel | steps, channels, controls assumed and lengths identical; KPI, spend, the end of the spend seen, budgets and baseline columns within 1e-12; summaries, fitted series and metrics within 1e-10; correlations within 1e-12; flags and levels identical, points per effect within 1e-9 |
 | `funnel_results.json` | `post` | every result above of the total effect of a full funnel, with and without media before the KPI, and the next move | steps of the reallocation identical; KPI, spend and budget within 1e-12; the rest within 1e-10, the next move within 1e-9 |

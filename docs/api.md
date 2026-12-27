@@ -67,6 +67,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | `holdout(model)` | the model without the last tenth of the periods, or null | [Models](model.md#comparing-models) |
 | `holdoutFit(model, holdout, run)` | how well a run of it predicts that tenth | [Models](model.md#comparing-models) |
 | `periodCurves(model, run, periods, multipliers)` | the response curve of each channel over a set of periods | [Planning](planning.md#trying-amounts) |
+| `periodTotals(model, run, sets, multipliers)` | what the channels bring together over each of several sets of periods | [Planning](planning.md#the-return-of-a-month) |
 | `periodTrial(model, run, periods, multipliers)` | what new amounts in those periods change | [Planning](planning.md#trying-amounts) |
 | `reallocate(model, run, options?)` | the split of a budget that brings the most | [Planning](planning.md#splitting-a-budget) |
 | `defaultReallocation()` | how far it lets a channel move by default, and its steps | |
@@ -144,5 +145,5 @@ A model made by `modelOf` meets the codes `data`, `channel` and `input` only onc
 | A run | `SampleOptions`, `SamplerSettings`, `Sampling`, `Progress`, `Run`, `RunDraws`, `Chain`, `MediatorRun`, `QuickResults`, `QuickChannel` |
 | Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `Fit`, `FitMetrics`, `Holdout` |
 | A report | `ReportInput`, `Report`, `Estimate`, `ReportChannel`, `ReportOwn`, `ReportPart` |
-| Planning | `PeriodCurve`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
+| Planning | `PeriodCurve`, `PeriodTotals`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
 | Refusals | `EngineErrorCode`, `CsvErrorKind`, `CsvErrorDetail`, `PrepareErrorKind`, `PrepareErrorDetail` |

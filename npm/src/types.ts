@@ -484,7 +484,8 @@ export type Flag =
   | "kpi_like_control"
   | "no_geo_variation"
   | "kpi_like_mediator"
-  | "negative_own";
+  | "negative_own"
+  | "daily_carryover";
 
 /** The flags set when the data is prepared (MODEL.md "Reliability labels"). */
 export type InputFlag = "reported_outcome" | "no_search_volume" | "demand_harvesting" | "reported_kpi";
@@ -756,6 +757,24 @@ export interface PeriodCurve {
   marginal: Summary[];
   /** The channel's label in the run, inside and outside the spend seen alike (MODEL.md "Reliability labels"). */
   label: Level;
+}
+
+/** What the channels bring together over a set of periods (MODEL.md "Response curves over periods", "Totals"). */
+export interface PeriodTotals {
+  /** The indices in the model of the channels with spend in the set. */
+  channels: number[];
+  /** Their spend in the set together. */
+  spend: number;
+  /** The smallest `boundary` of those channels; NaN without a channel. */
+  boundary: number;
+  /** Per multiplier, what they bring together over the same at 0; NaN without a channel. */
+  total: Summary[];
+  /** Per multiplier, `total` in the KPI's value per unit of the spend tried; NaN at 0. */
+  roas: Summary[];
+  /** Per multiplier, the return on the next unit spent in the same proportions. */
+  marginal: Summary[];
+  /** The lowest label of those channels in the run; null without a channel. */
+  label: Level | null;
 }
 
 /** New amounts tried over a set of periods (MODEL.md "Response curves over periods", "Trying amounts"). */

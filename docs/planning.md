@@ -15,7 +15,7 @@ What a run says about spend that has not happened. Everything here reads the dra
 What if a channel had spent more, or less, in some of the periods of the data? `periodTrial` takes one multiplier per channel, and `periodCurves` gives whole curves.
 
 ```ts
-import { type AnyModel, Engine, type EventEvaluation, type Forecast, type Model, modelOf, nextMoveLabel, type Reallocation, type Run, type SampleOptions } from "mbt-mmm";
+import { type AnyModel, Engine, type EventEvaluation, type Forecast, type Model, modelOf, monthSpans, nextMoveLabel, type PreparedTable, type Reallocation, type Run, type SampleOptions } from "mbt-mmm";
 import { sourcesOf } from "./data.ts";
 
 export async function moreSearch(engine: Engine, model: AnyModel, run: Run, periods: number[]) {
@@ -30,6 +30,24 @@ export async function moreSearch(engine: Engine, model: AnyModel, run: Run, peri
 - `change` is against what was spent, and `total` that of all channels together.
 - `boundary` is the multiplier up to which the data has seen such spend. Past it, draw a curve dotted and say so.
 - A channel without spend is not among the results, so find a channel by its `channel`, not by its place.
+
+## The return of a month
+
+What did all the advertising of a month return, and what would 20% more of it have returned? `periodTotals` takes several sets of periods at once and multiplies the spend of every channel in a set by the same number.
+
+```ts
+export async function returns(engine: Engine, table: PreparedTable, model: AnyModel, run: Run) {
+  const months = monthSpans(table);
+  const sets = months.map(({ first, periods }) => Array.from({ length: periods }, (_, k) => first + k));
+  const totals = await engine.periodTotals(model, run, sets, [1, 1.2]);
+  return totals.map(({ spend, total, roas, marginal, label }, i) => ({ month: months[i].name, spend, brought: total[0], more: total[1], roas: roas[0], next: marginal[0], label }));
+}
+```
+
+- `total`, `roas` and `marginal` have one summary per multiplier. **Do not add the intervals of the channels to get that of the total**: it is narrower, and this one is right.
+- `roas` is what the spend returned, and `marginal` what the next unit of it would, spread over the channels as the spend is.
+- `label` is the lowest label of the channels in the set.
+- Each set stands by itself: in each, only its own spend changes. A set without spend has `spend` 0, `label` null and NaN for the rest.
 
 ## Splitting a budget
 

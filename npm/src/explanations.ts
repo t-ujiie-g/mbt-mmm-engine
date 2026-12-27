@@ -24,4 +24,5 @@ export const FLAG_EXPLANATIONS: Record<Flag, string> = {
   no_geo_variation: "The regions all move alike for this channel, or it is national, so they add nothing to tell its effect apart.",
   kpi_like_mediator: "A mediator is mostly the KPI again.",
   negative_own: "The channels together are given more of a mediator than there is.",
+  daily_carryover: "A model of days follows an effect for about a week only, so a longer one is understated: read the channels from weekly data.",
 };

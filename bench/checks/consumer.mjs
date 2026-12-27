@@ -121,6 +121,7 @@ const found = {
   months: await results.monthly(engine, table, model, run),
   csv: results.table(run.results),
   more: await planning.moreSearch(engine, model, run, [0, 1, 2, 3]),
+  returns: await planning.returns(engine, table, model, run),
   split: await planning.split(engine, model, run),
   forecast: await planning.sameAgain(engine, model, run, 13),
   moves: await planning.testOnSearch(engine, model, run),
@@ -161,6 +162,7 @@ function guides() {
   assert.deepEqual(found.counted.map((mu) => mu !== null), [true, true, true, false]);
   assert.deepEqual([found.done, found.layers.groups.length, found.layers.media.length, found.sentences.length], [1, 2, 4, 4]);
   assert.ok(found.errors.held > 0 && found.months.length === 36 && found.forecast.predicted.length === 13);
+  assert.ok(found.returns.length === 36 && found.returns.every((m) => m.spend > 0 && m.more.mean > m.brought.mean && m.label !== null));
   assert.ok(found.split.channels.every((c) => c.name !== "video" || c.spendAfter <= c.spendBefore * 1.0001));
   assert.deepEqual([found.moves.length, found.sale.event.days, found.sale.checks.length], [2, 7, 2]);
   const { table, report, holdout } = found.gaps;

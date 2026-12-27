@@ -197,6 +197,13 @@ try {
     assert.equal(c.label, got.results.channels[c.channel].reliability.label);
   }
   assert.equal(got.periodCurves.whole.length, got.results.channels.length);
+  // Together over the same months they bring the sum of their curves, under the lowest of their labels.
+  const [together] = got.periodCurves.totals;
+  const summed = got.periodCurves.busy.reduce((a, c) => a + c.curve[2].mean, 0);
+  assert.equal(got.periodCurves.totals.length, 2);
+  assert.ok(Math.abs(together.total[2].mean - summed) <= 1e-9 * summed);
+  assert.ok(Number.isNaN(together.roas[0].mean) && together.roas[1].mean > together.roas[2].mean);
+  assert.equal(together.label, ["low", "medium", "high"].find((l) => got.periodCurves.busy.some((c) => c.label === l)));
   // Amounts tried over the same months: nothing changes at the present spend; the first channel at
   // twice its spend changes as its curve says, and the totals add up the channels.
   for (const c of got.periodCurves.same.channels) assert.equal(c.change.q50, 0);

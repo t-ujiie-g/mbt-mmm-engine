@@ -145,7 +145,7 @@ The declarations document the calls and their fields, and an editor shows them.
 | --- | --- |
 | `reallocate` | the split of a budget that gives the most sales |
 | `forecast` | sales over the coming periods of a plan |
-| `spans`, `periodCurves`, `periodTrial` | results, curves and trials over any periods |
+| `spans`, `periodCurves`, `periodTotals`, `periodTrial` | results, curves, totals and trials over any periods |
 | `fit`, `holdout`, `holdoutFit` | how well the model fits and predicts |
 | `nextMoves` | how much a planned change of spend would narrow each interval (national models) |
 | `evaluateEvent` | what a campaign or an event brought, on daily data (national models) |

@@ -47,6 +47,9 @@ export interface Layered {
 
 const lower = (a: Level, b: Level): Level => LEVELS[Math.max(LEVELS.indexOf(a), LEVELS.indexOf(b))];
 
+/** The lowest of `labels`, null for none. */
+export const lowest = (labels: Level[]): Level | null => (labels.length > 0 ? labels.reduce(lower) : null);
+
 /**
  * The label of a channel's next move (MODEL.md "Next move"): its own label, or its label across
  * the layers when there are layers, lowered to the highest the next move allows.

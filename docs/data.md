@@ -168,7 +168,7 @@ A value that `groups` does not name is a channel of its own. The sources go into
 
 | Field | What it says |
 | --- | --- |
-| `period`, `starts` | the periods: the coarsest granularity among the sources, never finer than a week unless `daily` is set |
+| `period`, `starts` | the periods: the coarsest granularity among the sources, never finer than a week unless `daily` is set, which is for [events](planning.md#the-evaluation-of-an-event): it makes every channel's label `low` ([`daily_carryover`](results.md#on-the-data)) |
 | `gaps`, `recorded` | the dates without the KPI, and per period whether it has one |
 | `droppedDays` | days of a source outside the periods that every source covers |
 | `leftOut` | channels without any activity in those periods; they are not in the table |

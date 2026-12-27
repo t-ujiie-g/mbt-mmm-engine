@@ -213,11 +213,16 @@ fn is_whole(v : Double) -> Bool {
 }
 
 ///|
-/// The first `count` values as whole numbers that an `Int32` holds; None when
-/// one is not.
-fn whole_ints(values : FixedArray[Double], count : Int32) -> Array[Int32]? {
+/// The `count` values from `values[from]` as whole numbers that an `Int32` holds; None when one is
+/// not or there are fewer.
+fn whole_ints(
+  values : FixedArray[Double],
+  from : Int32,
+  count : Int32,
+) -> Array[Int32]? {
+  guard count >= 0 && count <= values.length() - from else { return None }
   let out = []
-  for j in 0..<count {
+  for j in from..<(from + count) {
     guard is_whole(values[j]) else { return None }
     out.push(values[j].to_int())
   }

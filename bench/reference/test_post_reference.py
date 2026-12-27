@@ -622,6 +622,45 @@ class PeriodCurves(unittest.TestCase):
         with self.assertRaises(ValueError):
             post.period_trial(self.draws, self.data, self.d["spend"], periods, [-1.0] * c)
 
+    def test_the_totals_are_the_sums_of_the_curves_draw_by_draw(self):
+        periods, ms = [10, 11, 12, 13, 60, 61], [0.0, 0.5, 1.0, 3.0]
+        value = self.data.kpi_value
+        spend = np.asarray(self.d["spend"], dtype=np.float64)
+        for draws in (self.draws[:1], self.draws):
+            (got,) = post.period_totals(draws, self.data, spend, [periods], ms)
+            curves = post.period_curves(draws, self.data, spend, periods, ms)
+            self.assertEqual(got["channels"], [c["channel"] for c in curves])
+            self.assertAlmostEqual(got["spend"], sum(c["spend"] for c in curves), delta=1e-9 * got["spend"])
+            self.assertEqual(got["boundary"], min(c["boundary"] for c in curves))
+            np.testing.assert_allclose(got["total"]["mean"], sum(c["curve"]["mean"] for c in curves), rtol=1e-12)
+            np.testing.assert_allclose(got["marginal"]["mean"] * got["spend"], sum(c["marginal"]["mean"] * c["spend"] for c in curves), rtol=1e-12)
+            for key in ("mean", "q05", "q50", "q95"):
+                self.assertTrue(math.isnan(got["roas"][key][0]))
+                np.testing.assert_allclose(got["roas"][key][1:] * np.array(ms[1:]) * got["spend"] / value, got["total"][key][1:], rtol=1e-12)
+        # The interval of the total is narrower than the channels' intervals added.
+        width = lambda s: s["q95"] - s["q05"]  # noqa: E731
+        self.assertLess(width(got["total"])[2], sum(width(c["curve"])[2] for c in curves))
+
+    def test_the_totals_of_one_channel_are_its_curve_and_sets_stand_alone(self):
+        spend = np.asarray(self.d["spend"], dtype=np.float64).copy()
+        spend[20:24, 1:] = 0.0
+        spend[30:34] = 0.0
+        one, none, whole = post.period_totals(self.draws, self.data, spend, [range(20, 24), range(30, 34), range(156)], self.ms)
+        (curve,) = post.period_curves(self.draws, self.data, spend, range(20, 24), self.ms)
+        self.assertEqual((one["channels"], one["spend"], one["boundary"]), ([0], curve["spend"], curve["boundary"]))
+        for key in ("mean", "q05", "q50", "q95"):
+            np.testing.assert_array_equal(one["total"][key], curve["curve"][key])
+            np.testing.assert_array_equal(one["marginal"][key], curve["marginal"][key])
+            for name in ("total", "roas", "marginal"):
+                self.assertTrue(np.isnan(none[name][key]).all())
+        self.assertEqual((none["channels"], none["spend"]), ([], 0.0))
+        self.assertTrue(math.isnan(none["boundary"]))
+        (alone,) = post.period_totals(self.draws, self.data, spend, [range(156)], self.ms)
+        np.testing.assert_array_equal(whole["total"]["q50"], alone["total"]["q50"])
+        for sets, ms in (([[1], []], [1.0]), ([[self.data.n_times]], [1.0]), ([[1]], [-1.0]), ([[1]], [math.nan])):
+            with self.assertRaises(ValueError):
+                post.period_totals(self.draws, self.data, spend, sets, ms)
+
     def test_the_period_curves_golden(self):
         g = golden("period_curves.json")
         for make in (synthetic.weekly_3ch, synthetic.weekly_mixed):

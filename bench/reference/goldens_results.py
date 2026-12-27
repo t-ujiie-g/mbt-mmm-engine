@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 
+import funnel_reference as funnel
+import geo_post_reference as geo_post
 import model_reference as model
 import post_reference as post
 import reliability_reference as reliability
-from dataset_models import head, model_data
+import synthetic_funnel
+from dataset_models import geo_model_data, head, model_data
 from goldens_common import FORECAST_NOISE_SEED, FORECAST_SCALE, FORECAST_SEED, MULTIPLIERS, POINT_SEED, draws_near_start, nan_to_none, random_theta
 
 
@@ -145,6 +148,33 @@ def period_curves_golden(datasets: list[dict]) -> dict:
             trials.append({"name": name, "periods": chosen, "multipliers": multipliers, **post.period_trial(draws, data, dataset["spend"], chosen, multipliers)})
         out[dataset["name"]] = nan_to_none({"config": dataset["config"], "multipliers": list(PERIOD_MULTIPLIERS), "draws": draws.tolist(), "sets": sets, "trials": trials})
     return out
+
+
+# Totals over sets of periods (MODEL.md "Response curves over periods", "Totals"), on a national
+# dataset, one with every kind of channel, one of geos and a full funnel.
+PERIOD_TOTALS_SEED = 41
+PERIOD_TOTALS_DRAWS = 5
+PERIOD_TOTALS_SETS = [list(range(94)), [60, 61, 62, 63], [3, 4, 5, 40, 41]]
+PERIOD_TOTALS_MULTIPLIERS = [0.0, 0.5, 1.0, 1.5, 3.0]
+
+
+def period_totals_golden(nationals: list[dict], geo_dataset: dict, funnel_dataset: dict) -> dict:
+    """period_totals() over PERIOD_TOTALS_SETS, `draws` a list of the draws of each model."""
+    asked = (PERIOD_TOTALS_SETS, PERIOD_TOTALS_MULTIPLIERS)
+    rng = np.random.default_rng(PERIOD_TOTALS_SEED)
+    country = lambda spend: np.column_stack([geo_post.national_series(x) for x in spend])  # noqa: E731
+    out = {}
+    for dataset in (*nationals, geo_dataset):
+        of_geos = dataset is geo_dataset
+        data = geo_model_data(dataset) if of_geos else model_data(dataset)
+        spend = country(dataset["spend"]) if of_geos else dataset["spend"]
+        draws = draws_near_start(rng, data, PERIOD_TOTALS_DRAWS)
+        out[dataset["name"]] = {"draws": [draws], "moved_by": [], "totals": post.period_totals(draws, data, spend, *asked)}
+    models = synthetic_funnel.funnel_models(funnel_dataset)
+    draws, *of_mediators = [draws_near_start(rng, data, PERIOD_TOTALS_DRAWS) for data in (models.outcome, *(m.data for m in models.mediators))]
+    totals = funnel.period_totals(draws, of_mediators, models, country(funnel_dataset["spend"]), *asked)
+    out[funnel_dataset["name"]] = {"draws": [draws, *of_mediators], "moved_by": [m.moved_by for m in models.mediators], "totals": totals}
+    return nan_to_none({"sets": PERIOD_TOTALS_SETS, "multipliers": PERIOD_TOTALS_MULTIPLIERS, "datasets": out})
 
 
 # forecast.json: points standing in for draws, the length of the plan, and its cases: the last

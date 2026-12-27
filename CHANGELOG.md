@@ -9,11 +9,13 @@ The same data, settings and seed give the same draws as 0.2.0.
 Changes that may need a change of yours:
 
 - A blank or missing KPI for 14 days in a row or more is a gap in the record, where `prepare` refused it with `missing_kpi`. `PreparedTable.kpi` is NaN there: show `gaps`, and skip those periods in a chart or a sum.
-- In TypeScript, `PreparedTable` and the `data` and `periods` of `Report` have new required fields. In the MoonBit module, `holdout_length` takes which periods have a record in place of their number.
+- A model of days (`daily`) makes every channel `low`, with the new flag `daily_carryover`: effects are followed for 8 days only, and labels that said `high` were mostly wrong. The label of `evaluateEvent` does not change.
+- In TypeScript, `Flag` has a new value, which a complete record of the flags needs too; `PreparedTable` and the `data` and `periods` of `Report` have new required fields. In the MoonBit module, `holdout_length` takes which periods have a record in place of their number.
 
 New:
 
 - `Model.recorded` says in which periods the KPI has a record. The model learns from those alone, and the advertising of the others still counts. `modelOf` sets it from the table's `recorded`.
+- `Engine.periodTotals` gives what the channels bring together over each of several sets of periods, with its return and that of the next unit (`period_totals` in the MoonBit module).
 - `controlCorrelations`, `calendarShares`, `seasonOverlaps` and `recurringPeaks` take `recorded`, and read a KPI that is NaN or null as one without a record.
 - `toReport` gives `data.gaps`, and `recorded` in each period.
 - `LIMITS.minGapDays`, and in the MoonBit module `recorded` of the functions that build a model and of the checks of the data, and `MIN_GAP_DAYS`.
