@@ -56,19 +56,19 @@ fn MissingRun::end(self : MissingRun) -> Int32 {
 /// The first and last day of each gap in the record of the KPI, given as a source per geo: the days
 /// that every one of them lacks, `MIN_GAP_DAYS` or more in a row.
 fn kpi_gaps(kpis : Array[Source]) -> Array[(Int32, Int32)] {
+  let long = (run : (Int32, Int32)) => run.1 - run.0 >= MIN_GAP_DAYS
+  // Only the long runs of each, so that many short ones cost no time.
   let runs_of = (kpi : Source) => {
     let (days, values) = sorted_rows(kpi)
-    missing_runs(days, values, kpi.granularity).map(run => {
-      (run.first(), run.end())
-    })
+    missing_runs(days, values, kpi.granularity)
+    .map(run => (run.first(), run.end()))
+    .filter(long)
   }
   let mut common = runs_of(kpis[0])
   for kpi in kpis[1:] {
     common = overlaps_of(common, runs_of(kpi))
   }
-  common
-  .filter(run => run.1 - run.0 >= MIN_GAP_DAYS)
-  .map(run => (run.0, run.1 - 1))
+  common.filter(long).map(run => (run.0, run.1 - 1))
 }
 
 ///|
