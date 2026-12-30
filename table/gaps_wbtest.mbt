@@ -27,44 +27,74 @@ test "missing_runs joins blanks and missing dates that touch, up to the last row
 }
 
 ///|
-test "missing_days names the runs shorter than a gap, all of them without gaps" {
+/// The days from 0 to 199 but those of each range, a first day and the day after its last.
+fn kpi_without(lost : Array[(Int32, Int32)]) -> Source {
+  let days = Array::makei(200, i => i).filter(day => {
+    !lost.iter().any(range => range.0 <= day && day < range.1)
+  })
+  daily_kpi(days, [])
+}
+
+///|
+test "missing_days names the days outside the gaps" {
   let days = [0, 13, 14, 29]
   let values : Array[Double?] = [Some(1.0), Some(1.0), Some(1.0), Some(1.0)]
-  // 1 to 12 are 12 days, 15 to 28 are 14.
-  assert_eq(missing_days(days, values, Daily, gaps=true), [1])
-  assert_eq(missing_days(days, values, Daily, gaps=false), [1, 15])
+  // 1 to 12 and 15 to 28 have no row.
+  assert_eq(missing_days(days, values, Daily, []), [1, 15])
+  assert_eq(missing_days(days, values, Daily, [(15, 28)]), [1])
+  assert_eq(missing_days(days, values, Daily, [(15, 27)]), [1, 15])
+  assert_eq(missing_days(days, values, Daily, [(16, 28)]), [1, 15])
 }
 
 ///|
-test "kpi_gaps are cut to the kept periods, and those outside are left out" {
-  let gap_of = (from : Int32, until : Int32) => {
-    let days = Array::makei(200, i => i).filter(day => {
-      day < from || day >= until
-    })
-    daily_kpi(days, [])
+test "a gap is the part that every record lacks, from MIN_GAP_DAYS on" {
+  let gaps = (lost : Array[Array[(Int32, Int32)]]) => {
+    kpi_gaps(lost.map(ranges => kpi_without(ranges)))
   }
-  // Three weeks from day 4 up to day 25.
-  let starts = mondays(3)
-  let gaps = (from : Int32, until : Int32) => {
-    kpi_gaps(gap_of(from, until), starts, Weekly)
-  }
-  assert_eq(gaps(8, 22), [(8, 21)])
-  assert_eq(gaps(1, 15), [(4, 14)])
-  assert_eq(gaps(24, 60), [(24, 24)])
-  assert_eq(gaps(25, 60), [])
-  assert_eq(kpi_gaps(gap_of(1, 20), [25], Weekly), [])
-  assert_eq(kpi_gaps(gap_of(1, 25), [25], Weekly), [])
-  assert_eq(kpi_gaps(gap_of(1, 26), [25], Weekly), [(25, 25)])
-  assert_eq(kpi_gaps(gap_of(1, 26), [], Weekly), [])
+  assert_eq(gaps([[(1, 14), (20, 34)]]), [(20, 33)])
+  assert_eq(gaps([[(10, 30), (50, 64)], [(12, 40), (45, 70)]]), [
+    (12, 29),
+    (50, 63),
+  ])
+  assert_eq(gaps([[(10, 30)], [(17, 40)]]), [])
+  assert_eq(gaps([[(10, 60)], [(10, 25), (26, 60)]]), [(10, 24), (26, 59)])
+  assert_eq(gaps([[(10, 60)], []]), [])
 }
 
 ///|
-test "a period has a record unless one of its days is in a gap" {
-  let starts = mondays(4)
-  let recorded = (gaps : Array[(Int32, Int32)]) => {
-    recorded_periods(gaps, starts, Weekly)
+test "the gaps of a record are cut to the kept periods, and a period has none of their days" {
+  let starts = mondays(12)
+  let end = 4 + 7 * 12
+  let record = (gaps : Array[(Int32, Int32)]) => {
+    let { recorded, gaps, } = Record::new(gaps, starts, Weekly)
+    let lost = []
+    for i, known in recorded {
+      if !known {
+        lost.push(i)
+      }
+    }
+    (lost, gaps)
   }
-  assert_eq(recorded([]), [true, true, true, true])
-  assert_eq(recorded([(10, 24)]), [false, false, false, true])
-  assert_eq(recorded([(11, 25)]), [true, false, false, false])
+  assert_eq(record([]), ([], []))
+  assert_eq(record([(8, 21)]), ([0, 1, 2], [(8, 21)]))
+  assert_eq(record([(11, 24)]), ([1, 2], [(11, 24)]))
+  assert_eq(record([(-20, 4)]), ([0], [(4, 4)]))
+  assert_eq(record([(-20, 3)]), ([], []))
+  assert_eq(record([(end - 1, 200)]), ([11], [(end - 1, end - 1)]))
+  assert_eq(record([(end, 200)]), ([], []))
+}
+
+///|
+test "a record needs MIN_PERIODS periods, and there is none without periods" {
+  let few = (starts : Array[Int32]) => {
+    try {
+      ignore(Record::new([(4, 17)], starts, Weekly))
+      false
+    } catch {
+      PrepareError(kind, ..) => kind is TooFewPeriods
+    }
+  }
+  assert_true(few(mondays(MIN_PERIODS + 1)))
+  assert_false(few(mondays(MIN_PERIODS + 2)))
+  assert_true(few([]))
 }

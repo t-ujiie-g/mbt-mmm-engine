@@ -148,7 +148,8 @@ def build_geo(data: GeoData) -> pm.Model:
             spread = (pop * w * h.sum(axis=1)).sum()
             mean = mean + _effect(v, data, i) * gain_unit[i] * w[:, None] * h / spread
         noise = sigma[:, None] if data.sigma_per_geo else sigma[0]
-        pm.Normal("y", mean, noise, observed=data.y.reshape(g, t))
+        known = data.recorded
+        pm.Normal("y", mean[:, known], noise, observed=data.y.reshape(g, t)[:, known])
     return model
 
 

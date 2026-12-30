@@ -75,6 +75,9 @@ test("a table with a gap in the record tells its model, and a cut model keeps th
   assert.deepEqual(plain(m).recorded, recorded);
   assert.deepEqual(sliceModel(m, 2, 5).recorded, [true, false, true]);
   assert.equal("recorded" in sliceModel(m, 4), false);
+  const ofGeos = { ...gapped, geos: ["north", "south"], population: [1, 2], kpi: [gapped.kpi, gapped.kpi], controls: [], recorded };
+  assert.deepEqual(modelOf(ofGeos as never).recorded, recorded);
+  assert.equal("recorded" in modelOf({ ...ofGeos, recorded: recorded.map(() => true) } as never), false);
 });
 
 test("days since 1970-01-01 read as dates, months and days of the week", () => {

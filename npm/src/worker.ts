@@ -6,7 +6,7 @@ import * as engine from "../../engine_worker/js/engine.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
 import { decode } from "./decode.ts";
 import { funnelModels } from "./funnel.ts";
-import { isFullyRecorded, isGeoModel, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
+import { isGeoModel, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
 import type { AnyModel, Encoding } from "./types.ts";
@@ -245,9 +245,6 @@ function periodSet(name: string, periods: unknown, multipliers: unknown, T: numb
 function funnelOf(e: Exports, model: AnyModel) {
   if (isGeoModel(model) && !(Array.isArray(model.population) && model.population.every((p) => typeof p === "number"))) {
     throw new TypeError("a geo model has the population of each geo");
-  }
-  if (isGeoModel(model) && !isFullyRecorded(model)) {
-    throw new RangeError("mbt-mmm: a model of geos has a KPI in every period: prepare the files summed to the country (`country`)");
   }
   return funnelModels(e, model);
 }

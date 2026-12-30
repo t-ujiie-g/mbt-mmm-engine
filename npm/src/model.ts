@@ -44,9 +44,10 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
     periodsPerYear: table.periodsPerYear,
     kpiValue: options.kpiValue,
     ...(table.period === "day" && table.starts.length > 0 ? { firstWeekday: weekdayOf(table.starts[0]) } : {}),
+    // A table stored by an earlier version has no `recorded`.
+    ...(table.recorded?.includes(false) ? { recorded: table.recorded } : {}),
   };
-  // A table stored by an earlier version has no `recorded`.
-  if (!isGeoTable(table)) return (table.recorded?.includes(false) ? { ...model, recorded: table.recorded } : model) as Model;
+  if (!isGeoTable(table)) return model as Model;
   return { ...model, population: table.population, controlsMean: table.controls.map((c) => c.mean) } as GeoModel;
 }
 
@@ -67,7 +68,7 @@ export function sliceModel<M extends AnyModel>(model: M, from: number, to?: numb
     frequencyHistory: history(c.frequencyHistory),
   });
   const mediator = (m: GeoModelMediator) => ({ ...m, series: slice(m.series), history: history(m.history), movedBy: [...m.movedBy], movers: m.movers?.map(channel) });
-  const { recorded, ...rest } = model as Model;
+  const { recorded, ...rest } = model;
   const kept = recorded && Array.from(recorded).slice(from, to);
   return {
     ...(rest as M),

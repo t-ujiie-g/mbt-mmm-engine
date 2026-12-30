@@ -234,19 +234,29 @@ fn scale_channel(
 }
 
 ///|
+/// The values of the recorded periods in their places among all of them, 0 in the others.
+fn in_place(
+  values : FixedArray[Double],
+  recorded : FixedArray[Bool],
+) -> FixedArray[Double] {
+  let out = FixedArray::make(recorded.length(), 0.0)
+  let mut next = 0
+  for t, known in recorded {
+    if known {
+      out[t] = values[next]
+      next += 1
+    }
+  }
+  out
+}
+
+///|
 /// The national model of inputs that have been checked.
 fn assemble(inputs : ModelInputs, settings : Settings) -> ModelData raise {
   let { recorded, spend, history, base, .. } = inputs
   let kpi = @num.select(inputs.kpi, recorded)
   let (scaled, y_mean, y_std) = scaled_kpi(kpi)
-  let y = FixedArray::make(recorded.length(), 0.0)
-  let mut place = 0
-  for t in 0..<y.length() {
-    if recorded[t] {
-      y[t] = scaled[place]
-      place += 1
-    }
-  }
+  let y = in_place(scaled, recorded)
   let media = []
   let media_median = FixedArray::make(inputs.media.length(), 0.0)
   for i, series in inputs.media {

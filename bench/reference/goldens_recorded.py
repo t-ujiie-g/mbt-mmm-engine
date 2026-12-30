@@ -8,18 +8,22 @@ import numpy as np
 
 import funnel_reference as funnel
 import geo_reference as geo
+import goldens_geo
 import goldens_model
 import goldens_results
 import reliability_reference as reliability
 import synthetic
 import synthetic_funnel
-from dataset_files import csv_file, read_csv
-from dataset_models import model_data, with_gaps
+import synthetic_geo
+from dataset_files import csv_file, read_csv, read_geo_csv
+from dataset_models import geo_model_data, model_data, with_gaps
 from goldens_common import MULTIPLIERS, POINT_SEED, density_points, draws_near_start, nan_to_none
 
 # The weeks without a KPI of the datasets of 156 weeks, each a first week and a number of weeks: the
 # first and the last weeks, and the whole of one of goldens_results.SPANS.
 GAPS = [(0, 6), (57, 10), (120, 3), (150, 6)]
+# The same of a dataset of geos, of 104 weeks and goldens_geo.GEO_SPANS.
+GEO_GAPS = [(0, 5), (28, 16), (99, 2)]
 FUNNEL_SEED = 37
 FUNNEL_DRAWS = 5
 FUNNEL_SPANS = ((0, 13), (58, 6), (0, 156))
@@ -48,6 +52,7 @@ def recorded_golden() -> dict:
         "fit": goldens_results.fit_golden(datasets),
         "inputs": nan_to_none(by_name(inputs)),
         "funnel": funnel_with_gaps(),
+        "geo": geo_with_gaps(),
     }
 
 
@@ -79,6 +84,18 @@ def inputs(dataset: dict) -> dict:
         "peaks_kpi": peaks,
         "peaks": reliability.recurring_peaks(peaks, period, recorded),
     }
+
+
+def geo_with_gaps() -> dict:
+    """The model of geo_small whose sales have GEO_GAPS in every geo, with one `sigma` and with one
+    per geo, and what geo_results.json holds of it."""
+    dataset = with_gaps(read_geo_csv(synthetic_geo.geo_small()), GEO_GAPS)
+    models = []
+    for per_geo in (False, True):
+        data = geo_model_data(dataset, sigma_per_geo=per_geo)
+        thetas = draws_near_start(np.random.default_rng(POINT_SEED), data, 2)
+        models.append({"kpi_mean": data.y_mean, "kpi_std": data.y_std, "kpi_total": data.kpi_total, "points": density_points(thetas, data)})
+    return {"dataset": dataset["name"], "recorded": dataset["recorded"].tolist(), "models": models, "results": goldens_geo.geo_results_golden(dataset)}
 
 
 def funnel_with_gaps() -> dict:

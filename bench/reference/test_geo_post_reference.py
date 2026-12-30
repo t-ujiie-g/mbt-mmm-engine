@@ -388,7 +388,7 @@ class OneGeo(unittest.TestCase):
         i = self.inputs
         data = geo._geo(
             i["kpi"], [3.7], i["spend"], i["base"], i["controls"], i["max_lag"], i["channels"], i["media"], i["frequency"],
-            i["kpi_value"], i["coef_sd"], None, 0.0, False, 0, [False] * len(i["controls"]),
+            i["kpi_value"], i["coef_sd"], None, 0.0, False, 0, [False] * len(i["controls"]), self.national.recorded,
         )
         c, kc = data.n_channels, data.n_controls
         rng = np.random.default_rng(16)

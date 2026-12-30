@@ -39,10 +39,10 @@ fn check_shape(source : Source) -> Unit raise PrepareError {
 ///|
 /// Refuses a source the table cannot use (FORMATS.md "Data preparation"): its shape, overlapping rows,
 /// a negative activity or mediator, and a blank or a missing date in the KPI, a control or a mediator.
-/// With `gaps` the KPI may have gaps in its record.
+/// The days of the KPI in `gaps` are not refused.
 fn check_source(
   source : Source,
-  gaps~ : Bool = false,
+  gaps~ : Array[(Int32, Int32)] = [],
 ) -> Unit raise PrepareError {
   check_shape(source)
   let (days, values) = sorted_rows(source)
@@ -71,7 +71,11 @@ fn check_source(
     days,
     values,
     source.granularity,
-    gaps=gaps && source.role is Kpi,
+    if source.role is Kpi {
+      gaps
+    } else {
+      []
+    },
   )
   if missing.length() > 0 {
     raise refuse(kind, source=source.name, days=missing)

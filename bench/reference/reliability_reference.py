@@ -350,7 +350,7 @@ def geo_data_flags(flags: dict, data: GeoData) -> dict:
     effective = float(pop.sum()) ** 2 / float((pop**2).sum())
     channels = []
     for i, channel in enumerate(flags["channels"]):
-        share = 0.0 if data.national[i] else local_share(data.by_geo(data.media[:, i])[:, data.history :])
+        share = 0.0 if data.national[i] else local_share(data.by_geo(data.media[:, i])[:, data.history :][:, data.recorded])
         points = flags["points_per_effect"] * (1.0 + (effective - 1.0) * share)
         raised = channel["flags"]
         if share >= LOCAL_VARIATION_SHARE:

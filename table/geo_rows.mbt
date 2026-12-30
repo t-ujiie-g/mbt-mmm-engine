@@ -179,16 +179,17 @@ fn GeoSource::check_days(
       Some(0.0)
     }
   })
-  let missing = missing_days(
-    days,
-    values,
-    source.granularity,
-    gaps=gaps && source.role is Kpi,
-  )
+  let gaps = if gaps && source.role is Kpi {
+    kpi_gaps([{ ..source, days, values, }])
+  } else {
+    []
+  }
   let refused = []
   let absent = Array::make(geos.length(), false)
   for at, day in days {
-    guard lacking[at] && missing.binary_search(day) is Ok(_) else { continue }
+    guard lacking[at] && !gaps.iter().any(gap => gap.0 <= day && day <= gap.1) else {
+      continue
+    }
     refused.push(day)
     for geo in members {
       if !by_day[at].iter().any(row => geo_of_row[row] == geo) {

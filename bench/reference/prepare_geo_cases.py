@@ -269,7 +269,20 @@ def country_with_a_gap() -> dict:
     return spec
 
 
+def regions_with_a_gap() -> dict:
+    """The regions without sales in the same two weeks: no rows in one, blanks in the others."""
+    spec = regions()
+    sales = named(spec, "sales")
+    weeks = sorted(set(sales["days"]))[3:5]
+    rows = [i for i, (day, geo) in enumerate(zip(sales["days"], sales["geos"])) if day not in weeks or geo != "北"]
+    for field in ("days", "values", "geos"):
+        sales[field] = [sales[field][i] for i in rows]
+    sales["values"] = [None if day in weeks else value for day, value in zip(sales["days"], sales["values"])]
+    return spec
+
+
 GEO_TABLES = {
+    "regions_with_a_gap": regions_with_a_gap,
     "country_with_a_gap": country_with_a_gap,
     "regions": regions,
     "prefectures_to_areas": prefectures_to_areas,
@@ -418,6 +431,8 @@ def geo_errors() -> dict:
         "a region whose price ends earlier": ("geo_periods_differ", changed(regions, keep_rows("price", lambda day, geo: geo != "南" or day < last))),
         "two weeks missing in the sales of a region": ("missing_kpi", changed(regions, keep_rows("sales", lambda day, geo: geo != "北" or day not in (monday + 21, monday + 28)))),
         "a week a region lacks beside a gap of the country": ("missing_kpi", changed(country_with_a_gap, keep_rows("sales", lambda day, geo: geo != "北" or day != last))),
+        "a week a region lacks beside a gap of all": ("missing_kpi", changed(regions_with_a_gap, keep_rows("sales", lambda day, geo: geo != "北" or day != monday + 35))),
+        "a gap of the regions that leaves too few weeks": ("too_few_periods", changed(regions_with_a_gap, keep_rows("sales", lambda day, geo: day != monday + 35))),
         "a week missing in the sales of a region": ("missing_kpi", changed(regions, keep_rows("sales", lambda day, geo: geo != "北" or day != monday + 21))),
         "a blank in the sales of a region": ("missing_kpi", changed(regions, set_cell("sales", "values", 7, None))),
         "a blank in one shop of a prefecture": ("missing_kpi", changed(prefectures_to_areas, set_cell("sales", "values", 300, None))),

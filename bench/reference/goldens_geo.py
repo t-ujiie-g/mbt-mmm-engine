@@ -132,7 +132,7 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
     """fit_golden() for a geo dataset: the metrics are of the country's series, the holdout the last
     periods of every geo, predicted from the media and controls each geo had in them."""
     kpi = geo_post.national_series(dataset["kpi"])
-    in_sample = post.fitted(draws, data)
+    in_sample, known = post.fitted(draws, data), data.recorded
     h = post.holdout_length(data.recorded)
     n = data.n_times - h
     train = geo_model_data(geo_head(dataset, n))
@@ -147,12 +147,12 @@ def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, dra
     held = geo_post.held_out(train_draws, train, shared, [v[..., :n] for v in controls], later)
     return {
         "fitted": in_sample,
-        "in_sample": post.fit_metrics(kpi, in_sample),
+        "in_sample": post.fit_metrics(kpi[known], in_sample[known]),
         "holdout": {
             "length": h,
             "draws": train_draws,
             "fitted": held,
-            "metrics": post.fit_metrics(kpi[n:], held),
+            "metrics": post.fit_metrics(kpi[n:][known[n:]], held[known[n:]]),
         },
     }
 
@@ -165,14 +165,16 @@ def geo_controls_case(dataset: dict, data: geo.GeoData) -> dict:
     """The correlation of each control of a geo dataset with the KPI, both for the country."""
     mean = [name in GEO_MEAN_CONTROLS for name in dataset["controls"]]
     controls = [geo_post.country_control(x, data.population, m) for x, m in zip(dataset["controls"].values(), mean)]
-    return {"mean": mean, "correlations": reliability.control_correlations(geo_post.national_series(dataset["kpi"]), controls)}
+    known = data.recorded
+    kpi = geo_post.national_series(dataset["kpi"])
+    return {"mean": mean, "correlations": reliability.control_correlations(kpi[known], [x[known] for x in controls])}
 
 
 def geo_data_flags(dataset: dict, data: geo.GeoData) -> dict:
     """reliability.geo_data_flags() of a geo dataset, its flags read on the country's series of the
     data's periods."""
     variable = np.column_stack([geo_post.national_series(x)[-data.n_times :] for x in dataset["media"]])
-    country = reliability.data_flags(variable, data.n_base, geo_post.national_series(dataset["kpi"]), dataset["config"]["period"])
+    country = reliability.data_flags(variable, data.n_base, geo_post.national_series(dataset["kpi"]), dataset["config"]["period"], data.recorded)
     return reliability.geo_data_flags(country, data)
 
 

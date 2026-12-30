@@ -2,6 +2,10 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
+## Unreleased
+
+- A model of geos takes a KPI with gaps, as a national one does, where `prepareGeo` refused them (`missing_kpi`): days that every geo lacks, 14 or more in a row. Days that only some geos lack are still refused. `PreparedGeoTable` has the `recorded` and the `gaps`, its `kpi` is NaN there, and `modelOf` gives the flags to the `GeoModel`.
+
 ## 0.3.1
 
 A fix to the KPI of a span. The same data, settings and seed give the same draws as 0.3.0.

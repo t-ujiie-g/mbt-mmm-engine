@@ -79,6 +79,10 @@ pub fn prepare_geo(
       with_sources(spec.spec, files, means, Some(people), Some(geo))
     })
   })
+  let gaps = kpi_gaps(specs.map(spec => the_kpi(spec.sources)))
+  for g, geo in geos {
+    in_geo(geo, () => check_files(specs[g], files, gaps))
+  }
   let starts = common_starts(geos, specs, period)
   let (table, national_only) = geo_table(
     spec.spec,
@@ -87,6 +91,7 @@ pub fn prepare_geo(
     used,
     starts,
     period,
+    Record::new(gaps, starts, period),
   )
   {
     geos,
@@ -257,8 +262,8 @@ fn has_shared_spend(channel : ChannelSpec, files : Array[GeoSource]) -> Bool {
 }
 
 ///|
-/// The project of one geo: each source of `files` with the rows of the geos put in `target` as one,
-/// checked. With `None` those of every geo, which `prepare` checks.
+/// The project of one geo: each source of `files` with the rows of the geos put in `target` as one;
+/// with `None` those of every geo.
 fn with_sources(
   spec : Spec,
   files : Array[GeoSource],
@@ -268,7 +273,7 @@ fn with_sources(
 ) -> Spec raise PrepareError {
   let sources = spec.sources.map(source => {
     guard find_file(files, source.name) is Some(file) else { return source }
-    let joined = if source.role is Frequency {
+    if source.role is Frequency {
       frequency_rows(spec, files, file, target)
     } else {
       file.join(
@@ -278,12 +283,22 @@ fn with_sources(
         gaps=target is None,
       )
     }
-    if target is Some(_) {
-      check_source(joined)
-    }
-    joined
   })
   { ..spec, sources, }
+}
+
+///|
+/// Checks the sources of `files` in the project of one geo; `gaps` are those of every geo.
+fn check_files(
+  spec : Spec,
+  files : Array[GeoSource],
+  gaps : Array[(Int32, Int32)],
+) -> Unit raise PrepareError {
+  for source in spec.sources {
+    if find_file(files, source.name) is Some(_) {
+      check_source(source, gaps~)
+    }
+  }
 }
 
 ///|

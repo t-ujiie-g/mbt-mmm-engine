@@ -9,6 +9,8 @@ import unittest
 import numpy as np
 
 import dataset_files
+import geo_reference as geo
+import goldens_geo
 import goldens_recorded
 import model_reference as model
 import post_reference as post
@@ -89,8 +91,82 @@ class Density(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "constant"):
             model_data(flat)
         geos = geo_small()
-        with self.assertRaisesRegex(ValueError, "several geos"):
-            geo_model_data({**geos, "recorded": [True] * len(geos["dates"])})
+        for recorded in ([True] * 103, [False] * 104):
+            with self.assertRaisesRegex(ValueError, "recorded"):
+                geo_model_data({**geos, "recorded": recorded})
+        with self.assertRaises(ValueError):
+            geo_model_data({**gapped_geos(), "recorded": None})
+
+
+def gapped_geos() -> dict:
+    return with_gaps(geo_small(), goldens_recorded.GEO_GAPS)
+
+
+class Geos(unittest.TestCase):
+    def test_every_period_recorded_changes_no_bit(self):
+        dataset = geo_small()
+        plain, data = geo_model_data(dataset), geo_model_data({**dataset, "recorded": [True] * 104})
+        self.assertEqual((plain.y_mean, plain.y_std, plain.kpi_total), (data.y_mean, data.y_std, data.kpi_total))
+        theta = draws_near_start(np.random.default_rng(1), data, 1)[0]
+        (lp, grad), (want, want_grad) = geo.logp_and_grad(theta, data), geo.logp_and_grad(theta, plain)
+        self.assertEqual(lp, want)
+        np.testing.assert_array_equal(grad, want_grad)
+        self.assertEqual(goldens_geo.geo_data_flags(dataset, data), goldens_geo.geo_data_flags(dataset, plain))
+
+    def test_the_scales_are_those_of_the_recorded_periods(self):
+        dataset = gapped_geos()
+        data = geo_model_data(dataset)
+        kpi = dataset["kpi"][:, dataset["recorded"]]
+        per_capita = kpi / dataset["population"][:, None]
+        self.assertEqual(data.n_recorded, 81)
+        np.testing.assert_allclose([data.y_mean, data.y_std], [per_capita.mean(), per_capita.std()], rtol=1e-12)
+        self.assertAlmostEqual(data.kpi_total, 104 / 81 * kpi.sum(), delta=1e-9 * data.kpi_total)
+
+    def test_a_period_adds_the_density_of_every_geo(self):
+        dataset = gapped_geos()
+        for per_geo in (False, True):
+            data = geo_model_data(dataset, sigma_per_geo=per_geo)
+            theta = draws_near_start(np.random.default_rng(2), data, 1)[0]
+            fewer = geo_model_data(dataset, sigma_per_geo=per_geo)
+            t = int(np.flatnonzero(data.recorded)[-1])
+            fewer.recorded = data.recorded.copy()
+            fewer.recorded[t] = False
+            fit = geo.baseline(theta, data)[:, t] + geo.contributions(theta, data)[:, t].sum(axis=1)
+            sigma = np.broadcast_to(geo.constrain(theta, data)["sigma"], (data.n_geos,))
+            z = (dataset["kpi"][:, t] - fit) / data.population / data.y_std / sigma
+            added = np.sum(-0.5 * z * z - np.log(sigma) - 0.5 * math.log(2.0 * math.pi))
+            self.assertAlmostEqual(geo.logp_and_grad(theta, data)[0] - geo.logp_and_grad(theta, fewer)[0], added, delta=1e-8)
+
+    def test_gradient_matches_finite_differences(self):
+        for per_geo in (False, True):
+            data = geo_model_data(gapped_geos(), sigma_per_geo=per_geo)
+            theta = draws_near_start(np.random.default_rng(3), data, 1)[0]
+            np.testing.assert_allclose(geo.logp_and_grad(theta, data)[1], finite_differences(theta, data), rtol=1e-5, atol=1e-5)
+
+    @unittest.skipIf(pymc_model is None, "pymc is not installed")
+    def test_logp_and_gradient_match_pymc(self):
+        data = geo_model_data(gapped_geos())
+        pm_model = pymc_model.build_geo(data)
+        theta = draws_near_start(np.random.default_rng(4), data, 1)[0]
+        lp, grad = geo.logp_and_grad(theta, data)
+        lp_pymc, grad_pymc = pymc_model.logp_and_grad(pm_model, theta, data)
+        self.assertAlmostEqual(lp, lp_pymc, delta=1e-9 * max(1.0, abs(lp_pymc)))
+        np.testing.assert_allclose(grad, grad_pymc, rtol=1e-8, atol=1e-8)
+
+    def test_the_labels_do_not_read_a_period_without_a_record(self):
+        dataset = gapped_geos()
+        want = goldens_geo.geo_data_flags(dataset, geo_model_data(dataset))
+        data = geo_model_data(dataset)
+        lost = ~dataset["recorded"]
+        data.media = data.media.copy()
+        for c in np.flatnonzero(~data.national):
+            data.by_geo(data.media[:, c])[:, lost] = 1.0e6
+        moved = {**dataset, "media": [np.where(lost, 1.0e9, x) for x in dataset["media"]]}
+        self.assertEqual(goldens_geo.geo_data_flags(moved, data), want)
+        full = goldens_geo.geo_data_flags(geo_small(), geo_model_data(geo_small()))
+        tv = -1  # national: its points are the periods alone
+        ratio = want["channels"][tv]["points_per_effect"] / full["channels"][tv]["points_per_effect"]
+        self.assertAlmostEqual(ratio, 81 / 104, places=12)
 
 
 class Results(unittest.TestCase):

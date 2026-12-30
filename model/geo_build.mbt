@@ -12,12 +12,13 @@ priv struct GeoInputs {
   base : Array[FixedArray[Double]]
   controls : Array[GeoSeries]
   per_capita : Array[Bool]
+  recorded : FixedArray[Bool]
 }
 
 ///|
 /// Scales the inputs of a model of geos (MODEL.md "Geography"); `base` holds the shared columns,
 /// `media` and `frequency` start `history` periods before the KPI, `per_capita` says which controls
-/// are; `recorded` is for one geo. Raises `GeoError` and what `build_channel_model_data` does.
+/// are, `recorded` which periods have a KPI. Raises `GeoError` and what `build_channel_model_data` does.
 pub fn build_geo_model(
   kpi : Array[FixedArray[Double]],
   population : FixedArray[Double],
@@ -73,12 +74,12 @@ pub fn build_geo_model(
     base,
     controls,
     per_capita,
+    recorded,
   }
   let settings = { channels, max_lag, kpi_value, coef_sd, group, group_rho, }
   if n_geos == 1 {
-    National(one_geo(inputs, settings, recorded))
+    National(one_geo(inputs, settings))
   } else {
-    guard recorded.is_empty() else { raise Recorded }
     Geo(several_geos(inputs, settings, sigma_per_geo~))
   }
 }
@@ -103,11 +104,7 @@ fn only_series(
 ///|
 /// The national model of the inputs of one geo (MODEL.md "Geography": `G = 1`
 /// is the national model), its controls standardized after the shared columns.
-fn one_geo(
-  inputs : GeoInputs,
-  settings : Settings,
-  recorded : FixedArray[Bool],
-) -> ModelData raise {
+fn one_geo(inputs : GeoInputs, settings : Settings) -> ModelData raise {
   let columns = inputs.base.copy()
   for k, control in inputs.controls {
     let which = Base(inputs.base.length() + k)
@@ -139,7 +136,7 @@ fn one_geo(
     coef_sd=settings.coef_sd,
     group=settings.group,
     group_rho=settings.group_rho,
-    recorded~,
+    recorded=inputs.recorded,
   )
 }
 
@@ -273,7 +270,20 @@ fn several_geos(
   if t == 0 {
     raise SeriesLength(Kpi)
   }
-  let kpi_flat = layout(PerGeo(kpi), Kpi, n_geos, t, negative=true)
+  let recorded = if inputs.recorded.is_empty() {
+    FixedArray::make(t, true)
+  } else {
+    inputs.recorded.copy()
+  }
+  guard recorded.length() == t && recorded.contains(true) else {
+    raise Recorded
+  }
+  if kpi.iter().any(row => row.length() != t) {
+    raise SeriesLength(Kpi)
+  }
+  let known = kpi.map(row => @num.select(row, recorded))
+  let n_recorded = known[0].length()
+  let known = layout(PerGeo(known), Kpi, n_geos, n_recorded, negative=true)
   check_population(population, n_geos)
   let c = inputs.media.length()
   let used = used_history(inputs.history, settings.max_lag)
@@ -312,9 +322,7 @@ fn several_geos(
   check_settings(settings, n_times=t, n_base~)
   check_channels(settings.channels, media, frequency)
   let total_population = @num.sum(population)
-  let (y, y_mean, y_std) = scaled_kpi(
-    divided_by_population(kpi_flat, population),
-  )
+  let (y, y_mean, y_std) = scaled_kpi(divided_by_population(known, population))
   let scaled_media = []
   let media_median = FixedArray::make(c, 0.0)
   for i, values in media {
@@ -334,7 +342,7 @@ fn several_geos(
     media_median,
     history: used,
     spend_total: FixedArray::makei(c, i => @num.sum(spend[i])),
-    kpi_total: @num.sum(kpi_flat),
+    kpi_total: t.to_double() / n_recorded.to_double() * @num.sum(known),
   }
   let spec = describe(scales, settings, n_base~)
   check_effects(spec)
@@ -344,11 +352,13 @@ fn several_geos(
   let frequency = per_piece(frequency)
   {
     spec,
+    recorded,
+    n_recorded,
     population: population.copy(),
     national,
     baseline_geo: most_populous(population),
     sigma_per_geo,
-    y: cut(y, n_geos),
+    y: cut(y, n_geos).map(row => in_place(row, recorded)),
     media: per_piece(scaled_media),
     frequency,
     log_frequency: frequency.map(pieces => {

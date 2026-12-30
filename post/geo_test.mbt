@@ -92,13 +92,16 @@ test "over the whole data a span and the period curves of a geo model are the ru
       assert_true(
         @num.within(spans[0].channels[i].roi.mean, channel.roi.mean, 1.0e-12),
       )
-      assert_true(
-        @num.within(
-          spans[0].channels[i].share.mean,
-          channel.share.mean,
-          1.0e-12,
-        ),
-      )
+      // With gaps a span's share is of the recorded periods, the run's of all of them.
+      if dataset.recorded.is_empty() {
+        assert_true(
+          @num.within(
+            spans[0].channels[i].share.mean,
+            channel.share.mean,
+            1.0e-12,
+          ),
+        )
+      }
       assert_eq(whole[i].boundary, 1.0)
       for k, point in whole[i].curve {
         let want = channel.response_curve[k].mean

@@ -87,6 +87,8 @@ pub fn recorded_cases() -> Array[RecordedCase] raise
 
 pub fn recorded_funnel() -> (Array[GeoDataset], @json.Json) raise
 
+pub fn recorded_geo() -> (GeoDataset, @json.Json) raise
+
 pub let recorded_golden : String
 
 pub let reliability_golden : String

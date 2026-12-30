@@ -68,7 +68,8 @@ The KPI of some periods may be unknown: sales kept only for the weeks of campaig
 - **Fit**: measured on `Q`. The holdout starts at the `ceil(T_R / HOLDOUT_DIVISOR)`-th recorded period from the end and takes every period from there; its metrics are those of its recorded periods.
 - **Labels**: `points_per_effect` counts `T_R`. The flags from the inputs, the correlations and the season read `Q` alone ("Reliability labels"). On synthetic data, counting all `T` left 15% to 17% of the `high` channels wrong, against 3.6% on data without gaps (measured for issue #49; no script of this repository makes these numbers).
 - **Full funnel**: only the outcome model has periods without a record. A mediator is known in every period, and its model is fitted on all of them.
-- **Not for** a model of several geos or the evaluation of an event, which refuse it. A file of geos summed to the country may have gaps.
+- **Several geos** (decided 2026-12-30): `Q` is one set for all of them, and a gap that only some geos have is refused (FORMATS.md "Geography"). "Geography" says what changes in its formulas.
+- **Not for** the evaluation of an event, which refuses it.
 
 With a KPI in every period the results are those without `recorded`, bit for bit.
 
@@ -228,7 +229,7 @@ Notation: `G` geos, `T` periods shared by every geo, `pop[g] > 0` the population
 
 | Input | Shape | Note |
 | --- | --- | --- |
-| KPI `y[g,t]` | `G x T` | required in every geo (FORMATS.md "Geography") |
+| KPI `y[g,t]` | `G x T` | required in every geo, in the periods `Q` with a record, the same in every geo ("Periods without a record"; FORMATS.md "Geography") |
 | a channel's variable `x[g,t,c]`, its frequency | `G x T`, or `T` for a **national** channel | a national channel has one series for the country, allocated by population (below) |
 | spend | its total `S[c]`, summed over every geo and period | the model reads only the total, as the national one does, and the results over a span or a set of periods its sum over the geos in each period ("Results of a geo model"); a national spend beside media per geo is allocated when the files are prepared (FORMATS.md "Geography") |
 | a control `x[g,t,k]` | `G x T`, or `T` for a national control | a national control is the same series in every geo |
@@ -242,7 +243,7 @@ The baseline columns of "Baseline" other than the controls (knots, seasonality, 
 
 All on the per-capita scale, with the statistics taken over all `g, t` (Meridian `KpiTransformer`, `MediaTransformer`, `CenteringAndScalingTransformer`):
 
-- **KPI**: `yp[g,t] = y[g,t] / pop[g]`; `ybar` and `sd`, the mean and the population standard deviation of the `G T` values of `yp`, computed as `scale_kpi` computes them on a series of that length in layout order; `y_s[g,t] = (yp[g,t] - ybar) / sd`. A constant `yp` is an input error.
+- **KPI**: `yp[g,t] = y[g,t] / pop[g]`; `ybar` and `sd`, the mean and the population standard deviation of the `G T_R` recorded values of `yp`, computed as `scale_kpi` computes them on a series of that length in layout order; `y_s[g,t] = (yp[g,t] - ybar) / sd`. A constant `yp` is an input error.
 - **A channel with a series per geo**: `xp[g,t] = x[g,t] / pop[g]`; `med[c]` the median (NumPy's: the mean of the middle two of an even count) of the values of `xp` above 0 over all `g, t`; the scaled variable is `xp[g,t] / med[c]`, the per-capita value divided by the median, in that order (two divisions, not one by `pop[g] med[c]`). A reach is scaled the same way; a frequency is not scaled.
 - **A national channel**: its series `x[t]` stands for `x[t] pop[g] / P` in geo `g`, allocated by population (Meridian's guidance for national media, `skills/meridian_doc_consultant/references/documentation_map.md`). Its per-capita value is the same in every geo, `xp[t] = x[t] / P`, and `med[c]` is the median of the values of `xp` above 0 over `t` (repeating each value `G` times does not move the median). The scaled variable `xp[t] / med[c]` is one series of length `T`, computed once and read by every geo; its shape `h` (below) is also computed once. The allocated series `x[t] pop[g] / P` is never formed: dividing it by `pop[g]` again would not give `x[t] / P` to the last bit. A national reach is allocated the same way and its frequency is the same in every geo.
 - **Media before the KPI** ("Media before the KPI"): `H` periods per geo, or one national series of them, scaled the same way; the median takes the values of the history used and of the `T` periods. A scaled series per geo is then `G` rows of `H' + T`, geo by geo.
@@ -258,7 +259,7 @@ Per channel and geo, the shape `h[g,t,c]` is that of "Media transforms" on the g
 H[g,c]    = sum_t h[g,t,c]
 D[c]      = sum_g pop[g] w[g,c] H[g,c]
 total[c]  = roi[c] * S[c] / v        (effect roi)
-          = share[c] * Y             (effect share, Y = sum over all g, t of y[g,t])
+          = share[c] * Y             (effect share, Y = (T / T_R) sum over all g and t in Q of y[g,t])
 q[g,t,c]  = w[g,c] h[g,t,c] / D[c]
 gamma[g,k] = b[Ks + k] + xi[k] dev[g,k]
 mean[g,t] = (B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k] + sum_c total[c] / sd * q[g,t,c]
@@ -296,7 +297,7 @@ The national vector, then the new blocks appended. `b` keeps its order (knots, s
 
 ### Log density and gradient
 
-The log density adds, to the terms of "Log density and gradient" (with `T` observations replaced by the `G T` of the geos and the KPI's terms summed over them):
+The log density adds, to the terms of "Log density and gradient" (with `T` observations replaced by the `G T` of the geos and the KPI's terms summed over them; with periods without a record, the residual is 0 outside `Q` in every geo, and `T_R` takes the place of `T` in the terms of the likelihood and of `log_sigma` below):
 
 - per channel, `log 2 - 0.5 log 2pi - eta^2 / 2 + log_eta` (HalfNormal(1) and the Jacobian of `log`);
 - per `z` and per `dev`, `-0.5 v^2 - 0.5 log 2pi`;
@@ -342,7 +343,7 @@ What "Results" and its subsections compute, per draw, then summarised over the d
 - **ROI, contribution share, baseline share**: from `total[c]`, `S[c]` and `Y` as now.
 - **Spend over a span or a set of periods** (`S_P[c]`) and **the spend seen** (`b_P[c]`) read the national series of the channel, the sum over geos of its variable in each period (for a national channel, its series).
 - **Forecast.** The plan gives each channel's national variable in each future period, as now. It is allocated to the geos by the channel's **geo shares**, `s[g,c] = sum_t x[g,t,c] / sum over all g, t of x[g,t,c]` over the `T` periods of the data (by population, `pop[g] / P`, for a national channel, which needs no allocation: its planned series is scaled as its history). The intercepts `tau[g]` stay as they are; the knots and seasonality continue as now. A control of the plan must be national (one series, read by every geo); a control with a series per geo is at its mean, and a plan for one is refused (`PlanError`, `ControlPlan`). The planned frequency of a reach-and-frequency channel is the same in every geo. The predicted KPI adds `sigma[g] sd pop[g] z` per geo and period, the `z` drawn draw by draw, then in layout order.
-- **Model comparison**: the fit metrics are of the national series; the holdout is the last periods of every geo. It is not a plan of the country: each geo's shapes and baseline read its own media, frequency and controls of the held-out periods, scaled as the model scaled those before them (medians, means and deviations of the periods fitted), and the expected KPI is summed over the geos. Decided 2026-12-23 from `bench/decisions/geo_holdout.py` (`bench/results/geo_holdout.json`): with the country's media allocated by the shares of the past and the controls per geo at their mean, as in a plan, the wMAPE of twelve synthetic geo datasets at the mode was 1.3 to 3.0%; with what each geo had, 0.6 to 1.8%. The controls make the difference; the media alone do not lower it.
+- **Model comparison**: the fit metrics are of the national series, over the periods with a record; the holdout is the last periods of every geo. It is not a plan of the country: each geo's shapes and baseline read its own media, frequency and controls of the held-out periods, scaled as the model scaled those before them (medians, means and deviations of the periods fitted), and the expected KPI is summed over the geos. Decided 2026-12-23 from `bench/decisions/geo_holdout.py` (`bench/results/geo_holdout.json`): with the country's media allocated by the shares of the past and the controls per geo at their mean, as in a plan, the wMAPE of twelve synthetic geo datasets at the mode was 1.3 to 3.0%; with what each geo had, 0.6 to 1.8%. The controls make the difference; the media alone do not lower it.
 - **Next move** is not offered for a geo model (its likelihood would cover `G H` periods): the engine refuses it (`next_move` takes a national model only; `mmm_next_move` answers `ERROR_INPUT`).
 - **Evaluation of an event** stays a national model of days: a file of geos is summed to the country first (FORMATS.md "Geography").
 - **Layers**: the run of the groups is a geo model too, with each group's variable the sum of its media in each geo. A national medium in a group with media per geo counts in each geo as the model allocates it, by population ("Scaling"); a group of national media alone is a national channel.
@@ -352,8 +353,8 @@ What "Results" and its subsections compute, per draw, then summarised over the d
 
 The national rules, on the country's series of each channel and of the KPI and on the national results, but for what the geos add (`geo_data_flags`, over the `data_flags` of the country):
 
-- **Local share.** `local_share` is how much of a channel's variation over time the geos do not share. With `x_gt` its variable per capita, `w_gt = x_gt - mean_t(x_g)` and `s_t = mean_g(w_gt)`, `local_share = sum_gt (w_gt - s_t)^2 / sum_gt w_gt^2`: 0 when the geos all move alike or nothing varies, 1 when they have nothing in common. A national channel has 0.
-- **Data volume**, per channel: `points_per_effect = T (1 + (G_eff - 1) local_share) / (C + K)`, with `G_eff = (sum_g pop_g)^2 / sum_g pop_g^2`, the number of geos that count when weighed by population. The bounds are the national ones (`RATIO_LOW`, `RATIO_HIGH`), and each channel's label reads its own `data_level`. The run's `points_per_effect` and `data_level` are those of the channel that has the most, so the run's `insufficient_data` says that no channel has enough. A channel with a `local_share` of 0 counts as in a national model.
+- **Local share.** `local_share` is how much of a channel's variation over time the geos do not share. With `x_gt` its variable per capita, `w_gt = x_gt - mean_t(x_g)` and `s_t = mean_g(w_gt)`, `local_share = sum_gt (w_gt - s_t)^2 / sum_gt w_gt^2`: 0 when the geos all move alike or nothing varies, 1 when they have nothing in common. It reads the periods with a record alone. A national channel has 0.
+- **Data volume**, per channel: `points_per_effect = T_R (1 + (G_eff - 1) local_share) / (C + K)`, with `G_eff = (sum_g pop_g)^2 / sum_g pop_g^2`, the number of geos that count when weighed by population. The bounds are the national ones (`RATIO_LOW`, `RATIO_HIGH`), and each channel's label reads its own `data_level`. The run's `points_per_effect` and `data_level` are those of the channel that has the most, so the run's `insufficient_data` says that no channel has enough. A channel with a `local_share` of 0 counts as in a national model.
 - **`no_geo_variation`**: `local_share` below 0.05 (`MIN_LOCAL_SHARE`). The geos add nothing to tell the channel's effect apart, but its interval is narrower than in a national model. At most `medium`.
 - **`low_variation`** is not raised for a channel whose `local_share` is at least 0.5 (`LOCAL_VARIATION_SHARE`): its series of the country looks flat because the geos cancel out, and they are what tells its effect apart.
 - No flag for few geos: the trials did not support one.
@@ -362,9 +363,11 @@ The national rules, on the country's series of each channel and of the KPI and o
 
 Decided 2026-12-22 from `bench/decisions/geo_labels.mjs` (`bench/results/geo_labels_rules.json`): 144 trials of 2 to 10 geos, made to break the model's assumptions. A national label on the same trials is the bar: a geo model's `high` and `medium` are to miss the truth no more often. The exception of `low_variation` was found on those trials, so it was tried on 144 others (`bench/results/geo_labels_confirm_rules.json`): `high` missed 5 of 32, the national model's 12 of 40. These counts are under the `seasonal_overlap` of 0.1.0; those under the present one are in "Reliability labels".
 
+With periods without a record the rules stay as they are. Decided 2026-12-30 from `bench/decisions/geo_gaps.mjs`, with the same bar: half the trials have 26 weeks in a row without a record, half have 13 weeks with and 13 without in turn, in which the national model labels no channel above `low`. The bar was not met on the first 96 trials (`bench/results/geo_gaps.json`): of `high` or `medium`, the geo model missed 7 of 53 and the national model 2 of 21. It was met on 192 others (`bench/results/geo_gaps-seeds-2-5.json`), 9 of 110 against 4 of 46. Over all 288 the geo model missed 16 of 163 (9.8%) and the national model 6 of 67 (9.0%), a difference too small to tell from chance, and near the 10% a 90% interval misses by definition; of `high`, 3 of 25 against 6 of 34.
+
 ### Input errors of a geo model
 
-Besides "Input errors" (in the engine `GeoError`: `GeoCount`, `Population`, `MixedChannel`, `NationalPerCapita`, `PerCapitaCount`, with the errors of the national model): no geo or more than `MAX_GEOS` geos (FORMATS.md "Geography"); a population that is not positive and finite; a channel whose series are not all per geo or all national; geos whose periods differ; a KPI missing in a geo (a KPI is never allocated); a per-capita KPI that is constant over all `g, t`; periods without a record in a model of two or more geos (`DataError`, `Recorded`); a national control asked for per capita; a `per_capita` that is neither empty nor one entry per control; a channel whose variable is zero in every geo and period. A channel that is zero in some geos only is modelled: those geos add nothing to its `D`, and their `z` follow the prior.
+Besides "Input errors" (in the engine `GeoError`: `GeoCount`, `Population`, `MixedChannel`, `NationalPerCapita`, `PerCapitaCount`, with the errors of the national model): no geo or more than `MAX_GEOS` geos (FORMATS.md "Geography"); a population that is not positive and finite; a channel whose series are not all per geo or all national; geos whose periods differ; a KPI missing in a geo (a KPI is never allocated); a per-capita KPI that is constant over all `g, t`; a national control asked for per capita; a `per_capita` that is neither empty nor one entry per control; a channel whose variable is zero in every geo and period. A channel that is zero in some geos only is modelled: those geos add nothing to its `D`, and their `z` follow the prior.
 
 ## Sampler
 

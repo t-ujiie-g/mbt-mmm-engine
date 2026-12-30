@@ -53,59 +53,96 @@ fn MissingRun::end(self : MissingRun) -> Int32 {
 }
 
 ///|
-/// Whether the run is long enough for its periods to have no record.
-fn MissingRun::is_gap(self : MissingRun) -> Bool {
-  self.end() - self.first() >= MIN_GAP_DAYS
+/// The first and last day of each gap in the record of the KPI, given as a source per geo: the days
+/// that every one of them lacks, `MIN_GAP_DAYS` or more in a row.
+fn kpi_gaps(kpis : Array[Source]) -> Array[(Int32, Int32)] {
+  let long = (run : (Int32, Int32)) => run.1 - run.0 >= MIN_GAP_DAYS
+  // Only the long runs of each, so that many short ones cost no time.
+  let runs_of = (kpi : Source) => {
+    let (days, values) = sorted_rows(kpi)
+    missing_runs(days, values, kpi.granularity)
+    .map(run => (run.first(), run.end()))
+    .filter(long)
+  }
+  let mut common = runs_of(kpis[0])
+  for kpi in kpis[1:] {
+    common = overlaps_of(common, runs_of(kpi))
+  }
+  common.filter(long).map(run => (run.0, run.1 - 1))
 }
 
 ///|
-/// The first days of the blank rows and ranges of missing dates to refuse; with `gaps`, those too
-/// short for a gap in the record.
+/// What two lists of ranges, each a first day and the day after the last, have in common.
+fn overlaps_of(
+  a : Array[(Int32, Int32)],
+  b : Array[(Int32, Int32)],
+) -> Array[(Int32, Int32)] {
+  let out = []
+  for x in a {
+    for y in b {
+      let first = if x.0 > y.0 { x.0 } else { y.0 }
+      let end = if x.1 < y.1 { x.1 } else { y.1 }
+      if first < end {
+        out.push((first, end))
+      }
+    }
+  }
+  out
+}
+
+///|
+/// The first days of the blank rows and ranges of missing dates outside `gaps`.
 fn missing_days(
   days : Array[Int32],
   values : Array[Double?],
   granularity : Granularity,
-  gaps~ : Bool,
+  gaps : Array[(Int32, Int32)],
 ) -> Array[Int32] {
-  let missing = []
-  for run in missing_runs(days, values, granularity) {
-    if !(gaps && run.is_gap()) {
-      missing.push_iter(run.0.iter().map(span => span.0))
-    }
-  }
-  missing
-}
-
-///|
-/// The first and last day of each gap in the record of the KPI that reach into the kept periods,
-/// cut to them.
-fn kpi_gaps(
-  kpi : Source,
-  starts : Array[Int32],
-  period : Granularity,
-) -> Array[(Int32, Int32)] {
-  guard starts.length() > 0 else { return [] }
-  let (days, values) = sorted_rows(kpi)
-  let first = starts[0]
-  let end = period_end(starts[starts.length() - 1], period)
-  missing_runs(days, values, kpi.granularity)
-  .filter(run => run.is_gap() && run.end() > first && run.first() < end)
-  .map(run => {
-    let from = if run.first() > first { run.first() } else { first }
-    let until = if run.end() < end { run.end() } else { end }
-    (from, until - 1)
+  missing_runs(days, values, granularity)
+  .iter()
+  .flat_map(run => run.0.iter())
+  .filter(span => {
+    !gaps.iter().any(gap => gap.0 <= span.0 && span.1 - 1 <= gap.1)
   })
+  .map(span => span.0)
+  .to_array()
 }
 
 ///|
-/// Whether each period has a record of the KPI: none of its days is in a gap.
-fn recorded_periods(
+/// The record of the KPI in the kept periods: whether each has one, that is none of its days is in
+/// a gap, and the gaps cut to them.
+priv struct Record {
+  recorded : Array[Bool]
+  gaps : Array[(Int32, Int32)]
+}
+
+///|
+/// The record that `gaps` leave, refused with fewer than `MIN_PERIODS` periods.
+fn Record::new(
   gaps : Array[(Int32, Int32)],
   starts : Array[Int32],
   period : Granularity,
-) -> Array[Bool] {
-  starts.map(start => {
-    let end = period_end(start, period)
-    !gaps.iter().any(gap => gap.0 < end && start <= gap.1)
+) -> Record raise PrepareError {
+  let kept = starts.map(start => (start, period_end(start, period)))
+  let recorded = kept.map(days => {
+    !gaps.iter().any(gap => gap.0 < days.1 && days.0 <= gap.1)
+  })
+  if recorded.iter().filter(known => known).count() < MIN_PERIODS {
+    raise refuse(TooFewPeriods)
+  }
+  let whole = [(kept[0].0, kept[kept.length() - 1].1)]
+  let gaps = overlaps_of(gaps.map(gap => (gap.0, gap.1 + 1)), whole)
+  { recorded, gaps: gaps.map(gap => (gap.0, gap.1 - 1)), }
+}
+
+///|
+/// `kpi`, a value per period, not a number where there is no record.
+fn Record::known(self : Record, kpi : Array[Double]) -> Array[Double] {
+  kpi.mapi((t, value) => {
+    if self.recorded[t] {
+      value
+    } else {
+      @double.not_a_number
+    }
   })
 }

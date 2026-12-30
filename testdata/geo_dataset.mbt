@@ -131,8 +131,7 @@ pub fn GeoDataset::model(
 }
 
 ///|
-/// The dataset without the KPI of the periods that are not `recorded`, which a
-/// model of one geo may have.
+/// The dataset without the KPI of the periods that are not `recorded`.
 pub fn GeoDataset::with_gaps(
   self : GeoDataset,
   recorded : FixedArray[Bool],
