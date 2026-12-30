@@ -82,7 +82,7 @@ The defaults are 4 chains of 1,000 warm-up transitions and 2,000 draws. The same
 
 ## One series per region
 
-Tables with a region column give a model with an effect per region, summed to the country in the results. A table without one (a national campaign) can stand beside them.
+Tables with a region column give a model with an effect per region, summed to the country in the results; `geoResults` gives them by region. A table without one (a national campaign) can stand beside them.
 
 ```ts
 export async function measureRegions(sales: Data, television: Data, people: Data, sampler: SampleOptions) {
@@ -146,6 +146,7 @@ The declarations document the calls and their fields, and an editor shows them.
 | `reallocate` | the split of a budget that gives the most sales |
 | `forecast` | sales over the coming periods of a plan |
 | `spans`, `periodCurves`, `periodTotals`, `periodTrial` | results, curves, totals and trials over any periods |
+| `geoResults` | what each region brought, for a model of regions |
 | `fit`, `holdout`, `holdoutFit` | how well the model fits and predicts |
 | `nextMoves` | how much a planned change of spend would narrow each interval (national models) |
 | `evaluateEvent` | what a campaign or an event brought, on daily data (national models) |

@@ -536,12 +536,12 @@ export function spans(e, C, spans, J = 0) {
 }
 
 // What the pooled draws of a model of `G` geos, `C` channels and `J` mediators say about each geo over
-// `span` ({ first, periods }) (MODEL.md "Results per geo").
+// `span` ({ first, periods }) (MODEL.md "Results per geo"); `cap` is the most a channel's label is there.
 export function geoResults(e, G, C, span, J = 0) {
   const r = cursor(f64s(e, e.mmm_geo_results(span.first, span.periods)));
-  const channel = () => ({ spend: r.take(1)[0], contribution: r.summary(), activity: r.summary(), roi: r.summary(), above: r.take(1)[0] });
+  const channel = () => ({ spend: r.one(), contribution: r.summary(), activity: r.summary(), roi: r.summary(), above: r.one(), cap: LEVELS[r.one()] });
   const found = Array.from({ length: G }, () => {
-    const [kpi] = r.take(1);
+    const kpi = r.one();
     const baseline = r.summary();
     const channels = Array.from({ length: C }, channel);
     return { kpi, baseline, channels, own: r.summaries(J) };

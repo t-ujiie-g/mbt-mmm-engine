@@ -25,7 +25,7 @@ function runInNode(e, model) {
 }
 
 // The steps of the page through the exports, from the dataset the model's own tests read.
-function inNode(e, d, spans) {
+function inNode(e, d, spans, season) {
   const T = d.kpi[0].length;
   const C = NAMES.length;
   const K = d.controls.length;
@@ -45,6 +45,9 @@ function inNode(e, d, spans) {
   results.channels = named(results.channels);
   results.layers = engine.layers(e, new Array(C).fill(-1), C);
   const labels = results.channels.map((c) => c.reliability.label);
+  const lower = (a, b) => ["low", "medium", "high"].find((label) => label === a || label === b);
+  const geosOver = (span) =>
+    engine.geoResults(e, d.geos.length, C, span).map(({ own, ...geo }) => ({ ...geo, mediators: own, channels: geo.channels.map(({ cap, ...c }, i) => ({ ...c, label: lower(labels[i], cap) })) }));
   const periods = [10, 11, 12, 60];
   const H = 4;
   const trial = engine.periodTrial(e, periods, [2, 1, 1]);
@@ -54,6 +57,7 @@ function inNode(e, d, spans) {
     chains: chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
     results,
     spans: engine.spans(e, C, spans).map(({ own, ...s }) => ({ ...s, mediators: own, channels: s.channels.map((c, i) => ({ ...c, label: labels[i] })) })),
+    geoResults: [geosOver({ first: 0, periods: T }), geosOver(season)],
     curves: engine.periodCurves(e, periods, [0, 1, 2]).map((c) => ({ ...c, label: labels[c.channel] })),
     trial: { ...trial, channels: trial.channels.map((c) => ({ ...c, label: labels[c.channel] })) },
     reallocation: { ...reallocation, channels: named(reallocation.channels) },
@@ -91,8 +95,15 @@ export async function checkGeo(page, e) {
   assert.deepEqual([table.kpi, table.channels.map((c) => c.media), table.controls.map((c) => c.values)], [d.kpi, d.media, d.controls]);
   assert.deepEqual(table.controls.map((c) => c.mean), [true, false]);
 
-  const want = inNode(e, d, got.spans);
+  const want = inNode(e, d, got.spans, got.season);
   for (const key of Object.keys(want)) assert.deepEqual(got[key], want[key], key);
+
+  // The geos of a run add up to the country in the mean over the draws, and none has a high label.
+  got.results.channels.forEach((c, i) => {
+    const sum = got.geoResults[0].reduce((a, geo) => a + geo.channels[i].contribution.mean, 0);
+    assert.ok(Math.abs(sum - c.contribution.mean) <= 1e-9 * c.contribution.mean);
+    for (const geo of got.geoResults.flat()) assert.ok(geo.channels[i].label !== "high" && Number.isNaN(geo.channels[i].roi.mean) === (NAMES[i] === "tv"));
+  });
 
   // A channel without a series per geo says so in the table, and in no label.
   assert.deepEqual(table.channels.map((c) => c.flags), [[], [], ["national_only"]]);

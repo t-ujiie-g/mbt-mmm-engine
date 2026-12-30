@@ -3,8 +3,8 @@
 import { CancelledError, WorkerClient } from "./client.ts";
 import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
-import { GeoModelError, isGeoModel } from "./geo.ts";
-import { lowest } from "./layers.ts";
+import { GeoModelError, isGeoModel, periodsOf } from "./geo.ts";
+import { lower, lowest } from "./layers.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, resultsOf, type SpanFound } from "./model.ts";
 import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
@@ -23,11 +23,15 @@ import type {
   EventOptions,
   Fit,
   Forecast,
+  GeoChannelResults,
   GeoColumn,
+  GeoModel,
   GeoPreparation,
+  GeoResults,
   GeoSpec,
   GeoSplit,
   Holdout,
+  Level,
   Model,
   NextMove,
   NextMovePlan,
@@ -45,6 +49,7 @@ import type {
   RoiPrior,
   Span,
   SpanResults,
+  Summary,
   PeriodCurve,
   PeriodTotals,
   PeriodTrial,
@@ -392,6 +397,23 @@ export class Engine {
       spans: spans.map((s) => ({ first: s.first, periods: s.periods })),
     });
     return found.map((f, k) => labelledSpan(spans[k], f, results));
+  }
+
+  /**
+   * What `run` says about each geo of `model`, in the order of the table's `geos`, over `span` or all
+   * the periods, with labels of their own: at most medium (MODEL.md "Results per geo").
+   */
+  async geoResults(model: GeoModel, run: RunDraws & Pick<Run, "results">, span?: Pick<Span, "first" | "periods">): Promise<GeoResults[]> {
+    const { channels, mediators } = resultsOf(model, run);
+    const { first, periods } = span ?? { first: 0, periods: periodsOf(model) };
+    type Found = { kpi: number; baseline: Summary; own: Summary[]; channels: (Omit<GeoChannelResults, "label"> & { cap: Level })[] };
+    const found: Found[] = await this.#call("geoResults", { model: plain(model), ...drawsOf(run), span: { first, periods } });
+    return found.map((geo) => ({
+      kpi: geo.kpi,
+      baseline: geo.baseline,
+      mediators: geo.own.map((own, j) => ({ own, label: lower(mediators[j].reliability.label, "medium") })),
+      channels: geo.channels.map(({ cap, ...c }, i) => ({ ...c, label: lower(channels[i].reliability.label, cap) })),
+    }));
   }
 
   /**

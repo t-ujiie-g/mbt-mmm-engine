@@ -194,9 +194,13 @@ def period_sets(draws: np.ndarray, data: model.ModelData, spend: np.ndarray, set
 
 
 def per_geo_golden(draws: np.ndarray, mediators: list, models: funnel.Funnel, dataset: dict, spans) -> list[dict]:
-    """funnel.geo_results() over each of `spans`; `dataset` is that of the outcome model."""
+    """funnel.geo_results() over each of `spans`, each channel with its `cap`, its label in the geo under
+    a high of the country; `dataset` is that of the outcome model."""
     spend = dataset["spend"][: models.n_channels]
-    return [{"first": first, "periods": n, "geos": funnel.geo_results(draws, mediators, models, dataset["kpi"], spend, (first, n))} for first, n in spans]
+    over = lambda first, n: funnel.geo_results(draws, mediators, models, dataset["kpi"], spend, (first, n))  # noqa: E731
+    activities = [geo["activity"] for geo in over(0, np.shape(dataset["kpi"])[1])]
+    caps = [[reliability.geo_label("high", {q: a[q][c] for q in ("q05", "q95")}) for c in range(models.n_channels)] for a in activities]
+    return [{"first": first, "periods": n, "geos": [{**geo, "cap": cap} for geo, cap in zip(over(first, n), caps)]} for first, n in spans]
 
 
 def geo_results_golden(dataset: dict) -> dict:

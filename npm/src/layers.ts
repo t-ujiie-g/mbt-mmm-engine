@@ -46,7 +46,8 @@ export interface Layered {
   media: LayeredMedium[];
 }
 
-const lower = (a: Level, b: Level): Level => LEVELS[Math.max(LEVELS.indexOf(a), LEVELS.indexOf(b))];
+/** The lower of two labels. */
+export const lower = (a: Level, b: Level): Level => LEVELS[Math.max(LEVELS.indexOf(a), LEVELS.indexOf(b))];
 
 /** The lowest of `labels`, null for none. */
 export const lowest = (labels: Level[]): Level | null => (labels.length > 0 ? labels.reduce(lower) : null);

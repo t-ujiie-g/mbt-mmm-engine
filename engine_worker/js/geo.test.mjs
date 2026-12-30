@@ -75,6 +75,7 @@ test("the results of a geo model over the draws of geo_results.json are geo_resu
       same(got.baseline, geos[g].baseline, (v) => v, label);
       got.channels.forEach((c, i) => {
         assert.ok(within(c.spend, geos[g].spend[i], 1e-12) && within(c.above, geos[g].above[i], 0), label);
+        assert.equal(c.cap, geos[g].cap[i], label);
         for (const key of ["contribution", "activity", "roi"]) same(c[key], geos[g][key], (v) => v[i], `${label} ${key} ${i}`);
       });
     });

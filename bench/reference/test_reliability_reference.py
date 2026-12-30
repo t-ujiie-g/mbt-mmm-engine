@@ -419,5 +419,14 @@ class FullFunnelTest(unittest.TestCase):
         self.assertEqual(reliability.total_flags(["divergent_transitions"], paths, 2.0, 0.1), ["divergent_transitions", "not_converged"])
 
 
+class GeoLabel(unittest.TestCase):
+    """geo_label(): MODEL.md "Results per geo"."""
+
+    def test_it_is_the_channels_at_most_medium_and_low_past_the_wide_interval_or_without_an_effect(self):
+        of = lambda channel, q05, q95: reliability.geo_label(channel, {"q05": q05, "q95": q95})  # noqa: E731
+        self.assertEqual([of("high", 1.0, 1.1), of("medium", 1.0, reliability.INTERVAL_LOW)], ["medium", "medium"])
+        self.assertEqual([of("high", 1.0, 6.1), of("low", 1.0, 1.1), of("high", 0.0, 0.0), of("high", float("nan"), float("nan"))], ["low"] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()

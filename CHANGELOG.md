@@ -5,6 +5,7 @@ The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share
 ## Unreleased
 
 - A model of geos takes a KPI with gaps, as a national one does, where `prepareGeo` refused them (`missing_kpi`): days that every geo lacks, 14 or more in a row. Days that only some geos lack are still refused. `PreparedGeoTable` has the `recorded` and the `gaps`, its `kpi` is NaN there, and `modelOf` gives the flags to the `GeoModel`.
+- `Engine.geoResults` gives what a run says about each geo, over all the periods or a span: its KPI and baseline, and per channel the spend, the contribution, the ROI and the probability that the ROI is above the country's. The labels are the geo's own, at most `medium`. A national channel has a contribution alone.
 
 ## 0.3.1
 

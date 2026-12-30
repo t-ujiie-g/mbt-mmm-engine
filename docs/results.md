@@ -6,6 +6,7 @@ What a run says, how far to trust it, and what to do when a label is low.
 - [The label](#the-label)
 - [The flags](#the-flags)
 - [By month, or any span](#by-month-or-any-span)
+- [By region](#by-region)
 - [A full funnel](#a-full-funnel)
 - [A JSON report](#a-json-report)
 - [A table for a spreadsheet](#a-table-for-a-spreadsheet)
@@ -15,7 +16,7 @@ What a run says, how far to trust it, and what to do when a label is low.
 Every number is a `Summary`: `q50` is the middle, and `q05` to `q95` the 90% interval. An interval misses the truth about one time in ten even when all is well, so word it as an estimate.
 
 ```ts
-import { type AnyModel, type ChannelResults, Engine, monthSpans, type PreparedTable, type Report, type Results, type Run, type SampleOptions, toCsv, toReport } from "mbt-mmm";
+import { type AnyModel, type ChannelResults, Engine, type GeoModel, monthSpans, type PreparedGeoTable, type PreparedTable, type Report, type Results, type Run, type SampleOptions, toCsv, toReport } from "mbt-mmm";
 
 export function sentence({ name, roi, reliability }: ChannelResults): string {
   if (Number.isNaN(roi.q50)) return `${name} has no spend, so no ROI`;
@@ -110,6 +111,27 @@ export async function monthly(engine: Engine, table: PreparedTable, model: AnyMo
 - `contribution` is what falls in the span, the carryover of earlier spend included. Over all the months it adds up to the total, draw by draw.
 - `activity` is what the spend of the span brought, its carryover into later months included. The ROI of the span is this over its spend.
 - A span takes the channel's label in the run.
+
+## By region
+
+`geoResults` reads the run of a model of regions region by region, in the order of `table.geos`, over all the periods or a span.
+
+```ts
+export async function byRegion(engine: Engine, table: PreparedGeoTable, model: GeoModel, run: Run) {
+  const regions = await engine.geoResults(model, run);
+  return regions.map(({ kpi, channels }, g) => ({
+    region: table.geos[g],
+    kpi,
+    channels: channels.map((c, i) => ({ name: model.channels[i].name, sales: c.contribution.q50, roi: c.roi.q50, above: c.above, label: c.label })),
+  }));
+}
+```
+
+- **The label is the region's own**: never above the channel's label in the run, and never `high`. One region has little data, and the model pulls its effect towards the others. Expect mostly `low`. On synthetic data a `medium` interval of a region missed the truth 13% of the time, against 5% for a `high` or `medium` of the country.
+- `above` is the probability that the region's ROI is above the country's. Use it to compare, not two intervals side by side, and only where the label is `medium`: of the regions given 95% or more, 88% were above the country at `medium`, and 76% with the `low` ones.
+- A channel with one national series has a contribution per region, and NaN as its spend, ROI and `above`: nobody knows what it spent in a region.
+- The regions add up to the country, draw by draw. The middles (`q50`) and the ends of the intervals do not.
+- Do not move a budget to the region with the highest ROI on this alone: the highest of many estimates is often the one most overstated.
 
 ## A full funnel
 

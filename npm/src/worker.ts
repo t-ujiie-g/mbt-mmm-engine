@@ -160,6 +160,12 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
     if (!listOf(m.spans, "first", "periods")) throw new TypeError("spans: the spans have no first period or number of periods");
     return [engine.spans(e, m.model.channels.length, m.spans, m.mediators.length), []];
   },
+  geoResults(e, m) {
+    pooled(e, m.model, m);
+    if (!isGeoModel(m.model)) throw new TypeError("geoResults: the model is not one of geos");
+    if (!listOf([m.span], "first", "periods")) throw new TypeError("geoResults: the span has no first period or number of periods");
+    return [engine.geoResults(e, m.model.population.length, m.model.channels.length, m.span, m.mediators.length), []];
+  },
   periodCurves(e, m) {
     pooled(e, m.model, m);
     periodSet("periodCurves", m.periods, m.multipliers, periodsOf(m.model));
