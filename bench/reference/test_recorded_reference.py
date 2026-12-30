@@ -103,7 +103,7 @@ class Results(unittest.TestCase):
         self.assertAlmostEqual(partly["kpi"], dataset["kpi"][50:57].sum(), delta=1e-6)
         np.testing.assert_allclose(partly["share"]["mean"], contrib[50:57].sum(axis=0) / dataset["kpi"][50:57].sum(), rtol=1e-12)
         np.testing.assert_allclose(partly["contribution"]["mean"], contrib[50:60].sum(axis=0), rtol=1e-12)
-        self.assertEqual(none["kpi"], 0.0)
+        self.assertTrue(np.isnan(none["kpi"]))
         self.assertTrue(np.isnan(none["share"]["mean"]).all())
         np.testing.assert_allclose(whole["contribution"]["mean"], contrib.sum(axis=0), rtol=1e-12)
 

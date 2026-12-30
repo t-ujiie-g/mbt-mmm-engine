@@ -161,6 +161,8 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
     for first, periods in ranges:
         if periods < 1 or first < 0 or first + periods > t:
             raise ValueError("a span outside the data")
+    known = [np.flatnonzero(data.recorded[first : first + periods]) + first for first, periods in ranges]
+    kpi_spans = [sum_from_first(kpi[of]) if of.size else math.nan for of in known]
     per = [{"baseline": [], "within": [], "activity": [], "roi": [], "share": []} for _ in ranges]
     for theta in draws:
         p = constrain(theta, data)
@@ -174,14 +176,12 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
                 big, small = _held_sums(p, data, i, first, end)
                 activity[i] = total[i] * (big - small) / big
             spent = np.array([sum_from_first(spend_all[first:end, i]) for i in range(c)])
-            known = np.flatnonzero(data.recorded[first:end]) + first
-            kpi_span = sum_from_first(kpi[known])
-            shown = np.array([sum_from_first(contrib[known, i]) for i in range(c)])
+            shown = np.array([sum_from_first(contrib[known[j], i]) for i in range(c)])
             per[j]["baseline"].append(sum_from_first(baseline[first:end]))
             per[j]["within"].append(within)
             per[j]["activity"].append(activity)
             per[j]["roi"].append(np.where(spent > 0.0, activity * data.kpi_value / np.where(spent > 0.0, spent, 1.0), math.nan))
-            per[j]["share"].append(shown / kpi_span if known.size else np.full(c, math.nan))
+            per[j]["share"].append(shown / kpi_spans[j])
     out = []
     for j, (first, periods) in enumerate(ranges):
         end = first + periods
@@ -189,7 +189,7 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
             {
                 "first": first,
                 "periods": periods,
-                "kpi": sum_from_first(kpi[first:end][data.recorded[first:end]]),
+                "kpi": kpi_spans[j],
                 "spend": [sum_from_first(spend_all[first:end, i]) for i in range(c)],
                 "baseline": summarize(np.array(per[j]["baseline"])),
                 "contribution": summarize(np.array(per[j]["within"]).reshape(len(draws), c)),
