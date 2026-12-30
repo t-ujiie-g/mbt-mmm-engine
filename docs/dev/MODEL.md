@@ -336,7 +336,7 @@ The non-centred form (`z` standard normal, `eta` multiplying it) is what Meridia
 
 ### Results of a geo model
 
-What "Results" and its subsections compute, per draw, then summarised over the draws as there. In 0.1.0 a geo model reports **national aggregates**; results per geo are later work. The engine (`post`) reads a national model as one geo of population 1 whose shapes weigh 1, so both kinds share one code and the national numbers keep their bits.
+What "Results" and its subsections compute, per draw, then summarised over the draws as there. These are **national aggregates**; what each geo has of them is "Results per geo". The engine (`post`) reads a national model as one geo of population 1 whose shapes weigh 1, so both kinds share one code and the national numbers keep their bits.
 
 - **The national shape.** Per channel and draw, `hbar[t,c] = sum_g pop[g] w[g,c] h[g,t,c]` (summed from the first geo), with `sum_t hbar[t,c] = D[c]`. Every result of "Results" that reads `total[c] h[t,c] / H[c]` reads `total[c] hbar[t,c] / D[c]`: the contribution in each period (`sum_g` of the contributions of the geos), the response curve and marginal ROI, the results over a span, the response curves over periods, the trial of amounts and the reallocation. Under a change of a channel's variable (a multiplier, a span set to zero, a set of periods multiplied) the shape is recomputed **geo by geo**, from each geo's own adstock, before it is summed into `hbar`: saturation acts per geo, so the change cannot be applied to the national shape. A multiplier applies to every geo and period alike (Meridian `Analyzer`: one multiplier per channel for all geos); no allocation between geos is offered. The cost is about `G` times the national one.
 - **Baseline** in each period: `sum_g (((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]`. Baseline plus contributions is the fitted national KPI `sum_g` of the fitted KPI of each geo, in KPI units.
@@ -348,6 +348,24 @@ What "Results" and its subsections compute, per draw, then summarised over the d
 - **Evaluation of an event** stays a national model of days: a file of geos is summed to the country first (FORMATS.md "Geography").
 - **Layers**: the run of the groups is a geo model too, with each group's variable the sum of its media in each geo. A national medium in a group with media per geo counts in each geo as the model allocates it, by population ("Scaling"); a group of national media alone is a national channel.
 - **Memory**: the decomposition per geo, period and channel of every draw is not kept (at 47 geos, 156 weeks, 10 channels and 8,000 draws it would be about 6e8 numbers); the post-processing sums over geos draw by draw and keeps the national series. For the same reason a reallocation keeps no adstocked variable of a channel with a series per geo ("Budget reallocation", "Cost"): it is computed again from the geos' series, once for several steps.
+
+### Results per geo
+
+What the run of a geo model says about each geo over a span of the data, or over all of it: `geo_results(draws, model, kpi, spend, span)`, with the KPI and the spend as they are, per geo (one series for a national channel). Per draw, for geo `g`, channel `c` and the periods `P` of the span, with `share[g,t,c] = pop[g] w[g,c] h[g,t,c] / D[c]`:
+
+- the **contribution** `total[c] sum_{t in P} share[g,t,c]`: what falls in the span, the carryover of earlier spend included;
+- the **contribution of the span's activity** `total[c] sum_t (share[g,t,c] - share_P[g,t,c])`, with `share_P` the same where the channel's variable (the reach, for reach and frequency) is 0 in the span, over the `D[c]` of the data;
+- the **ROI** `(contribution of the span's activity) v / S_P[g,c]`, with `S_P[g,c]` the geo's spend in the span. A national channel has neither: its spend per geo would be the assumption that it is spread by population, shown as a result. Its contribution is given. Decided 2026-12-30;
+- the **baseline** `sum_{t in P} (((B bs)[t] + tau[g] + sum_k xc[g,t,k] gamma[g,k]) sd + ybar) pop[g]`.
+
+Summed over the geos, each of these but the ROI is that of "Results over a span" in every draw, and the national ROI is the mean of the geos' weighted by their spend. The baseline and the contributions of a geo add up to its fitted KPI.
+
+- **Above the country** (`above`): the share of the draws in which the geo's ROI is higher than the national one over the same span, both of the same draw. Decided 2026-12-30, since intervals side by side say little about a difference: the two ROIs move together over the draws. It is not a number without an ROI, and for a geo with all of the channel's spend in the span, whose ROI is the national one.
+- **What it reports** is summarised over the draws ("Summary over draws"), with the geo's KPI over the recorded periods of the span (not a number without one) and its spend.
+- **With mediators** ("Full funnel") a channel's numbers are of its total effect. What goes through mediator `j` in geo `g` is `kappa[j] w[g,j]` times what the channel adds to the mediator there, through the mediator's adstock; a mediator with one series for the country brings geo `g` the part `pop[g] w[g,j] / sum_g pop[g] w[g,j]` of it. `own[j]` is given per geo.
+- **Memory**: the sums over the span are kept per draw, geo and channel, not the periods, so it does not grow with `T`.
+- **No budget is allocated between the geos.** An optimiser would pick the geos whose effect is overestimated by chance.
+- **What is refused**: a span that is empty or reaches outside the data; series that are not those of the model.
 
 ### Reliability labels of a geo model
 

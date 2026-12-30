@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+import funnel_reference as funnel
 import geo_post_reference as geo_post
 import geo_reference as geo
 import model_reference as model
@@ -192,6 +193,12 @@ def period_sets(draws: np.ndarray, data: model.ModelData, spend: np.ndarray, set
     ]
 
 
+def per_geo_golden(draws: np.ndarray, mediators: list, models: funnel.Funnel, dataset: dict, spans) -> list[dict]:
+    """funnel.geo_results() over each of `spans`; `dataset` is that of the outcome model."""
+    spend = dataset["spend"][: models.n_channels]
+    return [{"first": first, "periods": n, "geos": funnel.geo_results(draws, mediators, models, dataset["kpi"], spend, (first, n))} for first, n in spans]
+
+
 def geo_results_golden(dataset: dict) -> dict:
     """What post reports for a geo model, over GEO_RESULTS_DRAWS points of a dataset of
     GEO_DATASETS (MODEL.md "Results of a geo model")."""
@@ -215,6 +222,7 @@ def geo_results_golden(dataset: dict) -> dict:
         "results": post.results(draws, data, np.array(MULTIPLIERS)),
         "pooled_roi": [{"members": m, "roi": post.pooled_roi(draws, data, m)} for m in ([0, 2], list(range(c)))],
         "spans": post.spans(draws, data, kpi, spend, list(GEO_SPANS)),
+        "per_geo": per_geo_golden(draws, [], funnel.Funnel(data, []), dataset, GEO_SPANS),
         "period_multipliers": list(GEO_PERIOD_MULTIPLIERS),
         "period_sets": period_sets(draws, data, spend, GEO_PERIOD_SETS),
         "reallocation": [

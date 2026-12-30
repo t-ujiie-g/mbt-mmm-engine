@@ -129,6 +129,7 @@ export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues &
 export function eventPace(e: Exports, series: Series, start: number): number;
 export function checkWindows(e: Exports, start: number, length: number, declared: Days[], periodsPerYear: number): number[];
 export function eventLabel(e: Exports, nTimes: number, periodsPerYear: number, checks: Pick<Summary, "q05" | "q95">[], kpiLike?: boolean): unknown;
+export function geoResults(e: Exports, G: number, C: number, span: { first: number; periods: number }, J?: number): unknown;
 export function spans(e: Exports, C: number, spans: { first: number; periods: number }[], J?: number): unknown;
 export function periodCurves(e: Exports, periods: number[], multipliers: number[]): unknown;
 export function periodTotals(e: Exports, sets: number[][], multipliers: number[]): unknown;

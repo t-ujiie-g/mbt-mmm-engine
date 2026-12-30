@@ -2,14 +2,16 @@
 
 ///|
 /// The model `mmm_build` made, with what the exports after it read of the dataset: `recorded` empty
-/// for a KPI in every period, the country's `kpi`, `spend`, `media` and `country_controls`, the
-/// `controls` as pushed, and in `media_rows` the number of rows each channel was pushed with.
+/// for a KPI in every period, the country's `kpi`, `spend`, `media` and `country_controls`, as pushed
+/// the `kpi_rows`, `spend_series` and `controls`, and in `media_rows` the rows of each channel.
 priv struct Built {
   model : @model.Model
   config : @model.Config
   kpi : FixedArray[Double]
   recorded : FixedArray[Bool]
+  kpi_rows : Array[FixedArray[Double]]
   spend : Array[FixedArray[Double]]
+  spend_series : Array[@model.GeoSeries]
   media : Array[FixedArray[Double]]
   media_rows : Array[Int32]
   input_flags : Array[Array[@reliability.Flag]]
@@ -164,7 +166,9 @@ pub fn build(
     config,
     kpi: country_kpi(),
     recorded: inputs.recorded,
+    kpi_rows: inputs.kpi.copy(),
     spend: inputs.spend.map(series => series.national()),
+    spend_series: inputs.spend.copy(),
     media: inputs.media.map(series => after_history(series.national())),
     media_rows: inputs.media.map(n_rows),
     input_flags: inputs.input_flags.copy(),

@@ -14,7 +14,8 @@ import geo_reference as geo
 import model_reference as model
 import post_reference as post
 import synthetic_funnel
-from dataset_models import geo_national_plan
+import synthetic_geo
+from dataset_models import geo_model_data, geo_national_plan, with_gaps
 from transform_reference import adstock
 
 try:
@@ -422,6 +423,80 @@ class Combined(unittest.TestCase):
         draws, mediators = draws_of(models, 29, 2)
         roi = funnel.results(draws, mediators, models, MULTIPLIERS)["roi"]
         np.testing.assert_allclose(funnel.pooled_roi(draws, mediators, models, [1])["mean"], roi["mean"][1], rtol=1e-12)
+
+
+class PerGeo(unittest.TestCase):
+    """geo_results(), with mediators and without, with a history and with gaps in the record."""
+
+    def cases(self) -> list[tuple]:
+        of_funnel = synthetic_funnel.funnel_geo()
+        inputs = synthetic_funnel.funnel_inputs(with_history(synthetic_funnel.funnel_geo(), 10))[0]
+        gapped = with_gaps(synthetic_geo.geo_small(), ((20, 30),))
+        return [
+            (synthetic_funnel.funnel_inputs(of_funnel)[0], synthetic_funnel.funnel_models(of_funnel)),
+            (inputs, synthetic_funnel.funnel_models(with_history(of_funnel, 10))),
+            (gapped, funnel.Funnel(geo_model_data(gapped), [])),
+        ]
+
+    def test_the_geos_add_up_to_the_country_in_every_draw(self):
+        for dataset, models in self.cases():
+            run = draws_of(models, 31)
+            c = models.n_channels
+            kpi, spend = geo_post.national_series(dataset["kpi"]), geo_post.national_columns(dataset["spend"])[:, :c]
+            for span in ((0, models.outcome.n_times), (12, 13)):
+                geos = funnel.geo_results(*run, models, dataset["kpi"], dataset["spend"][:c], span)
+                (country,) = funnel.spans(*run, models, kpi, spend, [span])
+                for key in ("baseline", "contribution", "activity", "own"):
+                    if key in country:
+                        np.testing.assert_allclose(sum(g[key]["mean"] for g in geos), country[key]["mean"], rtol=1e-11)
+                np.testing.assert_allclose(sum(g["kpi"] for g in geos), country["kpi"], rtol=1e-12)
+                paid = np.array([np.ndim(x) == 2 for x in dataset["spend"][:c]]) & (country["spend"] > 0.0)
+                spent = np.array([g["spend"] for g in geos])
+                weighted = sum(np.where(s > 0.0, s, 0.0) * np.nan_to_num(g["roi"]["mean"]) for s, g in zip(spent, geos)) / country["spend"]
+                np.testing.assert_allclose(weighted[paid], country["roi"]["mean"][paid], rtol=1e-11)
+                self.assertTrue(np.isnan(spent[:, ~paid]).all())
+
+    def test_the_parts_of_a_geo_are_its_fit(self):
+        for dataset, models in self.cases():
+            (theta,), mediators = draws_of(models, 32)
+            c, data = models.n_channels, models.outcome
+            geos = funnel.geo_results(np.array([theta]), mediators, models, dataset["kpi"], dataset["spend"][:c], (3, 40))
+            fit = geo.baseline(theta, data) + geo.contributions(theta, data).sum(axis=2)
+            for g, one in enumerate(geos):
+                parts = one["baseline"]["mean"] + one["contribution"]["mean"].sum() + one["own"]["mean"].sum()
+                self.assertAlmostEqual(parts, fit[g, 3:43].sum(), delta=1e-10 * abs(parts))
+
+    def test_above_the_country_counts_the_draws(self):
+        dataset, models = self.cases()[0]
+        draws, mediators = draws_of(models, 33, 4)
+        ask = lambda at: funnel.geo_results(draws[at], [m[at] for m in mediators], models, dataset["kpi"], dataset["spend"][: models.n_channels], (0, 94))  # noqa: E731
+        geos, alone = ask(slice(None)), [ask(slice(d, d + 1)) for d in range(4)]
+        spend = np.array([one["spend"] for one in geos])
+        rois = np.array([[one["roi"]["mean"] for one in each] for each in alone])
+        national = (rois * spend).sum(axis=1) / spend.sum(axis=0)
+        with np.errstate(invalid="ignore"):
+            want = np.where(np.isnan(rois[0]), np.nan, (rois > national[:, None]).mean(axis=0))
+        np.testing.assert_array_equal([one["above"] for one in geos], want)
+
+    def test_a_geo_with_all_the_spend_has_no_country_to_compare_with(self):
+        dataset, models = self.cases()[2]
+        spend = [np.array(x, copy=True) for x in dataset["spend"]]
+        c = next(i for i, x in enumerate(spend) if x.ndim == 2)
+        spend[c][1:] = 0.0
+        geos = funnel.geo_results(*draws_of(models, 34), models, dataset["kpi"], spend, (0, 50))
+        self.assertTrue(np.isfinite(geos[0]["roi"]["mean"][c]))
+        self.assertTrue(np.isnan([one["above"][c] for one in geos]).all())
+        self.assertTrue(np.isnan([one["roi"]["mean"][c] for one in geos[1:]]).all())
+
+    def test_what_is_refused(self):
+        dataset, models = self.cases()[2]
+        run = (*draws_of(models, 35), models, dataset["kpi"], dataset["spend"])
+        for span in ((0, 0), (-1, 5), (100, 5)):
+            with self.assertRaises(ValueError):
+                funnel.geo_results(*run, span)
+        national = synthetic_funnel.funnel_models(synthetic_funnel.funnel_weekly())
+        with self.assertRaises(ValueError):
+            funnel.geo_results(*draws_of(national, 36), national, dataset["kpi"], dataset["spend"], (0, 5))
 
 
 class Datasets(unittest.TestCase):

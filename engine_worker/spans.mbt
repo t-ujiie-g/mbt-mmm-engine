@@ -36,6 +36,40 @@ pub fn spans() -> Int32 {
 }
 
 ///|
+/// What the pooled draws say about each geo over the span of `periods` periods from `first` (MODEL.md
+/// "Results per geo"). Returns the number of f64s written, or a negative `ERROR_*`.
+#export_name("mmm_geo_results")
+pub fn geo_results(first : Int32, periods : Int32) -> Int32 {
+  guard analysis() is Some({ b, draws, mediators, .. }) else {
+    return ERROR_INPUT
+  }
+  let found = @post.geo_results(
+    draws,
+    b.model,
+    b.kpi_rows,
+    b.spend_series,
+    (first, periods),
+    mediators~,
+  ) catch {
+    error => return plan_error_code(error)
+  }
+  let out = []
+  for geo in found {
+    out.push(geo.kpi)
+    put(out, geo.baseline)
+    for channel in geo.channels {
+      out.push(channel.spend)
+      put(out, channel.contribution)
+      put(out, channel.activity)
+      put(out, channel.roi)
+      out.push(channel.above)
+    }
+    geo.own.each(s => put(out, s))
+  }
+  written(FixedArray::from_array(out))
+}
+
+///|
 /// Appends what a channel, or a part of its effect, did in a span.
 fn put_span(out : Array[Double], channel : @post.SpanChannel) -> Unit {
   put(out, channel.contribution)

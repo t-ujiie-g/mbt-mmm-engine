@@ -133,6 +133,9 @@ def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared
         "true": {
             "roi": (contrib.sum(axis=(0, 1)) / np.array([x.sum() for x in national])).tolist(),
             "share": (contrib.sum(axis=(0, 1)) / kpi.sum()).tolist(),
+            "geo_roi": [
+                (contrib[:, :, i].sum(axis=1) / np.asarray(s).sum(axis=1)).tolist() if np.ndim(s) == 2 else None for i, s in enumerate(rounded)
+            ],
             "geo_effect_sd": np.log(spread).std(axis=0).tolist(),
         },
     }

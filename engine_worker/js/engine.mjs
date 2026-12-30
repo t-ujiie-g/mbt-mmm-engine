@@ -535,6 +535,21 @@ export function spans(e, C, spans, J = 0) {
   return found;
 }
 
+// What the pooled draws of a model of `G` geos, `C` channels and `J` mediators say about each geo over
+// `span` ({ first, periods }) (MODEL.md "Results per geo").
+export function geoResults(e, G, C, span, J = 0) {
+  const r = cursor(f64s(e, e.mmm_geo_results(span.first, span.periods)));
+  const channel = () => ({ spend: r.take(1)[0], contribution: r.summary(), activity: r.summary(), roi: r.summary(), above: r.take(1)[0] });
+  const found = Array.from({ length: G }, () => {
+    const [kpi] = r.take(1);
+    const baseline = r.summary();
+    const channels = Array.from({ length: C }, channel);
+    return { kpi, baseline, channels, own: r.summaries(J) };
+  });
+  if (!r.end()) throw new Error("engine: the results per geo are longer than their layout");
+  return found;
+}
+
 // The response curves of the pooled draws over the set of `periods` at `multipliers`, per channel
 // with spend in the set (MODEL.md "Response curves over periods").
 export function periodCurves(e, periods, multipliers) {

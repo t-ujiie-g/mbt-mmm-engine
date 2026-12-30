@@ -68,6 +68,18 @@ test("the results of a geo model over the draws of geo_results.json are geo_resu
     });
   });
 
+  for (const { first, periods, geos } of golden.per_geo) {
+    glue.geoResults(engine, geos.length, C, { first, periods }).forEach((got, g) => {
+      const label = `geo ${g} from ${first}`;
+      assert.ok(within(got.kpi, geos[g].kpi, 1e-12) && got.own.length === 0, label);
+      same(got.baseline, geos[g].baseline, (v) => v, label);
+      got.channels.forEach((c, i) => {
+        assert.ok(within(c.spend, geos[g].spend[i], 1e-12) && within(c.above, geos[g].above[i], 0), label);
+        for (const key of ["contribution", "activity", "roi"]) same(c[key], geos[g][key], (v) => v[i], `${label} ${key} ${i}`);
+      });
+    });
+  }
+
   for (const set of golden.period_sets) {
     glue.periodCurves(engine, set.periods, golden.period_multipliers).forEach((got, j) => {
       const curve = set.channels[j];
@@ -233,6 +245,7 @@ test("the exports after a run refuse a geo model's inputs of the wrong length, a
   assert.equal(engine.mmm_layers(), ERROR_INPUT);
   // A span and a set count the periods of a geo, not the values of every geo.
   assert.throws(() => glue.spans(engine, C, [{ first: T, periods: 1 }]), { code: "plan" });
+  assert.throws(() => glue.geoResults(engine, d.population.length, C, { first: T, periods: 1 }), { code: "plan" });
   assert.throws(() => glue.periodCurves(engine, [T], [1]), { code: "plan" });
   assert.throws(() => glue.periodTrial(engine, [0], new Array(C + 1).fill(1)), { code: "input" });
   writeInput(engine, new Array(2 * C - 1).fill(1));

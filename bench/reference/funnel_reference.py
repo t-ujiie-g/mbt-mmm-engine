@@ -124,10 +124,16 @@ def _slope_path(p: dict, data: model.ModelData, c: int, x: np.ndarray, moving: n
 
 def through(funnel: Funnel, p: dict, j: int, series: np.ndarray) -> np.ndarray:
     """What `series`, a part of mediator `j` in its units, brings to the KPI of the country in each
-    period, under the outcome model's parameters `p`: nothing of it comes before the first period."""
+    period, under the outcome model's parameters `p`."""
+    return geo_post.national_series(through_geos(funnel, p, j, series))
+
+
+def through_geos(funnel: Funnel, p: dict, j: int, series: np.ndarray) -> np.ndarray:
+    """through() in each geo (G x T, or T for a national model): nothing of `series` comes before
+    the first period."""
     scaled = funnel.scaled(j, series)
     before = np.zeros((*scaled.shape[:-1], funnel.outcome.history))
-    return geo_post.national_series(_path(p, funnel.outcome, funnel.n_channels + j, np.concatenate([before, scaled], axis=-1)))
+    return _path(p, funnel.outcome, funnel.n_channels + j, np.concatenate([before, scaled], axis=-1))
 
 
 @dataclass
@@ -280,6 +286,62 @@ def spans(
                 }
             )
         out.append({"first": first, "periods": periods, "kpi": kpi_sum, "spend": spent, **_summaries(kept)})
+    return out
+
+
+def geo_results(draws: np.ndarray, mediators: list[np.ndarray], funnel: Funnel, kpi: np.ndarray, spend: list[np.ndarray], span: tuple[int, int]) -> list[dict]:
+    """What the run says about each geo over a span, of the total effects (MODEL.md "Results per
+    geo"): `kpi` is G x T, `spend` one series per channel, G x T or T for a national one."""
+    outcome, (first, periods) = funnel.outcome, span
+    if not isinstance(outcome, GeoData):
+        raise ValueError("only a model of geos has results per geo")
+    if periods < 1 or first < 0 or first + periods > outcome.n_times:
+        raise ValueError("a span outside the data")
+    inside, held = slice(first, first + periods), slice(outcome.history + first, outcome.history + first + periods)
+    known = np.flatnonzero(outcome.recorded[inside]) + first
+    national = np.array([np.ndim(x) == 1 for x in spend])
+    spent = np.column_stack([np.full(outcome.n_geos, np.nan) if one else np.asarray(x)[:, inside].sum(axis=1) for x, one in zip(spend, national)])
+    country = spent.sum(axis=0)
+
+    def lost(p: dict, data: model.ModelData, k: int) -> np.ndarray:
+        x = _variable(data, k).copy()
+        x[..., held] = 0.0
+        return _path(p, data, k) - _path(p, data, k, x)
+
+    kept = []
+    for theta, at in _paired(draws, mediators, funnel):
+        p = constrain(theta, outcome)
+        controls = outcome.controls.reshape(outcome.n_geos, outcome.n_times, outcome.n_controls)
+        baseline = geo_post.geo_baseline(p, outcome, outcome.base, controls)[:, inside].sum(axis=1)
+        within = _by_geo(funnel, p, at, _path, inside)
+        activity = _by_geo(funnel, p, at, lost, slice(None)).sum(axis=2)
+        own = np.column_stack([_path(p, outcome, funnel.n_channels + j)[:, inside].sum(axis=1) for j in range(len(mediators))] or [np.empty((outcome.n_geos, 0))])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            roi = np.where(spent > 0.0, activity * outcome.kpi_value / spent, np.nan)
+            above = np.where((spent > 0.0) & (spent < country), activity * country > activity.sum(axis=0) * spent, np.nan)
+        kept.append({"baseline": baseline, "contribution": within.sum(axis=2), "activity": activity, "roi": roi, "above": above, "own": own - within[:, :, 1:].sum(axis=1)})
+    found = {key: np.array([one[key] for one in kept]) for key in kept[0]}
+    return [
+        {
+            "kpi": float(np.sum(kpi[g, known])) if known.size else math.nan,
+            "spend": spent[g],
+            **{key: post.summarize(found[key][:, g]) for key in ("baseline", "contribution", "activity", "roi", "own")},
+            "above": found["above"][:, g].mean(axis=0),
+        }
+        for g in range(outcome.n_geos)
+    ]
+
+
+def _by_geo(funnel: Funnel, p: dict, mediators: list[np.ndarray], change, periods: slice) -> np.ndarray:
+    """by_part() of every channel in each geo, summed over `periods` (G x C x (1 + J))."""
+    outcome = funnel.outcome
+    out = np.zeros((outcome.n_geos, funnel.n_channels, 1 + len(mediators)))
+    for c in range(funnel.n_channels):
+        out[:, c, 0] = change(p, outcome, c)[:, periods].sum(axis=1)
+    for j, (mediator, draw) in enumerate(zip(funnel.mediators, mediators)):
+        own = constrain(draw, mediator.data)
+        for k, c in enumerate(mediator.moved_by):
+            out[:, c, 1 + j] = through_geos(funnel, p, j, change(own, mediator.data, k))[:, periods].sum(axis=1)
     return out
 
 

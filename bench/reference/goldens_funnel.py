@@ -14,7 +14,7 @@ import synthetic_funnel
 from dataset_files import GEO_DATASETS, read_csv, read_geo_csv
 from dataset_models import geo_model_data, geo_national_plan, model_of, with_history
 from goldens_common import MULTIPLIERS, POINT_SEED, density_points, draws_near_start, nan_to_none
-from goldens_geo import GEO_NOISE_SEED, GEO_PERIOD_MULTIPLIERS, GEO_RESULTS_DRAWS, GEO_TRIAL, geo_data_flags, geo_forecast_case, period_sets
+from goldens_geo import GEO_NOISE_SEED, GEO_PERIOD_MULTIPLIERS, GEO_RESULTS_DRAWS, GEO_TRIAL, geo_data_flags, geo_forecast_case, per_geo_golden, period_sets
 from goldens_model import quick_golden
 
 # funnel.json: the models of the full-funnel datasets, with their inputs, at a few points.
@@ -109,7 +109,9 @@ def funnel_results_golden(make, weeks: int) -> dict:
         "forecast": funnel.forecast(*run, base, media, frequency, noise_seed=FUNNEL_NOISE_SEED),
         "held_out": funnel.held_out(*run, [last_weeks_again(its, data) for its, data in zip(inputs, every)]),
     }
-    if not isinstance(models.outcome, geo.GeoData) and not weeks:
+    if isinstance(models.outcome, geo.GeoData):
+        golden["per_geo"] = per_geo_golden(*run, inputs[0], FUNNEL_SPANS)
+    elif not weeks:
         near = [geo.quick_start(data) + rng.normal(0.0, FUNNEL_NEXT_MOVE_WIDTH, (FUNNEL_NEXT_MOVE_DRAWS, data.n_params)) for data in every]
         golden["next_move"] = {"points": near, "seed": FUNNEL_NOISE_SEED, **funnel.next_move(near[0], near[1:], models, base, media, frequency, seed=FUNNEL_NOISE_SEED)}
     return nan_to_none(golden)
