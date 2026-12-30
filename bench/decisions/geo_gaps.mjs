@@ -48,7 +48,7 @@ else {
     return { ...rates(rows), missed_among_high: missed(rows, ["high"]), missed_among_high_or_medium: missed(rows, ["high", "medium"]) };
   };
   const both = (gaps) => ({ national: found("national", gaps), geo: found("geo", gaps) });
-  writeResult("geo_gaps", {
+  writeResult(first === 0 ? "geo_gaps" : `geo_gaps-seeds-${first}-${first + seeds - 1}`, {
     measured: new Date().toISOString().slice(0, 10),
     engine_commit: commit,
     sampler: { ...SAMPLER, seed: SEED },

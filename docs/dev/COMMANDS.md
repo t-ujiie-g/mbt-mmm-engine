@@ -245,7 +245,7 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `event_own_period.mjs [--trials N]` | how the event's own declared period stands in the plan | "Evaluation of an event" | `event_own_period.json` |
 | `comoving.mjs` | a control that jumps with the KPI during an event | "Evaluation of an event" | `comoving.json` |
 | `geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR] [--name NAME]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused. `--name` names the result, as `geo_labels_confirm` and `geo_labels_season` for seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels*.json` |
-| `geo_gaps.mjs [--seeds N] [--first-seed F]` | the labels of a geo and of a national model on the geo trials, with periods without a record of the KPI | "Periods without a record" | `geo_gaps.json` |
+| `geo_gaps.mjs [--seeds N] [--first-seed F]` | the labels of a geo and of a national model on the geo trials, with periods without a record of the KPI | "Periods without a record" | `geo_gaps.json`, `geo_gaps-seeds-A-B.json` (from another first seed) |
 | `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs, of engines up to 0.1.0 (the rule of `seasonal_overlap` changed after); `--confirm` on seeds no rule was chosen on | the same | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
 | `geo_convergence.mjs --cache DIR [--settings a,b] [--seeds S,…] [--report]` | which coordinates of `geo_47` do not converge, and what helps; `--report` writes the result from the runs kept in DIR | the same | `geo_convergence.json` |
 
