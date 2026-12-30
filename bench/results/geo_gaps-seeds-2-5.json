@@ -1,0 +1,133 @@
+{
+ "measured": "2026-12-30",
+ "engine_commit": "81b71fa",
+ "sampler": {
+  "chains": 4,
+  "warmup": 500,
+  "draws": 1000,
+  "targetAccept": 0.99,
+  "seed": 1
+ },
+ "trials": 192,
+ "seeds": [
+  2,
+  5
+ ],
+ "gaps": {
+  "block": "26 weeks in a row without a record",
+  "half": "13 weeks with a record, 13 without, and so on"
+ },
+ "definitions": {
+  "missed": "the true ROI is outside the 90% interval",
+  "wrong": "missed, or the median more than 50% from the true ROI",
+  "right": "not missed, and the median within 25% of the true ROI",
+  "wrong_among_high": "of the channels labelled high, the share that is wrong",
+  "wrong_among_high_or_medium": "of the channels labelled high or medium, the share that is wrong",
+  "right_not_high": "of the channels that are right, the share not labelled high"
+ },
+ "bar": "with gaps, the channels of the geo model labelled high or medium miss the truth no more often than those of the national model",
+ "runs": {
+  "all": {
+   "national": {
+    "channels": 768,
+    "labels": {
+     "high": 23,
+     "medium": 23,
+     "low": 722
+    },
+    "missed": 158,
+    "wrong": 317,
+    "right": 245,
+    "wrong_among_high": 0.174,
+    "wrong_among_high_or_medium": 0.109,
+    "right_not_high": 0.931,
+    "missed_among_high": "4 of 23",
+    "missed_among_high_or_medium": "4 of 46"
+   },
+   "geo": {
+    "channels": 768,
+    "labels": {
+     "high": 17,
+     "medium": 93,
+     "low": 658
+    },
+    "missed": 155,
+    "wrong": 275,
+    "right": 315,
+    "wrong_among_high": 0.118,
+    "wrong_among_high_or_medium": 0.182,
+    "right_not_high": 0.959,
+    "missed_among_high": "1 of 17",
+    "missed_among_high_or_medium": "9 of 110"
+   }
+  },
+  "block": {
+   "national": {
+    "channels": 384,
+    "labels": {
+     "high": 23,
+     "medium": 23,
+     "low": 338
+    },
+    "missed": 89,
+    "wrong": 157,
+    "right": 125,
+    "wrong_among_high": 0.174,
+    "wrong_among_high_or_medium": 0.109,
+    "right_not_high": 0.864,
+    "missed_among_high": "4 of 23",
+    "missed_among_high_or_medium": "4 of 46"
+   },
+   "geo": {
+    "channels": 384,
+    "labels": {
+     "high": 6,
+     "medium": 62,
+     "low": 316
+    },
+    "missed": 77,
+    "wrong": 134,
+    "right": 155,
+    "wrong_among_high": 0.167,
+    "wrong_among_high_or_medium": 0.176,
+    "right_not_high": 0.981,
+    "missed_among_high": "1 of 6",
+    "missed_among_high_or_medium": "7 of 68"
+   }
+  },
+  "half": {
+   "national": {
+    "channels": 384,
+    "labels": {
+     "high": 0,
+     "medium": 0,
+     "low": 384
+    },
+    "missed": 69,
+    "wrong": 160,
+    "right": 120,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": null,
+    "right_not_high": 1,
+    "missed_among_high": "0 of 0",
+    "missed_among_high_or_medium": "0 of 0"
+   },
+   "geo": {
+    "channels": 384,
+    "labels": {
+     "high": 11,
+     "medium": 31,
+     "low": 342
+    },
+    "missed": 78,
+    "wrong": 141,
+    "right": 160,
+    "wrong_among_high": 0.091,
+    "wrong_among_high_or_medium": 0.19,
+    "right_not_high": 0.938,
+    "missed_among_high": "0 of 11",
+    "missed_among_high_or_medium": "2 of 42"
+   }
+  }
+ }
+}
