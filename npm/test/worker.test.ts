@@ -60,6 +60,22 @@ test("each operation refuses arguments of another shape before they reach the en
   }
 });
 
+test("the results per geo are of a geo model, over a span of its periods", async () => {
+  const rows = [[1, 2, 1, 3, 4, 2, 5, 3, 6, 4], [2, 1, 3, 1, 2, 5, 1, 4, 2, 3]];
+  const channels = [{ name: "a", variable: "media", effect: "roi", spend: rows, media: rows, frequency: null }];
+  const model = { kpi: [[3, 5, 4, 6, 8, 7, 9, 8, 11, 10], [4, 3, 6, 5, 6, 9, 7, 10, 9, 10]], population: [2, 1], controls: [], channels, periodsPerYear: 52, config: { nKnots: 1, fourierOrder: 0, period: 52, maxLag: 1 } };
+  const { mode } = (await call("quickResults", { model })).value;
+  const run = { model, chains: [{ draws: Float64Array.from([...mode, ...mode]), divergent: 0 }], mediators: [] };
+  const { value } = await call("geoResults", { ...run, span: { first: 2, periods: 3 } });
+  assert.deepEqual(value.map((geo: any) => [geo.kpi, geo.channels[0].spend, geo.channels[0].cap, geo.own]), [[18, 8, "medium", []], [17, 6, "medium", []]]);
+  for (const span of [null, [2, 3], { first: 2 }]) assert.match((await call("geoResults", { ...run, span })).error.message, /^geoResults: the span/);
+  assert.equal((await call("geoResults", { ...run, span: { first: 8, periods: 3 } })).error.code, "plan");
+  const national = { ...model, population: undefined, kpi: model.kpi[0], channels: [{ ...channels[0], spend: rows[0], media: rows[0] }] };
+  const nationalMode = (await call("quickResults", { model: national })).value.mode;
+  const { error } = await call("geoResults", { model: national, chains: [{ draws: Float64Array.from([...nationalMode, ...nationalMode]), divergent: 0 }], mediators: [], span: { first: 0, periods: 2 } });
+  assert.deepEqual([error.name, error.message], ["TypeError", "geoResults: the model is not one of geos"]);
+});
+
 test("a geo model without the population of each geo is refused", async () => {
   const geo = { kpi: [[1, 2], [3, 4]], controls: [], channels: [], periodsPerYear: 52 };
   for (const population of [undefined, ["1", "2"]]) {

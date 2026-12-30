@@ -61,6 +61,7 @@ priv struct FunnelEntry {
   results : Json
   pooled_roi : Array[GoldenPooled]
   spans : Array[Json]
+  per_geo : Array[GoldenPerGeo]?
   period_multipliers : FixedArray[Double]
   period_sets : Array[GoldenPeriodSet]
   reallocation : Array[GoldenReallocation]

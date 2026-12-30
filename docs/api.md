@@ -63,6 +63,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | Method | Gives | |
 | --- | --- | --- |
 | `spans(model, run, spans)` | the results of months or any spans | [Results](results.md#by-month-or-any-span) |
+| `geoResults(model, run, span?)` | the results of each region, for a model of regions | [Results](results.md#by-region) |
 | `fit(model, run)` | the fitted KPI and its errors | [Models](model.md#comparing-models) |
 | `holdout(model)` | the model without the last tenth of the periods, or null | [Models](model.md#comparing-models) |
 | `holdoutFit(model, holdout, run)` | how well a run of it predicts that tenth | [Models](model.md#comparing-models) |
@@ -143,7 +144,7 @@ A model made by `modelOf` meets the codes `data`, `channel` and `input` only onc
 | A table | `Spec`, `GeoSpec`, `Source`, `GeoSource`, `Role`, `ChannelSpec`, `ControlSpec`, `MediatorSpec`, `Interval`, `Population`, `PreparedTable`, `PreparedChannel`, `PreparedMediator`, `PreparedGeoTable`, `PreparedGeoChannel`, `PreparedGeoMediator`, `GeoPreparation`, `InputFlag`, `GeoInputFlag` |
 | A model | `Model`, `GeoModel`, `AnyModel`, `ModelChannel`, `ModelMediator`, `GeoModelChannel`, `GeoModelMediator`, `GeoSeries`, `Config`, `Priors`, `RoiPrior`, `RoiPriorReading`, `PriorSteps`, `CarryoverPrior`, `SaturationPrior`, `PeakRun`, `SeasonOverlap`, `Grouping` |
 | A run | `SampleOptions`, `SamplerSettings`, `Sampling`, `Progress`, `Run`, `RunDraws`, `Chain`, `MediatorRun`, `QuickResults`, `QuickChannel` |
-| Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `Fit`, `FitMetrics`, `Holdout` |
+| Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `GeoResults`, `GeoChannelResults`, `Fit`, `FitMetrics`, `Holdout` |
 | A report | `ReportInput`, `Report`, `Estimate`, `ReportChannel`, `ReportOwn`, `ReportPart` |
 | Planning | `PeriodCurve`, `PeriodTotals`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
 | Refusals | `EngineErrorCode`, `CsvErrorKind`, `CsvErrorDetail`, `PrepareErrorKind`, `PrepareErrorDetail` |

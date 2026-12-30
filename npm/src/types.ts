@@ -740,6 +740,32 @@ export interface SpanResults {
   }[];
 }
 
+/** What a run of a geo model says about one geo over a span (MODEL.md "Results per geo"). */
+export interface GeoResults {
+  /** Over the periods with a record: NaN in a span without any. */
+  kpi: number;
+  baseline: Summary;
+  /** What each mediator brings in the geo without the advertising; empty without mediators. */
+  mediators: { own: Summary; label: Level }[];
+  channels: GeoChannelResults[];
+}
+
+/** What a channel did in one geo over a span. */
+export interface GeoChannelResults {
+  /** NaN for a national channel, whose spend in the geo is not known. */
+  spend: number;
+  /** What falls in the span, the carryover of earlier spend included. */
+  contribution: Summary;
+  /** What the channel's activity in the geo and the span brought over the data, its carryover included. */
+  activity: Summary;
+  /** The contribution of its activity over its spend there; NaN without spend and for a national channel. */
+  roi: Summary;
+  /** The probability that this ROI is above the country's over the span: NaN without an ROI, and in a geo with all of the spend. Too sure of itself where the label is low. */
+  above: number;
+  /** Never above the channel's label in the run, and at most medium. */
+  label: Level;
+}
+
 /** What a part of a channel's effect did in a span, with the part's label in the run (`SpanResults`). */
 export interface SpanPart {
   contribution: Summary;

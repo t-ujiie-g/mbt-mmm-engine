@@ -32,6 +32,7 @@ window.runGeo = async (files, settings) => {
   const holdoutRun = await engine.sample(holdout.model, settings).result;
   const fits = [await engine.fit(model, run), await engine.holdoutFit(model, holdout, holdoutRun)];
   const periods = [10, 11, 12, 60];
+  const season = { first: 20, periods: 13 };
   // The layers: search and social as one group, tv as another, which stays national.
   const grouping = { groupOf: [0, 0, 1], names: ["online", "tv"] };
   const media = await engine.sample(mediaModel(model, grouping), settings).result;
@@ -77,6 +78,8 @@ window.runGeo = async (files, settings) => {
     quick: { mode: Array.from(quick.mode), channels: quick.channels },
     chains: run.chains.map((c) => ({ draws: Array.from(c.draws), divergent: c.divergent, step: c.step })),
     results: run.results,
+    season,
+    geoResults: [await engine.geoResults(model, run), await engine.geoResults(model, run, season)],
     spans: (await engine.spans(model, run, monthSpans(table))).map(({ span, ...found }) => ({ first: span.first, periods: span.periods, ...found })),
     curves: await engine.periodCurves(model, run, periods, [0, 1, 2]),
     trial: await engine.periodTrial(model, run, periods, [2, 1, 1]),

@@ -19,6 +19,7 @@ priv struct GeoCase {
   results : GoldenResults
   pooled_roi : Array[GoldenPooled]
   spans : Array[GoldenSpan]
+  per_geo : Array[GoldenPerGeo]
   period_multipliers : FixedArray[Double]
   period_sets : Array[GoldenPeriodSet]
   reallocation : Array[GoldenReallocation]

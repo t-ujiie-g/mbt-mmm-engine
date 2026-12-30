@@ -1,0 +1,955 @@
+{
+ "measured": "2026-12-30",
+ "engine_commit": "e6d8b60",
+ "definitions": {
+  "missed": "the true ROI is outside the 90% interval",
+  "wrong": "missed, or the median more than 50% from the true ROI",
+  "right": "not missed, and the median within 25% of the true ROI",
+  "wrong_among_high": "of the channels labelled high, the share that is wrong",
+  "wrong_among_high_or_medium": "of the channels labelled high or medium, the share that is wrong",
+  "right_not_high": "of the channels that are right, the share not labelled high"
+ },
+ "rules": {
+  "channel": "the channel's label",
+  "interval": "at most what the geo's own interval allows",
+  "interval_z_0.95": "interval, and low when the sd of z is above 0.95",
+  "interval_z_0.9": "interval, and low when the sd of z is above 0.9",
+  "interval_z_0.85": "interval, and low when the sd of z is above 0.85",
+  "interval_z_0.8": "interval, and low when the sd of z is above 0.8",
+  "interval_z_0.7": "interval, and low when the sd of z is above 0.7",
+  "interval_z_medium_0.9": "interval, and at most medium when the sd of z is above 0.9",
+  "interval_z_medium_0.8": "interval, and at most medium when the sd of z is above 0.8",
+  "interval_z_medium_0.7": "interval, and at most medium when the sd of z is above 0.7",
+  "interval_medium": "interval, and never above medium"
+ },
+ "chosen_on": {
+  "seeds": "0-1",
+  "trials": 96,
+  "country": {
+   "channels": 288,
+   "labels": {
+    "high": 16,
+    "medium": 67,
+    "low": 205
+   },
+   "missed": 65,
+   "wrong": 102,
+   "right": 112,
+   "wrong_among_high": 0.188,
+   "wrong_among_high_or_medium": 0.108,
+   "right_not_high": 0.911,
+   "missed_by_channel": {
+    "channels": 83,
+    "share": 0.048
+   },
+   "missed_high": {
+    "of": 16,
+    "missed": 3,
+    "share": 0.188
+   },
+   "missed_high_or_medium": {
+    "of": 83,
+    "missed": 4,
+    "share": 0.048
+   }
+  },
+  "all_geos": {
+   "of": 1440,
+   "missed": 327,
+   "share": 0.227
+  },
+  "rules": {
+   "channel": {
+    "channels": 1440,
+    "labels": {
+     "high": 116,
+     "medium": 342,
+     "low": 982
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.25,
+    "wrong_among_high_or_medium": 0.297,
+    "right_not_high": 0.891,
+    "missed_by_channel": {
+     "channels": 83,
+     "share": 0.066
+    },
+    "missed_high": {
+     "of": 116,
+     "missed": 22,
+     "share": 0.19
+    },
+    "missed_high_or_medium": {
+     "of": 458,
+     "missed": 36,
+     "share": 0.079
+    }
+   },
+   "interval": {
+    "channels": 1440,
+    "labels": {
+     "high": 45,
+     "medium": 150,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 0.96,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 45,
+     "missed": 10,
+     "share": 0.222
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   },
+   "interval_z_0.95": {
+    "channels": 1440,
+    "labels": {
+     "high": 45,
+     "medium": 150,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 0.96,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 45,
+     "missed": 10,
+     "share": 0.222
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   },
+   "interval_z_0.9": {
+    "channels": 1440,
+    "labels": {
+     "high": 45,
+     "medium": 136,
+     "low": 1259
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.204,
+    "right_not_high": 0.96,
+    "missed_by_channel": {
+     "channels": 49,
+     "share": 0.101
+    },
+    "missed_high": {
+     "of": 45,
+     "missed": 10,
+     "share": 0.222
+    },
+    "missed_high_or_medium": {
+     "of": 181,
+     "missed": 21,
+     "share": 0.116
+    }
+   },
+   "interval_z_0.85": {
+    "channels": 1440,
+    "labels": {
+     "high": 41,
+     "medium": 113,
+     "low": 1286
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.268,
+    "wrong_among_high_or_medium": 0.201,
+    "right_not_high": 0.963,
+    "missed_by_channel": {
+     "channels": 42,
+     "share": 0.102
+    },
+    "missed_high": {
+     "of": 41,
+     "missed": 9,
+     "share": 0.22
+    },
+    "missed_high_or_medium": {
+     "of": 154,
+     "missed": 17,
+     "share": 0.11
+    }
+   },
+   "interval_z_0.8": {
+    "channels": 1440,
+    "labels": {
+     "high": 25,
+     "medium": 92,
+     "low": 1323
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.28,
+    "wrong_among_high_or_medium": 0.205,
+    "right_not_high": 0.972,
+    "missed_by_channel": {
+     "channels": 25,
+     "share": 0.114
+    },
+    "missed_high": {
+     "of": 25,
+     "missed": 6,
+     "share": 0.24
+    },
+    "missed_high_or_medium": {
+     "of": 117,
+     "missed": 13,
+     "share": 0.111
+    }
+   },
+   "interval_z_0.7": {
+    "channels": 1440,
+    "labels": {
+     "high": 17,
+     "medium": 46,
+     "low": 1377
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.294,
+    "wrong_among_high_or_medium": 0.238,
+    "right_not_high": 0.979,
+    "missed_by_channel": {
+     "channels": 19,
+     "share": 0.17
+    },
+    "missed_high": {
+     "of": 17,
+     "missed": 4,
+     "share": 0.235
+    },
+    "missed_high_or_medium": {
+     "of": 63,
+     "missed": 10,
+     "share": 0.159
+    }
+   },
+   "interval_z_medium_0.9": {
+    "channels": 1440,
+    "labels": {
+     "high": 45,
+     "medium": 150,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 0.96,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 45,
+     "missed": 10,
+     "share": 0.222
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   },
+   "interval_z_medium_0.8": {
+    "channels": 1440,
+    "labels": {
+     "high": 25,
+     "medium": 170,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.28,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 0.972,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 25,
+     "missed": 6,
+     "share": 0.24
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   },
+   "interval_z_medium_0.7": {
+    "channels": 1440,
+    "labels": {
+     "high": 17,
+     "medium": 178,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": 0.294,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 0.979,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 17,
+     "missed": 4,
+     "share": 0.235
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   },
+   "interval_medium": {
+    "channels": 1440,
+    "labels": {
+     "high": 0,
+     "medium": 195,
+     "low": 1245
+    },
+    "missed": 327,
+    "wrong": 649,
+    "right": 430,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": 0.215,
+    "right_not_high": 1,
+    "missed_by_channel": {
+     "channels": 50,
+     "share": 0.105
+    },
+    "missed_high": {
+     "of": 0,
+     "missed": 0,
+     "share": null
+    },
+    "missed_high_or_medium": {
+     "of": 195,
+     "missed": 25,
+     "share": 0.128
+    }
+   }
+  },
+  "above": {
+   "all": [
+    {
+     "from": 0,
+     "to": 0.05,
+     "geos": 120,
+     "truly_above": 0.225,
+     "wrong_way": 0.183
+    },
+    {
+     "from": 0.05,
+     "to": 0.1,
+     "geos": 65,
+     "truly_above": 0.231,
+     "wrong_way": 0.108
+    },
+    {
+     "from": 0.1,
+     "to": 0.25,
+     "geos": 202,
+     "truly_above": 0.272,
+     "wrong_way": 0.218
+    },
+    {
+     "from": 0.25,
+     "to": 0.5,
+     "geos": 424,
+     "truly_above": 0.384,
+     "wrong_way": 0.295
+    },
+    {
+     "from": 0.5,
+     "to": 0.75,
+     "geos": 322,
+     "truly_above": 0.602,
+     "wrong_way": 0.286
+    },
+    {
+     "from": 0.75,
+     "to": 0.9,
+     "geos": 138,
+     "truly_above": 0.638,
+     "wrong_way": 0.312
+    },
+    {
+     "from": 0.9,
+     "to": 0.95,
+     "geos": 52,
+     "truly_above": 0.808,
+     "wrong_way": 0.135
+    },
+    {
+     "from": 0.95,
+     "to": 1,
+     "geos": 117,
+     "truly_above": 0.769,
+     "wrong_way": 0.179
+    }
+   ],
+   "high_or_medium": [
+    {
+     "from": 0,
+     "to": 0.05,
+     "geos": 15,
+     "truly_above": 0.133,
+     "wrong_way": 0.067
+    },
+    {
+     "from": 0.05,
+     "to": 0.1,
+     "geos": 6,
+     "truly_above": 0.167,
+     "wrong_way": 0
+    },
+    {
+     "from": 0.1,
+     "to": 0.25,
+     "geos": 27,
+     "truly_above": 0.148,
+     "wrong_way": 0.111
+    },
+    {
+     "from": 0.25,
+     "to": 0.5,
+     "geos": 30,
+     "truly_above": 0.333,
+     "wrong_way": 0.2
+    },
+    {
+     "from": 0.5,
+     "to": 0.75,
+     "geos": 40,
+     "truly_above": 0.6,
+     "wrong_way": 0.3
+    },
+    {
+     "from": 0.75,
+     "to": 0.9,
+     "geos": 18,
+     "truly_above": 0.833,
+     "wrong_way": 0.111
+    },
+    {
+     "from": 0.9,
+     "to": 0.95,
+     "geos": 17,
+     "truly_above": 0.882,
+     "wrong_way": 0.059
+    },
+    {
+     "from": 0.95,
+     "to": 1,
+     "geos": 42,
+     "truly_above": 0.881,
+     "wrong_way": 0.095
+    }
+   ]
+  }
+ },
+ "confirmed_on": {
+  "seeds": "2-3",
+  "trials": 96,
+  "country": {
+   "channels": 288,
+   "labels": {
+    "high": 17,
+    "medium": 66,
+    "low": 205
+   },
+   "missed": 72,
+   "wrong": 112,
+   "right": 105,
+   "wrong_among_high": 0.118,
+   "wrong_among_high_or_medium": 0.145,
+   "right_not_high": 0.905,
+   "missed_by_channel": {
+    "channels": 83,
+    "share": 0.06
+   },
+   "missed_high": {
+    "of": 17,
+    "missed": 1,
+    "share": 0.059
+   },
+   "missed_high_or_medium": {
+    "of": 83,
+    "missed": 5,
+    "share": 0.06
+   }
+  },
+  "all_geos": {
+   "of": 1440,
+   "missed": 332,
+   "share": 0.231
+  },
+  "rules": {
+   "channel": {
+    "channels": 1440,
+    "labels": {
+     "high": 121,
+     "medium": 343,
+     "low": 976
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.314,
+    "wrong_among_high_or_medium": 0.287,
+    "right_not_high": 0.862,
+    "missed_by_channel": {
+     "channels": 83,
+     "share": 0.12
+    },
+    "missed_high": {
+     "of": 121,
+     "missed": 19,
+     "share": 0.157
+    },
+    "missed_high_or_medium": {
+     "of": 464,
+     "missed": 47,
+     "share": 0.101
+    }
+   },
+   "interval": {
+    "channels": 1440,
+    "labels": {
+     "high": 30,
+     "medium": 156,
+     "low": 1254
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.247,
+    "right_not_high": 0.962,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 30,
+     "missed": 7,
+     "share": 0.233
+    },
+    "missed_high_or_medium": {
+     "of": 186,
+     "missed": 25,
+     "share": 0.134
+    }
+   },
+   "interval_z_0.95": {
+    "channels": 1440,
+    "labels": {
+     "high": 30,
+     "medium": 155,
+     "low": 1255
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.267,
+    "wrong_among_high_or_medium": 0.249,
+    "right_not_high": 0.962,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 30,
+     "missed": 7,
+     "share": 0.233
+    },
+    "missed_high_or_medium": {
+     "of": 185,
+     "missed": 25,
+     "share": 0.135
+    }
+   },
+   "interval_z_0.9": {
+    "channels": 1440,
+    "labels": {
+     "high": 29,
+     "medium": 145,
+     "low": 1266
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.276,
+    "wrong_among_high_or_medium": 0.259,
+    "right_not_high": 0.964,
+    "missed_by_channel": {
+     "channels": 56,
+     "share": 0.181
+    },
+    "missed_high": {
+     "of": 29,
+     "missed": 7,
+     "share": 0.241
+    },
+    "missed_high_or_medium": {
+     "of": 174,
+     "missed": 25,
+     "share": 0.144
+    }
+   },
+   "interval_z_0.85": {
+    "channels": 1440,
+    "labels": {
+     "high": 25,
+     "medium": 118,
+     "low": 1297
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.24,
+    "wrong_among_high_or_medium": 0.252,
+    "right_not_high": 0.969,
+    "missed_by_channel": {
+     "channels": 39,
+     "share": 0.23
+    },
+    "missed_high": {
+     "of": 25,
+     "missed": 5,
+     "share": 0.2
+    },
+    "missed_high_or_medium": {
+     "of": 143,
+     "missed": 20,
+     "share": 0.14
+    }
+   },
+   "interval_z_0.8": {
+    "channels": 1440,
+    "labels": {
+     "high": 19,
+     "medium": 96,
+     "low": 1325
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.105,
+    "wrong_among_high_or_medium": 0.235,
+    "right_not_high": 0.969,
+    "missed_by_channel": {
+     "channels": 30,
+     "share": 0.186
+    },
+    "missed_high": {
+     "of": 19,
+     "missed": 2,
+     "share": 0.105
+    },
+    "missed_high_or_medium": {
+     "of": 115,
+     "missed": 13,
+     "share": 0.113
+    }
+   },
+   "interval_z_0.7": {
+    "channels": 1440,
+    "labels": {
+     "high": 19,
+     "medium": 49,
+     "low": 1372
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.105,
+    "wrong_among_high_or_medium": 0.309,
+    "right_not_high": 0.969,
+    "missed_by_channel": {
+     "channels": 15,
+     "share": 0.292
+    },
+    "missed_high": {
+     "of": 19,
+     "missed": 2,
+     "share": 0.105
+    },
+    "missed_high_or_medium": {
+     "of": 68,
+     "missed": 9,
+     "share": 0.132
+    }
+   },
+   "interval_z_medium_0.9": {
+    "channels": 1440,
+    "labels": {
+     "high": 29,
+     "medium": 157,
+     "low": 1254
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.276,
+    "wrong_among_high_or_medium": 0.247,
+    "right_not_high": 0.964,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 29,
+     "missed": 7,
+     "share": 0.241
+    },
+    "missed_high_or_medium": {
+     "of": 186,
+     "missed": 25,
+     "share": 0.134
+    }
+   },
+   "interval_z_medium_0.8": {
+    "channels": 1440,
+    "labels": {
+     "high": 19,
+     "medium": 167,
+     "low": 1254
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.105,
+    "wrong_among_high_or_medium": 0.247,
+    "right_not_high": 0.969,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 19,
+     "missed": 2,
+     "share": 0.105
+    },
+    "missed_high_or_medium": {
+     "of": 186,
+     "missed": 25,
+     "share": 0.134
+    }
+   },
+   "interval_z_medium_0.7": {
+    "channels": 1440,
+    "labels": {
+     "high": 19,
+     "medium": 167,
+     "low": 1254
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": 0.105,
+    "wrong_among_high_or_medium": 0.247,
+    "right_not_high": 0.969,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 19,
+     "missed": 2,
+     "share": 0.105
+    },
+    "missed_high_or_medium": {
+     "of": 186,
+     "missed": 25,
+     "share": 0.134
+    }
+   },
+   "interval_medium": {
+    "channels": 1440,
+    "labels": {
+     "high": 0,
+     "medium": 186,
+     "low": 1254
+    },
+    "missed": 332,
+    "wrong": 670,
+    "right": 420,
+    "wrong_among_high": null,
+    "wrong_among_high_or_medium": 0.247,
+    "right_not_high": 1,
+    "missed_by_channel": {
+     "channels": 57,
+     "share": 0.177
+    },
+    "missed_high": {
+     "of": 0,
+     "missed": 0,
+     "share": null
+    },
+    "missed_high_or_medium": {
+     "of": 186,
+     "missed": 25,
+     "share": 0.134
+    }
+   }
+  },
+  "above": {
+   "all": [
+    {
+     "from": 0,
+     "to": 0.05,
+     "geos": 144,
+     "truly_above": 0.208,
+     "wrong_way": 0.153
+    },
+    {
+     "from": 0.05,
+     "to": 0.1,
+     "geos": 67,
+     "truly_above": 0.239,
+     "wrong_way": 0.134
+    },
+    {
+     "from": 0.1,
+     "to": 0.25,
+     "geos": 185,
+     "truly_above": 0.276,
+     "wrong_way": 0.216
+    },
+    {
+     "from": 0.25,
+     "to": 0.5,
+     "geos": 435,
+     "truly_above": 0.418,
+     "wrong_way": 0.34
+    },
+    {
+     "from": 0.5,
+     "to": 0.75,
+     "geos": 311,
+     "truly_above": 0.518,
+     "wrong_way": 0.379
+    },
+    {
+     "from": 0.75,
+     "to": 0.9,
+     "geos": 136,
+     "truly_above": 0.662,
+     "wrong_way": 0.272
+    },
+    {
+     "from": 0.9,
+     "to": 0.95,
+     "geos": 50,
+     "truly_above": 0.78,
+     "wrong_way": 0.16
+    },
+    {
+     "from": 0.95,
+     "to": 1,
+     "geos": 112,
+     "truly_above": 0.759,
+     "wrong_way": 0.152
+    }
+   ],
+   "high_or_medium": [
+    {
+     "from": 0,
+     "to": 0.05,
+     "geos": 15,
+     "truly_above": 0,
+     "wrong_way": 0
+    },
+    {
+     "from": 0.05,
+     "to": 0.1,
+     "geos": 9,
+     "truly_above": 0.333,
+     "wrong_way": 0.111
+    },
+    {
+     "from": 0.1,
+     "to": 0.25,
+     "geos": 17,
+     "truly_above": 0.294,
+     "wrong_way": 0.176
+    },
+    {
+     "from": 0.25,
+     "to": 0.5,
+     "geos": 40,
+     "truly_above": 0.35,
+     "wrong_way": 0.225
+    },
+    {
+     "from": 0.5,
+     "to": 0.75,
+     "geos": 33,
+     "truly_above": 0.545,
+     "wrong_way": 0.303
+    },
+    {
+     "from": 0.75,
+     "to": 0.9,
+     "geos": 21,
+     "truly_above": 0.762,
+     "wrong_way": 0.238
+    },
+    {
+     "from": 0.9,
+     "to": 0.95,
+     "geos": 10,
+     "truly_above": 0.8,
+     "wrong_way": 0.1
+    },
+    {
+     "from": 0.95,
+     "to": 1,
+     "geos": 41,
+     "truly_above": 0.878,
+     "wrong_way": 0.073
+    }
+   ]
+  }
+ }
+}

@@ -120,6 +120,13 @@ def lower_label(*labels: str) -> str:
     return max(labels, key=LEVELS.index, default="low")
 
 
+def geo_label(channel_label: str, activity: dict) -> str:
+    """The label of a channel in one geo from the summary of what its activity there brought over the
+    data (MODEL.md "Results per geo")."""
+    narrow = 0.0 < activity["q95"] <= INTERVAL_LOW * activity["q05"]
+    return lower_label(channel_label, "medium" if narrow else "low")
+
+
 # The label of an evaluated event: the band of the check windows, how many outside it make it low,
 # and the width one of them must be within.
 EVENT_CHECK_BAND = 0.1

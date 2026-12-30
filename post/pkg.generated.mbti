@@ -35,6 +35,8 @@ pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double
 
 pub fn future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
+pub fn geo_results(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[@model.GeoSeries], (Int32, Int32), mediators? : Array[Mediator]) -> Array[GeoResults] raise
+
 pub fn held_out(Array[FixedArray[Double]], @model.Model, @model.Config, Array[@model.GeoSeries], Actual, Int32, per_capita? : Array[Bool], mediators? : Array[(Mediator, MediatorActual)]) -> FixedArray[Double] raise
 
 pub fn holdout_length(FixedArray[Bool]) -> Int32
@@ -149,6 +151,21 @@ pub struct Forecast {
   uplift : Summary
   expected_total : Summary
   predicted_total : Summary?
+}
+
+pub struct GeoChannel {
+  spend : Double
+  contribution : Summary
+  activity : Summary
+  roi : Summary
+  above : Double
+}
+
+pub struct GeoResults {
+  kpi : Double
+  baseline : Summary
+  own : Array[Summary]
+  channels : Array[GeoChannel]
 }
 
 pub(all) struct Mediator {

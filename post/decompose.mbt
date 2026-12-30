@@ -58,35 +58,43 @@ fn Draw::shape_of(
   log_f : Array[FixedArray[Double]],
   out : FixedArray[Double],
 ) -> Unit {
-  let alpha = self.alpha[channel]
-  let ec = self.ec[channel]
-  let max_lag = self.source.spec.max_lag
-  let n = out.length()
-  let a = FixedArray::make(n, 0.0)
-  let h = FixedArray::make(n, 0.0)
-  let reached = FixedArray::make(x[0].length(), 0.0)
+  let h = FixedArray::make(out.length(), 0.0)
+  let work = FixedArray::make(x[0].length(), 0.0)
   out.fill(0.0)
   for p, weight in self.weights[channel] {
-    if self.source.spec.is_rf[channel] {
-      @transform.frequency_hill(
-        f[p],
-        log_f[p],
-        ec,
-        self.slope[channel],
-        reached,
-      )
-      for s in 0..<reached.length() {
-        reached[s] = x[p][s] * reached[s]
-      }
-      @transform.adstock(reached, alpha, max_lag, h)
-    } else if self.source.spec.is_linear[channel] {
-      @transform.adstock(x[p], alpha, max_lag, h)
-    } else {
-      @transform.adstock(x[p], alpha, max_lag, a)
-      @transform.hill(a, ec, h)
-    }
-    for s in 0..<n {
+    self.series_shape(channel, p, x, f, log_f, work, h)
+    for s in 0..<h.length() {
       out[s] += weight * h[s]
+    }
+  }
+}
+
+///|
+/// The shape of series `p` of channel `channel`, as `shape_of` weighs and sums them; `work` is as long
+/// as the series.
+fn Draw::series_shape(
+  self : Draw,
+  channel : Int32,
+  p : Int32,
+  x : Array[FixedArray[Double]],
+  f : Array[FixedArray[Double]],
+  log_f : Array[FixedArray[Double]],
+  work : FixedArray[Double],
+  out : FixedArray[Double],
+) -> Unit {
+  let { is_rf, is_linear, max_lag, .. } = self.source.spec
+  let alpha = self.alpha[channel]
+  let ec = self.ec[channel]
+  if is_rf[channel] {
+    @transform.frequency_hill(f[p], log_f[p], ec, self.slope[channel], work)
+    for s in 0..<work.length() {
+      work[s] = x[p][s] * work[s]
+    }
+    @transform.adstock(work, alpha, max_lag, out)
+  } else {
+    @transform.adstock(x[p], alpha, max_lag, out)
+    if !is_linear[channel] {
+      @transform.hill(out, ec, out)
     }
   }
 }
@@ -124,23 +132,36 @@ fn Draw::baseline(
   controls : Array[Array[FixedArray[Double]]],
   n : Int32,
 ) -> FixedArray[Double] {
-  let { y_std, y_mean, .. } = self.source.spec
-  let kc = controls.length()
   FixedArray::makei(n, s => {
     let mut common = 0.0
     for j, column in shared {
       common += column[s] * self.b[j]
     }
     let mut sum = 0.0
-    for g, pop in self.people {
-      let mut fit = common + self.tau[g]
-      for k, control in controls {
-        fit += control[g][s] * self.gamma[g * kc + k]
-      }
-      sum += (fit * y_std + y_mean) * pop
+    for g in 0..<self.people.length() {
+      sum += self.geo_baseline(g, common, controls, s)
     }
     sum
   })
+}
+
+///|
+/// The baseline of geo `g` in period `s`, in KPI units, where the columns shared by the geos give
+/// `common`.
+fn Draw::geo_baseline(
+  self : Draw,
+  g : Int32,
+  common : Double,
+  controls : Array[Array[FixedArray[Double]]],
+  s : Int32,
+) -> Double {
+  let { y_std, y_mean, .. } = self.source.spec
+  let kc = controls.length()
+  let mut fit = common + self.tau[g]
+  for k, control in controls {
+    fit += control[g][s] * self.gamma[g * kc + k]
+  }
+  (fit * y_std + y_mean) * self.people[g]
 }
 
 ///|

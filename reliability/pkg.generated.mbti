@@ -4,6 +4,7 @@ package "t-ujiie-g/mbtmmm_engine/reliability"
 import {
   "moonbitlang/core/debug",
   "t-ujiie-g/mbtmmm_engine/model",
+  "t-ujiie-g/mbtmmm_engine/post",
 }
 
 // Values
@@ -80,6 +81,8 @@ pub fn effect_flags(Double) -> Array[Flag]
 pub fn event_label(Int32, Double, Array[(Double, Double)], kpi_like? : Bool) -> EventLabel
 
 pub fn geo_data_flags(DataFlags, @model.GeoData) -> DataFlags
+
+pub fn geo_label(Level, @post.Summary) -> Level
 
 pub fn kpi_like_controls(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Int32]
 
