@@ -71,9 +71,11 @@ pub suberror GeoError {
 ///|
 /// A model of `G >= 2` geos (MODEL.md "Geography"): `spec` and its scaled series,
 /// `y` per geo, a channel's per geo or one national, `shared` the baseline columns
-/// of every geo and `controls` those with a series per geo.
+/// of every geo, `controls` those with a series per geo, and `recorded` the periods with a KPI.
 pub struct GeoData {
   spec : ModelSpec
+  recorded : FixedArray[Bool]
+  priv n_recorded : Int32
   population : FixedArray[Double]
   national : FixedArray[Bool]
   baseline_geo : Int32

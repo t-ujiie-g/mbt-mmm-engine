@@ -13,7 +13,7 @@ priv struct GeoFit {
 priv struct GeoCase {
   config : GoldenConfig
   draws : Array[FixedArray[Double]]
-  kpi : Array[Double]
+  kpi : Array[Json]
   spend : Array[Array[Double]]
   multipliers : FixedArray[Double]
   results : GoldenResults
@@ -41,12 +41,22 @@ priv struct GeoDraws {
 }
 
 ///|
-/// Each geo dataset with its entry of geo_results.json.
+#derive(FromJson)
+priv struct RecordedGeoResults {
+  results : GeoCase
+}
+
+///|
+/// Each geo dataset with its entry of geo_results.json, and one without a KPI in some periods
+/// with that of recorded.json.
 fn geo_cases() -> Array[(@testdata.GeoDataset, GeoCase)] raise {
   let golden : GeoResultsGolden = @json.from_json(
     @json.parse(@testdata.geo_results_golden),
   )
+  let (gapped, entry) = @testdata.recorded_geo()
+  let recorded : RecordedGeoResults = @json.from_json(entry)
   [
+    (gapped, recorded.results),
     (@testdata.GeoDataset::parse(@testdata.geo_small_fixture), golden.geo_small),
     (
       @testdata.GeoDataset::parse(@testdata.geo_skewed_fixture),
@@ -89,7 +99,12 @@ test "the spans of a geo model match geo_results.json within 1e-10, KPI and spen
     let (dataset, golden) = case_
     let kpi = country_kpi(dataset)
     let spend = country_spend(dataset)
-    assert_true(all_close(kpi, golden.kpi, 1.0e-12))
+    for t, want in golden.kpi {
+      match want {
+        Number(want, ..) => assert_true(@num.within(kpi[t], want, 1.0e-12))
+        _ => assert_true(kpi[t].is_nan())
+      }
+    }
     for i, series in spend {
       assert_true(all_close(series, column(golden.spend, i), 1.0e-12))
     }
@@ -161,18 +176,25 @@ test "the fit of a geo model and its holdout match geo_results.json within 1e-10
   for case_ in geo_cases() {
     let (dataset, golden) = case_
     let kpi = country_kpi(dataset)
+    let t = kpi.length()
+    let recorded = if dataset.recorded.is_empty() {
+      FixedArray::make(t, true)
+    } else {
+      dataset.recorded
+    }
+    let metrics = (fitted : FixedArray[Double]) => {
+      let from = t - fitted.length()
+      let known = FixedArray::makei(fitted.length(), i => recorded[from + i])
+      @post.fit_metrics(
+        @num.select(after(kpi, from), known),
+        @num.select(fitted, known),
+      )
+    }
     let fitted = @post.fitted(golden.draws, dataset.model())
     assert_true(all_close(fitted, golden.fit.fitted, 1.0e-10))
-    assert_true(
-      metrics_close(
-        @post.fit_metrics(kpi, fitted),
-        golden.fit.in_sample,
-        1.0e-10,
-      ),
-    )
+    assert_true(metrics_close(metrics(fitted), golden.fit.in_sample, 1.0e-10))
     let want = golden.fit.holdout
-    let t = kpi.length()
-    let h = @post.holdout_length(FixedArray::make(t, true))
+    let h = @post.holdout_length(recorded)
     assert_eq(h, want.length)
     let train = dataset.head(t - h)
     let config = to_config(golden.config)
@@ -185,7 +207,6 @@ test "the fit of a geo model and its holdout match geo_results.json within 1e-10
       h,
     )
     assert_true(all_close(held, want.fitted, 1.0e-10))
-    let metrics = @post.fit_metrics(after(kpi, t - h), held)
-    assert_true(metrics_close(metrics, want.metrics, 1.0e-10))
+    assert_true(metrics_close(metrics(held), want.metrics, 1.0e-10))
   }
 }

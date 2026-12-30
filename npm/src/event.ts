@@ -1,7 +1,7 @@
 // The evaluation of an event (MODEL.md "Evaluation of an event"): a model fitted on the days before
 // the event and on those before each check window, each read on the days that follow it.
 import { CancelledError } from "./client.ts";
-import { GeoModelError, isFullyRecorded, isGeoModel } from "./geo.ts";
+import { GeoModelError, isGeoModel } from "./geo.ts";
 import { LIMITS } from "./limits.ts";
 import { drawsOf, plain, planMessage, sliceModel } from "./model.ts";
 import { EVENT_CHECK_SAMPLER, isWhole } from "./settings.ts";
@@ -95,7 +95,7 @@ async function checkWindows(engine: EventEngine, model: Model, event: DayRange, 
 
 function checkEvent(model: Model, event: DayRange, after: number, own: number | null, columns: number[]): void {
   if (isGeoModel(model)) throw new GeoModelError("evaluateEvent", "prepare the files summed to the country (`country`, `daily`)");
-  if (!isFullyRecorded(model)) throw new RangeError("mbt-mmm: an event is evaluated on a KPI recorded every day, and this one has periods without a record");
+  if (model.recorded?.includes(false)) throw new RangeError("mbt-mmm: an event is evaluated on a KPI recorded every day, and this one has periods without a record");
   if (model.periodsPerYear !== LIMITS.daysPerYear) throw new RangeError("mbt-mmm: an event is evaluated on a model of days");
   if (!isWhole(event.first, LIMITS.minPeriods) || !isWhole(event.days, 1) || !isWhole(after, 0) || event.first + event.days + after > model.kpi.length) {
     throw new RangeError(`mbt-mmm: an event of whole days within the data, after at least ${LIMITS.minPeriods} days`);

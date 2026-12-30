@@ -223,7 +223,7 @@ pub fn geo_logp_and_grad(
     let y = data.y[g]
     let mut ss = 0.0
     for s in 0..<t {
-      let resid = y[s] - row[s]
+      let resid = if data.recorded[s] { y[s] - row[s] } else { 0.0 }
       ss += resid * resid
       r[s] = resid / variance
       work.rbar[s] += r[s]
@@ -277,7 +277,8 @@ pub fn geo_logp_and_grad(
   }
   let mut lp = prior_terms(theta, spec, pulls, grad)
   let first_sigma = data.first_sigma()
-  let n = (if data.sigma_per_geo { t } else { n_geos * t }).to_double()
+  let known = data.n_recorded
+  let n = (if data.sigma_per_geo { known } else { n_geos * known }).to_double()
   for at in 0..<data.n_sigma() {
     lp = add_sigma_terms(lp, theta, first_sigma + at, work.ss[at], n, grad)
   }

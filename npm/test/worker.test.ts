@@ -68,11 +68,7 @@ test("a geo model without the population of each geo is refused", async () => {
   }
 });
 
-test("a geo model with periods without a record of the KPI is refused, and flags of another length", async () => {
-  const geo = { kpi: [[1, 2], [3, 4]], population: [1, 2], controls: [], channels: [], periodsPerYear: 52, recorded: [true, false] };
-  const { error } = await call("quick", { model: geo });
-  assert.equal(error.name, "RangeError");
-  assert.match(error.message, /a KPI in every period.*summed to the country/);
+test("the checks of the data refuse flags of another length", async () => {
   const kpi = [3, 5, 4, 6];
   for (const [op, series] of [["recurringPeaks", { kpi }], ["calendarShares", { series: [kpi] }], ["seasonOverlaps", { kpi, variables: [kpi] }], ["controlCorrelations", { kpi, controls: [kpi] }]] as const) {
     assert.equal((await call(op, { ...series, periodsPerYear: 2, recorded: [true, true, false, true] })).error, undefined, op);

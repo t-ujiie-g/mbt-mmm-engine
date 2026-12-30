@@ -3,21 +3,22 @@
 
 ///|
 /// How much of a channel's variation over time within the geos, per capita, the geos do not
-/// share: 0 for a national channel, when the geos all move alike, and when nothing varies.
+/// share, in the periods with a record: 0 for a national channel, when the geos all move alike, and
+/// when nothing varies.
 fn local_share(data : @model.GeoData, channel : Int32) -> Double {
   if data.national[channel] {
     return 0.0
   }
   // Counted from the first period, so that a constant series varies by exactly 0.
   let within = data.media[channel].map(series => {
-    let x = data.spec.in_periods(series)
+    let x = @num.select(data.spec.in_periods(series), data.recorded)
     let since_first = x.map(value => value - x[0])
     let m = @num.mean(since_first)
     since_first.map(value => value - m)
   })
   let mut varies = 0.0
   let mut apart = 0.0
-  for t in 0..<data.n_times() {
+  for t in 0..<within[0].length() {
     let shared = @num.mean(
       FixedArray::makei(within.length(), g => within[g][t]),
     )

@@ -142,7 +142,8 @@ A system change or a closed branch can leave weeks without a figure of the sales
 - `modelOf` gives the flags to the model. It learns from the periods with a record alone, while the advertising in the gap still counts: its carryover reaches the weeks after, its spend is in the ROI, and the results estimate what it brought.
 - **0 is a figure, blank is none.** Weeks written as 0 because nothing was recorded are read as weeks without sales: blank them first.
 - A control or a mediator needs a value in the gap too.
-- Not for a model of regions, nor for the evaluation of an event: sum the regions to the country (`country: true`), and evaluate an event on dates with every day recorded.
+- In a model of regions a gap is what every region lacks, and `recorded` holds for all of them. Days that only some lack are refused (`missing_kpi`, with the region in `detail.geos`): correct the file, leave those regions out, or sum all to the country (`country: true`), where 14 such days in a row are a gap.
+- Not for the evaluation of an event: evaluate it on dates with every day recorded.
 
 ## Long files
 

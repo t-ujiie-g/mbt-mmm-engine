@@ -100,9 +100,59 @@ test "flags that are no record of the KPI are refused, and so is a KPI missing w
     })
     is Some(@transform.ConstantKpi),
   )
-  let geos = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
-  let every = FixedArray::make(geos.kpi[0].length(), true)
+}
+
+///|
+#derive(FromJson)
+priv struct RecordedGeoModels {
+  models : Array[RecordedModel]
+}
+
+///|
+test "a model of geos with periods without a record matches recorded.json: value within 1e-10, gradient within 1e-8" {
+  let (dataset, entry) = @testdata.recorded_geo()
+  let { models, } : RecordedGeoModels = @json.from_json(entry)
+  for i, want in models {
+    let model = dataset.model(sigma_per_geo=i == 1)
+    let spec = model.spec()
+    assert_true(@num.within(spec.y_mean, want.kpi_mean, 1.0e-12))
+    assert_true(@num.within(spec.y_std, want.kpi_std, 1.0e-12))
+    assert_true(@num.within(spec.kpi_total, want.kpi_total, 1.0e-12))
+    assert_density_matches(model, want.points)
+    assert_gradient_is_slope(model, want.points[0].theta)
+  }
+}
+
+///|
+test "every period recorded gives the model of geos without the flags bit for bit" {
+  let plain = @testdata.GeoDataset::parse(@testdata.geo_small_fixture)
+  let every = { ..plain, recorded: FixedArray::make(104, true), }
+  for sigma_per_geo in [false, true] {
+    let without = plain.model(sigma_per_geo~)
+    let with_flags = every.model(sigma_per_geo~)
+    let theta = without.quick_estimate(max_iterations=3).theta
+    let grad = FixedArray::make(theta.length(), 0.0)
+    let grad_plain = FixedArray::make(theta.length(), 0.0)
+    assert_eq(
+      with_flags.density()(theta, grad),
+      without.density()(theta, grad_plain),
+    )
+    assert_eq(grad, grad_plain)
+  }
+}
+
+///|
+test "flags that are no record of the KPI of geos are refused, and so is a KPI missing without them" {
+  let (gapped, _) = @testdata.recorded_geo()
+  let refused = (recorded : FixedArray[Bool]) => {
+    refusal(() => { ..gapped, recorded, }.model())
+  }
+  assert_true(refused(FixedArray::make(103, true)) is Some(@model.Recorded))
+  assert_true(refused(FixedArray::make(104, false)) is Some(@model.Recorded))
+  assert_true(refused([]) is Some(@model.NotFinite(Kpi)))
+  let kpi = gapped.kpi.copy()
+  kpi[1] = FixedArray::make(103, 1.0)
   assert_true(
-    refusal(() => geos.with_gaps(every).model()) is Some(@model.Recorded),
+    refusal(() => { ..gapped, kpi, }.model()) is Some(@model.SeriesLength(Kpi)),
   )
 }

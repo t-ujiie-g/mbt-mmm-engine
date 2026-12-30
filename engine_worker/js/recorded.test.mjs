@@ -7,7 +7,7 @@ import { WEEKS_PER_YEAR, fixtureConfig, readGolden } from "../../bench/lib/harne
 import { ERRORS } from "./codes.mjs";
 import * as glue from "./engine.mjs";
 import { writeInput } from "./host.mjs";
-import { closeSummary, describedOf, engine, geoSmall, modelOf, snake, within } from "./testing.mjs";
+import { closeSummary, describedOf, engine, geoSmall, modelOf, nationalSeries, snake, within } from "./testing.mjs";
 
 const golden = readGolden("recorded.json");
 const { recorded } = golden;
@@ -110,12 +110,38 @@ test("a full funnel whose sales alone have periods without a record is recorded.
   close(found.baselineShare, results.baseline_share, (v) => v);
 });
 
-test("flags that do not fit the KPI are refused, a KPI missing without them, and gaps in a model of geos", () => {
+test("the results, the spans and the fit of a model of geos with periods without a record are recorded.json's", () => {
+  const { recorded, results: want } = golden.geo;
+  const { d, model } = geoSmall();
+  const gapped = { ...model, kpi: d.kpi.map((row) => row.map((y, t) => (recorded[t] ? y : null))), recorded };
+  const C = model.channels.length;
+  glue.poolRun(engine, gapped, pooled(want.draws));
+  const found = glue.summarise(engine, [], want.multipliers, recorded.length, C);
+  found.channels.forEach((c, i) => {
+    for (const key of ["contribution", "roi", "share", "marginalRoi"]) close(c[key], want.results[snake(key)], (v) => v[i]);
+    const flags = want.data_flags.channels[i];
+    assert.ok(within(c.reliability.pointsPerEffect, flags.points_per_effect, 1e-9));
+    for (const flag of flags.flags) assert.ok(c.reliability.flags.includes(flag), `${i} ${flag}`);
+  });
+  glue.spans(engine, C, want.spans).forEach((span, k) => {
+    const of = want.spans[k];
+    assert.ok(within(span.kpi, of.kpi, 1e-12));
+    span.channels.forEach((c, i) => {
+      for (const key of ["contribution", "roi", "share"]) close(c[key], of[key], (v) => v[i]);
+    });
+  });
+  const { fitted, metrics } = glue.fit(engine, recorded.length);
+  want.fit.fitted.forEach((v, t) => assert.ok(within(fitted[t], v, 1e-10)));
+  for (const key of ["r2", "mape", "mapeExcluded", "wmape"]) assert.ok(within(metrics[key], want.fit.in_sample[snake(key)], 1e-10), key);
+  assert.deepEqual(want.kpi, nationalSeries(d.kpi).map((y, t) => (recorded[t] ? y : null)));
+});
+
+test("flags that do not fit the KPI are refused, a KPI missing without them, and the same of geos", () => {
   const model = gapped("weekly_3ch");
   const { recorded: _, ...untold } = model;
   const { model: geo } = geoSmall();
   const T = geo.kpi[0].length;
-  for (const refused of [untold, { ...model, recorded: recorded.slice(1) }, { ...model, recorded: recorded.map(() => false) }, { ...geo, recorded: new Array(T).fill(true) }]) {
+  for (const refused of [untold, { ...model, recorded: recorded.slice(1) }, { ...model, recorded: recorded.map(() => false) }, { ...geo, recorded: new Array(T - 1).fill(true) }, { ...geo, recorded: new Array(T).fill(false) }]) {
     assert.throws(() => glue.build(engine, refused), { code: "data" });
   }
   // A KPI that never changes in the periods with a record.

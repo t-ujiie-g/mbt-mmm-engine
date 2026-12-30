@@ -135,8 +135,8 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
     refused = lacking
     if gaps and role == "kpi":
         known = {**source, "days": days, "values": [None if day in lacking or None in [v for _, v in rows[day]] else 0.0 for day in days]}
-        short = {first for run in prep.missing_runs(known) if not prep.is_gap(run) for first, _ in run}
-        refused = [day for day in lacking if day in short]
+        record = prep.kpi_gaps([known])
+        refused = [day for day in lacking if not any(first <= day <= last for first, last in record)]
     if refused:
         absent = [geo for geo in members if any(geo not in [g for g, _ in rows[day]] for day in refused)]
         raise prep.PrepareError(prep.MISSING[role], source["name"], refused, absent)
@@ -272,17 +272,19 @@ def prepare_geo(spec: dict) -> dict:
 
     def spec_of(geo: str) -> dict:
         """The project of one geo: the rows of that geo, and the national sources."""
-        sources = []
-        for source in spec["sources"]:
+        return {**spec, "sources": [joined(s, people, geo) if s["name"] in per_geo else s for s in spec["sources"]]}
+
+    def check(one: dict) -> None:
+        for source in one["sources"]:
             if source["name"] in per_geo:
-                source = joined(source, people, geo)
-                prep.check_source(source)
-            sources.append(source)
-        return {**spec, "sources": sources}
+                prep.check_source(source, gaps)
 
     specs = [prep.in_geo(geo, lambda geo=geo: spec_of(geo)) for geo in geos]
+    gaps = prep.kpi_gaps([prep.used_sources(one)[0] for one in specs])
+    for geo, one in zip(geos, specs):
+        prep.in_geo(geo, lambda one=one: check(one))
     starts = _common_starts(geos, [prep.covered_starts(prep.used_sources(one)[2], period) for one in specs])
-    table = _geo_table(spec, specs, geos, per_geo, used, starts, period)
+    table = _geo_table(spec, specs, geos, per_geo, used, starts, period, *prep.recorded_periods(gaps, starts, period))
     national_only = [c for c, channel in enumerate(table["channels"]) if len(channel["media"]) == len(starts)]
     return {
         "geos": geos,
@@ -356,7 +358,7 @@ def _common_starts(geos: list[str], starts: list[list[int]]) -> list[int]:
     return every
 
 
-def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str], used: list[dict], starts: list[int], period: str) -> dict:
+def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str], used: list[dict], starts: list[int], period: str, gaps: list[tuple[int, int]], recorded: list[bool]) -> dict:
     """The table of several geos: a series per geo in layout order (geo by geo), a national one as
     one value a period; what `describe` says of a channel is read from its sum over the geos."""
     flat = lambda rows: [value for row in rows for value in row]  # noqa: E731
@@ -370,6 +372,7 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         source = prep.used_sources(one)[0]
         kpi.append(prep.in_geo(geo, lambda: prep.finite(kpi_name, starts, prep.to_periods(source, starts, period))))
     national(kpi_name, kpi)
+    kpi = [[value if known else math.nan for value, known in zip(row, recorded)] for row in kpi]
     kept = []
     left_out = []
     for channel in spec["channels"]:
@@ -408,8 +411,8 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
         "periods_per_year": prep.PERIODS_PER_YEAR[period],
         "starts": starts,
         "kpi": flat(kpi),
-        "recorded": [True] * len(starts),
-        "gaps": [],
+        "recorded": recorded,
+        "gaps": gaps,
         "channels": [made for _, made, _ in kept],
         "controls": controls + prep.interval_controls(spec, starts, period),
         "mediators": [made for _, made, _ in mediators],

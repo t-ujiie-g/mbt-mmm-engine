@@ -88,6 +88,7 @@ fn geo_flags(
     data.n_base(),
     @model.GeoSeries::PerGeo(dataset.kpi).national(),
     52.18,
+    recorded=dataset.recorded,
   )
   @reliability.geo_data_flags(country, data)
 }
@@ -105,6 +106,19 @@ test "geo_data_flags match geo_results.json: flags and levels identical, points 
     let (fixture, { data_flags: want, }) = case_
     check_flags(geo_flags(@testdata.GeoDataset::parse(fixture)), want)
   }
+}
+
+///|
+#derive(FromJson)
+priv struct RecordedGeoLabels {
+  results : GeoLabelCase
+}
+
+///|
+test "geo_data_flags read the periods with a record alone, as in recorded.json" {
+  let (dataset, entry) = @testdata.recorded_geo()
+  let { results, } : RecordedGeoLabels = @json.from_json(entry)
+  check_flags(geo_flags(dataset), results.data_flags)
 }
 
 ///|

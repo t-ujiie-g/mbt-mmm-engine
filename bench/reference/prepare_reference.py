@@ -269,20 +269,33 @@ def missing_runs(source: dict) -> list[list[tuple[int, int]]]:
     return runs
 
 
-def is_gap(run: list[tuple[int, int]]) -> bool:
-    """Whether a run of missing_runs() is long enough for its periods to have no record."""
-    return run[-1][1] - run[0][0] >= MIN_GAP_DAYS
+def kpi_gaps(kpis: list[dict]) -> list[tuple[int, int]]:
+    """The first and last day of each gap in the record of the KPI, given as a source per geo: the
+    days that every one of them lacks, MIN_GAP_DAYS or more in a row."""
+    common = None
+    for kpi in kpis:
+        runs = [(run[0][0], run[-1][1]) for run in missing_runs(kpi)]
+        if common is not None:
+            runs = [(max(a, c), min(b, d)) for a, b in common for c, d in runs if max(a, c) < min(b, d)]
+        common = runs
+    return [(first, end - 1) for first, end in common if end - first >= MIN_GAP_DAYS]
 
 
-def kpi_gaps(kpi: dict) -> list[tuple[int, int]]:
-    """The first and last day of each gap in the record of the KPI."""
-    return [(run[0][0], run[-1][1] - 1) for run in missing_runs(kpi) if is_gap(run)]
+def recorded_periods(gaps: list[tuple[int, int]], starts: list[int], period: str) -> tuple[list[tuple[int, int]], list[bool]]:
+    """`gaps` cut to the kept periods, and whether each of these has a record: none of its days is
+    in a gap."""
+    cut = [(max(first, starts[0]), min(last, period_end(starts[-1], period) - 1)) for first, last in gaps if starts]
+    cut = [(first, last) for first, last in cut if first <= last]
+    recorded = [not any(first < period_end(start, period) and start <= last for first, last in cut) for start in starts]
+    if sum(recorded) < MIN_PERIODS:
+        raise PrepareError("too_few_periods")
+    return cut, recorded
 
 
-def check_source(source: dict, gaps: bool = False) -> None:
+def check_source(source: dict, gaps: list[tuple[int, int]] = ()) -> None:
     """Refuses a source the table cannot use (FORMATS.md "Data preparation", 7), naming the first
-    day of each blank row and of each range of missing dates. `gaps`: the KPI may have gaps in its
-    record."""
+    day of each blank row and of each range of missing dates; those of the KPI within `gaps` are
+    not refused."""
     check_shape(source)
     days, values = _sorted_rows(source)
     role, granularity = source["role"], source["granularity"]
@@ -295,7 +308,8 @@ def check_source(source: dict, gaps: bool = False) -> None:
             raise PrepareError("negative", source["name"], negative)
     if role not in MISSING:
         return
-    missing = [first for run in missing_runs(source) if not (gaps and role == "kpi" and is_gap(run)) for first, _ in run]
+    known = gaps if role == "kpi" else ()
+    missing = [first for run in missing_runs(source) for first, end in run if not any(a <= first and end - 1 <= b for a, b in known)]
     if missing:
         raise PrepareError(MISSING[role], source["name"], missing)
 
@@ -647,15 +661,13 @@ def prepare(spec: dict) -> dict:
     has the fields of the packed sources of `mmm_prepare` (FORMATS.md "Engine exports"), a blank
     cell `None` and each interval's `ranges` of days."""
     kpi, used, covered = used_sources(spec)
+    check_shape(kpi)
+    gaps = kpi_gaps([kpi])
     for source in used:
-        check_source(source, gaps=True)
+        check_source(source, gaps)
     period = period_of(spec, used)
     starts = covered_starts(covered, period)
-    gaps = [(max(first, starts[0]), min(last, period_end(starts[-1], period) - 1)) for first, last in kpi_gaps(kpi) if starts]
-    gaps = [(first, last) for first, last in gaps if first <= last]
-    recorded = [not any(first < period_end(start, period) and start <= last for first, last in gaps) for start in starts]
-    if sum(recorded) < MIN_PERIODS:
-        raise PrepareError("too_few_periods")
+    gaps, recorded = recorded_periods(gaps, starts, period)
     kpi_values = finite(kpi["name"], starts, to_periods(kpi, starts, period))
     kpi_values = [value if known else math.nan for value, known in zip(kpi_values, recorded)]
     described = [describe(spec, channel, starts, *channel_series(spec, channel, starts, period)) for channel in spec["channels"]]

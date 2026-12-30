@@ -12,6 +12,7 @@ fn geo_table(
   used : Array[Source],
   starts : Array[Int32],
   period : Granularity,
+  record : Record,
 ) -> (Prepared, Array[Int32]) raise PrepareError {
   let country = [Project::{ geo: None, spec, }]
   let projects_of = (names : Array[String]) => {
@@ -63,7 +64,7 @@ fn geo_table(
     { name: control.source, values: rows.flatten(), }
   })
   controls.push_iter(interval_controls(spec, starts, period).iter())
-  let kpi = kpi.flatten()
+  let kpi = kpi.map(row => record.known(row)).flatten()
   let table = assembled(
     spec,
     used,
@@ -71,8 +72,7 @@ fn geo_table(
     period,
     history,
     kpi~,
-    recorded=Array::make(starts.length(), true),
-    gaps=[],
+    record~,
     channels~,
     controls~,
     mediators~,

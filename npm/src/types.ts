@@ -1020,7 +1020,7 @@ export interface PreparedGeoMediator extends Omit<PreparedMediator, "values" | "
   history: number[] | number[][];
 }
 
-/** The table of a geo model; what it reports is of the country. */
+/** The table of a geo model; what it reports is of the country, and `recorded` and `gaps` hold for every geo. */
 export interface PreparedGeoTable extends Omit<PreparedTable, "kpi" | "channels" | "controls" | "mediators"> {
   /** The geos, in the order of the rows of every series. */
   geos: string[];
@@ -1060,8 +1060,11 @@ export interface GeoModelMediator extends Omit<ModelMediator, "series" | "histor
   movers?: GeoModelChannel[];
 }
 
-/** What a model of two or more geos is built from, a KPI in every period. Its results are the country's. */
-export interface GeoModel extends Omit<Model, "kpi" | "recorded" | "controls" | "channels" | "mediators"> {
+/**
+ * What a model of two or more geos is built from; `recorded` holds for every geo. Its results are
+ * the country's.
+ */
+export interface GeoModel extends Omit<Model, "kpi" | "controls" | "channels" | "mediators"> {
   /** A row per geo. */
   kpi: ArrayLike<number>[];
   /** The population of each geo, in the order of the rows. */

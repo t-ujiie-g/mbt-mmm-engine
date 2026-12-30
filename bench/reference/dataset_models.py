@@ -126,7 +126,7 @@ def with_history(dataset: dict, n: int) -> dict:
 
 
 def with_gaps(dataset: dict, runs: list[tuple[int, int]]) -> dict:
-    """A national dataset without the KPI of each of `runs` (first period, number of periods)
+    """A national or geo dataset without the KPI of each of `runs` (first period, number of periods)
     (MODEL.md "Periods without a record")."""
     recorded = np.ones(len(dataset["dates"]), dtype=bool)
     for first, periods in runs:
@@ -152,7 +152,7 @@ def geo_head(dataset: dict, n: int) -> dict:
     out = {**dataset, "dates": dataset["dates"][:n], "kpi": cut(dataset["kpi"])}
     out["controls"] = {k: cut(v) for k, v in dataset["controls"].items()}
     out.update({key: [cut(x) for x in dataset[key]] for key in ("spend", "media", "frequency")})
-    return out
+    return {**out, "recorded": cut(dataset.get("recorded"))}
 
 
 def geo_national_plan(dataset: dict, first: int) -> tuple[np.ndarray, np.ndarray]:

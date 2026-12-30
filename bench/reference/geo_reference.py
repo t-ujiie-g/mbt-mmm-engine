@@ -92,7 +92,7 @@ def build_geo_data(
 ) -> model.ModelData:
     """The model of `kpi` (G x T). The channels' series (`media`, default the spend, and
     `frequency` start `history` periods before the KPI) and the controls are G x T, or T when national;
-    `base` holds the shared columns. Only one geo may have periods without a record."""
+    `base` holds the shared columns; `recorded` (T) says which periods have a KPI, in every geo."""
     kpi = np.asarray(kpi, dtype=np.float64)
     if kpi.ndim != 2 or kpi.shape[0] < 1:
         raise ValueError("the KPI must be one series per geo")
@@ -104,9 +104,8 @@ def build_geo_data(
             raise ValueError(f"control {k} is national: it cannot be per capita")
     if kpi.shape[0] == 1:
         return _national(kpi[0], spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, history, recorded)
-    if recorded is not None:
-        raise ValueError("a model of several geos has a KPI in every period")
-    return _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita)
+    recorded = model.check_recorded(recorded, kpi.shape[1])
+    return _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita, recorded)
 
 
 def _one_geo(x: np.ndarray) -> np.ndarray:
@@ -139,7 +138,7 @@ def _national(kpi, spend, base, controls, max_lag, channels, media, frequency, k
     )
 
 
-def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita) -> GeoData:
+def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequency, kpi_value, coef_sd, group, group_rho, sigma_per_geo, history, per_capita, recorded) -> GeoData:
     """MODEL.md "Geography", "Scaling"."""
     n_geos, t = kpi.shape
     pop = np.asarray(population, dtype=np.float64)
@@ -148,11 +147,13 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
     cut = lambda x: np.asarray(x, dtype=np.float64)[..., history - used :]  # noqa: E731
     media = [cut(x) for x in (spend if media is None else media)]
     frequency = [None if f is None else cut(f) for f in ([None] * len(spend) if frequency is None else frequency)]
-    _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, used)
+    known = kpi[:, recorded]
+    _check_geo_inputs(known, pop, spend, media, frequency, base, controls, max_lag, kpi_value, used, t)
     total_pop = sum_from_first(pop)
 
-    yp = kpi / pop[:, None]
-    y, y_mean, y_std = scale_kpi(yp.reshape(-1))
+    scaled_known, y_mean, y_std = scale_kpi((known / pop[:, None]).reshape(-1))
+    y = np.zeros((n_geos, t))
+    y[:, recorded] = scaled_known.reshape(n_geos, -1)
     n_channels = len(spend)
     national = np.array([x.ndim == 1 for x in media], dtype=bool)
     unscaled = np.empty((n_geos * (used + t), n_channels))
@@ -183,7 +184,7 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
     if coef_sd is None:
         coef_sd = np.full(base.shape[1] + len(controls), model.COEF_SD)
     data = GeoData(
-        y=y,
+        y=y.reshape(-1),
         media=scaled,
         media_median=medians,
         base=base,
@@ -191,12 +192,13 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
         y_mean=y_mean,
         y_std=y_std,
         max_lag=max_lag,
-        kpi_total=float(kpi.sum()),
+        kpi_total=t / known.shape[1] * float(known.sum()),
         kpi_value=kpi_value,
         coef_sd=coef_sd,
         group=group,
         group_rho=group_rho,
         history=used,
+        recorded=recorded,
         population=pop,
         national=national,
         controls=xc,
@@ -205,9 +207,10 @@ def _geo(kpi, population, spend, base, controls, max_lag, channels, media, frequ
     return model.describe_channels(data, channels, unscaled, freq)
 
 
-def _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, history) -> None:
-    """MODEL.md "Input errors of a geo model", besides those describe_channels() raises."""
-    n_geos, t = kpi.shape
+def _check_geo_inputs(kpi, pop, spend, media, frequency, base, controls, max_lag, kpi_value, history, t) -> None:
+    """MODEL.md "Input errors of a geo model", besides those describe_channels() raises; `kpi` is that
+    of the recorded periods."""
+    n_geos = kpi.shape[0]
     if n_geos > MAX_GEOS:
         raise ValueError(f"a model has at most {MAX_GEOS} geos")
     if t == 0 or not np.all(np.isfinite(kpi)):
@@ -378,7 +381,7 @@ def logp_and_grad(theta: np.ndarray, data: model.ModelData) -> tuple[float, np.n
         mean = mean + gain[i] * q
         channels.append((shapes, w, big_h, big_d, q))
 
-    resid = data.y.reshape(g, t) - mean
+    resid = np.where(data.recorded, data.y.reshape(g, t) - mean, 0.0)
     r = resid / var[:, None]
     pulls = {name: np.empty(c) for name in ("effect", "alpha", "ec")}
     pulls["slope"] = np.empty(data.n_rf)
@@ -403,10 +406,10 @@ def logp_and_grad(theta: np.ndarray, data: model.ModelData) -> tuple[float, np.n
     u = np.einsum("gtk,gt->gk", xc, r)
     pulls["base"] = np.concatenate([data.base.T @ r.sum(axis=0), u.sum(axis=0)])
     if data.sigma_per_geo:
-        ss, n_obs = [float(row @ row) for row in resid], [t] * g
+        ss, n_obs = [float(row @ row) for row in resid], [data.n_recorded] * g
     else:
         flat = resid.reshape(-1)
-        ss, n_obs = [float(flat @ flat)], [g * t]
+        ss, n_obs = [float(flat @ flat)], [g * data.n_recorded]
     lp, grad = model.assemble(p, v, data, pulls, ss, n_obs)
 
     log_eta, tau, log_xi = p["log_eta"], p["tau"], p["log_xi"]

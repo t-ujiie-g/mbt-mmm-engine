@@ -328,6 +328,29 @@ class Geography(unittest.TestCase):
         self.assertEqual([c["spend"] for c in table["channels"]], [np.ravel(x).tolist() for x in dataset["spend"]])
         self.assertEqual([c["values"] for c in table["controls"]], [np.ravel(x).tolist() for x in dataset["controls"].values()])
 
+    def test_the_days_every_geo_lacks_are_a_gap(self):
+        table = prep_geo.prepare_geo(prepare_geo_cases.regions_with_a_gap())["table"]
+        whole = prep_geo.prepare_geo(prepare_geo_cases.regions())["table"]
+        starts = whole["starts"]
+        self.assertEqual(table["starts"], starts)
+        self.assertEqual(table["gaps"], [(starts[3], starts[5] - 1)])
+        self.assertEqual(table["recorded"], [i not in (3, 4) for i in range(10)])
+        kpi, want = np.array(table["kpi"]).reshape(3, -1), np.array(whole["kpi"]).reshape(3, -1)
+        self.assertTrue(np.isnan(kpi[:, 3:5]).all())
+        np.testing.assert_array_equal(np.delete(kpi, [3, 4], axis=1), np.delete(want, [3, 4], axis=1))
+        self.assertEqual(table["channels"], whole["channels"])
+        self.assertEqual(table["controls"], whole["controls"])
+
+    def test_a_gap_is_the_part_every_record_lacks(self):
+        def kpi(*lost: tuple[int, int]) -> dict:
+            days = [day for day in range(100) if not any(a <= day < b for a, b in lost)]
+            return prepare_cases.source("sales", "kpi", prep.DAY, days, [1.0] * len(days))
+
+        self.assertEqual(prep.kpi_gaps([kpi((10, 30), (50, 64)), kpi((12, 40), (45, 70))]), [(12, 29), (50, 63)])
+        self.assertEqual(prep.kpi_gaps([kpi((10, 30)), kpi((17, 40))]), [])
+        self.assertEqual(prep.kpi_gaps([kpi((10, 60)), kpi((10, 25), (26, 60))]), [(10, 24), (26, 59)])
+        self.assertEqual(prep.kpi_gaps([kpi((10, 60)), kpi()]), [])
+
     def test_preparing_changes_nothing_it_was_given(self):
         for make in prepare_geo_cases.GEO_TABLES.values():
             spec = make()

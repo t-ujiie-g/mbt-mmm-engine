@@ -49,6 +49,17 @@ pub fn recorded_funnel() -> (Array[GeoDataset], Json) raise {
 }
 
 ///|
+/// `geo_small` without the KPI of the periods recorded.json names for it, and its entry.
+pub fn recorded_geo() -> (GeoDataset, Json) raise {
+  let (golden, _) = recorded_file()
+  guard golden is { "geo": { "recorded": recorded, .. } as entry, .. } else {
+    fail("recorded.json has no geo")
+  }
+  let recorded : FixedArray[Bool] = @json.from_json(recorded)
+  (GeoDataset::parse(geo_small_fixture).with_gaps(recorded), entry)
+}
+
+///|
 /// recorded.json and which periods of its datasets have a KPI.
 fn recorded_file() -> (Json, FixedArray[Bool]) raise {
   let golden = @json.parse(recorded_golden)

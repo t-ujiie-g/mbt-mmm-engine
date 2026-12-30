@@ -74,15 +74,15 @@ class Geo(unittest.TestCase):
                 np.testing.assert_array_equal(geo.quick_start(data), model.quick_start(national))
 
     def test_the_geo_formulas_reduce_to_the_national_ones_at_one_geo(self):
-        dataset = dataset_files.read_csv(synthetic.weekly_mixed())
-        national = dataset_models.model_data(dataset)
-        g = one_geo(dataset)
-        base = dataset_models.geo_shared_design(dataset)
-        c, kc = national.n_channels, len(g["controls"])
-        for population in (1.0, 3.7):
+        whole = dataset_files.read_csv(synthetic.weekly_mixed())
+        for dataset, population in [(whole, 1.0), (whole, 3.7), (dataset_models.with_gaps(whole, [(0, 6), (57, 10)]), 3.7)]:
+            national = dataset_models.model_data(dataset)
+            g = one_geo(dataset)
+            base = dataset_models.geo_shared_design(dataset)
+            c, kc = national.n_channels, len(g["controls"])
             data = geo._geo(
                 g["kpi"], [population], g["spend"], base, g["controls"], dataset["config"]["max_lag"], dataset["specs"],
-                g["media"], g["frequency"], dataset["kpi_value"], national.coef_sd, None, 0.0, False, 0, [False] * len(g["controls"]),
+                g["media"], g["frequency"], dataset["kpi_value"], national.coef_sd, None, 0.0, False, 0, [False] * len(g["controls"]), national.recorded,
             )
             self.assertIsInstance(data, geo.GeoData)
             self.assertEqual(data.n_params, national.n_params + 2 * c + 2 * kc)
