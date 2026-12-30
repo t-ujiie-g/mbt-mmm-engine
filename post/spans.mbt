@@ -1,7 +1,7 @@
 ///|
-/// What a run says about one span of its periods (MODEL.md "Results over a span"): its KPI and
-/// spend, the baseline, what each mediator brings without the advertising (`own`) and per channel
-/// its results there with, in a full funnel, those of its `parts`: direct, then per mediator.
+/// A span of a run (MODEL.md "Results over a span"): its KPI over the recorded periods (NaN without
+/// one), its spend, the baseline, what each mediator brings without the advertising (`own`) and, per
+/// channel, its results there and those of its `parts` in a full funnel: direct, then per mediator.
 pub struct SpanResults {
   first : Int32
   periods : Int32
@@ -99,9 +99,12 @@ pub fn spans(
   ranges.mapi((j, span) => {
     let (first, days) = span
     let { baseline, own, within, shown, activity, } = per_span[j]
-    let kpi_span = sum_over(kpi, span, among=recorded)
     let any_recorded = recorded[first:first + days].iter().any(known => known)
-    let kpi_shared = if any_recorded { kpi_span } else { @double.not_a_number }
+    let kpi_span = if any_recorded {
+      sum_over(kpi, span, among=recorded)
+    } else {
+      @double.not_a_number
+    }
     let spent = FixedArray::makei(c, i => sum_over(spend[i], span))
     let channel = (
       i : Int32,
@@ -112,7 +115,7 @@ pub fn spans(
       contribution: summarize(within),
       activity: summarize(activity),
       roi: summarize(returns(activity, kpi_value, spent[i])),
-      share: summarize(shown.map(x => x / kpi_shared)),
+      share: summarize(shown.map(x => x / kpi_span)),
     }
     {
       first,

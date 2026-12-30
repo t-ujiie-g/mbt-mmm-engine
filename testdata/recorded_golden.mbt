@@ -1877,7 +1877,7 @@ pub let recorded_golden : String =
   #|    {
   #|     "first": 60,
   #|     "periods": 4,
-  #|     "kpi": 0.0,
+  #|     "kpi": null,
   #|     "spend": [414.86, 22.799999999999997, 0.0],
   #|     "baseline": {
   #|      "mean": 5920.935083967506,
@@ -2073,7 +2073,7 @@ pub let recorded_golden : String =
   #|    {
   #|     "first": 60,
   #|     "periods": 4,
-  #|     "kpi": 0.0,
+  #|     "kpi": null,
   #|     "spend": [598.99, 29.2, 325.27, 0.0],
   #|     "baseline": {
   #|      "mean": 6027.273493647946,
@@ -4137,7 +4137,7 @@ pub let recorded_golden : String =
   #|   {
   #|    "first": 58,
   #|    "periods": 6,
-  #|    "kpi": 0.0,
+  #|    "kpi": null,
   #|    "spend": [937583.79, 497186.33999999997, 260701.90999999997, 74268.26],
   #|    "baseline": {
   #|     "mean": 6255404.363987831,

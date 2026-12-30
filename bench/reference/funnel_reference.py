@@ -258,7 +258,7 @@ def spans(
         inside = slice(first, first + periods)
         held = slice(outcome.history + first, outcome.history + first + periods)
         known = np.flatnonzero(outcome.recorded[inside]) + first
-        kpi_sum, spent = float(np.sum(kpi[known])), spend[inside].sum(axis=0)
+        kpi_sum, spent = float(np.sum(kpi[known])) if known.size else math.nan, spend[inside].sum(axis=0)
 
         def lost(p: dict, data: model.ModelData, k: int) -> np.ndarray:
             x = _variable(data, k).copy()
@@ -269,7 +269,7 @@ def spans(
         for theta, at in _paired(draws, mediators, funnel):
             parts = decompose(theta, at, funnel)
             activity = np.array([by_part(funnel, theta, at, i, lost) for i in range(c)])
-            split = _split(parts.sums(inside), spent, outcome.kpi_value, kpi_sum if known.size else math.nan, activity, parts.sums(known))
+            split = _split(parts.sums(inside), spent, outcome.kpi_value, kpi_sum, activity, parts.sums(known))
             kept.append(
                 {
                     "baseline": parts.baseline[inside].sum(),

@@ -163,7 +163,7 @@ priv struct GoldenPooled {
 priv struct GoldenSpan {
   first : Int32
   periods : Int32
-  kpi : Double
+  kpi : Json
   spend : Array[Double]
   baseline : GoldenSummary
   contribution : GoldenSummary
@@ -189,7 +189,7 @@ fn check_spans(
   for j, want in golden {
     let found = got[j]
     assert_eq((found.first, found.periods), (want.first, want.periods))
-    assert_true(@num.within(found.kpi, want.kpi, 1.0e-12))
+    assert_true(close(found.kpi, number(want.kpi), 1.0e-12))
     assert_true(all_close(found.spend, want.spend, 1.0e-12))
     assert_true(summary_close(found.baseline, want.baseline, 1.0e-10))
     let each = (value : (@post.SpanChannel) -> @post.Summary) => {
