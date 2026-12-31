@@ -8,10 +8,9 @@ pub const NEXT_MOVE_ESS_SHARE : Double = 0.4
 pub const FUNNEL_NEXT_MOVE_ESS_SHARE : Double = 0.01
 
 ///|
-/// What lowers the label of a next move (MODEL.md "Next move"): `FewEffectiveDraws`, too few
-/// effective draws (`NEXT_MOVE_ESS_SHARE`, `FUNNEL_NEXT_MOVE_ESS_SHARE`); `FormChanges`, data under
-/// one year that the plan takes to one year, which brings in the seasonal terms; `SeveralGeos`, a
-/// model of geos ("Next move of a geo model").
+/// What lowers the label of a next move (MODEL.md "Next move"): `FewEffectiveDraws`, too few effective
+/// draws; `FormChanges`, data under one year that the plan takes to one year, which brings in the
+/// seasonal terms; `SeveralGeos`, a model of geos.
 #derive(Eq, Debug)
 pub(all) enum NextMoveFlag {
   FewEffectiveDraws
@@ -30,10 +29,9 @@ pub fn NextMoveFlag::name(self : NextMoveFlag) -> String {
 }
 
 ///|
-/// The flags of a next move from its `effective_draws` out of `draws`, the
-/// `n_times` periods of the data, the plan's `horizon` and the periods per
-/// year, of a `full_funnel` or not. Effective draws that are not a number count as few, but for a
-/// model of `several_geos`, which has none.
+/// The flags of a next move from its `effective_draws` out of `draws`, the `n_times` periods of the data
+/// and the `horizon` of the plan. Effective draws that are not a number count as few, but for a model of
+/// `several_geos`, which has none.
 pub fn next_move_flags(
   effective_draws : Double,
   draws : Int32,

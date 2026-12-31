@@ -154,6 +154,12 @@ test("the forecast, the next move and the holdout of a full funnel are funnel_re
       assert.ok(within(move.effectiveDraws, g.next_move.effective_draws, 1e-9));
       assert.ok(!move.flags.includes("few_effective_draws"));
     }
+    if (run.outcome.population) {
+      const media = actual[0].channels.map((c) => c.media);
+      const frequency = actual[0].channels.map((c) => c.frequency);
+      const rows = media.map((series) => glue.rowsOf(series).length);
+      assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media, frequency, seed: 0 }, 0, rows), { code: "input" });
+    }
   }
 });
 

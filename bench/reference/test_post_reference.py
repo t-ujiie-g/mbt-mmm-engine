@@ -366,6 +366,14 @@ class Spans(unittest.TestCase):
             np.testing.assert_allclose(whole["activity"][key], found["contribution"][key], rtol=1e-12)
             np.testing.assert_allclose(whole["roi"][key], found["roi"][key], rtol=1e-12)
 
+    def test_a_span_whose_kpi_sums_to_zero_has_no_share(self):
+        kpi = np.array(self.d["kpi"], dtype=np.float64)
+        kpi[10:14] = [5.0, -5.0, 0.0, 0.0]
+        (empty, next_one) = post.spans(self.draws, self.data, kpi, self.d["spend"], [(10, 4), (14, 4)])
+        self.assertEqual(empty["kpi"], 0.0)
+        self.assertTrue(np.isnan(empty["share"]["mean"]).all() and np.isfinite(empty["contribution"]["mean"]).all())
+        self.assertTrue(np.isfinite(next_one["share"]["mean"]).all())
+
     def test_the_activity_of_a_span_carries_over_past_it(self):
         # A span's activity counts the carryover into the next periods; what falls in it counts
         # the carryover from before. A channel without spend in the span brought nothing by it,

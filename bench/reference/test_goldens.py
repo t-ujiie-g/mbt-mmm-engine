@@ -41,6 +41,13 @@ class Goldens(unittest.TestCase):
             np.testing.assert_allclose(read["kpi"], dataset["kpi"], rtol=0, atol=0.005)
             np.testing.assert_allclose(read["spend"], dataset["spend"], rtol=0, atol=0.005)
 
+    def test_the_goldens_have_the_config_of_their_dataset(self):
+        configs = {make.__name__: dataset_files.read_csv(make())["config"] for make in make_fixtures.MODELLED}
+        for name in ("logp_grad", "results", "reallocation", "forecast", "spans", "period_curves", "fit"):
+            for dataset, entry in golden(f"{name}.json").items():
+                if dataset in configs:
+                    self.assertEqual(entry["config"], configs[dataset], f"{name} {dataset}")
+
     def test_embedded_copies_are_current(self):
         for path, source in make_fixtures.embedded().items():
             self.assertEqual(path.read_text(), source, path.name)

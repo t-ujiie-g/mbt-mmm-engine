@@ -13,7 +13,7 @@ import model_reference as model
 import post_reference as post
 import synthetic
 import transform_reference as transform
-from reference_testing import plain_model_data
+from reference_testing import central_differences, plain_model_data
 
 try:
     import pymc_model
@@ -29,14 +29,7 @@ class Model(unittest.TestCase):
             for _ in range(5):
                 theta = goldens_common.random_theta(rng, data)
                 _, grad = model.logp_and_grad(theta, data)
-                numeric = np.empty_like(theta)
-                for i in range(theta.size):
-                    step = 1e-6 * max(1.0, abs(theta[i]))
-                    up, down = theta.copy(), theta.copy()
-                    up[i] += step
-                    down[i] -= step
-                    numeric[i] = (model.logp_and_grad(up, data)[0] - model.logp_and_grad(down, data)[0]) / (2 * step)
-                np.testing.assert_allclose(grad, numeric, rtol=2e-6, atol=1e-6)
+                np.testing.assert_allclose(grad, central_differences(theta, data), rtol=2e-6, atol=1e-6)
 
     def test_a_seasonal_prior_that_shrinks_with_order(self):
         config = {"n_knots": 2, "fourier_order": 3, "season_sd": 0.5, "season_power": 2.0}
@@ -62,17 +55,15 @@ class Model(unittest.TestCase):
         lp0, grad0 = model.logp_and_grad(theta, default)
         prior = lambda sd: float(np.sum(-0.5 * (b / sd) ** 2 - np.log(sd) - 0.5 * math.log(2 * math.pi)))
         self.assertAlmostEqual(lp - lp0, prior(data.coef_sd) - prior(np.full(b.size, model.COEF_SD)), places=9)
-        numeric = np.empty_like(theta)
-        for i in range(theta.size):
-            step = 1e-6 * max(1.0, abs(theta[i]))
-            up, down = theta.copy(), theta.copy()
-            up[i] += step
-            down[i] -= step
-            numeric[i] = (model.logp_and_grad(up, data)[0] - model.logp_and_grad(down, data)[0]) / (2 * step)
-        np.testing.assert_allclose(grad, numeric, rtol=2e-6, atol=1e-6)
+        np.testing.assert_allclose(grad, central_differences(theta, data), rtol=2e-6, atol=1e-6)
         self.assertFalse(np.allclose(grad, grad0))
         with self.assertRaises(ValueError):
             model.build_model_data(dataset["kpi"], dataset["spend"], dataset_models.base_design(dataset)[0], 8, coef_sd=np.ones(3))
+        for narrow in (1e-160, 1e-200):
+            widths = np.array(data.coef_sd)
+            widths[1] = narrow
+            with self.assertRaisesRegex(ValueError, "coef_sd"):
+                model.build_model_data(dataset["kpi"], dataset["spend"], dataset_models.base_design(dataset)[0], 8, coef_sd=widths)
 
     def test_the_log_rois_of_a_group_share_a_correlated_prior(self):
         rng = np.random.default_rng(13)
@@ -117,14 +108,7 @@ class Model(unittest.TestCase):
         for data in (grouped, extended):
             point = model.quick_start(data) + rng.normal(0.0, 0.5, data.n_params)
             _, g = model.logp_and_grad(point, data)
-            numeric = np.empty_like(point)
-            for i in range(point.size):
-                step = 1e-6 * max(1.0, abs(point[i]))
-                up, down = point.copy(), point.copy()
-                up[i] += step
-                down[i] -= step
-                numeric[i] = (model.logp_and_grad(up, data)[0] - model.logp_and_grad(down, data)[0]) / (2 * step)
-            np.testing.assert_allclose(g, numeric, rtol=2e-6, atol=1e-6)
+            np.testing.assert_allclose(g, central_differences(point, data), rtol=2e-6, atol=1e-6)
         for bad in ({"group_rho": -0.1}, {"group_rho": 1.0}, {"group_rho": math.nan}, {"group": [0, 0]}, {"group": [0, -2, 0]}, {"group": [0, 0.5, 0]}):
             with self.assertRaises(ValueError):
                 build(**bad)
@@ -257,12 +241,7 @@ class Channels(unittest.TestCase):
             for _ in range(5):
                 theta = model.quick_start(data) + rng.normal(0.0, 0.5, data.n_params)
                 _, grad = model.logp_and_grad(theta, data)
-                numeric = np.empty_like(theta)
-                for i in range(theta.size):
-                    step = np.zeros_like(theta)
-                    step[i] = 1e-6
-                    numeric[i] = (model.logp_and_grad(theta + step, data)[0] - model.logp_and_grad(theta - step, data)[0]) / 2e-6
-                np.testing.assert_allclose(grad, numeric, rtol=2e-6, atol=2e-6)
+                np.testing.assert_allclose(grad, central_differences(theta, data), rtol=2e-6, atol=2e-6)
 
     def test_priors_are_normalised_densities_of_the_parameters(self):
         # Every term is written out again here from the densities, Jacobians included.
@@ -457,6 +436,9 @@ class Channels(unittest.TestCase):
                 for value in (0.0, -1.0):
                     with self.assertRaisesRegex(ValueError, "channel 1"):
                         build({key: value})
+        for key in ("roi_mu", "slope_mu"):
+            with self.assertRaisesRegex(ValueError, "channel 1"):
+                build({key: 710.0})
         with self.assertRaisesRegex(ValueError, "outside its range"):
             build({"ec_mu": 30.0, "ec_sd": 1.0})
         with self.assertRaisesRegex(ValueError, "outside its range"):

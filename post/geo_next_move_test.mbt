@@ -78,14 +78,61 @@ test "the next move of a model of geos refuses a plan that is not its own, and o
     )
   }
   assert_true(
-    run(golden.draws, base, media[1:].to_owned()) is Err(@post.MediaPlan(..)),
+    run(golden.draws, base, [..media, media[0]])
+    is Err(@post.MediaPlan(channel=n)) &&
+    n == media.length() + 1,
+  )
+  assert_true(
+    run(golden.draws, base, media[1:].to_owned())
+    is Err(@post.MediaPlan(channel=n)) &&
+    n == media.length() - 1,
   )
   assert_true(
     run(golden.draws, base[1:].to_owned(), media) is Err(@post.BaseColumns(..)),
   )
   assert_true(run([], base, media) is Err(@post.NoDraws))
-  guard run([golden.draws[0]], base, media) is Ok(one) else {
-    fail("one draw was refused")
+  // Twenty equal draws say as little: the mean of their logs may differ from them in its last bit.
+  for n in [1, 20] {
+    let same = Array::make(n, golden.draws[0])
+    guard run(same, base, media) is Ok(one) else {
+      fail("\{n} equal draws were refused")
+    }
+    assert_true(one.ratio.iter().all(ratio => ratio.is_nan()))
   }
-  assert_true(one.ratio.iter().all(ratio => ratio.is_nan()))
+}
+
+///|
+test "the next move of a model of geos wants the frequency of every channel that has one" {
+  for case_ in geo_cases() {
+    let (dataset, golden) = case_
+    let data = geo_data(dataset.model())
+    guard data.spec.is_rf.iter().any(rf => rf) else { continue }
+    let want = golden.next_move
+    let refused = (frequency : Array[@model.GeoSeries]) => {
+      try {
+        @post.geo_next_move(
+          golden.draws,
+          data,
+          columns(want.future_base),
+          want.cases[0].media.map(plan_series),
+          frequency~,
+        )
+        |> ignore
+        None
+      } catch {
+        error => Some(error)
+      }
+    }
+    let rf = data.spec.is_rf.iter().take_while(x => !x).count()
+    let frequency = want.frequency.map(plan_series)
+    assert_true(refused(frequency) is None)
+    for
+      bad in [[], frequency[:rf].to_owned(), frequency.map(_ => Nationwide([]))] {
+      assert_true(
+        refused(bad) is Some(@post.FrequencyPlan(channel=i)) && i == rf,
+      )
+    }
+    return
+  }
+  fail("no golden has a channel of reach and frequency")
 }

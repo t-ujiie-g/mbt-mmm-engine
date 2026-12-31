@@ -345,6 +345,17 @@ test("a channel of an unknown variable or effect is refused", () => {
   for (const changed of [{ variable: "reach" }, { effect: "contribution" }, { effect: undefined }]) assert.throws(() => buildWith(changed), RangeError);
 });
 
+test("a refused build leaves no model, whether its arguments or its data are refused", () => {
+  const { nKnots, fourierOrder, period, maxLag } = FIXTURE;
+  const rebuild = (knots, lag) => engine.mmm_build(knots, fourierOrder, period, lag, NaN, NaN, NaN, -1, 1);
+  for (const refused of [[0, maxLag], [nKnots, -1]]) {
+    const n = build();
+    assert.equal(call(engine, "mmm_quick", []).length, n);
+    assert.ok(rebuild(...refused) < 0);
+    assert.equal(engine.mmm_quick(), ERROR_INPUT);
+  }
+});
+
 test("groups of media are set after the channels, and their prior moves the quick estimate", () => {
   const n = build();
   const config = FIXTURE;

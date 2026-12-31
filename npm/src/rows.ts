@@ -8,11 +8,14 @@ const MS_PER_MINUTE = 60_000;
 /** A day written with the time 0:00, as `JSON.stringify` writes a `Date` at midnight. */
 const MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 
-/** The day of `date`: that of UTC when it is midnight there, else that of the machine's own time zone. */
+/**
+ * The day of `date`: that of UTC when it is midnight there, else that of the machine's own time zone,
+ * a minute late, since readers of Excel files may give a day some seconds before its local midnight.
+ */
 function dayOf(date: Date): string {
   const time = date.getTime();
   if (Number.isNaN(time)) return "Invalid Date";
-  return isoDay(Math.floor((time % MS_PER_DAY === 0 ? time : time - date.getTimezoneOffset() * MS_PER_MINUTE) / MS_PER_DAY));
+  return isoDay(Math.floor((time % MS_PER_DAY === 0 ? time : time - (date.getTimezoneOffset() - 1) * MS_PER_MINUTE) / MS_PER_DAY));
 }
 
 /** The text of a value; what holds none is blank, and an object or a function is refused. */

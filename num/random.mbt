@@ -110,7 +110,7 @@ pub fn Rng::normal(self : Rng) -> Double {
     return self.spare
   }
   let u1 = ((self.next_u64() >> 11) + 1UL).to_double() * UNIT_53
-  let u2 = (self.next_u64() >> 11).to_double() * UNIT_53
+  let u2 = self.uniform()
   let r = (-2.0 * log(u1)).sqrt()
   let angle = TWO_PI * u2
   self.spare = r * sin(angle)

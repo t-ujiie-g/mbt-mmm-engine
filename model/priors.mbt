@@ -252,6 +252,8 @@ fn Priors::usable(self : Priors, variable~ : Variable = Media) -> Bool {
     1.0 / (self.roi_sd * self.roi_sd),
     1.0 / (self.ec_sd * self.ec_sd),
     1.0 / (self.slope_sd * self.slope_sd),
+    @num.exp(self.roi_mu),
+    @num.exp(self.slope_mu),
   ]
   for value in derived {
     if !value.is_finite() {

@@ -35,8 +35,8 @@ compare the engine with other implementations. The third-party code that is dist
 
 Installed from PyPI (`bench/reference/requirements.txt`), not vendored: NumPy (BSD 3-Clause),
 SciPy (BSD 3-Clause), PyMC (Apache License 2.0), PyTensor (BSD 3-Clause), ArviZ (Apache License 2.0).
-`bench/golden/posterior.json`, `bench/golden/posterior_channels.json`, `bench/golden/posterior_geo.json` and the draws in
-`bench/golden/reliability.json` are output of PyMC's NUTS sampler on the synthetic datasets.
+`bench/golden/posterior.json`, `posterior_channels.json`, `posterior_geo.json` and
+`posterior_recorded.json` beside it, and the draws in `bench/golden/reliability.json` are output of PyMC's NUTS sampler on the synthetic datasets.
 
 In an environment of its own (`bench/checks/meridian-requirements.txt`), also not vendored: Meridian
 (Apache License 2.0) with JAX, TensorFlow and TensorFlow Probability (Apache License 2.0).
@@ -44,8 +44,8 @@ In an environment of its own (`bench/checks/meridian-requirements.txt`), also no
 ## Ported code in the reference
 
 - `bench/reference/sampler_reference.py`: a port of nuts-rs 0.19.0
-  (https://github.com/pymc-devs/nuts-rs, commit f9a4e84), Copyright (c) 2022 Adrian Seyboldt
-  and the PyMC developers, MIT License, reduced to NUTS with a diagonal mass matrix.
+  (https://github.com/pymc-devs/nuts-rs, commit f9a4e84), Copyright (c) 2022 Adrian Seyboldt,
+  MIT License, reduced to NUTS with a diagonal mass matrix.
 
 ## Test data
 

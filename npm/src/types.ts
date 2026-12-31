@@ -699,7 +699,7 @@ export interface Plan {
   controls: (ArrayLike<number> | null)[];
   /** Per channel its planned variable. */
   media: ArrayLike<number>[];
-  /** Per channel its planned frequency, null for a channel without reach and frequency; all null when left out. */
+  /** Per channel its planned frequency, null for a channel without reach and frequency; left out when no channel has them. */
   frequency?: (ArrayLike<number> | null)[];
   /** A whole number from 0 to 2^53 - 1: adds the observation noise to give the predicted KPI. */
   noiseSeed?: number;
@@ -731,7 +731,7 @@ export interface SpanResults {
     activity: Summary;
     /** The contribution of its activity over its spend in the span; not a number without spend. */
     roi: Summary;
-    /** The contribution in the span over the span's KPI. */
+    /** The contribution in the span over the span's KPI; not a number when that KPI is 0. */
     share: Summary;
     /** The channel's label in the run: a span never says more than the whole (MODEL.md "Reliability labels"). */
     label: Level;
@@ -867,7 +867,7 @@ export interface EventEvaluation {
   /**
    * The event's days against a baseline that holds the effect of the earlier occurrences of its
    * own declared period: about what it brought over an occurrence like those. Null unless
-   * `own` was given and the period has days before the event.
+   * `own` was given and the period has days before the event and on it.
    */
   againstEarlier: EventSegment | null;
   /** The check windows: their first day in the table, their days and their multiplier. */
@@ -907,7 +907,7 @@ export interface EventOptions {
   columns?: number[];
   /** The sampler of the event's run; the default sampler when left out. */
   sampler?: Omit<SampleOptions, "seed" | "signal" | "multipliers">;
-  /** The sampler of the check windows; `EVENT_CHECK_SAMPLER` when left out. */
+  /** The sampler of the check windows; what is left out is `EVENT_CHECK_SAMPLER`'s. */
   checkSampler?: Omit<SampleOptions, "seed" | "signal" | "multipliers">;
   signal?: AbortSignal;
 }
@@ -946,7 +946,7 @@ export type NextMovePlan = Omit<Plan, "noiseSeed"> & {
 export interface GeoNextMovePlan extends Pick<Plan, "horizon" | "controls"> {
   /** Per channel its planned variable: a row per geo for one with a row per geo in the model, else one series. */
   media: GeoSeries[];
-  /** Per channel its planned frequency, in rows as `media`, null for a channel without reach and frequency; all null when left out. */
+  /** Per channel its planned frequency, in rows as `media`, null for a channel without reach and frequency; left out when no channel has them. */
   frequency?: (GeoSeries | null)[];
 }
 

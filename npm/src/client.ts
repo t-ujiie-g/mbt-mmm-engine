@@ -85,7 +85,12 @@ export class WorkerClient {
     const id = this.#next++;
     return new Promise<T>((resolve, reject) => {
       this.#pending.set(id, { resolve, reject, progress });
-      this.#worker.postMessage({ type: "call", id, op, ...args }, transfer);
+      try {
+        this.#worker.postMessage({ type: "call", id, op, ...args }, transfer);
+      } catch (error) {
+        this.#pending.delete(id);
+        reject(error);
+      }
     });
   }
 

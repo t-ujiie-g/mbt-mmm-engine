@@ -199,6 +199,11 @@ class Sources(unittest.TestCase):
         with self.assertRaises(prep.PrepareError) as raised:
             prep.check_source(kpi)
         self.assertEqual((raised.exception.kind, raised.exception.days), ("missing_kpi", [monday + 7, monday + 14]))
+        # Of the two weeks missing from the 16th, a gap leaves the last day, or none.
+        for last, days in ((monday + 26, [monday + 7, monday + 27]), (monday + 27, [monday + 7])):
+            with self.assertRaises(prep.PrepareError) as raised:
+                prep.check_source(kpi, [(monday + 14, last)])
+            self.assertEqual(raised.exception.days, days)
         spend = dict(kpi, role="spend")
         prep.check_source(spend)
         spend["values"][3] = -0.5

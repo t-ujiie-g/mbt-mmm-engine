@@ -476,9 +476,8 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
 }
 
 // How much the interval of each channel's effect would narrow if the periods of a plan (as
-// `forecast` takes it, with the `seed` of the KPIs simulated) were observed (MODEL.md "Next move").
-// With `J` mediators also that of the direct parts. A geo model has `rows`, the number of series of
-// each channel, and its plan a `GeoSeries` of that many per channel ("Next move of a geo model").
+// `forecast` takes it, with a `seed`) were observed, with `J` mediators also that of the direct parts.
+// A geo model has `rows`, the number of series of each channel, and a plan of that many per channel.
 export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }, J = 0, rows = null) {
   if (rows === null) writePlan(e, K, C, { horizon, controls, media, frequency });
   else writeInput(e, [...plannedControls(K, controls, horizon), ...plannedByGeo(rows, media, frequency, horizon)]);
@@ -559,7 +558,7 @@ export function spans(e, C, spans, J = 0) {
 // What the pooled draws of a model of `G` geos, `C` channels and `J` mediators say about each geo over
 // `span` ({ first, periods }) (MODEL.md "Results per geo"); `cap` is the most a channel's label is there.
 export function geoResults(e, G, C, span, J = 0) {
-  const r = cursor(f64s(e, e.mmm_geo_results(span.first, span.periods)));
+  const r = cursor(f64s(e, e.mmm_geo_results(whole(span.first, "the first period of the span"), whole(span.periods, "the length of the span"))));
   const channel = () => ({ spend: r.one(), contribution: r.summary(), activity: r.summary(), roi: r.summary(), above: r.one(), cap: LEVELS[r.one()] });
   const found = Array.from({ length: G }, () => {
     const kpi = r.one();

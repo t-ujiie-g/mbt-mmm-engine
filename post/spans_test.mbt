@@ -96,6 +96,23 @@ test "spans reads a span of one period, and its ROI is in currency per currency 
 }
 
 ///|
+test "a span whose KPI sums to 0 has no share" {
+  let (dataset, data, entry) = span_cases()[0]
+  let kpi = dataset.kpi.copy()
+  kpi[10] = 5.0
+  kpi[11] = -5.0
+  let got = @post.spans(entry.draws, National(data), kpi, dataset.spend, [
+    (10, 2),
+    (11, 2),
+  ])
+  let shares = got.map(span => span.channels.map(c => c.share.mean.is_nan()))
+  assert_eq(got[0].kpi, 0.0)
+  assert_true(shares[0].iter().all(nan => nan))
+  assert_true(got[0].channels.iter().all(c => c.contribution.mean.is_finite()))
+  assert_false(shares[1].contains(true))
+}
+
+///|
 test "spans, period_curves and period_trial refuse a KPI or a spend that is not as long as the data" {
   let (dataset, data, entry) = span_cases()[0]
   let draws = entry.draws[:1].to_owned()

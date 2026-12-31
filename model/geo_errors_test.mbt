@@ -128,6 +128,15 @@ test "a geo model refuses a KPI that is not a finite series in every geo, or con
   assert_true(
     refused(inputs => {
       ..inputs,
+      kpi: inputs.kpi.mapi((g, row) => {
+        FixedArray::makei(row.length() + g % 2, t => row[t % row.length()])
+      }),
+    })
+    is Some(@model.SeriesLength(Kpi)),
+  )
+  assert_true(
+    refused(inputs => {
+      ..inputs,
       kpi: inputs.kpi.mapi((g, row) => row.map(_ => inputs.population[g] * 7.0)),
     })
     is Some(@transform.ConstantKpi),
@@ -265,6 +274,15 @@ test "a geo model refuses settings out of range" {
     refused(inputs => { ..inputs, coef_sd: [1.0, 1.0, 1.0], })
     is Some(@model.CoefSd),
   )
+  for narrow in [1.0e-160, 1.0e-200] {
+    assert_true(
+      refused(inputs => {
+        let n_base = inputs.base.length() + inputs.controls.length()
+        { ..inputs, coef_sd: FixedArray::make(n_base, narrow), }
+      })
+      is Some(@model.CoefSd),
+    )
+  }
   let priors = { ..@model.Priors::default(), roi_sd: -1.0, }
   assert_true(
     refused(inputs => {

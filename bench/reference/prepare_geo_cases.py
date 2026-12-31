@@ -269,6 +269,17 @@ def country_with_a_gap() -> dict:
     return spec
 
 
+def country_of_days_with_a_gap() -> dict:
+    """The same days, one prefecture without a row on 14 of them: to the last, days without a record."""
+    spec = country_of_days()
+    sales = spec["sources"][0]
+    lost = sorted(set(sales["days"]))[20:34]
+    rows = [i for i, (day, geo) in enumerate(zip(sales["days"], sales["geos"])) if day not in lost or geo != "千葉"]
+    for field in ("days", "values", "geos"):
+        sales[field] = [sales[field][i] for i in rows]
+    return spec
+
+
 def regions_with_a_gap() -> dict:
     """The regions without sales in the same two weeks: no rows in one, blanks in the others."""
     spec = regions()
@@ -284,6 +295,7 @@ def regions_with_a_gap() -> dict:
 GEO_TABLES = {
     "regions_with_a_gap": regions_with_a_gap,
     "country_with_a_gap": country_with_a_gap,
+    "country_of_days_with_a_gap": country_of_days_with_a_gap,
     "regions": regions,
     "prefectures_to_areas": prefectures_to_areas,
     "country": country,
@@ -439,6 +451,7 @@ def geo_errors() -> dict:
         "a prefecture without sales on a day": ("missing_kpi", changed(prefectures_to_areas, keep_rows("sales", lambda day, geo: geo != "京都" or day != D(2026, 6, 10)))),
         "a region without sales in a week, to the country": ("missing_kpi", changed(country, keep_rows("sales", lambda day, geo: geo != "北" or day != last))),
         "a price that lacks a region": ("missing_control", changed(regions, keep_rows("price", lambda day, geo: geo != "北"))),
+        "a price that lacks a region for two weeks, to the country": ("missing_control", changed(country, keep_rows("price", lambda day, geo: geo != "北" or day not in (monday + 21, monday + 28)))),
         "a prefecture without a temperature in a week": ("missing_control", changed(prefectures_to_areas, keep_rows("temperature", lambda day, geo: geo != "千葉" or day != D(2026, 6, 15)))),
         "two prices of a region and week": ("duplicate_date", changed(regions, repeat_row("price", 4))),
         "two reaches of a region and week": ("duplicate_date", changed(regions, repeat_row("video_reach", 4))),

@@ -180,10 +180,9 @@ FUNNEL_NEXT_MOVE_ESS_SHARE = 0.01
 
 
 def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float, full_funnel: bool = False, several_geos: bool = False) -> list[str]:
-    """The flags of a next move (MODEL.md "Reliability labels"): `few_effective_draws` below
-    NEXT_MOVE_ESS_SHARE of the draws, or FUNNEL_NEXT_MOVE_ESS_SHARE for a `full_funnel`;
-    `form_changes` when data under one year reaches it; `several_geos`, which has no effective draws,
-    in place of the first."""
+    """The flags of a next move (MODEL.md "Reliability labels"): `few_effective_draws`,
+    `form_changes` when data under one year reaches it, and `several_geos`, which has no effective
+    draws, in place of the first."""
     least = FUNNEL_NEXT_MOVE_ESS_SHARE if full_funnel else NEXT_MOVE_ESS_SHARE
     flags = []
     if not several_geos and not effective_draws >= least * draws:
@@ -535,9 +534,8 @@ def baseline_flags(share_median: float) -> list[str]:
 
 
 def label(data_level: str, flags: list[str]) -> str:
-    """One label per channel from the data level (a geo model's channel has its own) and the union of its flags: from the data, from
-    its preparation (`reported_outcome`, `no_search_volume`, `demand_harvesting`, `reported_kpi`),
-    from its posterior, from its effect and from the run (the baseline's included)."""
+    """One label per channel from the data level (a geo model's channel has its own) and the union of
+    its flags: from the data, its preparation, its posterior, its effect and the run."""
     if data_level == "low" or any(f in LOW_FLAGS for f in flags):
         return "low"
     return "medium" if flags else "high"

@@ -55,7 +55,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | Method | Gives |
 | --- | --- |
 | `sample(model, options)` | a `Sampling`: iterate it for the progress, `result` is the `Run`, `cancel()` stops it |
-| `quickResults(model)` | contribution, ROI and share of each channel in milliseconds, without interval or label |
+| `quickResults(model)` | contribution, ROI and share of each channel in milliseconds, without interval, label or warning |
 | `quick(model)` | the parameters of the quick estimate alone |
 
 ### On a run

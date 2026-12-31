@@ -55,7 +55,7 @@ export function writeBytes(engine, bytes) {
 }
 
 // The packed layout of FORMATS.md "Engine exports": little-endian numbers; a string is its UTF-8
-// byte length as a u32, then its bytes; a list is its length as a u32, then its items.
+// byte length as an i32, then its bytes; a list is its length as an i32, then its items.
 export class Packer {
   #bytes = new Uint8Array(1024);
   #view = new DataView(this.#bytes.buffer);

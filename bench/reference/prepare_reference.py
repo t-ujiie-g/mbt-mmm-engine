@@ -292,10 +292,17 @@ def recorded_periods(gaps: list[tuple[int, int]], starts: list[int], period: str
     return cut, recorded
 
 
+def _after_gaps(day: int, gaps: list[tuple[int, int]]) -> int:
+    """The first day from `day` on in none of `gaps`, which ascend."""
+    for first, last in gaps:
+        if first <= day <= last:
+            day = last + 1
+    return day
+
+
 def check_source(source: dict, gaps: list[tuple[int, int]] = ()) -> None:
     """Refuses a source the table cannot use (FORMATS.md "Data preparation", 7), naming the first
-    day of each blank row and of each range of missing dates; those of the KPI within `gaps` are
-    not refused."""
+    day outside `gaps` (of the KPI) of each blank row and of each range of missing dates."""
     check_shape(source)
     days, values = _sorted_rows(source)
     role, granularity = source["role"], source["granularity"]
@@ -309,7 +316,7 @@ def check_source(source: dict, gaps: list[tuple[int, int]] = ()) -> None:
     if role not in MISSING:
         return
     known = gaps if role == "kpi" else ()
-    missing = [first for run in missing_runs(source) for first, end in run if not any(a <= first and end - 1 <= b for a, b in known)]
+    missing = [day for run in missing_runs(source) for first, end in run if (day := _after_gaps(first, known)) < end]
     if missing:
         raise PrepareError(MISSING[role], source["name"], missing)
 

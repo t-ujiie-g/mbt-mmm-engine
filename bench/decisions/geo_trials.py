@@ -40,9 +40,9 @@ MAX_SEEDS = 50
 
 def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared_noise: bool = True, plan: list | None = None, noise_seed: int = 0) -> dict:
     """One trial: a KPI per geo and four channels, two bought per geo, one spread by population
-    exactly, and one national. Without `shared_noise` each geo's own noise is as large as its own
-    and the shared one together. With a `plan`, each channel's spend after the data as the spend is
-    given, `later_kpi` is what the same truth then brings (G x H), its noise from `noise_seed`."""
+    exactly, and one national. With a `plan`, each channel's spend after the data, `later_kpi` is
+    what the same truth then brings (G x H), its noise from `noise_seed`."""
+    # Without `shared_noise` each geo's own noise is as large as its own and the shared one together.
     # Against the model: the geos' effects are not log-normal and lean on size, their saturation,
     # season and trend differ, the noise is autocorrelated and partly shared.
     assert 0 <= seed < MAX_SEEDS

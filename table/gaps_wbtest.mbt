@@ -42,8 +42,9 @@ test "missing_days names the days outside the gaps" {
   // 1 to 12 and 15 to 28 have no row.
   assert_eq(missing_days(days, values, Daily, []), [1, 15])
   assert_eq(missing_days(days, values, Daily, [(15, 28)]), [1])
-  assert_eq(missing_days(days, values, Daily, [(15, 27)]), [1, 15])
+  assert_eq(missing_days(days, values, Daily, [(15, 27)]), [1, 28])
   assert_eq(missing_days(days, values, Daily, [(16, 28)]), [1, 15])
+  assert_eq(missing_days(days, values, Daily, [(15, 20), (21, 24)]), [1, 25])
 }
 
 ///|

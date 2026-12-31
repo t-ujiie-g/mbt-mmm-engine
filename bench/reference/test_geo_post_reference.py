@@ -316,7 +316,10 @@ class NextMove(unittest.TestCase):
             geo_post.next_move(draws[:0], data, base, media, frequency)
         with self.assertRaises(ValueError):
             geo_post.next_move(draws, data, base[:, 1:], media, frequency)
-        self.assertTrue(all(math.isnan(r) for r in geo_post.next_move(draws[:1], data, base, media, frequency)))
+        # One draw, or one draw repeated, has no width: the mean of equal logs may differ from them.
+        for n in (1, 20):
+            same = np.repeat(draws[:1], n, axis=0)
+            self.assertTrue(all(math.isnan(r) for r in geo_post.next_move(same, data, base, media, frequency)), n)
 
 
 class GeoLabels(unittest.TestCase):

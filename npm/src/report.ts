@@ -187,7 +187,6 @@ function explained({ run, channels, mediators }: Results, layers: Layered | null
   return [...new Set(held.flat())].map((code) => ({ code, says: FLAG_EXPLANATIONS[code] }));
 }
 
-/** The names of `a` are those of `b`, in the same order. */
 /** What comes with a run is of that run, as far as names, counts and periods tell. */
 function checkTogether({ table, model, spans, reallocation, forecast, layers }: Required<Omit<ReportInput, "run" | "options" | "periods">>, { baseline, channels, mediators }: Results) {
   const [T, C, J] = [table.starts.length, channels.length, mediators.length];

@@ -1,7 +1,7 @@
 // Models from prepared tables, cut to periods, and as the worker takes them: plain arrays.
 import { isoMonth, weekdayOf } from "./days.ts";
 import { isGeoTable, mapRows } from "./geo.ts";
-import type { AnyModel, GeoModel, GeoModelChannel, GeoModelMediator, GeoNextMovePlan, GeoSeries, Level, Model, PartResults, Parts, Plan, PreparedGeoTable, PreparedTable, Results, Run, RunDraws, Span, SpanPart, SpanResults, Summary } from "./types.ts";
+import type { AnyModel, GeoModel, GeoModelChannel, GeoModelMediator, GeoNextMovePlan, GeoSeries, Level, Model, PartResults, Parts, Plan, PreparedGeoTable, PreparedTable, Priors, Results, Run, RunDraws, Span, SpanPart, SpanResults, Summary } from "./types.ts";
 
 /** The months of a prepared table as spans, in order: a week falls in the month of its Monday. */
 export function monthSpans(table: Pick<PreparedTable, "starts">): Span[] {
@@ -59,19 +59,26 @@ export function modelOf(table: PreparedTable | PreparedGeoTable, options: { kpiV
 export function sliceModel<M extends AnyModel>(model: M, from: number, to?: number): M {
   const slice = (series: GeoSeries) => mapRows(series, (row) => Array.from(row).slice(from, to));
   const history = (series: GeoSeries | null | undefined) => (from > 0 || !series ? undefined : mapRows(series, (row) => Array.from(row)));
+  const settings = ({ priors, flags }: { priors?: Priors; flags?: GeoModelChannel["flags"] }) => ({ ...(priors && { priors: { ...priors } }), ...(flags && { flags: [...flags] }) });
   const channel = (c: GeoModelChannel) => ({
     ...c,
+    ...settings(c),
     spend: slice(c.spend),
     media: slice(c.media),
     frequency: c.frequency === null ? null : slice(c.frequency),
     mediaHistory: history(c.mediaHistory),
     frequencyHistory: history(c.frequencyHistory),
   });
-  const mediator = (m: GeoModelMediator) => ({ ...m, series: slice(m.series), history: history(m.history), movedBy: [...m.movedBy], movers: m.movers?.map(channel) });
+  const mediator = (m: GeoModelMediator) => ({ ...m, ...settings(m), series: slice(m.series), history: history(m.history), movedBy: [...m.movedBy], movers: m.movers?.map(channel) });
   const { recorded, ...rest } = model;
   const kept = recorded && Array.from(recorded).slice(from, to);
+  const { config, population, controlsPerCapita, controlsMean } = model as Partial<GeoModel>;
   return {
     ...(rest as M),
+    ...(config && { config: { ...config } }),
+    ...(population && { population: [...population] }),
+    ...(controlsPerCapita && { controlsPerCapita: [...controlsPerCapita] }),
+    ...(controlsMean && { controlsMean: [...controlsMean] }),
     ...(kept?.includes(false) ? { recorded: kept } : {}),
     kpi: slice(model.kpi),
     controls: model.controls.map(slice),
@@ -80,11 +87,14 @@ export function sliceModel<M extends AnyModel>(model: M, from: number, to?: numb
   };
 }
 
-/** `model` with plain arrays, for a message. */
+/** `model` as plain objects and arrays, for a message, which cannot carry a UI framework's proxies. */
 export const plain = <M extends AnyModel>(model: M): M => sliceModel(model, 0);
 
-/** A plan as the worker takes it: plain arrays. */
-export function planMessage(plan: Omit<Plan, "noiseSeed"> | GeoNextMovePlan) {
+/** A plan of `model` as the worker takes it: plain arrays. Throws `RangeError` without a planned frequency. */
+export function planMessage(model: AnyModel, plan: Omit<Plan, "noiseSeed"> | GeoNextMovePlan) {
+  for (const [i, c] of model.channels.entries()) {
+    if (c.variable === "reach_frequency" && !plan.frequency?.[i]) throw new RangeError(`mbt-mmm: the plan has no frequency for "${c.name}", a channel of reach and frequency`);
+  }
   const series = (values: GeoSeries | null) => (values === null ? null : mapRows(values, (row) => Array.from(row)));
   return {
     horizon: plan.horizon,

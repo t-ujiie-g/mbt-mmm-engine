@@ -8,6 +8,7 @@ import math
 
 import prepare_reference as prep
 from geo_reference import MAX_GEOS
+from num_reference import sum_from_first
 from table_reference import MAX_REPORTED_ROWS
 
 
@@ -147,9 +148,9 @@ def _join_rows(source: dict, members: list[str], mean: bool, people: _Population
         if not known or day in lacking or (not activity and len(known) < len(rows[day])):
             values.append(None)
         elif weight is not None:
-            values.append(_total([weight[geo] * value for geo, value in known]) / _total([weight[geo] for geo, _ in known]))
+            values.append(sum_from_first([weight[geo] * value for geo, value in known]) / sum_from_first([weight[geo] for geo, _ in known]))
         else:
-            values.append(_total([value for _, value in known]))
+            values.append(sum_from_first([value for _, value in known]))
     if activity:
         # As in a split, a date of the file at which these geos have no row is a blank one.
         value_of = dict(zip(days, values))
@@ -190,19 +191,12 @@ def _join_frequency(channel: dict, frequency: dict, reach: dict, members: list[s
 def _allocated(name: str, spend: list[float], units: list[list[float]]) -> list[list[float]]:
     """A national spend as one series per geo: that of each period given to the geos in proportion to
     their media units, or in a period of none by their shares of the units of all periods."""
-    of_period = [_total([row[t] for row in units]) for t in range(len(spend))]
-    of_geo = [_total(row) for row in units]
-    every = _total(of_geo)
+    of_period = [sum_from_first([row[t] for row in units]) for t in range(len(spend))]
+    of_geo = [sum_from_first(row) for row in units]
+    every = sum_from_first(of_geo)
     if not 0.0 < every < math.inf:
         raise prep.PrepareError("too_large", name)
     return [[s * (u / n if n > 0.0 else own / every) for s, u, n in zip(spend, row, of_period)] for row, own in zip(units, of_geo)]
-
-
-def _total(values: list[float]) -> float:
-    total = values[0]
-    for value in values[1:]:
-        total += value
-    return total
 
 
 def prepare_geo(spec: dict) -> dict:
@@ -364,7 +358,7 @@ def _geo_table(spec: dict, specs: list[dict], geos: list[str], per_geo: set[str]
     flat = lambda rows: [value for row in rows for value in row]  # noqa: E731
 
     def national(name: str, rows: list[list[float]]) -> list[float]:
-        return prep.finite(name, starts, [_total([row[t] for row in rows]) for t in range(len(starts))])
+        return prep.finite(name, starts, [sum_from_first([row[t] for row in rows]) for t in range(len(starts))])
 
     kpi_name = used[0]["name"]
     kpi = []

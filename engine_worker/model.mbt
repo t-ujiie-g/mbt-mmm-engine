@@ -103,13 +103,13 @@ pub fn build(
   first_weekday : Int32,
   kpi_value : Double,
 ) -> Int32 {
+  forget_model()
   guard inputs.kpi is [first, ..] else { return ERROR_INPUT }
   let t = first.length()
   guard n_knots >= 1 && fourier_order >= 0 && is_year(period) else {
     return ERROR_INPUT
   }
   guard baseline_fits(t, n_knots, fourier_order) else { return ERROR_KNOTS }
-  forget_model()
   let config : @model.Config = {
     n_knots,
     fourier_order,

@@ -181,7 +181,7 @@ def spans(draws: np.ndarray, data: ModelData, kpi, spend, ranges: list[tuple[int
             per[j]["within"].append(within)
             per[j]["activity"].append(activity)
             per[j]["roi"].append(np.where(spent > 0.0, activity * data.kpi_value / np.where(spent > 0.0, spent, 1.0), math.nan))
-            per[j]["share"].append(shown / kpi_spans[j])
+            per[j]["share"].append(shown / (kpi_spans[j] or math.nan))
     out = []
     for j, (first, periods) in enumerate(ranges):
         end = first + periods

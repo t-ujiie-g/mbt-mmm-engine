@@ -123,7 +123,7 @@ export function reallocate(
 ): { channels: { name?: string }[] };
 // The plan of a geo model is the country's: one series per channel, a control per geo at null.
 export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }, J?: number): { expected: Summary[] };
-// `nextMove` and `eventEffect` take a national model only.
+// `eventEffect` takes a national model only, and `nextMove` a geo model with `rows` and without mediators.
 export function nextMove(e: Exports, K: number, C: number, plan: Omit<PlanValues, "media" | "frequency"> & { media: GeoSeries[]; frequency?: (GeoSeries | null)[] | null; seed: number }, J?: number, rows?: number[] | null): unknown;
 export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Days[]; seed: number }): unknown;
 export function eventPace(e: Exports, series: Series, start: number): number;

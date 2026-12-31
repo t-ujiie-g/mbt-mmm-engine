@@ -384,6 +384,9 @@ class Combined(unittest.TestCase):
         self.assertTrue(1.0 <= got["effective_draws"] <= 60.0)
         still = [c for c in range(4) if all(c not in m.moved_by for m in models.mediators)]
         np.testing.assert_array_equal(got["ratio"][still], got["direct_ratio"][still])
+        # Draws that are all one have no width to narrow.
+        one = funnel.next_move(np.repeat(draws[:1], 5, axis=0), [np.repeat(m[:1], 5, axis=0) for m in mediators], models, base, media, frequency, seed=5, replications=2)
+        self.assertTrue(np.isnan(one["ratio"]).all() and np.isnan(one["direct_ratio"]).all())
         with self.assertRaisesRegex(ValueError, "national model"):
             geos = synthetic_funnel.funnel_models(synthetic_funnel.funnel_geo())
             funnel.next_move(*draws_of(geos, 1), geos, base, media)

@@ -31,10 +31,8 @@ WEEKS = 104
 THREADS = 4
 REPLICATIONS = 30
 METHODS = ("importance", "gaussian", "projected")
-# The bar, set before any seed was run through: a method's predictions are as near the refits as those
-# of the next moves there are, a gap_median of at most 0.07 and a gap_q90 of at most 0.2, on every seed.
 # Name, channel changed (None for none), the multiplier of its mean spend, whether in every second geo
-# alone, and the weeks.
+# alone, and the weeks. The bar of MODEL.md was set before any seed was run through.
 PLANS = (
     ("flat", None, 1.0, False, 13),
     ("local_half_x2", "local", 2.0, True, 13),

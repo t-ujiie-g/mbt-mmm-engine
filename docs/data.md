@@ -56,7 +56,7 @@ export async function sourcesOfRows(engine: Engine, rows: object[], roles: Recor
 ```
 
 - A value is text, read as a cell of a file is, a number, a boolean (1 or 0) or a `Date`. `null`, `undefined`, `NaN` and a name that a row does not have are blank.
-- A `Date` is a day: that of UTC when it is midnight there, else that of the machine's own time zone. A text with a time other than 0:00 is not a date, so convert a time stamp to the day it means first.
+- A `Date` is a day: that of UTC when it is midnight there, else that of the machine's own time zone, where the last minute of a day counts as the next (some readers of Excel files are seconds off). A text with a time other than 0:00 is not a date, so convert a time stamp to the day it means first.
 - An object or a list as a value is a `TypeError`: flatten nested JSON first.
 - The limits are those of a file (`LIMITS`), and a refusal has the same `code` and `detail`.
 
@@ -154,7 +154,8 @@ export async function campaignSources(engine: Engine, csv: Uint8Array, groups: [
   await engine.readCsv(csv);
   const { days, granularity } = await engine.readDates("date");
   if (granularity === null) throw new Error("the date column has cells that are not dates");
-  const { values } = await engine.readNumbers("cost");
+  const { values, badCount } = await engine.readNumbers("cost");
+  if (badCount > 0) throw new Error(`the cost has ${badCount} cells that are not numbers`);
   const listed = await engine.splitValues("campaign", values);
   console.log(listed.names.map((name, i) => `${name}: ${listed.totals[i]}`));
   const split = await engine.split("campaign", days, values, groups);

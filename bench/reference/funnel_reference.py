@@ -582,5 +582,5 @@ def next_move(
         w = np.minimum(w, w.mean() * math.sqrt(n))
         ess.append(float(w.sum() ** 2 / (w**2).sum()))
         for key, v in effects.items():
-            ratios[key].append([post.weighted_log_width(v[:, i], w) / before[key][i] for i in range(c)])
+            ratios[key].append([post.weighted_log_width(v[:, i], w) / (before[key][i] or math.nan) for i in range(c)])
     return {**{key: np.mean(v, axis=0) for key, v in ratios.items()}, "effective_draws": float(np.median(ess)), "draws": n}

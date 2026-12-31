@@ -120,7 +120,27 @@ test "held-out periods that do not fit the model are refused" {
     is Some(@post.MediaPlan(channel=i)) &&
     i == per_geo,
   )
+  guard actual.media[per_geo] is PerGeo(rows) else { fail("not per geo") }
+  let one_bad = @model.PerGeo(
+    rows.mapi((g, row) => if g == 1 { row.map(x => -1.0 - x) } else { row }),
+  )
+  assert_true(
+    refused(
+      { ..actual, media: with_first(actual.media, per_geo, one_bad), },
+      draws,
+      6,
+    )
+    is Some(@post.MediaPlan(..)),
+  )
   let rf = model.spec().is_rf.iter().take_while(x => !x).count()
+  assert_true(
+    refused(
+      { ..actual, frequency: actual.frequency[:rf].to_owned(), },
+      draws,
+      6,
+    )
+    is Some(@post.FrequencyPlan(..)),
+  )
   assert_true(
     refused({ ..actual, frequency: [], }, draws, 6)
     is Some(@post.FrequencyPlan(channel=i)) &&

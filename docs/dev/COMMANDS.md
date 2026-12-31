@@ -59,7 +59,7 @@ The trusted publisher of `mbt-mmm` on npmjs.com is GitHub Actions, owner `t-ujii
 ```sh
 scripts/setup.sh --python                       # .venv with the pinned versions of requirements.txt
 cd bench/reference
-python3 -m unittest -v                          # about 470 tests, about 4 minutes; some are skipped without PyMC, ArviZ, SciPy
+python3 -m unittest -v                          # about 490 tests, about 4 minutes; some are skipped without PyMC, ArviZ, SciPy
 python3 make_fixtures.py                        # every dataset and every golden except the PyMC draws
 python3 make_fixtures.py --posterior            # also samples with PyMC: about 5 minutes on 2 cores
 ```
@@ -95,7 +95,7 @@ Change the model in this order: MODEL.md, the reference and its tests, `make_fix
 A golden compares the engine with the reference. All are under `bench/golden/`, read by the MoonBit tests of the package named. Each has a pass condition, and loosening one is a design change (AGENTS.md §2).
 
 - **How a golden reaches a test.** Core MoonBit reads no files, so `make_fixtures.py` also writes each golden and dataset the tests read as a `pub let` string in `testdata` (`<name>_golden.mbt`, `<dataset>_fixture.mbt`). The reference tests fail while a copy differs from its file.
-- **Tolerances** are relative to the expected value, absolute where it is 0 (`@num.within`). They allow for the last bits of `exp`, `log`, `sin` and `cos` differing between NumPy and the engine, nothing more.
+- **Tolerances** are relative to the expected value, absolute where it is 0 (`@num.within`). They allow for the last bits of `exp`, `log`, `sin` and `cos` differing between NumPy and the engine, which the mode of a quick estimate and a trace of the sampler amplify, and nothing more.
 - **Where they were made.** Most on Linux x86_64 with the versions of `requirements.txt`; `quick.json` and the three goldens of the channels beyond spend on the dev machine (macOS arm64). Another NumPy or platform moves last bits, by at most 1e-13 relative where measured: inside every pass condition, and no reason to commit a golden again.
 - **Draws.** Where a golden needs draws, it holds parameter vectors near the start of the quick estimate that stand in for them.
 
@@ -246,11 +246,10 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `comoving.mjs` | a control that jumps with the KPI during an event | "Evaluation of an event" | `comoving.json` |
 | `geo_labels.mjs --seeds N [--first-seed F] [--default-sampler] [--every K] [--noise shared\|own] [--eta-sd X --out DIR] [--name NAME]` | the runs behind the labels of a geo model; trials kept are not run again, and those of another engine commit or sampler are refused. `--name` names the result, as `geo_labels_confirm` and `geo_labels_season` for seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels*.json` |
 | `geo_gaps.mjs [--seeds N] [--first-seed F]` | the labels of a geo and of a national model on the geo trials, with periods without a record of the KPI | "Periods without a record" | `geo_gaps.json`, `geo_gaps-seeds-A-B.json` (from another first seed) |
-| `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs, of engines up to 0.1.0 (the rule of `seasonal_overlap` changed after); `--confirm` on seeds no rule was chosen on | the same | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
+| `geo_labels_report.mjs [--confirm]` | the candidate rules on those runs, of engines up to 0.1.0 (the rule of `seasonal_overlap` changed after); `--confirm` on seeds no rule was chosen on | "Reliability labels of a geo model" | `geo_labels_rules.json`, `geo_labels_confirm_rules.json` |
 | `geo_effects.mjs [--first-seed F] [--seeds N]` | the ROI of each geo beside the truth on the geo trials, with what a rule may read of it | "Results per geo" | `geo_effects-seeds-A-B.json` |
-| `geo_next_move.py --cache DIR [--first-seed F] [--seeds N] [--report NAME]` | the next move of a geo model, a plan per geo, by three ways against refits: 63 plans a seed, about an hour on 4 cores; `--report` writes the result from the plans in DIR. Runs the engine through `geo_next_move_fit.mjs` | "Next move of a geo model" | `geo_next_move_0.json`, `geo_next_move_1.json` |
-| `geo_effects_report.mjs` | the candidate rules of the labels per geo on those runs, seeds 0 and 1 and then 2 and 3 | the same | `geo_effects.json` |
-| `geo_convergence.mjs --cache DIR [--settings a,b] [--seeds S,…] [--report]` | which coordinates of `geo_47` do not converge, and what helps; `--report` writes the result from the runs kept in DIR | the same | `geo_convergence.json` |
+| `geo_effects_report.mjs` | the candidate rules of the labels per geo on those runs, seeds 0 and 1 and then 2 and 3 | "Results per geo" | `geo_effects.json` |
+| `geo_convergence.mjs --cache DIR [--settings a,b] [--seeds S,…] [--report]` | which coordinates of `geo_47` do not converge, and what helps; `--report` writes the result from the runs kept in DIR | "Reliability labels of a geo model" | `geo_convergence.json` |
 
 | `.venv/bin/python bench/decisions/…` | Question | Decides (MODEL.md) | Result |
 | --- | --- | --- | --- |
@@ -261,6 +260,7 @@ The JavaScript ones build `npm/` first and run the trials of `trials.py` through
 | `funnel.py --cache DIR [--seeds N] [--first-seed F] [--kinds K ...]` | a full funnel under four priors of a mediator, on the trials of `funnel_trials.py`, run in the engine through `funnel_fit.mjs` | "Priors of a full funnel", "Reliability labels of a full funnel" | the runs, in DIR |
 | `funnel_report.py --cache DIR [--name NAME]` | those priors and the rules for the label of the total, on the runs in DIR | the same | `funnel.json` |
 | `funnel_next_move.py --cache DIR --share-b B [--seeds N] [--report]` | the next move of a full funnel against refits; `--report` writes the result from the plans in DIR | "Next move of a full funnel" | `funnel_next_move.json` |
+| `geo_next_move.py --cache DIR [--first-seed F] [--seeds N] [--report NAME]` | the next move of a geo model, a plan per geo, by three ways against refits: 63 plans a seed, about an hour on 4 cores; `--report` writes the result from the plans in DIR. Runs the engine through `geo_next_move_fit.mjs` | "Next move of a geo model" | `geo_next_move_0.json`, `geo_next_move_1.json` |
 | `prior_options.py` | the default priors of a count KPI and of a channel without spend; about 50 minutes, needs PyMC | "Priors" | `prior_options.json` |
 | `prior_sizes.py` | the same at other sizes; about 100 minutes, needs PyMC | "Priors" | `prior_sizes.json` |
 | `prior_presets.py` | the steps of the priors of `alpha` and `ec`; about 70 minutes, needs PyMC | "Priors as they are asked" | `prior_presets.json` |
