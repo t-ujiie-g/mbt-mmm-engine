@@ -85,13 +85,30 @@ fn Built::happened(
     series
   }
   let controls = self.controls.map(series => next(n_rows(series)))
+  let (media, frequency) = self.media_at(values, at, c, horizon)
+  { controls, media, frequency, }
+}
+
+///|
+/// The variable and the frequency of each of the first `c` channels over `horizon` periods, in
+/// `values` from `at`: channel by channel, a row per series the model has of it.
+fn Built::media_at(
+  self : Built,
+  values : FixedArray[Double],
+  at : Int32,
+  c : Int32,
+  horizon : Int32,
+) -> (Array[@model.GeoSeries], Array[@model.GeoSeries]) {
+  let mut at = at
   let media = []
   let frequency = []
   for rows in self.media_rows[:c] {
-    media.push(next(rows))
-    frequency.push(next(rows))
+    let one = horizon * rows
+    media.push(series_at(values, at, horizon, rows))
+    frequency.push(series_at(values, at + one, horizon, rows))
+    at += 2 * one
   }
-  { controls, media, frequency, }
+  (media, frequency)
 }
 
 ///|

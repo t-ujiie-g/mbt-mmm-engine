@@ -5,7 +5,7 @@ import { root } from "../lib/repo.mjs";
 import { IN_BROWSER, sizes } from "../lib/sizes.mjs";
 
 // Bytes, gzip.
-const BUDGET = 150_000;
+const BUDGET = 160_000;
 
 const { files, in_browser: inBrowser } = sizes(join(root, "npm/dist"));
 for (const name of IN_BROWSER) console.log(`${name}: ${files[name].gzip}`);

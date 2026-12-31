@@ -1,6 +1,7 @@
 """Tests of next_move.py, the candidates for predicting the narrowing of an interval, and of the
 continuation of a trial it is measured against."""
 
+import math
 import unittest
 
 import numpy as np
@@ -115,7 +116,9 @@ class NextMove(unittest.TestCase):
         self.assertEqual(reliability.next_move_flags(2000.0, 2000, 38, 13, 52.18), [])
         self.assertEqual(reliability.next_move_flags(20.0, 2000, 156, 13, 52.18, full_funnel=True), [])
         self.assertEqual(reliability.next_move_flags(19.9, 2000, 156, 13, 52.18, full_funnel=True), ["few_effective_draws"])
+        self.assertEqual(reliability.next_move_flags(math.nan, 2000, 39, 13, 52.18, several_geos=True), ["form_changes", "several_geos"])
         self.assertEqual(reliability.next_move_label("high", ["few_effective_draws"]), "medium")
+        self.assertEqual(reliability.next_move_label("high", ["several_geos"]), "medium")
         self.assertEqual(reliability.next_move_label("medium", ["few_effective_draws", "form_changes"]), "low")
         self.assertEqual(reliability.next_move_label("low", []), "low")
 

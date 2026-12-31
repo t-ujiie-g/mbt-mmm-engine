@@ -24,6 +24,7 @@ priv struct GeoCase {
   period_sets : Array[GoldenPeriodSet]
   reallocation : Array[GoldenReallocation]
   forecast : Array[Json]
+  next_move : GoldenGeoMove
   forecast_sigma_per_geo : Json
   fit : GeoFit
 }

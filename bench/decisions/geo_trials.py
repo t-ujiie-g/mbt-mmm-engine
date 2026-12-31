@@ -38,10 +38,11 @@ LEVEL = 100.0
 MAX_SEEDS = 50
 
 
-def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared_noise: bool = True) -> dict:
+def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared_noise: bool = True, plan: list | None = None, noise_seed: int = 0) -> dict:
     """One trial: a KPI per geo and four channels, two bought per geo, one spread by population
     exactly, and one national. Without `shared_noise` each geo's own noise is as large as its own
-    and the shared one together."""
+    and the shared one together. With a `plan`, each channel's spend after the data as the spend is
+    given, `later_kpi` is what the same truth then brings (G x H), its noise from `noise_seed`."""
     # Against the model: the geos' effects are not log-normal and lean on size, their saturation,
     # season and trend differ, the noise is autocorrelated and partly shared.
     assert 0 <= seed < MAX_SEEDS
@@ -83,36 +84,52 @@ def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared
 
     # The effect per head of a unit of saturated advertising in each geo: two kinds of place, a
     # lean on size, and a little of its own; the largest geo's saturation comes sooner or later.
-    contrib = np.zeros((n_geos, weeks, len(CHANNELS)))
+    after = 0 if plan is None else np.shape(plan[0])[-1]
+    contrib = np.zeros((n_geos, weeks + after, len(CHANNELS)))
     weights = rng.permutation(ROI_WEIGHTS)
     totals = np.array([spend[c].sum() if c in spend else national_tv.sum() for c in CHANNELS])
     spread = np.zeros((n_geos, len(CHANNELS)))
     for i, c in enumerate(CHANNELS):
         x = per_head[c] if c in per_head else np.tile(tv * follow, (n_geos, 1))
-        scaled = x / np.median(x[x > 0.0])
+        median = np.median(x[x > 0.0])
+        if after:
+            people = pops[:, None] if c in per_head else pops.sum()
+            x = np.hstack([x, np.broadcast_to(np.asarray(plan[i]) / people, (n_geos, after))])
+        scaled = x / median
         strong = rng.random(n_geos) < 0.4
         spread[:, i] = np.where(strong, 1.6, 0.8) * np.exp(rng.uniform(-0.3, 0.3) * size) * rng.uniform(0.85, 1.15, n_geos)
         ec = EC[c] * rng.uniform(0.7, 1.4, n_geos)
         alpha = np.clip(ALPHA[c] + rng.uniform(-0.1, 0.1, n_geos), 0.0, 0.95)
         for g in range(n_geos):
             contrib[g, :, i] = pops[g] * spread[g, i] * transform.hill(transform.adstock(scaled[g], alpha[g], model.MAX_LAG), ec[g])
-        contrib[:, :, i] *= weights[i] * totals[i] / contrib[:, :, i].sum()
+        contrib[:, :, i] *= weights[i] * totals[i] / contrib[:, :weeks, i].sum()
 
     level = LEVEL * np.exp(0.1 * size + rng.normal(0.0, 0.1, n_geos))
     amplitude = spec["season"] * rng.uniform(0.6, 1.4, n_geos)
     height = spec["peaks"] * rng.uniform(0.7, 1.3, n_geos)
-    trend = 1.0 + rng.normal(0.02, 0.04, n_geos)[:, None] * week / year
-    base = level[:, None] * trend * (1.0 + amplitude[:, None] * season) * (1.0 + height[:, None] * peak) * pops[:, None]
+    growth = rng.normal(0.02, 0.04, n_geos)[:, None]
+    to_the_end = np.arange(weeks + after)
+    all_season = np.sin(2.0 * math.pi * to_the_end / year)
+    all_peaks = trials.trial_peaks("seasonal_flat", weeks + after)
+    trend = 1.0 + growth * to_the_end / year
+    base = level[:, None] * trend * (1.0 + amplitude[:, None] * all_season) * (1.0 + height[:, None] * all_peaks) * pops[:, None]
     share = EFFECTS[effect]
-    contrib *= share / (1.0 - share) * base.sum() / contrib.sum()
+    contrib *= share / (1.0 - share) * base[:, :weeks].sum() / contrib[:, :weeks].sum()
     own = 0.04 * LEVEL * (pops.max() / pops) ** 0.25
     common = 0.025 * LEVEL
-    shocks = _autoregressive(rng, (n_geos, weeks), 0.3)
-    if shared_noise:
-        shocks = shocks * own[:, None] + common * _autoregressive(rng, (1, weeks), 0.3)
-    else:
-        shocks = shocks * np.sqrt(own**2 + common**2)[:, None]
-    kpi = np.round(base + contrib.sum(axis=2) + shocks * pops[:, None], 2)
+
+    def observed(periods: slice, rng: np.random.Generator) -> np.ndarray:
+        length = base[:, periods].shape[1]
+        shocks = _autoregressive(rng, (n_geos, length), 0.3)
+        if shared_noise:
+            shocks = shocks * own[:, None] + common * _autoregressive(rng, (1, length), 0.3)
+        else:
+            shocks = shocks * np.sqrt(own**2 + common**2)[:, None]
+        return np.round(base[:, periods] + contrib[:, periods].sum(axis=2) + shocks * pops[:, None], 2)
+
+    kpi = observed(slice(0, weeks), rng)
+    later_kpi = observed(slice(weeks, None), np.random.default_rng(noise_seed)) if after else None
+    contrib = contrib[:, :weeks]
 
     rounded = [np.round(spend[c], 2).tolist() if c in spend else np.round(national_tv, 2).tolist() for c in CHANNELS]
     national = [np.asarray(s).sum(axis=0) if np.ndim(s) == 2 else np.asarray(s) for s in rounded]
@@ -139,6 +156,8 @@ def geo_trial(kind: str, effect: str, n_geos: int, weeks: int, seed: int, shared
             "geo_effect_sd": np.log(spread).std(axis=0).tolist(),
         },
     }
+    if after:
+        out["later_kpi"] = later_kpi.tolist()
     out["inputs"] = input_measures(kpi, [np.broadcast_to(np.asarray(s) if np.ndim(s) == 2 else pops[:, None] * np.asarray(s) / pops.sum(), (n_geos, weeks)) for s in rounded], pops, year)
     return out
 

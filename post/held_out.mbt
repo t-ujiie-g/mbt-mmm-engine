@@ -99,17 +99,34 @@ fn Source::happened(
   guard n_base == self.spec.n_base() else {
     raise BaseColumns(expected=self.spec.n_base(), got=n_base)
   }
-  let scaled = []
-  let frequency = []
-  let positive = (rows : Array[FixedArray[Double]]) => {
-    rows.iter().all(row => row.iter().all(v => v >= 0.0))
-  }
-  for i in 0..<c {
-    let n_rows = self.media[i].length()
-    guard rows_of(actual.media[i], n_rows, horizon) is Some(rows) &&
-      positive(rows) else {
-      raise MediaPlan(channel=i)
+  let (scaled, frequency) = self.media_ahead(
+    actual.media,
+    actual.frequency,
+    horizon,
+  )
+  { horizon, shared, controls: later_controls, scaled, frequency, }
+}
+
+///|
+/// The `media` of each of the first channels in the periods after the data over its median, and its
+/// `frequency`, a row per series the model has of the channel (`Later`).
+fn Source::media_ahead(
+  self : Source,
+  media : Array[@model.GeoSeries],
+  frequency : Array[@model.GeoSeries],
+  horizon : Int32,
+) -> (Array[Array[FixedArray[Double]]], Array[Array[FixedArray[Double]]]) raise PlanError {
+  let usable = (series : @model.GeoSeries, i : Int32) => {
+    match rows_of(series, self.media[i].length(), horizon) {
+      Some(rows) if rows.iter().all(row => usable_plan(row, horizon)) =>
+        Some(rows)
+      _ => None
     }
+  }
+  let scaled = []
+  let frequencies = []
+  for i, series in media {
+    guard usable(series, i) is Some(rows) else { raise MediaPlan(channel=i) }
     scaled.push(
       rows.mapi((s, row) => {
         let unit = self.unit_of(i, s)
@@ -117,17 +134,15 @@ fn Source::happened(
       }),
     )
     if self.spec.is_rf[i] {
-      guard i < actual.frequency.length() &&
-        rows_of(actual.frequency[i], n_rows, horizon) is Some(rows) &&
-        positive(rows) else {
+      guard i < frequency.length() && usable(frequency[i], i) is Some(rows) else {
         raise FrequencyPlan(channel=i)
       }
-      frequency.push(rows)
+      frequencies.push(rows)
     } else {
-      frequency.push([])
+      frequencies.push([])
     }
   }
-  { horizon, shared, controls: later_controls, scaled, frequency, }
+  (scaled, frequencies)
 }
 
 ///|

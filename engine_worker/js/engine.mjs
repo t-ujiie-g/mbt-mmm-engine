@@ -409,20 +409,39 @@ function writePlan(e, K, C, plan) {
 
 // A plan as the values `mmm_forecast` reads.
 function planValues(K, C, { horizon, controls, media, frequency }) {
-  const H = horizon;
-  const series = (values, what) => {
-    if (values.length !== H) throw new RangeError(`engine: ${what} is not ${H} periods long`);
-    return Array.from(values);
-  };
-  if (controls.length !== K || media.length !== C || (frequency !== null && frequency.length !== C)) {
-    throw new RangeError("engine: a plan has one series per control and per channel");
-  }
-  const zeros = new Array(H).fill(0);
+  if (media.length !== C || (frequency !== null && frequency.length !== C)) throw new RangeError(NOT_A_PLAN);
+  const zeros = new Array(horizon).fill(0);
   return [
-    ...controls.flatMap((values) => (values === null ? [0, ...zeros] : [1, ...series(values, "a control's plan")])),
-    ...media.flatMap((values) => series(values, "a channel's plan")),
-    ...(frequency ?? new Array(C).fill(null)).flatMap((values) => (values === null ? zeros : series(values, "a frequency plan"))),
+    ...plannedControls(K, controls, horizon),
+    ...media.flatMap((values) => plannedSeries(values, horizon)),
+    ...(frequency ?? new Array(C).fill(null)).flatMap((values) => (values === null ? zeros : plannedSeries(values, horizon))),
   ];
+}
+
+const NOT_A_PLAN = "engine: a plan has one series per control and per channel";
+
+function plannedSeries(values, H) {
+  if (values.length !== H) throw new RangeError(`engine: a series of the plan is not ${H} periods long`);
+  return Array.from(values);
+}
+
+// Per control 1 and its `H` planned values, or zeros for one at its mean.
+function plannedControls(K, controls, H) {
+  if (controls.length !== K) throw new RangeError(NOT_A_PLAN);
+  return controls.flatMap((values) => (values === null ? new Array(1 + H).fill(0) : [1, ...plannedSeries(values, H)]));
+}
+
+// The media and the frequency of each channel over `H` periods, `rows[i]` series of each.
+function plannedByGeo(rows, media, frequency, H) {
+  if (media.length !== rows.length || (frequency !== null && frequency.length !== rows.length)) throw new RangeError(NOT_A_PLAN);
+  return rows.flatMap((n, i) => {
+    const values = (series) => {
+      if (rowsOf(series).length !== n) throw new RangeError(`engine: the plan of channel ${i} is not ${n} series`);
+      return rowsOf(series).flatMap((row) => plannedSeries(row, H));
+    };
+    const its = frequency?.[i] ?? null;
+    return [...values(media[i]), ...(its === null ? new Array(n * H).fill(0) : values(its))];
+  });
 }
 
 // The KPI over the periods of a plan (npm's `Plan`) after the data, from the pooled draws of a
@@ -458,9 +477,11 @@ export function forecast(e, K, C, { horizon, controls, media, frequency = null, 
 
 // How much the interval of each channel's effect would narrow if the periods of a plan (as
 // `forecast` takes it, with the `seed` of the KPIs simulated) were observed (MODEL.md "Next move").
-// Not of a geo model, which the engine refuses. With `J` mediators also that of the direct parts.
-export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }, J = 0) {
-  writePlan(e, K, C, { horizon, controls, media, frequency });
+// With `J` mediators also that of the direct parts. A geo model has `rows`, the number of series of
+// each channel, and its plan a `GeoSeries` of that many per channel ("Next move of a geo model").
+export function nextMove(e, K, C, { horizon, controls, media, frequency = null, seed }, J = 0, rows = null) {
+  if (rows === null) writePlan(e, K, C, { horizon, controls, media, frequency });
+  else writeInput(e, [...plannedControls(K, controls, horizon), ...plannedByGeo(rows, media, frequency, horizon)]);
   const [high, low] = seedHalves(seed);
   const r = cursor(f64s(e, e.mmm_next_move(horizon, high, low)));
   const ratio = Array.from(r.take(C));

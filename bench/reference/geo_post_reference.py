@@ -4,6 +4,8 @@ them over the draws with the code of the national model."""
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 import geo_reference as geo
@@ -239,12 +241,60 @@ def happened(data: geo.GeoData, shared: np.ndarray, controls: list, later: dict,
         over = pop[:, None] if per_capita[k] else 1.0
         past = np.asarray(past, dtype=np.float64) / over
         xc[:, :, k] = standardize_like(np.asarray(future, dtype=np.float64) / over, past)
+    return shared, xc, *per_geo_media(data, later["media"], later["frequency"], horizon)
+
+
+def per_geo_media(data: geo.GeoData, media: list, frequency: list, horizon: int) -> tuple[list, list]:
+    """The scaled variable and the frequency (G x H) of each channel from its own series in each geo
+    (G x H), or its one series (H) when it is national."""
+    shape = (data.n_geos, horizon)
     xs, fs = [], []
-    for c, (x, f) in enumerate(zip(later["media"], later["frequency"])):
-        people = sum_from_first(pop) if data.national[c] else pop[:, None]
-        xs.append(np.broadcast_to(np.asarray(x, dtype=np.float64) / people / data.media_median[c], (g, horizon)))
-        fs.append(np.broadcast_to(f, (g, horizon)) if data.is_rf[c] else None)
-    return shared, xc, xs, fs
+    for c, (x, f) in enumerate(zip(media, frequency)):
+        people = sum_from_first(data.population) if data.national[c] else data.population[:, None]
+        xs.append(np.broadcast_to(np.asarray(x, dtype=np.float64) / people / data.media_median[c], shape))
+        fs.append(np.broadcast_to(f, shape) if data.is_rf[c] else None)
+    return xs, fs
+
+
+def _check_geo_plan(data: geo.GeoData, series: list, c: int, horizon: int) -> None:
+    x = np.asarray(series[c], dtype=np.float64)
+    if x.shape != ((horizon,) if data.national[c] else (data.n_geos, horizon)) or not (np.isfinite(x).all() and (x >= 0.0).all()):
+        raise ValueError(f"the plan of channel {c} is not a finite, non-negative series per geo, or one for a national channel")
+
+
+def next_move(draws: np.ndarray, data: geo.GeoData, future_base: np.ndarray, media: list, frequency: list | None = None) -> list[float]:
+    """The ratio of the width of each channel's interval after a plan per geo to before (MODEL.md
+    "Next move of a geo model"); `media` and `frequency` as per_geo_media() takes them."""
+    draws, future_base = np.asarray(draws, dtype=np.float64), np.asarray(future_base, dtype=np.float64)
+    frequency = [None] * data.n_channels if frequency is None else frequency
+    horizon, ks, t = future_base.shape[0], data.n_shared, data.n_times
+    if draws.shape[0] < 1 or future_base.shape[1] != ks + data.n_controls or not len(media) == len(frequency) == data.n_channels:
+        raise ValueError("next_move needs a draw, the baseline's columns and a plan of each channel")
+    for c in range(data.n_channels):
+        _check_geo_plan(data, media, c, horizon)
+        if data.is_rf[c]:
+            _check_geo_plan(data, frequency, c, horizon)
+    controls = np.broadcast_to(future_base[:, ks:], (data.n_geos, horizon, data.n_controls))
+    xs, fs = per_geo_media(data, media, frequency, horizon)
+    means, noise, logs = [], [], []
+    for theta in draws:
+        p = geo.constrain(theta, data)
+        mean = geo_baseline(p, data, future_base[:, :ks], controls)
+        totals = [_total(p, data, c) for c in range(data.n_channels)]
+        for c, total in enumerate(totals):
+            f = np.hstack([data.by_geo(data.frequency[:, c]), fs[c]]) if data.is_rf[c] else None
+            shapes = weighted_shapes(p, data, c, np.hstack([data.by_geo(data.media[:, c]), xs[c]]), f)
+            mean = mean + total * shapes[:, t:] / shapes[:, :t].sum()
+        means.append(mean.ravel())
+        noise.append(np.repeat(noise_scales(p, data), horizon))
+        logs.append(np.log(totals))
+    m, l = np.array(means), np.array(logs)
+    m, l = m - m.mean(axis=0), l - l.mean(axis=0)
+    n = draws.shape[0]
+    lower = np.linalg.cholesky(m.T @ m / n + np.diag((np.array(noise) ** 2).mean(axis=0)))
+    known = (np.linalg.solve(lower, m.T @ l / n) ** 2).sum(axis=0)
+    variance = (l**2).mean(axis=0)
+    return [math.sqrt(max(1.0 - k / v, 0.0)) if v > 0.0 else math.nan for k, v in zip(known, variance)]
 
 
 def noise_scales(p: dict, data: geo.GeoData) -> np.ndarray:

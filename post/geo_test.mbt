@@ -189,6 +189,27 @@ test "a dataset of one geo gives the national results bit for bit" {
     numbers(@post.results(expected.draws, model, expected.multipliers))
   }
   assert_eq(of(model), of(National(national)))
+  guard model is National(one) else { fail("one geo is not a national model") }
+  let horizon = 6
+  let (future_base, _) = @post.future_base_design(
+    dataset.kpi.length(),
+    config,
+    horizon,
+    dataset.controls.map(x => Nationwide(x)),
+    [],
+  )
+  let media = dataset.spend.map(x => FixedArray::makei(horizon, h => x[h]))
+  let ahead = data => {
+    let { ratio, effective_draws, .. } = @post.next_move(
+      expected.draws,
+      data,
+      future_base,
+      media,
+      seed=5UL,
+    )
+    (ratio, effective_draws)
+  }
+  assert_eq(ahead(one), ahead(national))
 }
 
 ///|

@@ -35,6 +35,8 @@ pub fn forecast(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double
 
 pub fn future_base_design(Int32, @model.Config, Int32, Array[@model.GeoSeries], Array[FixedArray[Double]?]) -> (Array[FixedArray[Double]], Array[Int32]) raise PlanError
 
+pub fn geo_next_move(Array[FixedArray[Double]], @model.GeoData, Array[FixedArray[Double]], Array[@model.GeoSeries], frequency? : Array[@model.GeoSeries]) -> NextMove raise
+
 pub fn geo_results(Array[FixedArray[Double]], @model.Model, Array[FixedArray[Double]], Array[@model.GeoSeries], (Int32, Int32), mediators? : Array[Mediator]) -> Array[GeoResults] raise
 
 pub fn held_out(Array[FixedArray[Double]], @model.Model, @model.Config, Array[@model.GeoSeries], Actual, Int32, per_capita? : Array[Bool], mediators? : Array[(Mediator, MediatorActual)]) -> FixedArray[Double] raise

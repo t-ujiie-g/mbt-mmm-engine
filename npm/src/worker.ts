@@ -6,10 +6,10 @@ import * as engine from "../../engine_worker/js/engine.mjs";
 import * as tables from "../../engine_worker/js/table.mjs";
 import { decode } from "./decode.ts";
 import { funnelModels } from "./funnel.ts";
-import { isGeoModel, nationalSeries, periodsOf, recordedOf } from "./geo.ts";
+import { isGeoModel, nationalSeries, periodsOf, recordedOf, rowsOf } from "./geo.ts";
 import { sliceModel } from "./model.ts";
 import { MAX_MULTIPLIERS } from "./settings.ts";
-import type { AnyModel, Encoding } from "./types.ts";
+import type { AnyModel, Encoding, GeoSeries } from "./types.ts";
 
 // The worker's own postMessage, which takes no target origin.
 const post = (message: unknown, transfer: Transferable[] = []) =>
@@ -146,7 +146,9 @@ const ops: Record<string, (e: Exports, m: any, id: number) => Answer> = {
   nextMoves(e, m) {
     pooled(e, m.model, m);
     if (!Array.isArray(m.plans)) throw new TypeError("nextMoves: the plans are not a list");
-    return [m.plans.map((plan: engine.PlanValues & { seed: number }) => engine.nextMove(e, m.model.controls.length, m.model.channels.length, plan, m.mediators.length)), []];
+    const { controls, channels } = m.model;
+    const rows = isGeoModel(m.model) ? channels.map((c: { media: GeoSeries }) => rowsOf(c.media).length) : null;
+    return [m.plans.map((plan: engine.PlanValues & { seed: number }) => engine.nextMove(e, controls.length, channels.length, plan, m.mediators.length, rows)), []];
   },
   eventEffect(e, m) {
     pooled(e, m.model, m);

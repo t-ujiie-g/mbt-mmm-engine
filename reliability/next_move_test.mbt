@@ -69,6 +69,22 @@ test "the flags of a next move at their bounds" {
   }
   assert_eq(of_funnel(20.0), [])
   assert_eq(of_funnel(19.9), [FewEffectiveDraws])
+  let of_geos = n_times => {
+    @reliability.next_move_flags(
+      @double.not_a_number,
+      2000,
+      n_times,
+      13,
+      52.18,
+      several_geos=true,
+    )
+  }
+  assert_eq(of_geos(156), [SeveralGeos])
+  assert_eq(of_geos(39), [FormChanges, SeveralGeos])
+  assert_eq(@reliability.NextMoveFlag::SeveralGeos.name(), "several_geos")
+  assert_eq(@reliability.next_move_label(High, [SeveralGeos]), Medium)
+  assert_eq(@reliability.next_move_label(Low, [SeveralGeos]), Low)
+  assert_eq(@reliability.next_move_label(High, of_geos(39)), Low)
   assert_eq(@reliability.next_move_label(High, [FewEffectiveDraws]), Medium)
   assert_eq(
     @reliability.next_move_label(Medium, [FewEffectiveDraws, FormChanges]),

@@ -150,7 +150,9 @@ const { table: regions } = await engine.prepareGeo({
   population: { geos: index.map((i) => people[i]), values: (await engine.readNumbers("population")).values },
 });
 const regionalModel = modelOf(regions);
-found.byRegion = await results.byRegion(engine, regions, regionalModel, await engine.sample(regionalModel, sampler).result);
+const regionalRun = await engine.sample(regionalModel, sampler).result;
+found.byRegion = await results.byRegion(engine, regions, regionalModel, regionalRun);
+found.pauses = await planning.pauseInHalf(engine, regionalModel, regionalRun, 0);
 found.gaps = {
   table: { recorded: gaps.recorded, gaps: gaps.gaps.length },
   report: await results.report(engine, gaps, gapped, gappedRun, sampler),
@@ -177,6 +179,7 @@ function guides() {
   assert.ok(found.returns.length === 36 && found.returns.every((m) => m.spend > 0 && m.more.mean > m.brought.mean && m.label !== null));
   assert.ok(found.split.channels.every((c) => c.name !== "video" || c.spendAfter <= c.spendBefore * 1.0001));
   assert.deepEqual([found.moves.length, found.sale.event.days, found.sale.checks.length], [2, 7, 2]);
+  assert.ok(found.pauses.length === 2 && found.pauses.every((p) => p.narrower > 0 && p.narrower < 1 && p.label !== "high"));
   assert.ok(found.byRegion.length === 5 && found.byRegion.every((r) => r.region && r.channels.length === 2 && r.channels.every((c) => c.sales > 0 && c.roi > 0 && c.label !== "high" && c.above <= 1)));
   const { table, report, holdout } = found.gaps;
   const missing = table.recorded.filter((known) => !known).length;

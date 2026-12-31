@@ -38,23 +38,35 @@ fn Source::plan(
 }
 
 ///|
-/// The shape of channel `channel` over the data's periods and the plan's, before it is divided by
-/// its sum over the data's: each series of the data followed by `scaled`, its planned variable over
-/// its median, and for reach and frequency its frequency followed by its planned `frequency`.
-fn Draw::extended_shape(
-  self : Draw,
+/// Each series of channel `channel` over its median and, for reach and frequency, its frequency:
+/// the data's followed by the `later` ones.
+fn Source::extended(
+  self : Source,
   channel : Int32,
-  scaled : Array[FixedArray[Double]],
-  frequency : Array[FixedArray[Double]],
-) -> FixedArray[Double] {
-  let source = self.source
-  let x = source.media[channel].mapi((p, data) => joined(data, scaled[p]))
-  let f = if source.spec.is_rf[channel] {
-    source.frequency[channel].mapi((p, data) => joined(data, frequency[p]))
+  later : Later,
+) -> (Array[FixedArray[Double]], Array[FixedArray[Double]]) {
+  let followed = (
+    series : Array[FixedArray[Double]],
+    by : Array[FixedArray[Double]],
+  ) => series.mapi((p, data) => joined(data, by[p]))
+  let f = if self.spec.is_rf[channel] {
+    followed(self.frequency[channel], later.frequency[channel])
   } else {
     []
   }
-  let out = FixedArray::make(source.n_times + scaled[0].length(), 0.0)
+  (followed(self.media[channel], later.scaled[channel]), f)
+}
+
+///|
+/// The shape of channel `channel` over the data's periods and the `later` ones, before it is divided
+/// by its sum over the data's.
+fn Draw::extended_shape(
+  self : Draw,
+  channel : Int32,
+  later : Later,
+) -> FixedArray[Double] {
+  let (x, f) = self.source.extended(channel, later)
+  let out = FixedArray::make(self.source.n_times + later.horizon, 0.0)
   self.shape_of(channel, x, f, f.map(@transform.log_frequency), out)
   out
 }
@@ -124,7 +136,7 @@ fn Draw::extended_contribution(
   later : Later,
   first : Int32,
 ) -> FixedArray[Double] {
-  let shape = self.extended_shape(i, later.scaled[i], later.frequency[i])
+  let shape = self.extended_shape(i, later)
   let past = self.over_periods(shape)
   let total = self.channel_total(i)
   FixedArray::makei(shape.length() - first, s => total * shape[first + s] / past)

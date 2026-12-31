@@ -939,8 +939,19 @@ export type NextMovePlan = Omit<Plan, "noiseSeed"> & {
   seed: number;
 };
 
-/** What lowers the label of a next move (MODEL.md "Next move"). */
-export type NextMoveFlag = "few_effective_draws" | "form_changes";
+/**
+ * The periods after the data whose observation a next move of a geo model weighs (MODEL.md "Next move
+ * of a geo model"): the controls as in `Plan`.
+ */
+export interface GeoNextMovePlan extends Pick<Plan, "horizon" | "controls"> {
+  /** Per channel its planned variable: a row per geo for one with a row per geo in the model, else one series. */
+  media: GeoSeries[];
+  /** Per channel its planned frequency, in rows as `media`, null for a channel without reach and frequency; all null when left out. */
+  frequency?: (GeoSeries | null)[];
+}
+
+/** What lowers the label of a next move (MODEL.md "Next move", "Next move of a geo model"). */
+export type NextMoveFlag = "few_effective_draws" | "form_changes" | "several_geos";
 
 /** How much the interval of each channel's effect (its ROI, or its share of the KPI) would narrow if a plan's periods were observed. */
 export interface NextMove {
@@ -948,7 +959,7 @@ export interface NextMove {
   ratio: number[];
   /** The same of the direct part of each effect; null for a model without mediators. */
   directRatio: number[] | null;
-  /** The median effective number of draws over the KPIs simulated, out of `draws`. */
+  /** The median effective number of draws over the KPIs simulated, out of `draws`; NaN for a model of several geos, which simulates none. */
   effectiveDraws: number;
   draws: number;
   flags: NextMoveFlag[];
