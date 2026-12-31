@@ -73,7 +73,7 @@ Every name `mbt-mmm` exports. The declarations have the parameters and the field
 | `reallocate(model, run, options?)` | the split of a budget that brings the most | [Planning](planning.md#splitting-a-budget) |
 | `defaultReallocation()` | how far it lets a channel move by default, and its steps | |
 | `forecast(model, run, plan)` | the KPI over the periods of a plan | [Planning](planning.md#a-forecast) |
-| `nextMoves(model, run, plans)` | how much plans would narrow each interval; national models | [Planning](planning.md#the-next-experiment) |
+| `nextMoves(model, run, plans)` | how much plans would narrow each interval; for a model of regions, plans by region | [Planning](planning.md#the-next-experiment) |
 | `evaluateEvent(model, event, options)` | what an event brought; samples by itself, national models of days | [Planning](planning.md#the-evaluation-of-an-event) |
 
 ### `close()`
@@ -106,7 +106,7 @@ Stops every worker. Calls that wait, and calls made after it, reject with a `Can
 | `FileTooLargeError` | a file has more than `MAX_FILE_BYTES` (`bytes`) |
 | `CancelledError` | a run was cancelled, or the engine closed |
 | `WorkerError` | a worker could not be loaded, or failed |
-| `GeoModelError` | `nextMoves` or `evaluateEvent` was given a model of regions (`call`) |
+| `GeoModelError` | `evaluateEvent` was given a model of regions, or `nextMoves` one with mediators (`call`) |
 | `RangeError`, `TypeError` | an argument is out of range or of the wrong kind; `sample` throws it at once |
 
 | `EngineError.code` | What was refused |
@@ -146,5 +146,5 @@ A model made by `modelOf` meets the codes `data`, `channel` and `input` only onc
 | A run | `SampleOptions`, `SamplerSettings`, `Sampling`, `Progress`, `Run`, `RunDraws`, `Chain`, `MediatorRun`, `QuickResults`, `QuickChannel` |
 | Results | `Results`, `ChannelResults`, `Summary`, `Reliability`, `Level`, `Flag`, `Parts`, `PartResults`, `MediatorResults`, `RunLayers`, `TradeOff`, `Layered`, `LayeredGroup`, `LayeredMedium`, `Span`, `SpanResults`, `SpanPart`, `GeoResults`, `GeoChannelResults`, `Fit`, `FitMetrics`, `Holdout` |
 | A report | `ReportInput`, `Report`, `Estimate`, `ReportChannel`, `ReportOwn`, `ReportPart` |
-| Planning | `PeriodCurve`, `PeriodTotals`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
+| Planning | `PeriodCurve`, `PeriodTotals`, `PeriodTrial`, `ReallocationOptions`, `Reallocation`, `ChannelReallocation`, `Plan`, `Forecast`, `NextMovePlan`, `GeoNextMovePlan`, `NextMove`, `NextMoveFlag`, `DayRange`, `EventOptions`, `EventEvaluation`, `EventSegment`, `EventFlag` |
 | Refusals | `EngineErrorCode`, `CsvErrorKind`, `CsvErrorDetail`, `PrepareErrorKind`, `PrepareErrorDetail` |

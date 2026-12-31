@@ -124,7 +124,7 @@ export function reallocate(
 // The plan of a geo model is the country's: one series per channel, a control per geo at null.
 export function forecast(e: Exports, K: number, C: number, plan: PlanValues & { noiseSeed?: number | null }, J?: number): { expected: Summary[] };
 // `nextMove` and `eventEffect` take a national model only.
-export function nextMove(e: Exports, K: number, C: number, plan: PlanValues & { seed: number }, J?: number): unknown;
+export function nextMove(e: Exports, K: number, C: number, plan: Omit<PlanValues, "media" | "frequency"> & { media: GeoSeries[]; frequency?: (GeoSeries | null)[] | null; seed: number }, J?: number, rows?: number[] | null): unknown;
 export function eventEffect(e: Exports, K: number, C: number, plan: PlanValues & { actual: Series; segments: Days[]; seed: number }): unknown;
 export function eventPace(e: Exports, series: Series, start: number): number;
 export function checkWindows(e: Exports, start: number, length: number, declared: Days[], periodsPerYear: number): number[];

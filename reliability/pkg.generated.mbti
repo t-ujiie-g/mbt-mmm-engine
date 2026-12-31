@@ -92,7 +92,7 @@ pub fn lowest(Array[Level]) -> Level
 
 pub fn mediator_flags(FixedArray[Double], Array[FixedArray[Double]]) -> Array[Flag]
 
-pub fn next_move_flags(Double, Int32, Int32, Int32, Double, full_funnel? : Bool) -> Array[NextMoveFlag]
+pub fn next_move_flags(Double, Int32, Int32, Int32, Double, full_funnel? : Bool, several_geos? : Bool) -> Array[NextMoveFlag]
 
 pub fn next_move_label(Level, Array[NextMoveFlag]) -> Level
 
@@ -190,6 +190,7 @@ pub fn Level::name(Self) -> String
 pub(all) enum NextMoveFlag {
   FewEffectiveDraws
   FormChanges
+  SeveralGeos
 }
 pub fn NextMoveFlag::name(Self) -> String
 

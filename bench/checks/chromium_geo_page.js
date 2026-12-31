@@ -28,6 +28,9 @@ window.runGeo = async (files, settings) => {
   const T = table.starts.length;
   const H = 4;
   const plan = { horizon: H, controls: [null, new Array(H).fill(0)], media: model.channels.map((c) => nationalSeries(c.media).slice(-H)) };
+  // Social paused in every second region for four weeks, the rest as it was.
+  const last = (series, factor) => (Array.isArray(series[0]) ? series.map((row, g) => row.slice(-H).map((x) => (g % 2 === 0 ? factor * x : x))) : series.slice(-H));
+  const regional = { horizon: H, controls: plan.controls, media: model.channels.map((c) => last(c.media, c.name === "social" ? 0 : 1)) };
   const holdout = await engine.holdout(model);
   const holdoutRun = await engine.sample(holdout.model, settings).result;
   const fits = [await engine.fit(model, run), await engine.holdoutFit(model, holdout, holdoutRun)];
@@ -85,6 +88,7 @@ window.runGeo = async (files, settings) => {
     trial: await engine.periodTrial(model, run, periods, [2, 1, 1]),
     reallocation: await engine.reallocate(model, run),
     forecast: await engine.forecast(model, run, { ...plan, noiseSeed: 7 }),
+    nextMoves: await engine.nextMoves(model, run, [regional]),
     fits: fits.map((f) => ({ fitted: Array.from(f.fitted), metrics: f.metrics })),
     holdout: { length: holdout.length, rows: holdout.model.kpi.map((row) => row.length) },
     layers: layered(media.results, groups.results, grouping),
@@ -94,7 +98,8 @@ window.runGeo = async (files, settings) => {
     late,
     split,
     refused: {
-      nextMoves: await refusal(engine.nextMoves(model, run, [{ ...plan, seed: 1 }])),
+      nextMoves: await refusal(engine.nextMoves({ ...model, mediators: [{}] }, run, [regional])),
+      countryPlan: await refusal(engine.nextMoves(model, run, [plan])),
       evaluateEvent: await refusal(engine.evaluateEvent(model, { first: 90, days: 1 }, { seed: 1 })),
       plannedPerGeo: await refusal(engine.forecast(model, run, { ...plan, controls: [new Array(H).fill(15), null] })),
       noPopulation: await refusal(engine.prepareGeo({ ...spec, population: undefined })),

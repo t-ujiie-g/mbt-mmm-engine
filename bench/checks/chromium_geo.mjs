@@ -13,6 +13,10 @@ const sumRows = (rows) => rows[0].map((_, t) => rows.reduce((sum, row) => sum + 
 const isRows = (series) => Array.isArray(series[0]);
 const nationalOf = (series) => (isRows(series) ? sumRows(series) : series);
 
+// The last `H` periods of `media` with social at 0 in every second geo.
+const pausedSocial = (media, H) =>
+  media.map((m, i) => (isRows(m) ? m.map((row, g) => row.slice(-H).map((x) => (NAMES[i] === "social" && g % 2 === 0 ? 0 : x))) : m.slice(-H)));
+
 // The run of `model` through the exports, its draws left pooled.
 function runInNode(e, model) {
   const chains = Array.from({ length: SETTINGS.chains }, (_, chain) => {
@@ -62,6 +66,7 @@ function inNode(e, d, spans, season) {
     trial: { ...trial, channels: trial.channels.map((c) => ({ ...c, label: labels[c.channel] })) },
     reallocation: { ...reallocation, channels: named(reallocation.channels) },
     forecast: engine.forecast(e, K, C, { horizon: H, controls: [null, new Array(H).fill(0)], media: d.media.map((m) => nationalOf(m).slice(-H)), noiseSeed: 7 }),
+    nextMoves: [engine.nextMove(e, K, C, { horizon: H, controls: [null, new Array(H).fill(0)], media: pausedSocial(d.media, H), seed: 0 }, 0, d.media.map((m) => engine.rowsOf(m).length))],
     fits: [engine.fit(e, T)],
   };
   // The holdout: the earlier periods of every geo with the baseline of the whole, then what
@@ -138,6 +143,7 @@ export async function checkGeo(page, e) {
 
   const { refused } = got;
   assert.deepEqual([refused.nextMoves.name, refused.nextMoves.call], ["GeoModelError", "nextMoves"]);
+  assert.equal(refused.countryPlan.name, "RangeError");
   assert.deepEqual([refused.evaluateEvent.name, refused.evaluateEvent.call], ["GeoModelError", "evaluateEvent"]);
   assert.equal(refused.plannedPerGeo.code, "plan");
   assert.deepEqual([refused.noPopulation.code, refused.noPopulation.detail.kind], ["prepare", "missing_population"]);

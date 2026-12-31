@@ -26,6 +26,7 @@ import type {
   GeoChannelResults,
   GeoColumn,
   GeoModel,
+  GeoNextMovePlan,
   GeoPreparation,
   GeoResults,
   GeoSpec,
@@ -367,11 +368,14 @@ export class Engine {
   /**
    * For each of `plans`, how much the interval of each channel's effect in `run` would narrow if the
    * plan's periods were observed (MODEL.md "Next move"). Label a channel's prediction `nextMoveLabel`.
-   * Rejects with `GeoModelError` for a geo model, whose next move is not offered.
+   * A geo model takes plans per geo, for a prediction of the country at most medium, and none with
+   * mediators (`GeoModelError`).
    */
-  nextMoves(model: Model, run: RunDraws, plans: NextMovePlan[]): Promise<NextMove[]> {
-    if (isGeoModel(model)) return Promise.reject(new GeoModelError("nextMoves", "it is not offered for one"));
-    const messages = plans.map((plan) => ({ ...planMessage(plan), seed: plan.seed }));
+  nextMoves(model: Model, run: RunDraws, plans: NextMovePlan[]): Promise<NextMove[]>;
+  nextMoves(model: GeoModel, run: RunDraws, plans: GeoNextMovePlan[]): Promise<NextMove[]>;
+  nextMoves(model: AnyModel, run: RunDraws, plans: (NextMovePlan | GeoNextMovePlan)[]): Promise<NextMove[]> {
+    if (isGeoModel(model) && model.mediators?.length) return Promise.reject(new GeoModelError("nextMoves", "one with mediators has no next move"));
+    const messages = plans.map((plan) => ({ ...planMessage(plan), seed: "seed" in plan ? plan.seed : 0 }));
     return this.#call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
   }
 

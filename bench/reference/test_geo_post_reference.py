@@ -271,6 +271,54 @@ class GeoResults(unittest.TestCase):
             post.future_base_design(data.n_times, dataset["config"], 2, controls, [np.zeros(2), None])
 
 
+class NextMove(unittest.TestCase):
+    """next_move() of a geo model, with a plan per geo (MODEL.md "Next move of a geo model")."""
+
+    def plan(self, dataset: dict, data: geo.GeoData, horizon: int) -> tuple:
+        last = lambda series: [None if x is None else np.asarray(x)[..., -horizon:] for x in series]  # noqa: E731
+        controls = list(dataset["controls"].values())
+        base, _ = post.future_base_design(data.n_times, dataset["config"], horizon, controls, [None] * len(controls))
+        return base, last(dataset["media"]), last(dataset["frequency"])
+
+    def test_more_periods_tell_more_and_a_plan_of_one_geo_moves_the_answer(self):
+        for dataset, data, draws in cases(31, 40):
+            base, media, frequency = self.plan(dataset, data, 12)
+            whole = geo_post.next_move(draws, data, base, media, frequency)
+            half = geo_post.next_move(draws, data, base[:6], [x[..., :6] for x in media], [None if f is None else f[..., :6] for f in frequency])
+            self.assertTrue(all(0.0 < a <= b <= 1.0 for a, b in zip(whole, half)), (whole, half))
+            paused = [x.copy() for x in media]
+            paused[0][..., 0, :] = 0.0
+            self.assertNotEqual(whole, geo_post.next_move(draws, data, base, paused, frequency))
+
+    def test_it_is_the_conditional_variance_of_the_joint_normal(self):
+        dataset, data, draws = cases(32, 60)[0]
+        base, media, frequency = self.plan(dataset, data, 3)
+        totals = np.log([[geo_post._total(geo.constrain(d, data), data, c) for c in range(data.n_channels)] for d in draws])
+        controls = np.broadcast_to(base[:, data.n_shared :], (data.n_geos, 3, data.n_controls))
+        parts = (base[:, : data.n_shared], controls, *geo_post.per_geo_media(data, media, frequency, 3))
+        # The KPI of the country is the sum of the geos', whose noise is that of forecast().
+        country = np.array([sum(x if x.ndim == 1 else x.sum(axis=1) for x in geo_post._later_parts(geo.constrain(d, data), data, *parts)) for d in draws])
+        noise = np.mean([(geo_post.noise_scales(geo.constrain(d, data), data) ** 2).sum() for d in draws])
+        joint = np.cov(np.hstack([country, totals]).T, bias=True)
+        joint[:3, :3] += noise * np.eye(3)
+        summed = joint[3:, 3:] - joint[3:, :3] @ np.linalg.solve(joint[:3, :3], joint[:3, 3:])
+        by_geo = geo_post.next_move(draws, data, base, media, frequency)
+        for c, ratio in enumerate(by_geo):
+            self.assertLessEqual(ratio, math.sqrt(summed[c, c] / joint[3 + c, 3 + c]) + 1e-12)
+
+    def test_what_it_refuses(self):
+        dataset, data, draws = cases(33)[0]
+        base, media, frequency = self.plan(dataset, data, 4)
+        for bad in (media[1:], [media[0][:1], *media[1:]], [-media[0] - 1.0, *media[1:]], [media[0] * math.nan, *media[1:]]):
+            with self.assertRaises(ValueError):
+                geo_post.next_move(draws, data, base, bad, frequency[: len(bad)])
+        with self.assertRaises(ValueError):
+            geo_post.next_move(draws[:0], data, base, media, frequency)
+        with self.assertRaises(ValueError):
+            geo_post.next_move(draws, data, base[:, 1:], media, frequency)
+        self.assertTrue(all(math.isnan(r) for r in geo_post.next_move(draws[:1], data, base, media, frequency)))
+
+
 class GeoLabels(unittest.TestCase):
     """MODEL.md "Reliability labels of a geo model"."""
 

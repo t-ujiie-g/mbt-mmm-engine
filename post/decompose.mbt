@@ -133,16 +133,27 @@ fn Draw::baseline(
   n : Int32,
 ) -> FixedArray[Double] {
   FixedArray::makei(n, s => {
-    let mut common = 0.0
-    for j, column in shared {
-      common += column[s] * self.b[j]
-    }
+    let common = self.common(shared, s)
     let mut sum = 0.0
     for g in 0..<self.people.length() {
       sum += self.geo_baseline(g, common, controls, s)
     }
     sum
   })
+}
+
+///|
+/// What the columns `shared` by the geos give in period `s`.
+fn Draw::common(
+  self : Draw,
+  shared : Array[FixedArray[Double]],
+  s : Int32,
+) -> Double {
+  let mut common = 0.0
+  for j, column in shared {
+    common += column[s] * self.b[j]
+  }
+  common
 }
 
 ///|

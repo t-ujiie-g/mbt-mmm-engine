@@ -148,7 +148,7 @@ The declarations document the calls and their fields, and an editor shows them.
 | `spans`, `periodCurves`, `periodTotals`, `periodTrial` | results, curves, totals and trials over any periods |
 | `geoResults` | what each region brought, for a model of regions |
 | `fit`, `holdout`, `holdoutFit` | how well the model fits and predicts |
-| `nextMoves` | how much a planned change of spend would narrow each interval (national models) |
+| `nextMoves` | how much a planned change of spend would narrow each interval |
 | `evaluateEvent` | what a campaign or an event brought, on daily data (national models) |
 | `mediaModel`, `groupModel`, `layered` | answers by group of channels and by channel |
 

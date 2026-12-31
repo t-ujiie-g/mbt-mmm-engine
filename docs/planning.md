@@ -16,7 +16,7 @@ What a run says about spend that has not happened. Everything here reads the dra
 What if a channel had spent more, or less, in some of the periods of the data? `periodTrial` takes one multiplier per channel, and `periodCurves` gives whole curves.
 
 ```ts
-import { type AnyModel, Engine, type EventEvaluation, type Forecast, type Model, modelOf, monthSpans, nextMoveLabel, type PreparedTable, type Reallocation, type Run, type SampleOptions } from "mbt-mmm";
+import { type AnyModel, Engine, type EventEvaluation, type Forecast, type GeoModel, type GeoSeries, type Model, modelOf, monthSpans, nextMoveLabel, type PreparedTable, type Reallocation, type Run, type SampleOptions } from "mbt-mmm";
 import { sourcesOf } from "./data.ts";
 
 export async function moreSearch(engine: Engine, model: AnyModel, run: Run, periods: number[]) {
@@ -131,7 +131,29 @@ export async function testOnSearch(engine: Engine, model: Model, run: Run) {
 - `ratio` is the width of the interval after the plan over before, on the log scale: 0.8 is a fifth narrower.
 - Compare each plan with the steady one, which gains something from the added weeks alone.
 - `nextMoveLabel` gives the label of the prediction. `few_effective_draws` says that the prediction rests on too few of the draws, and `form_changes` that the added periods would change the model itself (they complete its first year).
-- National models only: a model of regions rejects with a `GeoModelError`.
+
+For a model of regions the plan is given region by region, so that a channel can be paused in some of them:
+
+```ts
+export async function pauseInHalf(engine: Engine, model: GeoModel, run: Run, channel: number) {
+  const horizon = 12;
+  const mean = (row: ArrayLike<number>) => Array.from(row).reduce((a, b) => a + b, 0) / row.length;
+  const steady = (row: ArrayLike<number>) => new Array<number>(horizon).fill(mean(row));
+  // One series per region, or one for the country where the model has no more.
+  const media: GeoSeries[] = model.channels.map(({ media }) => (isPerRegion(media) ? media.map(steady) : steady(media)));
+  const paused = media.map((rows, i) => (i === channel && isPerRegion(rows) ? rows.map((row, g) => (g % 2 === 0 ? new Array<number>(horizon).fill(0) : row)) : rows));
+  const controls = model.controls.map(() => null);
+  const moves = await engine.nextMoves(model, run, [{ horizon, controls, media }, { horizon, controls, media: paused }]);
+  return moves.map((move) => ({ narrower: 1 - move.ratio[channel], label: nextMoveLabel(run.results.channels[channel].reliability.label, move) }));
+}
+
+const isPerRegion = (series: GeoSeries): series is ArrayLike<number>[] => typeof series[0] === "object";
+```
+
+- `ratio` is still about the effect in the country, not in a region.
+- The label is at most `medium` (`several_geos`): read the ratio as a direction, not as a promise. On synthetic data most channels said to narrow by a fifth or more did narrow, and those that did not had a strong season that differs by region.
+- `effectiveDraws` is NaN: this prediction uses all the draws and simulates nothing, so it takes no `seed`.
+- A model of regions with mediators rejects with a `GeoModelError`.
 
 ## The evaluation of an event
 

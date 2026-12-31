@@ -129,6 +129,17 @@ def geo_forecast_case(name: str, dataset: dict, data: model.ModelData, draws: np
     return {**case, **post.forecast(draws, data, base, media, frequency, seed)}
 
 
+def geo_next_move_case(dataset: dict, data: geo.GeoData, draws: np.ndarray, planned: list) -> dict:
+    """geo_post.next_move() over GEO_HORIZON periods that repeat each geo's last ones, and with every
+    channel that has a row per geo paused in every second geo."""
+    last = lambda series: [None if x is None else np.asarray(x)[..., -GEO_HORIZON:] for x in series]  # noqa: E731
+    kept, frequency = last(dataset["media"]), last(dataset["frequency"])
+    paused = [x * (np.arange(len(x)) % 2)[:, None] if x.ndim == 2 else x for x in kept]
+    base, _ = post.future_base_design(data.n_times, dataset["config"], GEO_HORIZON, list(dataset["controls"].values()), planned)
+    cases = [{"media": media, "ratio": geo_post.next_move(draws, data, base, media, frequency)} for media in (kept, paused)]
+    return {"future_base": base, "controls_future": planned, "frequency": frequency, "cases": cases}
+
+
 def geo_fit_case(rng: np.random.Generator, dataset: dict, data: geo.GeoData, draws: np.ndarray) -> dict:
     """fit_golden() for a geo dataset: the metrics are of the country's series, the holdout the last
     periods of every geo, predicted from the media and controls each geo had in them."""
@@ -243,6 +254,7 @@ def geo_results_golden(dataset: dict) -> dict:
             geo_forecast_case("controls_at_mean", dataset, data, draws, [None] * len(controls), None),
             geo_forecast_case("controls_planned", dataset, data, draws, planned, GEO_NOISE_SEED),
         ],
+        "next_move": geo_next_move_case(dataset, data, draws, planned),
         "forecast_sigma_per_geo": {
             "draws": per_geo_draws,
             **geo_forecast_case("sigma_per_geo", dataset, per_geo, per_geo_draws, planned, GEO_NOISE_SEED),

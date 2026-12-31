@@ -84,6 +84,7 @@ fn next_move_bit(flag : @reliability.NextMoveFlag) -> Int32 {
   match flag {
     FewEffectiveDraws => 0
     FormChanges => 1
+    SeveralGeos => 2
   }
 }
 

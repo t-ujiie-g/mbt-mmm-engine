@@ -6,6 +6,7 @@ The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share
 
 - A model of geos takes a KPI with gaps, as a national one does, where `prepareGeo` refused them (`missing_kpi`): days that every geo lacks, 14 or more in a row. Days that only some geos lack are still refused. `PreparedGeoTable` has the `recorded` and the `gaps`, its `kpi` is NaN there, and `modelOf` gives the flags to the `GeoModel`.
 - `Engine.geoResults` gives what a run says about each geo, over all the periods or a span: its KPI and baseline, and per channel the spend, the contribution, the ROI and the probability that the ROI is above the country's. The labels are the geo's own, at most `medium`. A national channel has a contribution alone.
+- `Engine.nextMoves` takes a model of geos, with a plan per geo (`GeoNextMovePlan`), where it rejected with `GeoModelError`; it still does with mediators. The prediction is of the country, from a calculation of its own, and at most `medium`: `NextMoveFlag` has the new value `several_geos`, and `effectiveDraws` is NaN. A national model has the results it had. In the MoonBit module: `@post.geo_next_move`, `NextMoveFlag::SeveralGeos`.
 
 ## 0.3.1
 

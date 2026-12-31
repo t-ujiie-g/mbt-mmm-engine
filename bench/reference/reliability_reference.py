@@ -179,24 +179,27 @@ NEXT_MOVE_ESS_SHARE = 0.4
 FUNNEL_NEXT_MOVE_ESS_SHARE = 0.01
 
 
-def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float, full_funnel: bool = False) -> list[str]:
+def next_move_flags(effective_draws: float, draws: int, n_times: int, horizon: int, periods_per_year: float, full_funnel: bool = False, several_geos: bool = False) -> list[str]:
     """The flags of a next move (MODEL.md "Reliability labels"): `few_effective_draws` below
     NEXT_MOVE_ESS_SHARE of the draws, or FUNNEL_NEXT_MOVE_ESS_SHARE for a `full_funnel`;
-    `form_changes` when data under one year reaches it."""
+    `form_changes` when data under one year reaches it; `several_geos`, which has no effective draws,
+    in place of the first."""
     least = FUNNEL_NEXT_MOVE_ESS_SHARE if full_funnel else NEXT_MOVE_ESS_SHARE
     flags = []
-    if not effective_draws >= least * draws:
+    if not several_geos and not effective_draws >= least * draws:
         flags.append("few_effective_draws")
     whole = int(math.floor(periods_per_year))
     if n_times < whole <= n_times + horizon:
         flags.append("form_changes")
+    if several_geos:
+        flags.append("several_geos")
     return flags
 
 
 def next_move_label(channel_label: str, flags: list[str]) -> str:
     """The channel's label lowered by the flags of a next move (MODEL.md "Reliability labels")."""
     out = channel_label
-    if "few_effective_draws" in flags:
+    if "few_effective_draws" in flags or "several_geos" in flags:
         out = lower_label(out, "medium")
     if "form_changes" in flags:
         out = "low"

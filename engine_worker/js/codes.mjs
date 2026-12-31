@@ -34,7 +34,7 @@ export const INPUT_FLAGS = ["reported_outcome", "no_search_volume", "demand_harv
 // The flag `prepareGeo` gives a channel without a series per geo (FORMATS.md "Geography"). It is not
 // one of INPUT_FLAGS: the engine's labels do not read it, and `build` leaves it out.
 export const NATIONAL_ONLY = "national_only";
-export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes"];
+export const NEXT_MOVE_FLAGS = ["few_effective_draws", "form_changes", "several_geos"];
 export const EVENT_FLAGS = ["short_history", "no_check_windows", "check_windows_off", "check_windows_wide", "kpi_like_control"];
 // The variables of a channel (MODEL.md "Channels"), by the number an export takes.
 export const VARIABLES = ["media", "reach_frequency", "linear"];

@@ -135,9 +135,28 @@ test("a plan of a geo model is the country's: the forecasts of geo_results.json,
   const H = plan.horizon;
   // A control with a series per geo cannot be planned for the country (geo_small's first control).
   assert.throws(() => glue.forecast(engine, K, C, { ...plan, controls: [new Array(H).fill(15), null] }), { code: "plan" });
-  // The next move and the evaluation of an event are of a national model.
-  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, seed: 1 }), { code: "input" });
+  // The evaluation of an event is of a national model.
   assert.throws(() => glue.eventEffect(engine, K, C, { ...plan, actual: new Array(H).fill(1), segments: [{ first: 0, days: H }], seed: 1 }), { code: "input" });
+});
+
+test("a next move of a geo model takes a plan per geo: that of geo_results.json within 1e-9, at most medium", () => {
+  const { d, golden, C, K } = poolGeo();
+  const { cases, controls_future: controls, frequency, future_base } = golden.next_move;
+  const rows = d.media.map((m) => glue.rowsOf(m).length);
+  const plan = { horizon: future_base.length, controls, media: cases[0].media, frequency, seed: 1 };
+  for (const { media, ratio } of cases) {
+    const got = glue.nextMove(engine, K, C, { ...plan, media }, 0, rows);
+    got.ratio.forEach((r, i) => assert.ok(within(r, ratio[i], 1e-9)));
+    assert.deepEqual([got.effectiveDraws, got.draws, got.flags, got.cap, got.directRatio], [NaN, golden.draws.length, ["several_geos"], "medium", null]);
+  }
+  const [first, ...rest] = plan.media;
+  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media: [first.slice(1), ...rest] }, 0, rows), RangeError);
+  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media: rest }, 0, rows), RangeError);
+  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media: [first.map((row) => row.map(() => -1)), ...rest] }, 0, rows), { code: "plan" });
+  // A plan of the country, and one too long to hold.
+  assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media: plan.media.map(nationalSeries) }), { code: "input" });
+  writeInput(engine, [0]);
+  assert.equal(engine.mmm_next_move(2 ** 31 - 1, 0, 0), ERROR_INPUT);
 });
 
 test("the held-out periods of geo_results.json from what each geo had in them, within 1e-10", () => {

@@ -156,19 +156,27 @@ fn Draw::geo_shapes(
   channel : Int32,
   x : Array[FixedArray[Double]],
 ) -> Array[FixedArray[Double]] {
-  let { source, people, spread, .. } = self
+  let { frequency, log_frequency, n_times, .. } = self.source
+  let (f, log_f) = (frequency[channel], log_frequency[channel])
+  self.geo_shapes_of(channel, x, f, log_f, n_times)
+}
+
+///|
+/// The shape of channel `channel` in each geo in the last `n` periods of its series, as `shape_of`
+/// has that of the country.
+fn Draw::geo_shapes_of(
+  self : Draw,
+  channel : Int32,
+  x : Array[FixedArray[Double]],
+  f : Array[FixedArray[Double]],
+  log_f : Array[FixedArray[Double]],
+  n : Int32,
+) -> Array[FixedArray[Double]] {
+  let { people, spread, .. } = self
   let work = FixedArray::make(x[0].length(), 0.0)
   let shapes = x.mapi((p, _) => {
-    let h = FixedArray::make(source.n_times, 0.0)
-    self.series_shape(
-      channel,
-      p,
-      x,
-      source.frequency[channel],
-      source.log_frequency[channel],
-      work,
-      h,
-    )
+    let h = FixedArray::make(n, 0.0)
+    self.series_shape(channel, p, x, f, log_f, work, h)
     h
   })
   Array::makei(people.length(), g => {
@@ -200,10 +208,7 @@ fn Draw::add_baselines(
   let { shared, controls, .. } = self.source
   let (first, days) = span
   for s in first..<(first + days) {
-    let mut common = 0.0
-    for j, column in shared {
-      common += column[s] * self.b[j]
-    }
+    let common = self.common(shared, s)
     for g, sums in out {
       sums[d] += self.geo_baseline(g, common, controls, s)
     }
