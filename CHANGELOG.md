@@ -2,7 +2,7 @@
 
 The MoonBit module `t-ujiie-g/mbtmmm_engine` and the npm package `mbt-mmm` share a version. Until 1.0, a change that breaks code, or that gives other draws for the same data, settings and seed, raises the minor version.
 
-## Unreleased
+## 0.4.0
 
 More from a model of geos: a KPI with gaps, the results of each geo, and the next move. The same data, settings and seed give the same draws as 0.3.1.
 
