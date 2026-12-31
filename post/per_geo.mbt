@@ -44,12 +44,20 @@ pub fn geo_results(
     raise SeriesLength(expected=c, got=spend.length())
   }
   let spent = Array::makei(c, i => {
+    let expected = outcome.media[i].length()
     match spend[i] {
       PerGeo(rows) => {
+        guard rows.length() == expected else {
+          raise SeriesLength(expected~, got=rows.length())
+        }
         check_series(rows, g_all, t)
         FixedArray::makei(g_all, g => sum_over(rows[g], span))
       }
-      Nationwide(_) => FixedArray::make(g_all, @double.not_a_number)
+      Nationwide(row) => {
+        guard expected == 1 else { raise SeriesLength(expected~, got=1) }
+        check_series([row], 1, t)
+        FixedArray::make(g_all, @double.not_a_number)
+      }
     }
   })
   let n = draws.length()
@@ -103,15 +111,9 @@ pub fn geo_results(
       }
     }
   }
-  let recorded = outcome.recorded
-  let (first, days) = span
-  let any_recorded = recorded[first:first + days].iter().any(known => known)
+  let country = activity.mapi((i, geos) => (sum_of(geos), @num.sum(spent[i])))
   Array::makei(g_all, g => {
-    kpi: if any_recorded {
-      sum_over(kpi[g], span, among=recorded)
-    } else {
-      @double.not_a_number
-    },
+    kpi: recorded_kpi(kpi[g], span, outcome.recorded),
     baseline: summarize(baseline[g]),
     own: own.map(series => summarize(series[g])),
     channels: Array::makei(c, i => {
@@ -121,27 +123,24 @@ pub fn geo_results(
       roi: summarize(
         returns(activity[i][g], outcome.spec.kpi_value, spent[i][g]),
       ),
-      above: share_above(activity[i], spent[i], g),
+      above: share_above((activity[i][g], spent[i][g]), country[i]),
     }),
   })
 }
 
 ///|
-/// The share of the draws in which geo `g` returns more per unit of its spend than the geos together:
-/// NaN without spend, and for a geo that has all of it.
+/// The share of the draws in which `geo`, what it brought in each draw and its spend, returns more
+/// per unit of spend than `country`, the geos together: NaN without spend, and with all of it.
 fn share_above(
-  activity : Array[FixedArray[Double]],
-  spent : FixedArray[Double],
-  g : Int32,
+  geo : (FixedArray[Double], Double),
+  country : (FixedArray[Double], Double),
 ) -> Double {
-  let country = @num.sum(spent)
-  guard spent[g] > 0.0 && spent[g] < country else {
-    return @double.not_a_number
-  }
-  let together = sum_of(activity)
+  let (activity, spent) = geo
+  let (together, total) = country
+  guard spent > 0.0 && spent < total else { return @double.not_a_number }
   let mut above = 0
-  for d, brought in activity[g] {
-    if brought * country > together[d] * spent[g] {
+  for d, brought in activity {
+    if brought * total > together[d] * spent {
       above += 1
     }
   }

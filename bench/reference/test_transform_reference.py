@@ -10,7 +10,7 @@ import model_reference as model
 import post_reference as post
 import synthetic
 import transform_reference as transform
-from reference_testing import golden, plain_model_data
+from reference_testing import central_differences, golden, plain_model_data
 
 
 class Transforms(unittest.TestCase):
@@ -110,13 +110,7 @@ class Weekdays(unittest.TestCase):
         rng = np.random.default_rng(3)
         theta = rng.normal(0.0, 0.3, data.n_params)
         lp, grad = model.logp_and_grad(theta, data)
-        numeric = np.empty_like(theta)
-        for i in range(theta.size):
-            up, down = theta.copy(), theta.copy()
-            up[i] += 1e-6
-            down[i] -= 1e-6
-            numeric[i] = (model.logp_and_grad(up, data)[0] - model.logp_and_grad(down, data)[0]) / 2e-6
-        np.testing.assert_allclose(grad, numeric, rtol=2e-6, atol=1e-6)
+        np.testing.assert_allclose(grad, central_differences(theta, data), rtol=2e-6, atol=1e-6)
         baseline, contrib = post.decompose(theta, data)
         self.assertEqual(contrib.shape, (data.n_times, 0))
         found = post.results(np.array([theta, theta]), data, np.array([1.0]))

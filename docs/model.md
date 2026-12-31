@@ -115,7 +115,7 @@ export async function sampled(engine: Engine, model: AnyModel, options: SampleOp
 ```
 
 - **Stop it** with `sampling.cancel()` or an `AbortSignal` in `options.signal`; `result` then rejects with a `CancelledError`.
-- **How long**: with the defaults, about 40 seconds for 3 years of weeks and 10 channels, and about 3 minutes for 10 regions and 4 channels (Chromium on an Apple M2). Each mediator adds about one more run. For a first look, `engine.quickResults(model)` answers in milliseconds, without intervals or labels.
+- **How long**: with the defaults, about 40 seconds for 3 years of weeks and 10 channels, and about 3 minutes for 10 regions and 4 channels (Chromium on an Apple M2). Each mediator adds about one more run. For a first look, `engine.quickResults(model)` answers in milliseconds, without intervals or labels. It gives no warning either: a narrow prior or an unusual `config` can move its numbers far, which only the labels of a run tell.
 - **The same result again** takes the same data, settings, `seed` and version (`ENGINE_VERSION`). Record them with the results.
 - Fewer `warmup` or `draws` are for trying a screen. Results to act on need the defaults: a run that has not converged says so (`not_converged`).
 - **Keep a run** by storing it whole: it is plain objects and `Float64Array`s, which IndexedDB takes as they are. With its model, everything in [Planning](planning.md) works on it without sampling again. The package itself stores nothing.

@@ -45,6 +45,16 @@ def own_priors_data() -> geo.GeoData:
     return dataset_models.geo_model_data(dataset, OWN_PRIORS, sigma_per_geo=True)
 
 
+def central_differences(theta: np.ndarray, data: model.ModelData) -> np.ndarray:
+    """The gradient of a national model by central differences of second order."""
+    out = np.empty_like(theta)
+    for i in range(theta.size):
+        step = np.zeros_like(theta)
+        step[i] = 1e-6 * max(1.0, abs(theta[i]))
+        out[i] = (model.logp_and_grad(theta + step, data)[0] - model.logp_and_grad(theta - step, data)[0]) / (2.0 * step[i])
+    return out
+
+
 def finite_differences(theta: np.ndarray, data: geo.GeoData) -> np.ndarray:
     """The gradient by the central differences of fourth order, whose error (about 1e-8 here) is
     far below that of second order at the step the national tests use."""

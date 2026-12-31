@@ -71,7 +71,6 @@ test("a run stops on cancel, on its signal and when the engine closes, during th
     const runs = [undefined, controller.signal, undefined].map((signal) => engine.sample(MODEL, { seed: 1, chains: 2, signal }));
     const ended = runs.map((run) => rejection(run.result));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    if (answered) answers.set("summarise", { value: { results: null, mediators: [] } });
     runs[0].cancel();
     controller.abort();
     engine.close();
@@ -81,6 +80,42 @@ test("a run stops on cancel, on its signal and when the engine closes, during th
     assert.ok((await rejection(engine.sample(MODEL, { seed: 1 }).result)) instanceof CancelledError);
     answers.clear();
   }
+});
+
+test("a message that cannot be sent rejects its call and leaves none waiting", async () => {
+  class Refusing extends FakeWorker {
+    postMessage(message: any): void {
+      if (message.type === "call") structuredClone(message);
+    }
+  }
+  Object.assign(globalThis, { Worker: Refusing });
+  try {
+    const engine = await start();
+    const error = await rejection(engine.prepare({ sources: [], channels: () => [] } as any));
+    assert.equal(error.name, "DataCloneError");
+    engine.close();
+  } finally {
+    Object.assign(globalThis, { Worker: FakeWorker });
+  }
+});
+
+test("a plan without the frequency of a channel that has one is refused, naming the channel", async () => {
+  const engine = await start();
+  const channel = { name: "tv", variable: "media", effect: "roi", spend: [1, 1, 1], media: [1, 1, 1], frequency: null } as const;
+  const video = { ...channel, name: "video", variable: "reach_frequency", frequency: [2, 2, 2] } as const;
+  const model = { ...MODEL, channels: [channel, video] };
+  const run = { chains: [] };
+  const plan = { horizon: 1, controls: [], media: [[1], [1]] };
+  answers.set("forecast", { value: "forecast" });
+  answers.set("nextMoves", { value: "moves" });
+  for (const frequency of [undefined, [null, null], [null]]) {
+    const errors = [await rejection(engine.forecast(model, run, { ...plan, frequency })), await rejection(engine.nextMoves(model, run, [{ ...plan, frequency, seed: 1 }]))];
+    for (const error of errors) assert.ok(error instanceof RangeError && error.message.includes('no frequency for "video"'), String(error));
+  }
+  assert.equal(await engine.forecast(model, run, { ...plan, frequency: [null, [2]] }), "forecast");
+  assert.equal(await engine.nextMoves({ ...MODEL, channels: [channel] }, run, [{ ...plan, media: [[1]], seed: 1 }]), "moves");
+  answers.clear();
+  engine.close();
 });
 
 test("a run cancelled by a caller who does not wait for its result is not an unhandled rejection", async () => {
@@ -107,5 +142,30 @@ test("an event whose signal aborts while its runs are read is cancelled", async 
     return evaluateEvent(engine as unknown as Parameters<typeof evaluateEvent>[0], model, { first: 30, days: 2 }, { seed: 1, signal: controller.signal });
   };
   assert.equal((await evaluated(null)).daysFitted, 30);
-  for (const op of ["eventEffect", "eventLabel"]) assert.ok((await rejection(evaluated(op))) instanceof CancelledError, op);
+  for (const op of ["eventEffect", "eventLabel"]) {
+    const error = await rejection(evaluated(op));
+    assert.ok(error instanceof CancelledError && error.message === "mbt-mmm: the evaluation was cancelled", op);
+  }
+});
+
+test("an event with a sampler it cannot use is refused before its first run, and its check windows fill in their own", async () => {
+  const days = Array.from({ length: 40 }, (_, t) => 1 + (t % 3));
+  const model = { kpi: days, controls: [], channels: [], periodsPerYear: LIMITS.daysPerYear };
+  const asked: { warmup?: number; draws?: number; chains?: number }[] = [];
+  const evaluated = (options: object) => {
+    const effect = [{ multiplier: { mean: 1, q05: 1, q50: 1, q95: 1 } }];
+    const values: Record<string, unknown> = { eventPace: [], eventEffect: effect, checkWindows: [20], eventLabel: { label: "low", flags: [], off: 0 } };
+    const engine = {
+      call: async (op: string) => values[op],
+      sample: async (_: unknown, sampler: object) => {
+        asked.push(sampler);
+        return { chains: [], mediators: [], results: { run: { kpiLikeControls: [] } } };
+      },
+    };
+    return evaluateEvent(engine as unknown as Parameters<typeof evaluateEvent>[0], model, { first: 30, days: 2 }, { seed: 1, ...options });
+  };
+  for (const bad of [{ checkSampler: { draws: 0 } }, { sampler: { chains: 0 } }, { seed: -1 }]) assert.ok((await rejection(evaluated(bad))) instanceof RangeError);
+  assert.equal(asked.length, 0);
+  await evaluated({ checkSampler: { draws: 50 } });
+  assert.deepEqual([asked[1].chains, asked[1].warmup, asked[1].draws], [4, 500, 50]);
 });

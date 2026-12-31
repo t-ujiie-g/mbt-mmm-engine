@@ -70,6 +70,17 @@ test("the refusals of prepare_geo.json: kind, source, days, count and geos as th
   }
 });
 
+test("a source whose geos are not places in its names is refused before it is packed", () => {
+  const spec = geoSpec(geoGolden.tables.regions.spec);
+  const [source, ...rest] = spec.sources;
+  for (const bad of [-1, 0.5, NaN, null, "0", 2 ** 31]) {
+    const index = [...source.geos.index];
+    index[2] = bad;
+    const changed = { ...spec, sources: [{ ...source, geos: { ...source.geos, index } }, ...rest] };
+    assert.throws(() => prepareGeo(engine, changed), (e) => e instanceof TypeError && e.message.includes(`"${source.name}": the geo of row 3 is`));
+  }
+});
+
 test("a geo column is listed and split as in prepare_geo.json", () => {
   const throwsKind = (call, kind) => assert.throws(call, (e) => e.code === "prepare" && e.detail.kind === kind);
   for (const c of geoGolden.lists.filter((c) => c.cells.length > 0)) {
@@ -121,10 +132,14 @@ test("a geo column or a packed geo project that is malformed is refused as input
   assert.equal(prepareCode(Uint8Array.from([...bytes, 0])), ERROR_INPUT);
   // The project of mmm_prepare alone, without what follows it here.
   assert.equal(prepareCode(packSpec(spec)), ERROR_INPUT);
-  for (const index of [-1, 3]) {
-    const [sales, ...rest] = spec.sources;
-    const geos = { names: sales.geos.names, index: [index, ...sales.geos.index.slice(1)] };
-    assert.equal(prepareCode(packGeoSpec({ ...spec, sources: [{ ...sales, geos }, ...rest] })), ERROR_INPUT);
+  // The place of the first row of the first source: after the project, a flag, the names and a count.
+  const { names, index } = spec.sources[0].geos;
+  const at = packSpec(spec).length + 1 + 4 + names.reduce((sum, name) => sum + 4 + new TextEncoder().encode(name).length, 0) + 4;
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  assert.equal(view.getInt32(at, true), index[0]);
+  for (const place of [-1, 3]) {
+    view.setInt32(at, place, true);
+    assert.equal(prepareCode(bytes), ERROR_INPUT);
   }
 });
 

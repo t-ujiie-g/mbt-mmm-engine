@@ -13,7 +13,7 @@ import model_reference as model
 from num_reference import sum_from_first
 from transform_reference import finite_media, scale_kpi, standardize
 
-# At most this many geos (FORMATS.md "Geography"; provisional).
+# At most this many geos (FORMATS.md "Geography").
 MAX_GEOS = 50
 # The priors of the hierarchy (MODEL.md "Priors of the hierarchy").
 ETA_SD = 1.0

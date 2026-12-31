@@ -136,7 +136,7 @@ fn check_settings(
       raise CoefSd
     }
     for sd in coef_sd {
-      if !(sd.is_finite() && sd > 0.0) {
+      if !(sd.is_finite() && sd > 0.0 && (1.0 / (sd * sd)).is_finite()) {
         raise CoefSd
       }
     }

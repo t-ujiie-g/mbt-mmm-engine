@@ -23,6 +23,8 @@ test("a date is its day, of UTC at midnight there and of the machine's time zone
       process.env.TZ = tz;
       const days = [new Date("2026-01-05"), new Date(2026, 0, 5), new Date(2026, 6, 5, 9, 30), new Date(1969, 0, 5), new Date(NaN)];
       assert.equal(text(days.map((d) => ({ d }))), '"d"\n"2026-01-05"\n"2026-01-05"\n"2026-07-05"\n"1969-01-05"\n"Invalid Date"', tz);
+      // Readers of Excel files may give a day some seconds before its midnight, as the zone's offset once had them.
+      assert.equal(text([{ d: new Date(2026, 0, 4, 23, 59, 17) }, { d: new Date(2026, 0, 5, 23, 58, 59) }]), '"d"\n"2026-01-05"\n"2026-01-05"', tz);
     }
   } finally {
     if (zone === undefined) delete process.env.TZ;

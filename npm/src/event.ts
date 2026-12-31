@@ -4,7 +4,7 @@ import { CancelledError } from "./client.ts";
 import { GeoModelError, isGeoModel } from "./geo.ts";
 import { LIMITS } from "./limits.ts";
 import { drawsOf, plain, planMessage, sliceModel } from "./model.ts";
-import { EVENT_CHECK_SAMPLER, isWhole } from "./settings.ts";
+import { EVENT_CHECK_SAMPLER, isWhole, samplerSettings } from "./settings.ts";
 import type { DayRange, EventEvaluation, EventOptions, EventSegment, Model, Run, SampleOptions, Summary } from "./types.ts";
 
 /** What evaluating an event needs of the engine: calls to its main worker, and runs of the sampler. */
@@ -61,7 +61,7 @@ function readWindow(engine: EventEngine, model: Model, window: Window, controls:
   return engine.call("eventEffect", {
     model: plain(window.before),
     ...drawsOf(window.run),
-    plan: { ...planMessage({ ...window.plan, controls }), actual, segments, seed },
+    plan: { ...planMessage(window.before, { ...window.plan, controls }), actual, segments, seed },
   });
 }
 
@@ -80,12 +80,11 @@ async function movedControls(engine: EventEngine, model: Model, window: Window, 
 }
 
 // The check windows of the event and the multiplier of each, from its own fit.
-async function checkWindows(engine: EventEngine, model: Model, event: DayRange, options: EventOptions) {
+async function checkWindows(engine: EventEngine, model: Model, event: DayRange, options: EventOptions, sampler: SampleOptions) {
   const declared = options.declared ?? [];
   const starts = await engine.call<number[]>("checkWindows", { start: event.first, length: event.days, declared, periodsPerYear: LIMITS.daysPerYear });
   const checks: { first: number; days: number; multiplier: Summary }[] = [];
   for (const first of starts) {
-    const sampler = { ...(options.checkSampler ?? EVENT_CHECK_SAMPLER), seed: options.seed, signal: options.signal };
     const window = await fitWindow(engine, model, first, event.days, null, sampler);
     const [{ multiplier }] = await readWindow(engine, model, window, window.plan.controls, [{ first: 0, days: event.days }], options.seed);
     checks.push({ first, days: event.days, multiplier });
@@ -118,16 +117,20 @@ export async function evaluateEvent(engine: EventEngine, { mediators: _, ...mode
   const columns = options.columns ?? [];
   checkEvent(model, event, after, own, columns);
   const { first, days } = event;
-  const sampler = { ...options.sampler, seed: options.seed, signal: options.signal };
+  const { seed, signal } = options;
+  const sampler = { ...options.sampler, seed, signal };
+  const checkSampler = { ...EVENT_CHECK_SAMPLER, ...options.checkSampler, seed, signal };
+  // Refused here, not after the first run.
+  [sampler, checkSampler].forEach(samplerSettings);
   const window = await fitWindow(engine, model, first, days + after, own === null ? null : { control: own, days }, sampler);
-  const read = (controls: number[][], segments: Segments) => readWindow(engine, model, window, controls, segments, options.seed);
+  const read = (controls: number[][], segments: Segments) => readWindow(engine, model, window, controls, segments, seed);
   const found = await read(window.plan.controls, after > 0 ? [{ first: 0, days }, { first: days, days: after }] : [{ first: 0, days }]);
   // The own period recurs when it has days both before the event and on it.
   const declared = own === null ? [] : Array.from(model.controls[own]);
   const recurs = declared.slice(0, first).some((v) => v !== 0) && declared.slice(first, first + days).some((v) => v !== 0);
   const againstEarlier = recurs ? (await read(controlsFrom(model, first, window.horizon), [{ first: 0, days }]))[0] : null;
-  const moved = await movedControls(engine, model, window, columns, found[0], options.seed);
-  const checks = await checkWindows(engine, model, event, options);
+  const moved = await movedControls(engine, model, window, columns, found[0], seed);
+  const checks = await checkWindows(engine, model, event, options, checkSampler);
   const kpiLike = window.run.results.run.kpiLikeControls;
   const label = await engine.call<{ label: EventEvaluation["label"]; flags: EventEvaluation["flags"]; off: number }>("eventLabel", {
     nTimes: first,
@@ -136,7 +139,7 @@ export async function evaluateEvent(engine: EventEngine, { mediators: _, ...mode
     kpiLike: kpiLike.length > 0,
   });
   // The reads after the last run do not end on the signal.
-  if (options.signal?.aborted) throw new CancelledError("mbt-mmm: the evaluation was cancelled");
+  if (signal?.aborted) throw new CancelledError("the evaluation was cancelled");
   return {
     daysFitted: first,
     pace: window.pace,

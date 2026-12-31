@@ -215,8 +215,8 @@ export class Engine {
   }
 
   /**
-   * The quick estimate with each channel's contribution, ROI and share at the mode: a first
-   * answer in milliseconds, without interval or reliability label, which a run replaces.
+   * The quick estimate with each channel's contribution, ROI and share at the mode: a first answer in
+   * milliseconds, without interval or label, which a run replaces.
    */
   quickResults(model: AnyModel): Promise<QuickResults> {
     return this.#call("quickResults", { model: plain(model) });
@@ -235,9 +235,13 @@ export class Engine {
     const total = settings.warmup + settings.draws;
     const progress = new RunProgress(settings.chains, total * (1 + names.length));
     const workers = Array.from({ length: settings.chains }, () => new WorkerClient(this.#workerUrl, this.#module));
-    let cancelled: CancelledError | null = null;
+    let abandon: (why: CancelledError) => void;
+    const abandoned = new Promise<never>((_, reject) => (abandon = reject));
+    // Heard only during the summary.
+    abandoned.catch(() => {});
     const stop = (why: string) => {
-      cancelled ??= new CancelledError(why);
+      const cancelled = new CancelledError(why);
+      abandon(cancelled);
       for (const w of workers) w.stop(cancelled);
     };
     const cancel = () => stop("the run was cancelled");
@@ -264,8 +268,8 @@ export class Engine {
         workers.forEach((w) => w.stop(finished));
         const [chains, ...others] = sampled;
         const run = { chains, mediators: others.map((of) => ({ chains: of })) };
-        const summary = await this.#call<{ results: Results; mediators: Results[] }>("summarise", { model: plainModel, ...drawsOf(run), multipliers });
-        if (cancelled !== null) throw cancelled;
+        const summarised = this.#call<{ results: Results; mediators: Results[] }>("summarise", { model: plainModel, ...drawsOf(run), multipliers });
+        const summary = await Promise.race([abandoned, summarised]);
         return { chains, results: summary.results, mediators: names.map((name, j) => ({ name, chains: others[j], results: summary.mediators[j] })) };
       } finally {
         cancel();
@@ -360,22 +364,21 @@ export class Engine {
   }
 
   /** The KPI expected over the periods of `plan`, after the data (MODEL.md "Forecast"). */
-  forecast(model: AnyModel, run: RunDraws, plan: Plan): Promise<Forecast> {
-    const message = { ...planMessage(plan), noiseSeed: plan.noiseSeed ?? null };
+  async forecast(model: AnyModel, run: RunDraws, plan: Plan): Promise<Forecast> {
+    const message = { ...planMessage(model, plan), noiseSeed: plan.noiseSeed ?? null };
     return this.#call("forecast", { model: plain(model), ...drawsOf(run), plan: message });
   }
 
   /**
    * For each of `plans`, how much the interval of each channel's effect in `run` would narrow if the
-   * plan's periods were observed (MODEL.md "Next move"). Label a channel's prediction `nextMoveLabel`.
-   * A geo model takes plans per geo, for a prediction of the country at most medium, and none with
-   * mediators (`GeoModelError`).
+   * plan's periods were observed (MODEL.md "Next move"), its label by `nextMoveLabel`. A geo model takes
+   * plans per geo, and with mediators none (`GeoModelError`).
    */
   nextMoves(model: Model, run: RunDraws, plans: NextMovePlan[]): Promise<NextMove[]>;
   nextMoves(model: GeoModel, run: RunDraws, plans: GeoNextMovePlan[]): Promise<NextMove[]>;
-  nextMoves(model: AnyModel, run: RunDraws, plans: (NextMovePlan | GeoNextMovePlan)[]): Promise<NextMove[]> {
-    if (isGeoModel(model) && model.mediators?.length) return Promise.reject(new GeoModelError("nextMoves", "one with mediators has no next move"));
-    const messages = plans.map((plan) => ({ ...planMessage(plan), seed: "seed" in plan ? plan.seed : 0 }));
+  async nextMoves(model: AnyModel, run: RunDraws, plans: (NextMovePlan | GeoNextMovePlan)[]): Promise<NextMove[]> {
+    if (isGeoModel(model) && model.mediators?.length) throw new GeoModelError("nextMoves", "one with mediators has no next move");
+    const messages = plans.map((plan) => ({ ...planMessage(model, plan), seed: "seed" in plan ? plan.seed : 0 }));
     return this.#call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
   }
 

@@ -142,8 +142,9 @@ export async function pauseInHalf(engine: Engine, model: GeoModel, run: Run, cha
   // One series per region, or one for the country where the model has no more.
   const media: GeoSeries[] = model.channels.map(({ media }) => (isPerRegion(media) ? media.map(steady) : steady(media)));
   const paused = media.map((rows, i) => (i === channel && isPerRegion(rows) ? rows.map((row, g) => (g % 2 === 0 ? new Array<number>(horizon).fill(0) : row)) : rows));
+  const frequency = model.channels.map(({ frequency }) => frequency && (isPerRegion(frequency) ? frequency.map(steady) : steady(frequency)));
   const controls = model.controls.map(() => null);
-  const moves = await engine.nextMoves(model, run, [{ horizon, controls, media }, { horizon, controls, media: paused }]);
+  const moves = await engine.nextMoves(model, run, [media, paused].map((plan) => ({ horizon, controls, media: plan, frequency })));
   return moves.map((move) => ({ narrower: 1 - move.ratio[channel], label: nextMoveLabel(run.results.channels[channel].reliability.label, move) }));
 }
 

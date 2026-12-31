@@ -1,6 +1,5 @@
-// The candidate rules of the labels of the results per geo, on two sets of the runs of geo_effects.mjs.
-// The bar, set before the second set was run through: a geo's high or medium misses the truth no more
-// often than the country's, each channel counting once however many geos it has (`missed_by_channel`).
+// The candidate rules of the labels of the results per geo, on two sets of the runs of geo_effects.mjs
+// (MODEL.md "Results per geo", with the bar set before the second set was run through).
 //   node bench/decisions/geo_effects_report.mjs
 import { readResult, writeResult } from "../lib/results.mjs";
 import { round3, share, sum } from "../lib/stats.mjs";

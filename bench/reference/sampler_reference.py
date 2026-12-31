@@ -1,5 +1,5 @@
-"""Reference of the package `sampler` (MODEL.md "Sampler"): nuts-rs 0.19.0 (Adrian Seyboldt and the
-PyMC developers, MIT, https://github.com/pymc-devs/nuts-rs) reduced to a diagonal mass matrix. The state
+"""Reference of the package `sampler` (MODEL.md "Sampler"): nuts-rs 0.19.0 (Copyright (c)
+2022 Adrian Seyboldt, MIT, https://github.com/pymc-devs/nuts-rs) reduced to a diagonal mass matrix. The state
 moves in `z = x / scale` with unit kinetic energy, `scale` the root of the inverse mass matrix's diagonal."""
 
 from __future__ import annotations

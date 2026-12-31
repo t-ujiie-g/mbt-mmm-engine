@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 import geo_reference as geo
-from num_reference import sum_from_first
+from num_reference import is_constant, sum_from_first
 from transform_reference import adstock, frequency_hill, hill, standardize_like
 
 
@@ -293,8 +293,9 @@ def next_move(draws: np.ndarray, data: geo.GeoData, future_base: np.ndarray, med
     n = draws.shape[0]
     lower = np.linalg.cholesky(m.T @ m / n + np.diag((np.array(noise) ** 2).mean(axis=0)))
     known = (np.linalg.solve(lower, m.T @ l / n) ** 2).sum(axis=0)
+    varies = [not is_constant(x) for x in np.array(logs).T]
     variance = (l**2).mean(axis=0)
-    return [math.sqrt(max(1.0 - k / v, 0.0)) if v > 0.0 else math.nan for k, v in zip(known, variance)]
+    return [math.sqrt(max(1.0 - k / v, 0.0)) if moves else math.nan for k, v, moves in zip(known, variance, varies)]
 
 
 def noise_scales(p: dict, data: geo.GeoData) -> np.ndarray:

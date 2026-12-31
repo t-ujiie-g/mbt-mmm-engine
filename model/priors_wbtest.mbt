@@ -24,6 +24,8 @@ test "Priors::usable wants finite parameters, positive widths and an ec within i
     assert_false({ ..d, ec_mu: bad, }.usable())
     assert_false({ ..d, slope_mu: bad, }.usable())
   }
+  assert_false({ ..d, roi_mu: 710.0, }.usable())
+  assert_false({ ..d, slope_mu: 710.0, }.usable())
   assert_false({ ..d, ec_mu: 30.0, ec_sd: 1.0, }.usable())
   assert_false({ ..d, ec_mu: -5.0, ec_sd: 1.0, }.usable())
   assert_true({ ..d, ec_mu: 30.0, ec_sd: 1.0, }.usable(variable=ReachFrequency))

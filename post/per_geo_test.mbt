@@ -243,4 +243,20 @@ test "a span outside the data and series that are not the model's are refused" {
     ] {
     assert_true(got is Some(@post.PlanError::SeriesLength(..)))
   }
+  // A spend for the country where the channel has rows, and the other way round.
+  let mut kinds = 0
+  for i, series in spend {
+    let others : Array[@model.GeoSeries] = match series {
+      PerGeo(rows) => [Nationwide(rows[0])]
+      Nationwide(row) =>
+        [PerGeo(kpi), Nationwide(FixedArray::makei(t - 1, s => row[s]))]
+    }
+    for other in others {
+      let changed = spend.mapi((j, own) => if j == i { other } else { own })
+      let got = refusal((0, 5), kpi, changed)
+      assert_true(got is Some(@post.PlanError::SeriesLength(..)))
+      kinds += 1
+    }
+  }
+  assert_true(kinds > spend.length())
 }

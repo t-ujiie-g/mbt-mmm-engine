@@ -153,14 +153,22 @@ function putSpec(p, spec) {
   p.flag(spec.daily === true);
 }
 
+// `index` as places in a list of geos: any other number would be packed as one of them.
+function geoIndices(index, what) {
+  return Array.from(index, (g, i) => {
+    if (!Number.isInteger(g) || g < 0 || g > MAX_I32) throw new TypeError(`${what}: the geo of row ${i + 1} is ${shownValue(g)}, not a place in its names`);
+    return g;
+  });
+}
+
 // The packed input of mmm_prepare_geo: `packSpec`'s, then the `geos` of each source (null for a file
 // without a geo column), the population table, the pairs of `groups` and `country`.
 export function packGeoSpec(spec) {
   const p = new Packer();
   putSpec(p, spec);
-  for (const { geos } of spec.sources) {
+  for (const { name, geos } of spec.sources) {
     p.flag(geos != null);
-    if (geos != null) p.strings(geos.names).i32s(geos.index);
+    if (geos != null) p.strings(geos.names).i32s(geoIndices(geos.index, `the source "${name}"`));
   }
   const { geos, values } = spec.population ?? { geos: [], values: [] };
   p.strings(geos).f64s(numbers(values, "the population"));

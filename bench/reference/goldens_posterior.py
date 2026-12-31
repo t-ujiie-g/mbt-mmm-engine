@@ -161,7 +161,7 @@ def channels_posterior_golden(dataset: dict) -> dict:
 
 def geo_unconstrained_draws(posterior, data: geo.GeoData) -> np.ndarray:
     """PyMC's draws of the geo model as geo_reference's unconstrained vector (chains x draws x
-    n_params): what the engine's sampler will draw."""
+    n_params): what the engine's sampler draws."""
     chains, draws = posterior["eta"].values.shape[:2]
     national = unconstrained_draws(posterior, data, posterior["sigma"].values[:, :, 0])[:, :, :-1]
     parts = [national, np.log(posterior["sigma"].values), np.log(posterior["eta"].values)]

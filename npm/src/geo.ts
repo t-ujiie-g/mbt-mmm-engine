@@ -3,12 +3,12 @@
 import * as glue from "../../engine_worker/js/engine.mjs";
 import type { AnyModel, GeoModel, GeoSeries, PreparedGeoTable, PreparedTable } from "./types.ts";
 
-/** A call that takes a national model only, given a model of geos (MODEL.md "Results of a geo model"). */
+/** A model of geos given to a call that does not take it (MODEL.md "Results of a geo model"). */
 export class GeoModelError extends Error {
   /** The method of `Engine` that was called. */
   readonly call: string;
   constructor(call: string, instead: string) {
-    super(`mbt-mmm: ${call} takes a national model, not a model of geos: ${instead}`);
+    super(`mbt-mmm: ${call} does not take this model of geos: ${instead}`);
     this.name = "GeoModelError";
     this.call = call;
   }

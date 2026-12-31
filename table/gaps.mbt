@@ -91,7 +91,7 @@ fn overlaps_of(
 }
 
 ///|
-/// The first days of the blank rows and ranges of missing dates outside `gaps`.
+/// The first day outside `gaps`, which ascend, of each blank row and range of missing dates.
 fn missing_days(
   days : Array[Int32],
   values : Array[Double?],
@@ -101,10 +101,22 @@ fn missing_days(
   missing_runs(days, values, granularity)
   .iter()
   .flat_map(run => run.0.iter())
-  .filter(span => {
-    !gaps.iter().any(gap => gap.0 <= span.0 && span.1 - 1 <= gap.1)
+  .filter_map(span => {
+    let day = gaps
+      .iter()
+      .fold(init=span.0, (day, gap) => {
+        if gap.0 <= day && day <= gap.1 {
+          gap.1 + 1
+        } else {
+          day
+        }
+      })
+    if day < span.1 {
+      Some(day)
+    } else {
+      None
+    }
   })
-  .map(span => span.0)
   .to_array()
 }
 

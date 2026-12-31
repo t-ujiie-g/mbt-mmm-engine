@@ -35,7 +35,8 @@ async function sourcesOf(engine: Engine, data: Data, roles: Record<string, Role>
   if (granularity === null) throw new Error("the date column has cells that are not dates");
   const sources: Source[] = [];
   for (const [name, role] of Object.entries(roles)) {
-    const { values } = await engine.readNumbers(name);
+    const { values, badCount } = await engine.readNumbers(name);
+    if (badCount > 0) throw new Error(`"${name}" has ${badCount} cells that are not numbers`);
     sources.push({ name, role, granularity, days, values });
   }
   return sources;

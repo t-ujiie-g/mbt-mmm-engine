@@ -16,7 +16,7 @@ pub struct SpanResults {
 ///|
 /// What a channel, or a part of its effect, did in a span: its contribution in it, the contribution
 /// of its activity there, the ROI of that (NaN without spend) and its share of the span's KPI, both
-/// over the recorded periods (NaN without one).
+/// over the recorded periods (NaN without one, or when that KPI is 0).
 pub struct SpanChannel {
   contribution : Summary
   activity : Summary
@@ -99,12 +99,8 @@ pub fn spans(
   ranges.mapi((j, span) => {
     let (first, days) = span
     let { baseline, own, within, shown, activity, } = per_span[j]
-    let any_recorded = recorded[first:first + days].iter().any(known => known)
-    let kpi_span = if any_recorded {
-      sum_over(kpi, span, among=recorded)
-    } else {
-      @double.not_a_number
-    }
+    let kpi_span = recorded_kpi(kpi, span, recorded)
+    let shared = if kpi_span == 0.0 { @double.not_a_number } else { kpi_span }
     let spent = FixedArray::makei(c, i => sum_over(spend[i], span))
     let channel = (
       i : Int32,
@@ -115,7 +111,7 @@ pub fn spans(
       contribution: summarize(within),
       activity: summarize(activity),
       roi: summarize(returns(activity, kpi_value, spent[i])),
-      share: summarize(shown.map(x => x / kpi_span)),
+      share: summarize(shown.map(x => x / shared)),
     }
     {
       first,
@@ -199,6 +195,20 @@ fn sum_over(
     }
   }
   total
+}
+
+///|
+/// The KPI over the `recorded` periods of `span`, NaN when it has none.
+fn recorded_kpi(
+  kpi : FixedArray[Double],
+  span : (Int32, Int32),
+  recorded : FixedArray[Bool],
+) -> Double {
+  let (first, days) = span
+  guard recorded[first:first + days].iter().any(known => known) else {
+    return @double.not_a_number
+  }
+  sum_over(kpi, span, among=recorded)
 }
 
 ///|

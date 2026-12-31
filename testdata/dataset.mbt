@@ -109,7 +109,10 @@ pub fn Dataset::model(
         group_rho=config.group_rho,
         recorded=self.recorded,
       )
-    None =>
+    None => {
+      guard channels is None else {
+        fail("a dataset of spend alone has no channels")
+      }
       @model.build_model_data(
         self.kpi,
         self.spend,
@@ -120,6 +123,7 @@ pub fn Dataset::model(
         group_rho=config.group_rho,
         recorded=self.recorded,
       )
+    }
   }
 }
 

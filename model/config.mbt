@@ -36,8 +36,8 @@ pub const GROUP_RHO : Double = 0.5
 
 ///|
 /// The settings chosen from the length of the data alone, by the rules of
-/// MODEL.md "Defaults". `periods_per_year` must be at least 1, which
-/// is not checked.
+/// MODEL.md "Defaults". `periods_per_year` must be at least 1, which is not checked, and is 2
+/// or more in practice: at 1 the baseline has more knots than periods, which no model takes.
 pub fn default_config(n_times : Int32, periods_per_year : Double) -> Config {
   let whole = periods_per_year.to_int()
   let half = whole / 2

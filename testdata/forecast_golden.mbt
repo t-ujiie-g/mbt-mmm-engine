@@ -9,7 +9,10 @@ pub let forecast_golden : String =
   #|   "n_knots": 4,
   #|   "fourier_order": 2,
   #|   "period": 52.17857142857143,
-  #|   "max_lag": 8
+  #|   "max_lag": 8,
+  #|   "season_sd": 5.0,
+  #|   "season_power": 0.0,
+  #|   "group_rho": 0.0
   #|  },
   #|  "media_median": [
   #|   93.86,
@@ -2112,7 +2115,10 @@ pub let forecast_golden : String =
   #|   "n_knots": 4,
   #|   "fourier_order": 2,
   #|   "period": 52.17857142857143,
-  #|   "max_lag": 8
+  #|   "max_lag": 8,
+  #|   "season_sd": 5.0,
+  #|   "season_power": 0.0,
+  #|   "group_rho": 0.0
   #|  },
   #|  "media_median": [
   #|   102.72999999999999,

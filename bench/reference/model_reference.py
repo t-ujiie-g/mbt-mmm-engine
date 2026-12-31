@@ -311,6 +311,7 @@ def describe_channels(data: ModelData, channels: list[dict] | None, media: np.nd
                 1.0 / (values["roi_sd"] * values["roi_sd"]),
                 1.0 / (values["ec_sd"] * values["ec_sd"]),
                 1.0 / (values["slope_sd"] * values["slope_sd"]),
+                *(math.exp(values[key]) for key in ("roi_mu", "slope_mu")),
             ]
         except (OverflowError, ZeroDivisionError):
             constants = [math.nan]
@@ -340,7 +341,7 @@ def check_settings(
     """`coef_sd` and `group` as arrays, having checked them and `group_rho` ("Priors")."""
     if coef_sd is not None:
         coef_sd = np.asarray(coef_sd, dtype=np.float64)
-        if coef_sd.shape != (n_base,) or not np.all(np.isfinite(coef_sd)) or bool(np.any(coef_sd <= 0.0)):
+        if coef_sd.shape != (n_base,) or not all(math.isfinite(sd) and sd > 0.0 and sd * sd > 0.0 and math.isfinite(1.0 / (sd * sd)) for sd in coef_sd.tolist()):
             raise ValueError("coef_sd must hold one positive, finite width for each base column")
     if not (math.isfinite(group_rho) and 0.0 <= group_rho < 1.0):
         raise ValueError("group_rho must be in [0, 1)")

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isoDay, isoMonth, weekdayOf } from "../src/days.ts";
 import { modelOf, monthSpans, movedWithEvent } from "../src/index.ts";
 import { labelsOf, plain, resultsOf, sliceModel } from "../src/model.ts";
-import type { Model, PreparedTable, Results } from "../src/types.ts";
+import type { GeoModel, Model, PreparedTable, Results } from "../src/types.ts";
 
 // A table of `period`s from day `first` (days since 1970-01-01) with one channel.
 const table = (period: "day" | "week", first: number): PreparedTable => {
@@ -64,6 +64,19 @@ test("a model cut to periods keeps every series of those periods, as plain array
   const past = { ...m, channels: m.channels.map((c) => ({ ...c, mediaHistory: Float64Array.of(1, 2) })) };
   assert.deepEqual(sliceModel(past, 0, 5).channels[0].mediaHistory, [1, 2]);
   assert.equal(sliceModel(past, 2, 5).channels[0].mediaHistory, undefined);
+});
+
+test("a model of a UI framework's proxies is made plain for a message, all the way down", () => {
+  const reactive = <T extends object>(target: T): T => new Proxy(target, { get: (of, key, self) => { const v = Reflect.get(of, key, self); return typeof v === "object" && v !== null ? reactive(v) : v; } });
+  const flags = ["reported_outcome"];
+  const priors = { roiMu: 0, roiSd: 1 };
+  const config = { nKnots: 1, fourierOrder: 0, period: 52, maxLag: 1 };
+  const channel = { name: "tv", variable: "media", effect: "roi", spend: [[1, 2]], media: [[1, 2]], frequency: null, flags, priors };
+  const mediator = { name: "searches", series: [[3, 4]], movedBy: [0], movers: [channel], priors };
+  const model = { kpi: [[5, 6]], recorded: [true, false], controls: [[7, 8]], channels: [channel], mediators: [mediator], periodsPerYear: 52, config, population: [9], controlsPerCapita: [false], controlsMean: [true] };
+  assert.throws(() => structuredClone(reactive(model)));
+  const sent = JSON.parse(JSON.stringify(structuredClone(plain(reactive(model as unknown as GeoModel)))));
+  assert.deepEqual(sent, model);
 });
 
 test("a table with a gap in the record tells its model, and a cut model keeps the flags of its periods while one is false", () => {

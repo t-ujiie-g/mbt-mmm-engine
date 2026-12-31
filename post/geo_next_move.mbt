@@ -61,10 +61,9 @@ fn Source::planned_by_geo(
 fn Draw::geos_ahead(self : Draw, later : Later) -> Array[FixedArray[Double]] {
   let { shared, controls, horizon, .. } = later
   let t = self.source.n_times
+  let common = Array::makei(horizon, h => self.common(shared, h))
   let out = Array::makei(self.people.length(), g => {
-    FixedArray::makei(horizon, h => {
-      self.geo_baseline(g, self.common(shared, h), controls, h)
-    })
+    FixedArray::makei(horizon, h => self.geo_baseline(g, common[h], controls, h))
   })
   for i in 0..<self.source.n_channels() {
     let (x, f) = self.source.extended(i, later)
@@ -93,6 +92,7 @@ fn narrowing(
   let rows : Array[FixedArray[Double]] = []
   let ratios = []
   for i, x in values {
+    let varies = !@num.is_constant(x)
     let mean = @num.sum(x) / n
     for d, value in x {
       x[d] = value - mean
@@ -111,7 +111,7 @@ fn narrowing(
     if i < known {
       row[i] = left.sqrt()
       rows.push(row)
-    } else if before > 0.0 {
+    } else if varies {
       ratios.push((if left > 0.0 { left / before } else { 0.0 }).sqrt())
     } else {
       ratios.push(@double.not_a_number)
