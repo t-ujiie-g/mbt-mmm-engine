@@ -71,7 +71,7 @@ test("what the channels share of the KPI's season is reliability.json's within 1
 });
 
 test("the limits are the engine's constants, and npm's copy of them is the same", () => {
-  assert.equal(engine.mmm_limits(), 29);
+  assert.equal(engine.mmm_limits(), 30);
   assert.deepEqual(glue.limits(engine), { ...LIMITS });
 });
 

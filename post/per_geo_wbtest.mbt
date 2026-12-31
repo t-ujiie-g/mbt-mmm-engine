@@ -11,7 +11,9 @@ test "a geo is above the country in the draws where its return is higher, not wh
 ///|
 test "what is observed without noise leaves no width, whatever its rounding" {
   // What is left of the variance of the second row is -4e-16, 0 but for rounding.
-  let known : FixedArray[Double] = [1.0, 2.0, 4.0]
-  let ratio = narrowing([known, known.map(x => x * 9.0 / 10.0)], [0.0])
+  let draws = [1.0, 2.0, 4.0].map(x => {
+    FixedArray::from_array([x, x * 9.0 / 10.0])
+  })
+  let ratio = narrowing(draws, [0.0])
   assert_eq(ratio, [0.0])
 }

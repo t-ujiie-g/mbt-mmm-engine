@@ -44,34 +44,27 @@ pub fn geo_results(first : Int32, periods : Int32) -> Int32 {
   guard analysis() is Some({ b, draws, mediators, .. }) else {
     return ERROR_INPUT
   }
-  let over = span => {
-    @post.geo_results(
-      draws,
-      b.model,
-      b.kpi_rows,
-      b.spend_series,
-      span,
-      mediators~,
-    )
-  }
-  let whole = (0, b.kpi.length())
-  let (all, found) = try {
-    let all = over(whole)
-    (all, if (first, periods) == whole { all } else { over((first, periods)) })
-  } catch {
+  let found = @post.geo_results(
+    draws,
+    b.model,
+    b.kpi_rows,
+    b.spend_series,
+    (first, periods),
+    mediators~,
+  ) catch {
     error => return plan_error_code(error)
   }
   let out = []
-  for g, geo in found {
+  for geo in found {
     out.push(geo.kpi)
     put(out, geo.baseline)
-    for i, channel in geo.channels {
+    for channel in geo.channels {
       out.push(channel.spend)
       put(out, channel.contribution)
       put(out, channel.activity)
       put(out, channel.roi)
       out.push(channel.above)
-      let cap = @reliability.geo_label(High, all[g].channels[i].activity)
+      let cap = @reliability.geo_label(High, channel.whole)
       out.push(level_code(cap))
     }
     geo.own.each(s => put(out, s))

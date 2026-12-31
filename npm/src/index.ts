@@ -5,6 +5,7 @@ import { FileTooLargeError, MAX_FILE_BYTES } from "./decode.ts";
 import { evaluateEvent } from "./event.ts";
 import { GeoModelError, isGeoModel, periodsOf } from "./geo.ts";
 import { lower, lowest } from "./layers.ts";
+import { LIMITS } from "./limits.ts";
 import { drawsOf, labelledSpan, labelsOf, plain, planMessage, resultsOf, type SpanFound } from "./model.ts";
 import { baseUrl, compileEngine, defaultWorkerUrl } from "./platform.ts";
 import { RunProgress } from "./progress.ts";
@@ -378,6 +379,9 @@ export class Engine {
   nextMoves(model: GeoModel, run: RunDraws, plans: GeoNextMovePlan[]): Promise<NextMove[]>;
   async nextMoves(model: AnyModel, run: RunDraws, plans: (NextMovePlan | GeoNextMovePlan)[]): Promise<NextMove[]> {
     if (isGeoModel(model) && model.mediators?.length) throw new GeoModelError("nextMoves", "one with mediators has no next move");
+    if (isGeoModel(model) && plans.some((plan) => plan.horizon * model.population.length > LIMITS.maxGeoPlan)) {
+      throw new RangeError(`mbt-mmm: a plan per geo has at most ${LIMITS.maxGeoPlan} geos times periods`);
+    }
     const messages = plans.map((plan) => ({ ...planMessage(model, plan), seed: "seed" in plan ? plan.seed : 0 }));
     return this.#call("nextMoves", { model: plain(model), ...drawsOf(run), plans: messages });
   }

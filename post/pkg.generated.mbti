@@ -13,6 +13,8 @@ pub const EVENT_PACE_DAYS : Int32 = 56
 
 pub const HOLDOUT_DIVISOR : Int32 = 10
 
+pub const MAX_GEO_PLAN : Int32 = 4000
+
 pub const MAX_REALLOCATION_STEPS : Int32 = 100_000
 
 pub const NEXT_MOVE_REPLICATIONS : Int32 = 30
@@ -159,6 +161,7 @@ pub struct GeoChannel {
   spend : Double
   contribution : Summary
   activity : Summary
+  whole : Summary
   roi : Summary
   above : Double
 }
