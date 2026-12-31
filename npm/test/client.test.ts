@@ -99,6 +99,19 @@ test("a message that cannot be sent rejects its call and leaves none waiting", a
   }
 });
 
+test("a plan per geo of more geos times periods than the limit is refused before it is sent", async () => {
+  const engine = await start();
+  const model = { ...MODEL, kpi: [[1, 2], [3, 4]], population: [1, 1], channels: [], controls: [] };
+  const plan = (horizon: number) => ({ horizon, controls: [], media: [] });
+  answers.set("nextMoves", { value: "moves" });
+  const most = LIMITS.maxGeoPlan / 2;
+  const error = await rejection(engine.nextMoves(model, { chains: [] }, [plan(1), plan(most + 1)]));
+  assert.ok(error instanceof RangeError && error.message.includes(String(LIMITS.maxGeoPlan)), String(error));
+  assert.equal(await engine.nextMoves(model, { chains: [] }, [plan(most)]), "moves");
+  answers.clear();
+  engine.close();
+});
+
 test("a plan without the frequency of a channel that has one is refused, naming the channel", async () => {
   const engine = await start();
   const channel = { name: "tv", variable: "media", effect: "roi", spend: [1, 1, 1], media: [1, 1, 1], frequency: null } as const;

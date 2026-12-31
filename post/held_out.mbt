@@ -118,7 +118,7 @@ fn Source::media_ahead(
 ) -> (Array[Array[FixedArray[Double]]], Array[Array[FixedArray[Double]]]) raise PlanError {
   let usable = (series : @model.GeoSeries, i : Int32) => {
     match rows_of(series, self.media[i].length(), horizon) {
-      Some(rows) if rows.iter().all(row => usable_plan(row, horizon)) =>
+      Some(rows) if rows.iter().all(row => row.iter().all(v => v >= 0.0)) =>
         Some(rows)
       _ => None
     }

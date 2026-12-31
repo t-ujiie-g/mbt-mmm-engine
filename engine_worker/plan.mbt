@@ -185,6 +185,7 @@ fn Analysis::next_move(
       // The KPI of every geo and period in each draw, and their covariance.
       let known = data.population.length().to_int64() * horizon.to_int64()
       guard mediators.is_empty() &&
+        known <= @post.MAX_GEO_PLAN.to_int64() &&
         known + draws.length().to_int64() <= MAX_WORKING_VALUES / known else {
         return None
       }

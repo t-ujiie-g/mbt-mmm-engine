@@ -157,10 +157,11 @@ test("a next move of a geo model takes a plan per geo: that of geo_results.json 
   assert.throws(() => glue.nextMove(engine, K, C, { ...plan, media: plan.media.map(nationalSeries) }), { code: "input" });
   writeInput(engine, [0]);
   assert.equal(engine.mmm_next_move(2 ** 31 - 1, 0, 0), ERROR_INPUT);
-  // Its input has the layout, but the covariance of its geos and periods would not fit.
-  const long = (series) => series && (glue.isPerGeo(series) ? series : [series]).map(() => new Array(2400).fill(1));
+  // Its input has the layout, but its geos and periods are more than MAX_GEO_PLAN.
+  const H = Math.floor(glue.limits(engine).maxGeoPlan / d.population.length) + 1;
+  const long = (series) => series && (glue.isPerGeo(series) ? series : [series]).map(() => new Array(H).fill(1));
   const flat = (series) => series && (glue.isPerGeo(series) ? long(series) : long(series)[0]);
-  const tooLong = { ...plan, horizon: 2400, controls: controls.map(() => null), media: plan.media.map(flat), frequency: frequency.map(flat) };
+  const tooLong = { ...plan, horizon: H, controls: controls.map(() => null), media: plan.media.map(flat), frequency: frequency.map(flat) };
   assert.throws(() => glue.nextMove(engine, K, C, tooLong, 0, rows), { code: "input" });
 });
 

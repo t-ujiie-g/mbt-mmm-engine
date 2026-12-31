@@ -131,6 +131,7 @@ export async function byRegion(engine: Engine, table: PreparedGeoTable, model: G
 - `above` is the probability that the region's ROI is above the country's. Use it to compare, not two intervals side by side, and only where the label is `medium`: of the regions given 95% or more, 88% were above the country at `medium`, and 76% with the `low` ones.
 - A channel with one national series has a contribution per region, and NaN as its spend, ROI and `above`: nobody knows what it spent in a region.
 - The regions add up to the country, draw by draw. The middles (`q50`) and the ends of the intervals do not.
+- It takes a moment: about 3 seconds for 47 regions, 104 weeks and 4 channels on a laptop, and more with more channels. Other calls of the same engine wait for it.
 - Do not move a budget to the region with the highest ROI on this alone: the highest of many estimates is often the one most overstated.
 
 ## A full funnel

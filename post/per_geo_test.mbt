@@ -107,40 +107,56 @@ test "the results per geo match the goldens: summaries within 1e-10, KPI and spe
 }
 
 ///|
-test "in every draw the geos add up to the country over the same span" {
-  for case_ in per_geo_cases() {
+test "in every draw the geos add up to the country over the same span, wherever it lies" {
+  let cases = per_geo_cases()
+  // The variable from before the KPI, for less and for more than the carryover lasts.
+  for case_ in geo_cases() {
+    for before in [3, 12] {
+      let data = case_.0.with_history(before)
+      let model = data.model()
+      let draws = [FixedArray::make(model.n_params(), 0.1)]
+      cases.push({ model, draws, data, mediators: [], golden: [], })
+    }
+  }
+  for case_ in cases {
     for d in 0..<case_.draws.length() {
       let one = case_.at(d)
       let { model, draws, data, mediators, .. } = one
       let spend = country_spend(data)
-      let geos = one.over((12, 13))
-      let country = @post.spans(
+      let t = data.kpi[0].length()
+      for span in [(12, 13), (0, t), (0, 1), (1, 2), (t - 3, 2), (t - 1, 1)] {
+        let geos = one.over(span)
+        let country = @post.spans(
           draws,
           model,
           country_kpi(data),
           spend,
-          [(12, 13)],
+          [span, (0, t)],
           mediators~,
-        )[0]
-      let adds_up = (
-        value : (@post.GeoResults) -> @post.Summary,
-        want : @post.Summary,
-      ) => {
-        let sum = geos.fold(init=0.0, (sum, geo) => sum + value(geo).mean)
-        assert_true(@num.within(sum, want.mean, 1.0e-11))
-      }
-      adds_up(geo => geo.baseline, country.baseline)
-      for i, channel in country.channels {
-        adds_up(geo => geo.channels[i].contribution, channel.contribution)
-        adds_up(geo => geo.channels[i].activity, channel.activity)
-      }
-      for j, own in country.own {
-        // What a mediator brings without the advertising may be near 0 beside its parts.
-        let sum = geos.fold(init=0.0, (sum, geo) => sum + geo.own[j].mean)
-        let whole = country.channels.fold(init=own.mean.abs(), (most, c) => {
-          most + c.contribution.mean
-        })
-        assert_true((sum - own.mean).abs() <= 1.0e-11 * whole)
+        )
+        let whole = country[1]
+        let country = country[0]
+        let adds_up = (
+          value : (@post.GeoResults) -> @post.Summary,
+          want : @post.Summary,
+        ) => {
+          let sum = geos.fold(init=0.0, (sum, geo) => sum + value(geo).mean)
+          assert_true(@num.within(sum, want.mean, 1.0e-11))
+        }
+        adds_up(geo => geo.baseline, country.baseline)
+        for i, channel in country.channels {
+          adds_up(geo => geo.channels[i].contribution, channel.contribution)
+          adds_up(geo => geo.channels[i].activity, channel.activity)
+          adds_up(geo => geo.channels[i].whole, whole.channels[i].activity)
+        }
+        for j, own in country.own {
+          // What a mediator brings without the advertising may be near 0 beside its parts.
+          let sum = geos.fold(init=0.0, (sum, geo) => sum + geo.own[j].mean)
+          let whole = country.channels.fold(init=own.mean.abs(), (most, c) => {
+            most + c.contribution.mean
+          })
+          assert_true((sum - own.mean).abs() <= 1.0e-11 * whole)
+        }
       }
     }
   }

@@ -11,7 +11,7 @@ Changes that may need a change of yours:
 - `PreparedGeoTable` has the new required fields `recorded` and `gaps`, and its `kpi` may be NaN: skip those periods in a chart or a sum.
 - `NextMoveFlag` has the new value `several_geos`, and the `effectiveDraws` of a `NextMove` may be NaN. In the MoonBit module, `next_move_flags` takes `several_geos`.
 - `forecast` and `nextMoves` refuse a plan without the `frequency` of a channel of reach and frequency (`RangeError`, naming the channel). It was read as a frequency of 0, and the channel brought nothing.
-- The `share` of a span or a geo whose KPI sums to 0 is NaN, where it was infinite.
+- The `share` of a span whose KPI sums to 0 is NaN, where it was infinite.
 - `missing_kpi` names the first day without a KPI outside the gaps, where it could name a day inside one.
 - `evaluateEvent` refuses a `sampler`, `checkSampler` or `seed` it cannot use before its first run, and a `checkSampler` with some of its fields takes the others from the default of the check windows, not of a run.
 - `prepareGeo` refuses geos of a source that are not places in its names (`TypeError`).
@@ -21,7 +21,7 @@ New:
 
 - A model of geos takes a KPI with gaps, as a national one does, where `prepareGeo` refused them (`missing_kpi`): days that every geo lacks, 14 or more in a row. Days that only some geos lack are still refused. `modelOf` gives `recorded` to the `GeoModel` (`GeoData.recorded` in the MoonBit module).
 - `Engine.geoResults` gives what a run says about each geo, over all the periods or a span: its KPI and baseline, and per channel the spend, the contribution, the ROI and the probability that the ROI is above the country's. The labels are the geo's own, at most `medium`. A national channel has a contribution alone. In the MoonBit module: `@post.geo_results` and `@reliability.geo_label`.
-- `Engine.nextMoves` takes a model of geos, with a plan per geo (`GeoNextMovePlan`), where it rejected with `GeoModelError`; it still does with mediators. The prediction is of the country, from a calculation of its own, and at most `medium`: `NextMoveFlag` has the new value `several_geos`, and `effectiveDraws` is NaN. A national model has the results it had. In the MoonBit module: `@post.geo_next_move`, `NextMoveFlag::SeveralGeos`.
+- `Engine.nextMoves` takes a model of geos, with a plan per geo (`GeoNextMovePlan`), where it rejected with `GeoModelError`; it still does with mediators. The prediction is of the country, from a calculation of its own, and at most `medium`: `NextMoveFlag` has the new value `several_geos`, and `effectiveDraws` is NaN. A national model has the results it had. A plan has at most 4,000 geos times periods (`LIMITS.maxGeoPlan`). In the MoonBit module: `@post.geo_next_move`, `NextMoveFlag::SeveralGeos`.
 
 Fixed:
 

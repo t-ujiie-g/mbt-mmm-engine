@@ -154,6 +154,7 @@ const isPerRegion = (series: GeoSeries): series is ArrayLike<number>[] => typeof
 - `ratio` is still about the effect in the country, not in a region.
 - The label is at most `medium` (`several_geos`): read the ratio as a direction, not as a promise. On synthetic data most channels said to narrow by a fifth or more did narrow, and those that did not had a strong season that differs by region.
 - `effectiveDraws` is NaN: this prediction uses all the draws and simulates nothing, so it takes no `seed`.
+- A plan has at most `LIMITS.maxGeoPlan` (4,000) regions times periods; past it the call rejects with a `RangeError`. The time grows fast with that number: about 4 seconds a plan for 47 regions and 26 weeks on a laptop, 13 for 52 weeks, and half a minute at the limit. Other calls of the same engine wait for it.
 - A model of regions with mediators rejects with a `GeoModelError`.
 
 ## The evaluation of an event

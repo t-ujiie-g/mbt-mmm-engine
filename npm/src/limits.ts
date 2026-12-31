@@ -57,5 +57,7 @@ export const LIMITS = {
   seasonCorrelation: 0.4,
   /** The days in a row without a KPI from which its periods have no record; fewer are `missing_kpi` (FORMATS.md "Data preparation", 7). */
   minGapDays: 14,
+  /** The most KPIs of a plan per geo, its geos times its periods (MODEL.md "Next move of a geo model"). */
+  maxGeoPlan: 4000,
 } as const;
 

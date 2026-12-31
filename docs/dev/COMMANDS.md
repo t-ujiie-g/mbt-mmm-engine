@@ -217,6 +217,7 @@ Every script runs from the repository root, with Node 22 and, for Python, the pi
 | `table.mjs [--browsers]` (`node --expose-gc`) | reading a CSV at the sizes of its limits, and the heap it takes | `table.json` |
 | `sampler.mjs` | the sampler under 10 settings and 8 seeds, about 30 minutes; `--large`, `--channels` and `--browsers` run the 10-channel datasets, the channels beyond spend, and three settings in browsers | `sampler.json`, `sampler_large.json`, `sampler_channels.json`, `sampler_browsers.json` |
 | `sampler_geo.mjs [--datasets a,b] [--browsers]` | the sampler on the geo datasets under the defaults; `ms_slowest` estimates a run with a worker per chain. `--warmup W --draws D` tries the script and writes nothing | `sampler_geo.json` |
+| `geo_after_run.mjs [--check]` | the results per geo and the next move of a geo model, at 10 and 47 geos, about 4 minutes; `--check` runs each once and writes nothing | `geo_after_run.json` |
 | `stages.mjs` | the stages of the reallocation and of the summary's diagnostics | `stages.json` |
 | `plan.mjs` (`node --expose-gc`) | what follows a run at the size of the time target: the summary, reallocation, forecast and fit | `plan.json` |
 | `npm.mjs` | the npm package in Chromium, a worker per chain: the national model at the size of the time target and the 10 geos of `geo_skewed`, from the files to the plans; and the size of what it ships. About 5 minutes. `--warmup W --draws D` tries the script and writes nothing | `npm_timing.json` |
